@@ -9,6 +9,7 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ConversationInfo } from "./ipc/conversations";
 import { conversationItem, needWord, sessionItem } from "./rail-items";
 import cases from "./fixtures/session-states.json";
+import { served } from "../test/fixtures";
 
 const NOW = new Date(2026, 10, 4, 12, 0, 0).getTime();
 
@@ -21,11 +22,11 @@ function own(c: (typeof cases.own)[number]): InstanceInfo {
 }
 
 function other(c: (typeof cases.other)[number]): ConversationInfo {
-  return {
+  return served({
     id: "c", tool: "claude-code", account_id: "a1", account_label: "Work", project_id: null, cwd: "/w/app", title: "Talk", places: [],
     started_ms: NOW - 60_000, last_activity_ms: NOW, live: c.live, state: c.state, probably: c.probably, viewed_ms: c.looked ? NOW + 1 : null,
     background: false, inactive: false, subtask_count: null,
-  } as unknown as ConversationInfo;
+  }) as unknown as ConversationInfo;
 }
 
 describe("one session, one state on the rail and the Floor (AJ-E3505)", () => {

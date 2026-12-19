@@ -16,6 +16,7 @@ const none = () => null;
 
 function talk(id: string, from: string | null, ago: number): ConversationInfo {
   return {
+    open: true,
     id, tool: "claude-code", account_id: "a1", account_label: "Default", project_id: null, cwd: "/w/infra", title: `Talk ${id}`, git_branch: "main",
     started_ms: NOW - 3_600_000, last_activity_ms: NOW - ago, tokens: null, live: true, session_id: null,
     places: [{ app: "Claude", shown: "Claude app", app_id: "claude", profile: "Default", instance: "Default", pid: 10, kind: "desktop", app_pid: 11, label: "Claude · Default" }],

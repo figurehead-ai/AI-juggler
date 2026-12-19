@@ -16,6 +16,7 @@ import { activityWords } from "../lib/account-words";
 import type { ActionHost } from "../lib/actions";
 import type { ConversationInfo } from "../lib/ipc/conversations";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
+import { served } from "../test/fixtures";
 
 afterEach(() => {
   cleanup();
@@ -25,7 +26,7 @@ afterEach(() => {
 const NOW = 1_800_000_000_000;
 
 function conversation(id: string, overrides: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id,
     tool: "claude-code",
     account_id: "a1",
@@ -47,7 +48,7 @@ function conversation(id: string, overrides: Partial<ConversationInfo> = {}): Co
     inactive: false,
     subtask_count: null,
     ...overrides,
-  };
+  });
 }
 
 function place(label: string, pid: number): ConversationInfo["places"][number] {

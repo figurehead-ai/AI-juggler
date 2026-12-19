@@ -1,6 +1,6 @@
 import { focusHandover } from "../lib/handover-focus";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
-import { asElement, clearSeams, setSeam } from "../test/fixtures";
+import { asElement, clearSeams, setSeam, served } from "../test/fixtures";
 import { refreshPools } from "../lib/pools";
 import { MOCK_SESSIONS } from "../preview/fixtures";
 import { resetPreviewPools } from "../lib/ipc/pools";
@@ -49,7 +49,7 @@ beforeEach(() => {
 const NOW = 1_728_800_000_000;
 
 function mk(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id: "sess-1",
     launch_recipe_id: "p-1",
     adopted: false,
@@ -80,7 +80,7 @@ function mk(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: "proj-1",
     conversation_id: "822e4125-e07d",
     ...overrides,
-  };
+  });
 }
 
 const project: ProjectInfo = {

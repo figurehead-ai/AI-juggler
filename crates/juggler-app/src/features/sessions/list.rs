@@ -121,7 +121,8 @@ fn with_task_titles(storage: &juggler_core::storage::Storage, rows: &mut [Instan
 
 /// What moves on its own beside storage, joined onto `rows`: counted
 /// subagents, the runtime's words, the resume refusal (rc21), the App
-/// it's filed under (D-159) and the conversation's title.
+/// it's filed under (D-159), the conversation's title, and (0.5.11)
+/// whether the rail lists it and it's open (`shown::stamp_sessions`).
 ///
 /// # Errors
 ///
@@ -134,7 +135,10 @@ pub(crate) fn joined(
     let rows = crate::features::runtime::described(state, rows);
     let rows = crate::features::launch::resume_gate::with_refusals(state, rows);
     let rows = crate::features::places::with_apps(state, rows);
-    crate::features::conversations::titled(state, rows)
+    let rows = crate::features::conversations::titled(state, rows)?;
+    // 0.5.11: whether the rail lists it and whether it's open, by the one
+    // rule (after the runtime's words, which it reads).
+    Ok(super::shown::stamp_sessions(state, rows))
 }
 
 #[cfg(test)]

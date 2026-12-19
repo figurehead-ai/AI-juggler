@@ -8,6 +8,7 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import * as subs from "../lib/ipc/subscriptions";
 import { loadSubscriptions, staleSubscriptions } from "../lib/subscriptions";
+import { served } from "../test/fixtures";
 
 /**
  * AJ-E411 evidence (D-12): the renewal-date states at every threshold
@@ -47,7 +48,7 @@ function account(overrides: Partial<AccountInfo> = {}): AccountInfo {
 }
 
 function instance(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id,
     launch_recipe_id: "p-1",
     adopted: false,
@@ -78,7 +79,7 @@ function instance(id: string, overrides: Partial<InstanceInfo> = {}): InstanceIn
     project_id: null,
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 /** D-62: renewal is in a CLI App's Settings (its folder's section). */

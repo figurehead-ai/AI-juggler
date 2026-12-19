@@ -25,6 +25,8 @@ import { type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "./axe-gallery";
+import { servedOpen } from "../../src/test/fixtures";
+import type { InstanceInfo } from "../../src/types/generated/InstanceInfo";
 
 const T0 = new Date(2026, 10, 7, 15, 0, 0).getTime();
 const ROWS = readFileSync(resolve(process.cwd(), "../docs/qa/pairwise/wizard.csv"), "utf8")
@@ -51,6 +53,7 @@ const folder = (id: string, provider: string, label: string) => ({ id, provider,
 const project = (id: string, name: string) => ({ id, root: `/Users/you/Dev/${name}`, name, last_activity_ms: T0 - 60_000, active_instance: null, accounts_used: [], instance_count: 2, history_sessions: 2, history_last_used_ms: null, repo: null, missing: false, pinned: false });
 function session(id: string, provider: string, account: string, branch: string, projectId: string | null, status = "running") {
   return {
+    open: servedOpen({ status: status as InstanceInfo["status"] }),
     id, adopted: false, launch_recipe_id: null, provider, account_id: account, account_label: account, model: null, launch_model: null, running_model: null, model_source: "launch",
     status, quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null, subtask_count: null, git_branch: branch, git_dirty_count: null,
     needs_attention: null, attention: null, started_at_ms: T0 - 1_200_000, last_activity_ms: status === "running" ? T0 - 30_000 : T0 - 3_600_000, machine_id: "this-mac",
@@ -59,6 +62,7 @@ function session(id: string, provider: string, account: string, branch: string, 
 }
 function watched(id: string, title: string, projectId: string | null) {
   return {
+    open: true,
     id, tool: "claude-code", account_id: "claude-work", account_label: "Work Max", project_id: projectId, cwd: projectId ? `/Users/you/Dev/${projectId.replace("proj-", "")}` : "/Users/you/scratch", title,
     git_branch: "main", started_ms: T0 - 3_600_000, last_activity_ms: T0 - 60_000, tokens: null, live: true, session_id: null, pid: 77, state: "working", probably: false,
     viewed_ms: null, background: false, inactive: false, subtask_count: null,

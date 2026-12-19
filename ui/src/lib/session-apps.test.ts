@@ -54,6 +54,7 @@ type OwnCase = (typeof cases.own)[number] & { conversation?: string; ended?: boo
  * App `places::session_app` filed it under, `InstanceInfo.app`). */
 function own(c: OwnCase, withApp = true): InstanceInfo {
   return {
+    open: c.ended === false,
     id: c.id, launch_recipe_id: "r", provider: "claude-code", account_id: c.folder, account_label: c.folder, model: null, launch_model: null,
     running_model: null, model_source: "launch", status: c.ended === false ? "running" : "finished", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: null, git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: 1, last_activity_ms: 1,
@@ -70,6 +71,7 @@ const PLACE: Record<string, PlaceInfo> = {
 
 function other(c: (typeof cases.other)[number]): ConversationInfo {
   return {
+    open: c.live,
     id: c.id, tool: "claude-code", account_id: c.folder, account_label: c.folder, project_id: null, cwd: "/w", title: "Talk", git_branch: null,
     started_ms: 1, last_activity_ms: 1, tokens: null, live: c.live, session_id: null, places: c.place ? [PLACE[c.place]!] : [], pid: null, state: null,
     probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null, started_in: c.started_in,

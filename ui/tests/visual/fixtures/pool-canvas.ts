@@ -14,6 +14,7 @@ type Over = Record<string, unknown>;
 
 function session(t0: number, id: string, label: string, over: Over = {}) {
   return {
+    open: true,
     id,
     adopted: false,
     launch_recipe_id: "p-1",

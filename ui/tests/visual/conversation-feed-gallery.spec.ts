@@ -20,6 +20,7 @@ const T0 = 1_728_800_000_000;
 test.beforeAll(() => mkdirSync(DIR, { recursive: true }));
 
 const session = {
+  open: true,
   id: "feed-1",
   tool: "claude-code",
   account_id: "claude-work",

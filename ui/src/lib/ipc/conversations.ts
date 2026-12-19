@@ -92,6 +92,7 @@ function previewConversations(): ConversationInfo[] {
   };
   return [
     {
+      open: true,
       ...base,
       id: "outside-1",
       account_id: "claude-work",
@@ -107,6 +108,7 @@ function previewConversations(): ConversationInfo[] {
       viewed_ms: NOW - 120_000,
     },
     {
+      open: false,
       ...base,
       id: "outside-2",
       account_id: "claude-personal",

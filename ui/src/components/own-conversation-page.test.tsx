@@ -18,7 +18,7 @@ import { ActionHostProvider } from "./ItemMenu";
 import { ConversationPage } from "./ConversationPage";
 import { ConversationsProvider } from "../lib/conversations";
 import { DrivenPanel } from "../pages/session/DrivenPanel";
-import { instance } from "../test/fixtures";
+import { instance, served } from "../test/fixtures";
 import type { ActionHost } from "../lib/actions";
 import type { ConversationInfo } from "../lib/ipc/conversations";
 import type { RuntimeInfo, RuntimeViewInfo } from "../lib/ipc/runtime";
@@ -76,7 +76,7 @@ describe("Show them", () => {
 });
 
 function conversation(overrides: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id: "conv-h",
     tool: "claude-code",
     account_id: "a1",
@@ -99,7 +99,7 @@ function conversation(overrides: Partial<ConversationInfo> = {}): ConversationIn
     inactive: false,
     subtask_count: null,
     ...overrides,
-  };
+  });
 }
 
 function page(row: ConversationInfo, host: ActionHost): JSX.Element {

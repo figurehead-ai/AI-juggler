@@ -157,7 +157,7 @@ describe("AJ-E3206 a CLI App wears one colour on every surface", () => {
   });
 
   it("the session header's mark and its App chip", () => {
-    const session = { id: "s-1", provider: "claude-code", account_id: WORK.id, account_label: WORK.label, status: "running", kind: "terminal", started_at_ms: NOW, last_activity_ms: NOW, conversation_id: null, cwd: null, model: null } as unknown as InstanceInfo;
+    const session = { open: true, id: "s-1", provider: "claude-code", account_id: WORK.id, account_label: WORK.label, status: "running", kind: "terminal", started_at_ms: NOW, last_activity_ms: NOW, conversation_id: null, cwd: null, model: null } as unknown as InstanceInfo;
     const model = fromInstance(session);
     const head = render(<SessionMark model={model} />);
     expect(colorOf(head.getByTestId("session-mark-profile").querySelector("[data-testid=profile-badge]")!)).toBe(work);
@@ -222,7 +222,7 @@ describe("AJ-E3206 a desktop App wears one colour on every surface", () => {
 
   it("the folded rail: an AI Juggler session's mark is its CLI App's", async () => {
     seams().__AIJ_FIXTURE__ = { conversations: [] };
-    const session = { id: "s-own", provider: "claude-code", account_id: WORK.id, account_label: WORK.label, status: "running", kind: "terminal", started_at_ms: NOW, last_activity_ms: NOW, project_id: null, needs_attention: null } as unknown as InstanceInfo;
+    const session = { open: true, id: "s-own", provider: "claude-code", account_id: WORK.id, account_label: WORK.label, status: "running", kind: "terminal", started_at_ms: NOW, last_activity_ms: NOW, project_id: null, needs_attention: null } as unknown as InstanceInfo;
     const view = render(
       <ActionHostProvider host={{}}>
         <ConversationsProvider>

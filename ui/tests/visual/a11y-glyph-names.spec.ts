@@ -27,6 +27,7 @@ const PROJECTS = [{ id: "proj-ai-juggler", root: "/Users/you/Dev/ai-juggler", na
 
 function own(id: string, over: Record<string, unknown> = {}) {
   return {
+    open: true,
     id, launch_recipe_id: "p-1", adopted: false, provider: "claude-code", account_id: "claude-work", account_label: "Work Max", model: "opus", launch_model: "opus",
     running_model: null, model_source: "launch", status: "running", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: T0 - 600_000,

@@ -28,6 +28,7 @@ pub(crate) const fn state_words(state: BotState) -> &'static str {
         BotState::InReview => "waiting for review",
         BotState::Working => "working",
         BotState::Idle => "idle",
+        BotState::Parked => "parked until its limit resets",
         BotState::Finished => "finished",
         BotState::Ended => "ended",
         BotState::Done => "done",

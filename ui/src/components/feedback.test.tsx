@@ -10,6 +10,7 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { QuitPlanInfo } from "../types/generated/QuitPlanInfo";
 import { useProjectLens } from "./project-lens.test-kit";
 import { notificationsSnoozes } from "../lib/ipc/notices";
+import { served } from "../test/fixtures";
 
 // AJ-E2104: these read the project board, the rail's Project lens.
 useProjectLens();
@@ -41,7 +42,7 @@ afterEach(() => {
 
 const NOW = Date.now();
 function session(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id: "sess-1",
     launch_recipe_id: "p-1",
     adopted: false,
@@ -72,7 +73,7 @@ function session(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: null,
     conversation_id: null,
     ...overrides,
-  } as InstanceInfo;
+  }) as InstanceInfo;
 }
 
 describe("AJ-E1503 held stop", () => {

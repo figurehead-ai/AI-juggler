@@ -199,6 +199,8 @@ pub enum Said {
     InReview,
     /// Idle.
     Idle,
+    /// 0.5.11: parked until its limit resets (never open).
+    Parked,
 }
 
 impl Said {
@@ -220,6 +222,7 @@ impl Said {
             Self::Finished => (vec![S::Finished, S::Done], false),
             Self::InReview => (vec![S::InReview], false),
             Self::Idle => (vec![S::Idle], false),
+            Self::Parked => (vec![S::Parked], false),
         }
     }
 
@@ -238,6 +241,7 @@ impl Said {
             Self::Finished => (("", "finished"), "fertig sind"),
             Self::InReview => (("be", "in review"), "in Prüfung sind"),
             Self::Idle => (("be", "idle"), "im Leerlauf sind"),
+            Self::Parked => (("be", "parked"), "geparkt sind"),
         }
     }
 
@@ -265,6 +269,8 @@ impl Said {
             (Self::InReview, BotLang::De) => " (in Prüfung)",
             (Self::Idle, BotLang::En) => " idle",
             (Self::Idle, BotLang::De) => " (im Leerlauf)",
+            (Self::Parked, BotLang::En) => " parked",
+            (Self::Parked, BotLang::De) => " (geparkt)",
         }
     }
 }

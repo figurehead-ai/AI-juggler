@@ -18,6 +18,7 @@ afterEach(cleanup);
 const NOW = 1_800_000_000_000;
 
 const session: InstanceInfo = {
+  open: true,
   id: "sess-term", launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "lab", account_label: "Lab", model: null, launch_model: null,
   running_model: null, model_source: "launch", status: "running", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
   subtask_count: null, git_branch: null, git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: NOW - 41_000,

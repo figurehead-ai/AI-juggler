@@ -5,7 +5,7 @@
  * form's default condition follows its target.
  */
 import { describe, expect, it } from "vitest";
-import { instance } from "../../test/fixtures";
+import { instance, served } from "../../test/fixtures";
 import { sessionState } from "../../lib/rail-items";
 import { pickerLists, targetBook } from "./watches-view";
 import { startersFor } from "./WatchesEmpty";
@@ -61,7 +61,7 @@ describe("the form's default condition", () => {
  * not open, and one put away isn't listed. */
 describe("the watch picker and a conversation-index session", () => {
   const T = 1_800_000_000_000;
-  const outside = (over: Partial<ConversationInfo> = {}): ConversationInfo => ({ id: "c-1", tool: "claude-code", account_id: "acct-work", account_label: "work", project_id: "p-docs", cwd: "/lab/docs", title: "Update the summary cell in the report notebook", git_branch: null, app: "cli:acct-work", started_ms: T - 120_000, last_activity_ms: T - 60_000, tokens: null, live: true, session_id: null, places: [], pid: 4242, state: "idle", probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null, ...over });
+  const outside = (over: Partial<ConversationInfo> = {}): ConversationInfo => (served({ id: "c-1", tool: "claude-code", account_id: "acct-work", account_label: "work", project_id: "p-docs", cwd: "/lab/docs", title: "Update the summary cell in the report notebook", git_branch: null, app: "cli:acct-work", started_ms: T - 120_000, last_activity_ms: T - 60_000, tokens: null, live: true, session_id: null, places: [], pid: 4242, state: "idle", probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null, ...over }));
   const apps = [{ id: "cli:acct-work", kind: "cli" as const, name: "cc-work", tool: "claude-code", folder: { id: "acct-work" } }];
   const book = (conversations: ConversationInfo[]) => targetBook({ ...sources([]), apps, conversations });
 

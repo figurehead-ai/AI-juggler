@@ -208,10 +208,17 @@ pub(super) fn state_word(word: &str) -> Option<&'static [BotState]> {
         // 0.5.2 G45: open, between turns (the rail's Idle).
         "idle" | "inaktiv" | "leerlauf" => &[BotState::Idle],
         "review" => &[BotState::InReview],
-        "limit" | "reached" | "reaching" | "erreicht" => &[BotState::Limit],
+        // 0.5.11: a parked session reached its limit and waits for its reset.
+        "limit" | "reached" | "reaching" | "erreicht" => &[BotState::Limit, BotState::Parked],
+        "parked" | "geparkt" => &[BotState::Parked],
         // A session at its limit has stopped too (must 5: "billing-migration
         // stopped: Work Max is out of usage").
-        "stopped" | "gestoppt" => &[BotState::Ended, BotState::Failed, BotState::Limit],
+        "stopped" | "gestoppt" => &[
+            BotState::Ended,
+            BotState::Failed,
+            BotState::Limit,
+            BotState::Parked,
+        ],
         "needs" | "need" | "braucht" => &[
             BotState::AsksYou,
             BotState::Stuck,

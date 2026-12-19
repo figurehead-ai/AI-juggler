@@ -79,6 +79,7 @@ async function axeClean(page: Page, what: string) {
 }
 
 const conversation = {
+  open: true,
   id: "c-stream",
   tool: "claude-code",
   account_id: "claude-work",

@@ -1966,7 +1966,7 @@ for (const theme of ["dark", "light"] as const) {
         w.__AIJ_FIXTURE__ = {
           ...base,
           sessions: base.sessions.map((s) =>
-            s.status === "quota_blocked" ? { ...s, parked: "estimated", parked_resets_at_ms: Date.now() + 3_600_000 } : s,
+            s.status === "quota_blocked" ? { ...s, parked: "estimated", parked_resets_at_ms: Date.now() + 3_600_000, open: false } : s,
           ),
         };
         // D-87: the offer is on the parked session's own page.

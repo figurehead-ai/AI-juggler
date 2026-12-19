@@ -12,19 +12,20 @@ import { IndicatorLegend } from "./indicator";
 import { ariaSummary } from "./row-details";
 import { sessionState, statusState } from "../lib/rail-items";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import { served } from "../test/fixtures";
 
 const NOW = 1_728_800_000_000;
 const OLD = ["Running", "Starting", "Waiting for you", "Looks stuck", "Hit its limit", "Failed", "Handed over", "Needs you", "Stuck?", "Quota blocked"];
 
 function session(status: InstanceInfo["status"]): InstanceInfo {
   const attention = status === "waiting_user" || status === "stuck" || status === "quota_blocked" || status === "failed" ? status : null;
-  return {
+  return served({
     id: `s-${status}`, launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "a1", account_label: "Work Max", model: "opus",
     launch_model: "opus", running_model: null, model_source: "launch", status, quota: null, tokens: null, cpu_pct: null, rss_bytes: null,
     child_count: null, subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: attention, attention: null,
     started_at_ms: NOW - 60_000, last_activity_ms: NOW - 30_000, machine_id: "this-mac", cwd: "/w/app", kind: "terminal", isolation_label: null,
     project_id: null, conversation_id: null,
-  } as InstanceInfo;
+  }) as InstanceInfo;
 }
 
 const EXPECTED: [InstanceInfo["status"], string][] = [

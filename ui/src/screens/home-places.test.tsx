@@ -24,6 +24,7 @@ import { needsFor } from "../test/needs-kit";
 import * as quick from "../lib/quick-reply";
 import { keptShape, NEEDS_PLACE } from "../lib/needs-place";
 import { feedItem } from "../preview/feed";
+import { served } from "../test/fixtures";
 
 const NOW = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const seams = () => window as unknown as Record<string, unknown>;
@@ -45,12 +46,12 @@ afterEach(() => {
 });
 
 function own(id: string, over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id, launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "claude-work", account_label: "Work Max", model: null, launch_model: null,
     running_model: null, model_source: "launch", status: "running", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: NOW - 60_000,
     last_activity_ms: NOW - 30_000, machine_id: "this-mac", cwd: "/Users/you/Dev/ai-juggler", kind: "terminal", isolation_label: null, project_id: null, conversation_id: null, ...over,
-  } as InstanceInfo;
+  }) as InstanceInfo;
 }
 
 function home(sessions: InstanceInfo[], conversations: ConversationInfo[], props: Partial<Parameters<typeof HomeScreen>[0]> = {}) {

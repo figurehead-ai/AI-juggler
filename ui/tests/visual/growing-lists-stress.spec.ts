@@ -42,6 +42,7 @@ interface Case {
 }
 
 const longSession = {
+  open: true,
   id: "long-1", tool: "claude-code", account_id: "claude-work", account_label: "Work Max", project_id: "proj-1", cwd: "/Users/you/Dev/web-app", title: "A long refactor",
   git_branch: "main", started_ms: T0 - 200 * 3_600_000, last_activity_ms: T0 - 30_000, tokens: { input: 52_000, output: 9_400, cache_read: 210_000, cache_write: 4_100 }, live: true,
   session_id: null, places: [{ app: "Claude", app_id: "claude-app", profile: "Work Max", instance: "Work", pid: 4242, label: "Claude · Work" }], pid: 4242, state: "working",

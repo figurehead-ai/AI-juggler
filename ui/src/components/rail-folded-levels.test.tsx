@@ -20,17 +20,18 @@ import { resetNotices } from "../lib/notices-store";
 import { itemsOf, openNow } from "../lib/rail-items";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
+import { served } from "../test/fixtures";
 
 const NOW = new Date(2026, 10, 15, 12, 0, 0).getTime();
 const projects: ProjectInfo[] = [{ id: "proj", root: "/Users/you/Dev/shop", name: "shop", last_activity_ms: NOW, active_instance: null, accounts_used: [], instance_count: 5, history_sessions: 0, history_last_used_ms: null, repo: null, missing: false }];
 
 function own(id: string, over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id, launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "claude-a", account_label: "Alpha", model: null, launch_model: null,
     running_model: null, model_source: "launch", status: "running", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: NOW - 60_000,
     last_activity_ms: NOW - 30_000, machine_id: "this-mac", cwd: "/Users/you/Dev/shop", kind: "terminal", isolation_label: null, project_id: "proj", conversation_id: null, ...over,
-  };
+  });
 }
 
 const failed = { status: "failed", needs_attention: "failed" } as const;

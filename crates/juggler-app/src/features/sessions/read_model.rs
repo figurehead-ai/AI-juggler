@@ -626,6 +626,9 @@ fn session_info_of(joins: &mut RowJoins<'_>, record: &SessionRecord) -> Instance
         ending: ending_of(&joins.endings, record),
         continues: joins.continues(&record.id),
         went_on_in: joins.went_on.remove(id),
+        // 0.5.11: `sessions::shown::stamp_sessions` says both, last.
+        open: false,
+        unlisted: None,
     }
 }
 

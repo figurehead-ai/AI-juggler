@@ -13,6 +13,7 @@ const NOW = 1_728_800_000_000;
 
 function desktop(status: InstanceInfo["status"]): InstanceInfo {
   return {
+    open: true,
     id: "s1", launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "a1", account_label: "Work Max", model: "opus",
     launch_model: "opus", running_model: null, model_source: "launch", status, quota: null, tokens: null, cpu_pct: null, rss_bytes: null,
     child_count: null, subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: status === "failed" ? "failed" : null, attention: null,

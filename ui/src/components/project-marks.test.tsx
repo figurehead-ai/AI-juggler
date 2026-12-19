@@ -20,6 +20,7 @@ import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import type { ConversationInfo } from "../types/generated/ConversationInfo";
 import type { ProjectMarkInfo } from "../types/generated/ProjectMarkInfo";
 import { useProjectLens } from "./project-lens.test-kit";
+import { served } from "../test/fixtures";
 
 // AJ-E2104: these read the project board, the rail's Project lens.
 useProjectLens();
@@ -56,7 +57,7 @@ const project = (id: string, name: string, extra: Partial<ProjectInfo> = {}): Pr
 });
 
 function session(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id,
     launch_recipe_id: "p-1",
     adopted: false,
@@ -87,11 +88,11 @@ function session(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInf
     project_id: "p1",
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 function conversation(id: string, overrides: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id,
     tool: "claude-code",
     account_id: "a-personal",
@@ -113,7 +114,7 @@ function conversation(id: string, overrides: Partial<ConversationInfo> = {}): Co
     inactive: false,
     subtask_count: null,
     ...overrides,
-  };
+  });
 }
 
 describe("a project's mark", () => {

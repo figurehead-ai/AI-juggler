@@ -6,6 +6,7 @@ import type { FocusOutcomeInfo } from "../types/generated/FocusOutcomeInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
+import { served } from "../test/fixtures";
 
 /**
  * AJ-E413 evidence (desktop Instance surface, Req.3): the desktop
@@ -48,7 +49,7 @@ const NOW = 1_728_800_000_000;
 const LABEL = "Single-account app — Juggler tracks, cannot isolate";
 
 function mk(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id: "sess-desktop-1",
     launch_recipe_id: "p-3",
     adopted: false,
@@ -79,7 +80,7 @@ function mk(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: "proj-3",
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 const project: ProjectInfo = {

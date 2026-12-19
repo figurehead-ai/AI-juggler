@@ -2,6 +2,7 @@ import type { FixtureSet } from "../../src/preview/fixtures";
 import type { InstanceInfo } from "../../src/types/generated/InstanceInfo";
 import { expect } from "@playwright/test";
 import { NARROW_RAIL_PX } from "../../src/lib/window";
+import { servedOpen } from "../../src/test/fixtures";
 export { NARROW_RAIL_PX };
 
 /**
@@ -63,6 +64,7 @@ const mk = (n: number, status: InstanceInfo["status"], label: string): InstanceI
         ? { used_percentage: 100, resets_at_ms: T0 + 7_200_000, confidence: "measured" }
         : null;
   return {
+    open: servedOpen({ status }),
     id: `sess-${n}`,
     title: SESSION_TITLES[(n - 1) % SESSION_TITLES.length],
     launch_recipe_id: work ? "p-1" : "p-2",

@@ -16,6 +16,7 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { filterSessions, groupSessions, sortSessions, NO_CHIP_FILTERS } from "../lib/railview";
 import { useProjectLens } from "./project-lens.test-kit";
+import { served } from "../test/fixtures";
 
 // AJ-E2104: these read the project board, the rail's Project lens.
 useProjectLens();
@@ -28,7 +29,7 @@ afterEach(() => {
 const NOW = 1_728_800_000_000;
 
 function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id,
     launch_recipe_id: "p-1",
     adopted: false,
@@ -59,7 +60,7 @@ function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: "proj-1",
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 const project = (id: string, name: string, extra: Partial<ProjectInfo> = {}): ProjectInfo => ({

@@ -49,6 +49,7 @@ const row = (status: InstanceInfo["status"], needs: InstanceInfo["needs_attentio
   instance({ id: `s-${status}`, status, needs_attention: needs, conversation_id: "c-1", last_activity_ms: T0 - 60_000 });
 
 const asking: ConversationInfo = {
+  open: true,
   id: "c-1", tool: "claude-code", account_id: "claude-work", account_label: "Work", project_id: null, cwd: null, title: "Fix it", git_branch: null,
   started_ms: T0 - 60_000, last_activity_ms: T0 - 30_000, tokens: null, live: true, session_id: null, places: [], pid: 1, state: "asks_you", probably: false,
   viewed_ms: null, background: false, inactive: false, subtask_count: null,

@@ -15,7 +15,7 @@ import { ConversationPage } from "./ConversationPage";
 import { ConversationsProvider } from "../lib/conversations";
 import type { ConversationInfo } from "../lib/ipc/conversations";
 import { resetConversationStore } from "../lib/conversation-store";
-import { setSeam } from "../test/fixtures";
+import { setSeam, served } from "../test/fixtures";
 
 const NOW = Date.now();
 const target = { session_id: null, conversation_id: null, account_id: "a1", project_id: null, page: null, task_id: null, pool_id: null };
@@ -76,11 +76,11 @@ describe("Switch account… (D-143)", () => {
 });
 
 function conversation(overrides: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id: "c", tool: "claude-code", account_id: "a1", account_label: "personal-max", project_id: "p1", cwd: "/w/app", title: "Fix the flaky test", git_branch: "main",
     started_ms: NOW - 3_600_000, last_activity_ms: NOW - 3_600_000, tokens: null, live: false, session_id: null, places: [], pid: null, state: "idle", viewed_ms: null,
     probably: false, background: false, inactive: true, subtask_count: null, ...overrides,
-  };
+  });
 }
 
 function page(): JSX.Element {

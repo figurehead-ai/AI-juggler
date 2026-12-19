@@ -131,6 +131,7 @@ export function mockHome(now: number) {
   const open = (id: string, place: ReturnType<typeof mockPlace>, account: [string, string, string], over: Partial<ConversationInfo>): ConversationInfo => {
     pid += 1;
     return {
+      open: true,
       id, tool: account[0], account_id: account[1], account_label: account[2], project_id: null, cwd: "/Users/you/Dev/web-app", title: id, git_branch: "main",
       started_ms: now - 3_600_000, last_activity_ms: now - 60_000, tokens: null, live: true, session_id: null, places: [{ ...place, pid }], pid, state: "working",
       probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null, ...over,

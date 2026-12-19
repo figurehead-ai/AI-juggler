@@ -12,6 +12,7 @@ import { endedCause } from "../../lib/ended-how";
 import { pastWhen } from "../../lib/time-words";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 import { review } from "../../preview/turn-review";
+import { served } from "../../test/fixtures";
 
 const NOW = 1_800_000_000_000;
 
@@ -27,13 +28,13 @@ afterEach(() => {
 });
 
 function ended(over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id: "sess-old", launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "lab", account_label: "Lab", model: null, launch_model: null,
     running_model: null, model_source: "launch", status: "finished", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: null, git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: NOW - 3 * 86_400_000,
     last_activity_ms: NOW - 3 * 86_400_000 + 600_000, machine_id: "this-mac", cwd: "/w/api", kind: "terminal", isolation_label: null, project_id: null, conversation_id: null, label: "Fix the login flow",
     ...over,
-  };
+  });
 }
 
 const terminal = <div data-testid="instance-terminal" />;

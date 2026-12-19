@@ -7,6 +7,7 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { useProjectLens } from "./project-lens.test-kit";
+import { served } from "../test/fixtures";
 
 // AJ-E2104: these read the project board, the rail's Project lens.
 useProjectLens();
@@ -25,7 +26,7 @@ vi.mock("./TerminalView", () => ({
 const NOW = 1_728_800_000_000;
 
 function instance(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id: "sess-m",
     launch_recipe_id: "p-1",
     adopted: false,
@@ -56,7 +57,7 @@ function instance(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: null,
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 const base = {

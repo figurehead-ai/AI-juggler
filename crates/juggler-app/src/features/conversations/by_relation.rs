@@ -169,6 +169,8 @@ mod tests {
             app_unlisted: false,
             resume_refusal: None,
             paused: None,
+            open: false,
+            unlisted: None,
         }
     }
 

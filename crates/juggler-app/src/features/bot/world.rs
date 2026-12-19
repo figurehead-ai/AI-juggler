@@ -16,6 +16,7 @@ use juggler_core::tasks::TaskStatus;
 use super::dto::{BotRowInfo, BotRowKind, BotState};
 use super::guard::guard_name;
 use crate::error::{AppError, AppResult};
+use crate::features::sessions::shown;
 use crate::state::AppState;
 
 /// The records, read now.
@@ -276,6 +277,21 @@ pub fn session_row<S: BuildHasher>(
             _ => status,
         },
     };
+    // 0.5.11: open by the one rule Home and the rail read
+    // (`sessions::shown::session_open`): a parked session is Parked, never
+    // open (it waits for its limit's reset), and one that rule calls
+    // closed is in no open state of Bot's.
+    let state = if row.parked.is_some() {
+        Some(BotState::Parked)
+    } else {
+        state.map(|s| {
+            if super::check::OPEN.contains(&s) && !shown::session_open(row) {
+                BotState::Ended
+            } else {
+                s
+            }
+        })
+    };
     let at_ms = match state {
         Some(BotState::AsksYou | BotState::Stuck) => row
             .attention
@@ -441,7 +457,7 @@ pub fn outside_row<S: BuildHasher>(
     use crate::features::sessions::seen;
     let raw = crate::features::notifications::needs::conversation_name(row, now_ms);
     let (title, name_hidden) = guarded_into(&raw, removed);
-    let state = if seen::open(row) {
+    let state = if shown::conversation_open(row) {
         match row.state.as_deref() {
             Some("working") => BotState::Working,
             Some("asks_you") => BotState::AsksYou,
@@ -500,29 +516,6 @@ fn task_needs(state: &Arc<AppState>) -> HashMap<String, &'static str> {
             Some((task, kind))
         })
         .collect()
-}
-
-/// Why the rail and Home don't list a session in another app: the user
-/// turned that app's sessions off in Settings › Desktop apps.
-const APP_TURNED_OFF: &str = "its app's sessions are turned off in Settings";
-
-/// Why the rail doesn't list a session (`ui/src/shell/use-app-data.ts`'s
-/// rule): it's archived, or its project is forgotten (`kept` holds the
-/// projects the Projects screen lists, `manage::is_forgotten`); History
-/// keeps both. 0.5.11: a session the rail doesn't list is in no count or
-/// whole list of Bot's (`lookup`'s candidates), only found by its name or
-/// its time.
-fn session_unlisted(
-    row: &crate::features::sessions::dto::InstanceInfo,
-    kept: &std::collections::HashSet<&str>,
-) -> Option<String> {
-    if row.lifecycle.as_deref() == Some("archived") {
-        return Some("archived; History keeps it".to_owned());
-    }
-    row.project_id
-        .as_deref()
-        .filter(|id| !kept.contains(id))
-        .map(|_| "its project is forgotten; History keeps it".to_owned())
 }
 
 /// 0.5.5 J16: every project's name by id (through the guard), and the
@@ -640,7 +633,7 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     // read (it takes the store's lock: before ours).
     let screen_accounts = super::accounts::listed(state);
     // Read under the lock, guarded after it (I3).
-    let (projects, pools, listed_pools, tasks, accounts, hidden_apps) = {
+    let (projects, pools, listed_pools, tasks, accounts, hidden_apps, forgotten) = {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
         (
             storage.projects().list().unwrap_or_default(),
@@ -664,28 +657,27 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
             // 0.5.11: the apps whose sessions the user turned off in
             // Settings, which the rail and Home leave out.
             crate::features::notifications::needs::hidden_apps(&storage),
+            // 0.5.11: and the projects forgotten now, by the same rule.
+            shown::forgotten_projects(&storage),
         )
     };
     let mut removed = Vec::new();
     let (projects, listed) = projects_named(projects, &mut removed);
     let pool_rows = pool_rows(&listed_pools, &projects, &mut removed);
     let pools = pool_names(pools, &mut removed);
-    // 0.5.6: what the rail leaves out (an archived session, a forgotten
-    // project's) is still known, and says so (AJ-E1007/E1502's rule).
-    let kept: std::collections::HashSet<&str> = listed.iter().map(|p| p.id.as_str()).collect();
+    // 0.5.6: what the rail leaves out is still known, and says so. 0.5.11:
+    // by the one rule the rail and Home read (`sessions::shown`): an
+    // archived session, a forgotten project's, one in an app turned off.
     let mut sessions: Vec<BotRowInfo> = rows
         .iter()
         .map(|row| BotRowInfo {
-            unlisted: session_unlisted(row, &kept),
+            unlisted: shown::session_unlisted(row, &forgotten).map(str::to_owned),
             ..session_row(row, &projects, now_ms, &mut removed)
         })
         .collect();
-    sessions.extend(outside.iter().map(|row| {
-        BotRowInfo {
-            unlisted: crate::features::notifications::needs::hidden(row, &hidden_apps)
-                .then(|| APP_TURNED_OFF.to_owned()),
-            ..outside_row(row, &projects, now_ms, &mut removed)
-        }
+    sessions.extend(outside.iter().map(|row| BotRowInfo {
+        unlisted: shown::conversation_unlisted(row, &hidden_apps).map(str::to_owned),
+        ..outside_row(row, &projects, now_ms, &mut removed)
     }));
     let (tasks, tasks_total) = tasks;
     let tasks_beyond = tasks_total.saturating_sub(u32::try_from(tasks.len()).unwrap_or(u32::MAX));

@@ -17,11 +17,12 @@ import { mockMachineHealth } from "../preview/machine";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
+import { served } from "../test/fixtures";
 
 const NOW = 1_728_800_000_000;
 
 function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id,
     launch_recipe_id: "p-1",
     adopted: false,
@@ -52,7 +53,7 @@ function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: null,
     conversation_id: null,
     ...overrides,
-  } as InstanceInfo;
+  }) as InstanceInfo;
 }
 
 const tree = (overrides: Partial<ToolTreeInfo>): ToolTreeInfo => ({

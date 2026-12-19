@@ -68,11 +68,9 @@ export function useAppData(selection: Selection, openPage: (next: Selection) => 
   const sessions = useWithSelected(workingSessions, selection.kind === "session" ? selection.id : null);
   // AJ-E1007/E1502: archived Instances, and a forgotten project and its (ended)
   // sessions, leave the rail and New session until it's used again; History keeps them.
+  // 0.5.11: the backend says which (`unlisted`, its one rule, `sessions::shown`); the window never works it out.
   const shownProjects = useMemo(() => projects.filter((project) => !project.forgotten), [projects]);
-  const railSessions = useMemo(() => {
-    const forgotten = new Set(projects.filter((project) => project.forgotten).map((project) => project.id));
-    return sessions.filter((row) => row.lifecycle !== "archived" && !(row.project_id !== null && forgotten.has(row.project_id)));
-  }, [sessions, projects]);
+  const railSessions = useMemo(() => sessions.filter((row) => !row.unlisted), [sessions]);
   const [accounts, setAccounts] = useState<AccountInfo[]>([]);
   const [profiles, setProfiles] = useState<LaunchRecipeInfo[]>([]);
   // AJ-E1503 Req.4: until the first load answers, lists show row-shaped

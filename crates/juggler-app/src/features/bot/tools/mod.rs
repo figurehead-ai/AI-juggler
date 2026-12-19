@@ -275,6 +275,8 @@ pub enum StateArg {
     Working,
     /// Idle.
     Idle,
+    /// 0.5.11: parked until its limit resets.
+    Parked,
     /// Finished.
     Finished,
     /// Ended.
@@ -293,7 +295,7 @@ pub enum StateArg {
 }
 
 /// Every state's word, `any` first.
-pub const STATE_WORDS: [&str; 16] = [
+pub const STATE_WORDS: [&str; 17] = [
     "any",
     "needs_you",
     "asks_you",
@@ -304,6 +306,7 @@ pub const STATE_WORDS: [&str; 16] = [
     "in_review",
     "working",
     "idle",
+    "parked",
     "finished",
     "ended",
     "done",
@@ -326,6 +329,7 @@ impl StateArg {
             Self::InReview => BotState::InReview,
             Self::Working => BotState::Working,
             Self::Idle => BotState::Idle,
+            Self::Parked => BotState::Parked,
             Self::Finished => BotState::Finished,
             Self::Ended => BotState::Ended,
             Self::Done => BotState::Done,

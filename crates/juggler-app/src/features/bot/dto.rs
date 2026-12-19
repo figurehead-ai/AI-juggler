@@ -79,6 +79,9 @@ pub enum BotState {
     Working,
     /// 0.5.2 G45: the session is open, between turns (the rail's Idle).
     Idle,
+    /// 0.5.11: the session is parked until its limit resets (Home's
+    /// Parked): calm, and not open (`sessions::shown::session_open`).
+    Parked,
     /// The session finished.
     Finished,
     /// The session was ended (stopped, handed over).
@@ -116,6 +119,7 @@ impl BotState {
             Self::InReview => "in_review",
             Self::Working => "working",
             Self::Idle => "idle",
+            Self::Parked => "parked",
             Self::Finished => "finished",
             Self::Ended => "ended",
             Self::Done => "done",

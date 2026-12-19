@@ -10,6 +10,7 @@ import { typedTurns } from "./fixtures/typed-conversation";
 export const T0 = 1_728_800_000_000;
 
 export const session = {
+  open: true,
   id: "typed-1",
   tool: "claude-code",
   account_id: "claude-work",

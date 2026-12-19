@@ -18,6 +18,7 @@ pub mod read_model;
 pub mod restart;
 pub mod rows;
 pub mod seen;
+pub mod shown;
 pub mod spawn;
 
 use std::sync::Arc;

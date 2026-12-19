@@ -6,6 +6,7 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { forgetProcessRows } from "../screens/processes/useProcessRows";
+import { served } from "../test/fixtures";
 
 /**
  * AJ-E2404/E2407: a session's Processes tab is the Processes view for
@@ -22,7 +23,7 @@ vi.mock("./TerminalView", () => ({
 const NOW = 1_728_800_000_000;
 
 function instance(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id,
     adopted: false,
     launch_recipe_id: "p-1",
@@ -53,7 +54,7 @@ function instance(id: string, overrides: Partial<InstanceInfo> = {}): InstanceIn
     project_id: null,
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 const base = {

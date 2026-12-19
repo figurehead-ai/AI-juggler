@@ -234,12 +234,12 @@ export function HomeScreen({
     if (session) void archive(session);
   } });
 
-  // AJ-E2105: the rail's own list (its Needs you, its places), with the
-  // apps turned off in Settings left out.
+  // AJ-E2105: the rail's own list (its Needs you, its places): what the
+  // backend lists (0.5.11: served `unlisted`), the parked ones apart.
   const { conversations, hidden: hiddenApps } = useShownConversations();
   const known = useKnownPlaces(); // ADR-0032: Needs you names each session by the App that owns it
   const items = useMemo(
-    () => itemsOf({ sessions: sessions.filter((s) => !s.parked), conversations, projects, seen, snoozed: (row) => isSnoozed(row, snooze, now), needOf: needsNow.needOf }),
+    () => itemsOf({ sessions: sessions.filter((s) => !s.parked && !s.unlisted), conversations, projects, seen, snoozed: (row) => isSnoozed(row, snooze, now), needOf: needsNow.needOf }),
     [sessions, conversations, projects, seen, snooze, now, needsNow.needOf],
   );
   const byId = useMemo(() => new Map(sessions.map((session) => [session.id, session])), [sessions]);

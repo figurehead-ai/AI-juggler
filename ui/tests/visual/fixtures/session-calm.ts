@@ -19,6 +19,7 @@ const T0 = SESSION_T0;
 const MIN = 60_000;
 
 const conversation = (id: string, extra: Record<string, unknown>) => ({
+  open: false,
   id,
   tool: "claude-code",
   account_id: "claude-work",

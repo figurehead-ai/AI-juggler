@@ -14,7 +14,6 @@
     reason = "a test: a failed step is the failure it reports"
 )]
 
-use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -133,7 +132,7 @@ fn bell(rows: &[InstanceInfo], id: &str, now: i64) -> Option<String> {
         now_ms: now,
         ..NeedSources::default()
     };
-    let (needs, _) = work_out(&sources, &HashSet::<String>::new());
+    let (needs, _) = work_out(&sources);
     needs
         .into_iter()
         .find(|need| need.key == format!("s:{id}"))

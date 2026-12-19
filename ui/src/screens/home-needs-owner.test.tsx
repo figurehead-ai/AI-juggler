@@ -25,6 +25,7 @@ const DESKTOP: PlaceInfo = { app: "Claude", shown: "Claude app", app_id: "claude
 
 /** It asks you; the backend says it's the CLI App's on its folder. */
 const ASKING: ConversationInfo = {
+  open: true,
   id: "t1", tool: "claude-code", account_id: "claude-work", account_label: "Work Max", project_id: null, cwd: "/w/app", title: "Fix the parser", git_branch: "feature",
   started_ms: NOW - 3_600_000, last_activity_ms: NOW - 60_000, tokens: null, live: true, session_id: null, places: [DESKTOP], app: "cli:claude-work",
   pid: 500, state: "asks_you", probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null,

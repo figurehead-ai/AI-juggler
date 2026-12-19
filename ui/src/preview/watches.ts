@@ -54,6 +54,7 @@ const PROJECTS: ProjectInfo[] = [
 function session(id: string, label: string, app: string, project: string, status: string, ago: number): InstanceInfo {
   const recipe = APPS.find((a) => a.id === app)!;
   return {
+    open: true,
     id,
     label,
     launch_recipe_id: app,

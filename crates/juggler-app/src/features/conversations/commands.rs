@@ -165,8 +165,12 @@ fn rows_of(
     let mut roots: HashMap<std::path::PathBuf, std::path::PathBuf> = HashMap::new();
     let marks = Marks::read(state);
     let desktop = crate::features::places::desktop_apps(state);
+    // 0.5.11: the apps turned off in Settings, for each row's `unlisted`.
+    let hidden_apps = lock_storage_arc(state)
+        .map(|storage| crate::features::notifications::needs::hidden_apps(&storage))
+        .unwrap_or_default();
     let mut hosts: HashMap<String, Vec<String>> = HashMap::new();
-    let rows = conversations
+    let mut rows: Vec<ConversationInfo> = conversations
         .into_iter()
         .map(|conversation| {
             let summary = &conversation.summary;
@@ -230,6 +234,8 @@ fn rows_of(
                     &summary.id,
                 ),
                 paused: None, // 0.5.5 J25: the working set's rows only (`working_impl`)
+                open: false,
+                unlisted: None,
             };
             let live = state.conversations.live_entry(
                 &conversation.account_id,
@@ -262,6 +268,9 @@ fn rows_of(
             info
         })
         .collect();
+    // 0.5.11: whether the rail lists it and whether it's open, by the one
+    // rule (`sessions::shown`), once its live state is in.
+    crate::features::sessions::shown::stamp_conversations(&mut rows, &hidden_apps);
     Ok(rows)
 }
 
@@ -1207,6 +1216,8 @@ mod tests {
             app_unlisted: false,
             resume_refusal: None,
             paused: None,
+            open: false,
+            unlisted: None,
         }
     }
 

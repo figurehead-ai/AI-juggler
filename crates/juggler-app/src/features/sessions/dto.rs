@@ -182,6 +182,17 @@ pub struct InstanceInfo {
     /// only. Absent otherwise.
     #[ts(optional)]
     pub went_on_in: Option<String>,
+    /// 0.5.11: open now, by the one rule Home's and the rail's open
+    /// counts, the menu bar and Bot read (`sessions::shown::session_open`;
+    /// a parked session isn't): the window reads it, never works it out.
+    pub open: bool,
+    /// 0.5.11: why the rail and Home don't list it, in words
+    /// (`sessions::shown::session_unlisted`: archived, or its project is
+    /// forgotten); absent when they do. The window reads it, never works
+    /// it out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub unlisted: Option<String>,
 }
 
 /// SK-11: where a switch carried a session's conversation from.

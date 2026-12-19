@@ -23,7 +23,7 @@ import type { QuotaDisplayData } from "../lib/ipc/quota";
 import { loadSubscriptions, staleSubscriptions, type SubscriptionInfo } from "../lib/subscriptions";
 import * as subs from "../lib/ipc/subscriptions";
 import { cpuTimed } from "../test/cpuTime";
-import { account as folderFixture, seamCalls } from "../test/fixtures";
+import { account as folderFixture, seamCalls, served } from "../test/fixtures";
 import type { ActionHost } from "../lib/actions";
 import * as quick from "../lib/quick-reply";
 
@@ -36,7 +36,7 @@ function seedFeed(sessions: InstanceInfo[]): void {
 const w = () => window as unknown as Record<string, unknown>;
 
 function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id,
     launch_recipe_id: "p-1",
     adopted: false,
@@ -67,7 +67,7 @@ function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: "proj-1",
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 const ACCOUNTS: AccountInfo[] = [

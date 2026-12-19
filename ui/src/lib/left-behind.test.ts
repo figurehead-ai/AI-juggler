@@ -9,6 +9,7 @@ import { leftSuggestion, leftWhyLabel, leftWhySentence, pausedSentence, pausedWo
 import { conversationItem, needWord } from "./rail-items";
 import type { ConversationInfo } from "./ipc/conversations";
 import { stateWord } from "../components/OutsideConversations";
+import { served } from "../test/fixtures";
 
 // Wed 2 Dec 2026, 9:00 AM local.
 const NOW = new Date(2026, 11, 2, 9, 0).getTime();
@@ -54,7 +55,7 @@ describe("why processes were left behind", () => {
 });
 
 function conversation(over: Partial<ConversationInfo>): ConversationInfo {
-  return {
+  return served({
     id: "conv-1",
     tool: "claude-code",
     account_id: "acct-work",
@@ -80,7 +81,7 @@ function conversation(over: Partial<ConversationInfo>): ConversationInfo {
     inactive: false,
     subtask_count: null,
     ...over,
-  };
+  });
 }
 
 describe("the rail's state of a conversation stopped at its limit", () => {
