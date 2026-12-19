@@ -114,6 +114,32 @@ CREATE TABLE agent_audit (
 CREATE INDEX idx_agent_audit_at ON agent_audit(at);
 ";
 
+/// The trigger that makes a new project's default pool (D-33: its scope
+/// the project, everyone in it), with `$at` the SQL for when the pool and
+/// its member row were made: the one template the migration and a pinned
+/// clock's store (`PINNED_DEFAULT_POOL`) both make it from.
+macro_rules! default_pool_trigger {
+    ($at:literal) => {
+        concat!(
+            "
+CREATE TRIGGER pools_default_for_new_project AFTER INSERT ON projects
+BEGIN
+    INSERT OR IGNORE INTO pools (id, name, kind, project, created_at, skip_held)
+        VALUES ('pool-default:' || NEW.id, NEW.name, 'default', NEW.id,",
+            $at,
+            ", 1);
+    INSERT OR IGNORE INTO pool_scope (pool_id, project)
+        VALUES ('pool-default:' || NEW.id, NEW.id);
+    INSERT OR IGNORE INTO pool_members (pool_id, member_ref, role, joined_at)
+        VALUES ('pool-default:' || NEW.id, 'all', 'member',",
+            $at,
+            ");
+END;
+"
+        )
+    };
+}
+
 /// v45 (D-62, AJ-E3003): the pools model. Additive: nothing is dropped
 /// or rewritten, except 0.3's one-pool-per-member index, which becomes one
 /// active row per pool and member (a session can be in several pools).
@@ -135,7 +161,8 @@ CREATE INDEX idx_agent_audit_at ON agent_audit(at);
 /// "no project", everyone; a user pool with a project that project; one
 /// with none every project. The database is copied before any migration
 /// runs (`<file>.before-v<N>`).
-pub(super) const MODEL_MIGRATION: &str = "
+pub(super) const MODEL_MIGRATION: &str = concat!(
+    "
 ALTER TABLE pools ADD COLUMN scope_all INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE pools ADD COLUMN sealed INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE pools ADD COLUMN skip_held INTEGER NOT NULL DEFAULT 0;
@@ -166,19 +193,12 @@ INSERT INTO pool_scope (pool_id, project)
 UPDATE pools SET scope_all = 1 WHERE kind = 'user' AND project IS NULL;
 INSERT INTO pool_members (pool_id, member_ref, role, joined_at)
     SELECT id, 'all', 'member', created_at FROM pools WHERE kind = 'default';
-DROP TRIGGER pools_default_for_new_project;
-CREATE TRIGGER pools_default_for_new_project AFTER INSERT ON projects
-BEGIN
-    INSERT OR IGNORE INTO pools (id, name, kind, project, created_at, skip_held)
-        VALUES ('pool-default:' || NEW.id, NEW.name, 'default', NEW.id,
-                CAST(strftime('%s', 'now') AS INTEGER) * 1000, 1);
-    INSERT OR IGNORE INTO pool_scope (pool_id, project)
-        VALUES ('pool-default:' || NEW.id, NEW.id);
-    INSERT OR IGNORE INTO pool_members (pool_id, member_ref, role, joined_at)
-        VALUES ('pool-default:' || NEW.id, 'all', 'member',
-                CAST(strftime('%s', 'now') AS INTEGER) * 1000);
-END;
-";
+DROP TRIGGER pools_default_for_new_project;",
+    default_pool_trigger!(
+        "
+                CAST(strftime('%s', 'now') AS INTEGER) * 1000"
+    )
+);
 
 /// v53 (0.4.6, AJ-E3011): who leads next. D-92 keeps Lead one session's
 /// role, so a pool of Apps with no session open had no Lead to pick (the
@@ -205,18 +225,11 @@ CREATE INDEX IF NOT EXISTS idx_pool_lead_next_app ON pool_lead_next(app_id);
 /// newest is infra" in the other). The trigger as the migrations leave
 /// it, `NEW.created_at` for the time.
 #[cfg(any(test, feature = "pinned-clock"))]
-pub(crate) const PINNED_DEFAULT_POOL: &str = "
-DROP TRIGGER IF EXISTS pools_default_for_new_project;
-CREATE TRIGGER pools_default_for_new_project AFTER INSERT ON projects
-BEGIN
-    INSERT OR IGNORE INTO pools (id, name, kind, project, created_at, skip_held)
-        VALUES ('pool-default:' || NEW.id, NEW.name, 'default', NEW.id, NEW.created_at, 1);
-    INSERT OR IGNORE INTO pool_scope (pool_id, project)
-        VALUES ('pool-default:' || NEW.id, NEW.id);
-    INSERT OR IGNORE INTO pool_members (pool_id, member_ref, role, joined_at)
-        VALUES ('pool-default:' || NEW.id, 'all', 'member', NEW.created_at);
-END;
-";
+pub(crate) const PINNED_DEFAULT_POOL: &str = concat!(
+    "
+DROP TRIGGER IF EXISTS pools_default_for_new_project;",
+    default_pool_trigger!(" NEW.created_at")
+);
 
 /// The default pool of the sessions that have no project.
 pub const NO_PROJECT_POOL_ID: &str = "pool-default:none";
