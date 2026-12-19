@@ -28,7 +28,7 @@ const MOST: usize = 200;
 /// session in the user's own app: open, by its state; closed, finished, or
 /// handed over when a switch rested it (`switch::rest`).
 fn status_of(row: &ConversationInfo, stuck: bool, rested: bool) -> &'static str {
-    if crate::features::sessions::seen::open(row) {
+    if crate::features::sessions::shown::conversation_open(row) {
         match row.state.as_deref() {
             Some("asks_you") => "waiting_user",
             _ if stuck => "stuck",
@@ -120,6 +120,33 @@ mod tests {
             live,
             state: state.map(str::to_owned),
             ..crate::test_support::conversation("c-1")
+        }
+    }
+
+    /// 0.5.11 (the one-rule ruling): a console reads a session in the
+    /// user's own app as open (running, asking or stuck) exactly where Bot
+    /// does (its `outside_row`), by `sessions::shown::conversation_open`:
+    /// a live headless run crosses as finished.
+    #[test]
+    fn a_console_reads_open_where_bot_does() {
+        use crate::features::bot::dto::BotState;
+        for live in [false, true] {
+            for background in [false, true] {
+                let mut r = row(live, Some("working"));
+                r.background = background;
+                let bot = crate::features::bot::world::outside_row(
+                    &r,
+                    &std::collections::HashMap::new(),
+                    2_000,
+                    &mut Vec::new(),
+                );
+                let console_open = status_of(&r, false, false) != "finished";
+                assert_eq!(
+                    console_open,
+                    bot.state != Some(BotState::Ended),
+                    "live {live}, background {background}"
+                );
+            }
         }
     }
 

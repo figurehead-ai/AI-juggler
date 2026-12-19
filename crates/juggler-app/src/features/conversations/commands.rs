@@ -128,7 +128,8 @@ pub fn rows_by_key(
 }
 
 /// 0.5.2 G45: the conversations a running session is on now, as rows
-/// ([`rows_by_key`] of the live keys): a few, never the working set.
+/// ([`rows_by_key`] of the live keys), each open by the one rule
+/// (`sessions::shown::conversation_open`): a few, never the working set.
 ///
 /// # Errors
 ///
@@ -141,7 +142,7 @@ pub fn live_rows(state: &Arc<AppState>) -> AppResult<Vec<ConversationInfo>> {
         .map(|(account, _, id)| (account, id))
         .collect();
     let mut rows = rows_by_key(state, &keys)?;
-    rows.retain(|row| row.live);
+    rows.retain(crate::features::sessions::shown::conversation_open);
     Ok(rows)
 }
 

@@ -28,7 +28,7 @@ pub struct Facet {
     /// ([`ConversationInfo::app_unlisted`]): no App's list or count has it,
     /// so a profile's equal the app's own records.
     pub app: Option<String>,
-    /// Open now.
+    /// Open now (`sessions::shown::conversation_open`).
     pub live: bool,
     /// Archived in AI Juggler (0.4.1), and not open.
     pub archived: bool,
@@ -62,6 +62,9 @@ impl ByRelation {
                 continue;
             }
             let app = (!conversation.app_unlisted).then(|| conversation.owner(desktop));
+            // Open by the one rule the rail, Home and Bot read
+            // (`sessions::shown::conversation_open`).
+            let open = crate::features::sessions::shown::conversation_open(&conversation);
             let at = index.facets.len();
             if let Some(project) = &conversation.project_id {
                 index
@@ -88,8 +91,8 @@ impl ByRelation {
                     .last_activity_ms
                     .or(conversation.started_ms)
                     .unwrap_or_default(),
-                live: conversation.live,
-                archived: !conversation.live && conversation.archived_here,
+                live: open,
+                archived: !open && conversation.archived_here,
                 project: conversation.project_id,
                 app,
                 tool: conversation.tool,
@@ -223,5 +226,38 @@ mod tests {
         assert_eq!(ids(index.of_project("p-1").collect()), ["c-1", "c-2"]);
         assert_eq!(ids(index.of_folder("lab").collect()), ["c-1", "c-2"]);
         assert_eq!(ids(index.of_tool("claude-code").collect()), ["c-1", "c-2"]);
+    }
+
+    /// 0.5.11 (the one-rule ruling): a project's, App's or folder's open
+    /// and archived counts (the facets the relation counts make them
+    /// from) say open where Bot says a session is open (its
+    /// `outside_row`), by `sessions::shown::conversation_open`, for every
+    /// combination of the facts it reads: a live headless run is not open.
+    #[test]
+    fn the_counts_open_is_bots_open_by_the_one_rule() {
+        use crate::features::bot::dto::BotState;
+        for live in [false, true] {
+            for background in [false, true] {
+                for archived_here in [false, true] {
+                    let mut row = conversation("c-1", "work", None);
+                    row.live = live;
+                    row.background = background;
+                    row.archived_here = archived_here;
+                    let bot = crate::features::bot::world::outside_row(
+                        &row,
+                        &HashMap::new(),
+                        5,
+                        &mut Vec::new(),
+                    );
+                    let bot_open = bot.state != Some(BotState::Ended);
+                    let index = ByRelation::of([row], &DesktopApps::default());
+                    let facet = &index.facets()[0];
+                    let case =
+                        format!("live {live}, background {background}, archived {archived_here}");
+                    assert_eq!(facet.live, bot_open, "{case}");
+                    assert_eq!(facet.archived, !bot_open && archived_here, "{case}");
+                }
+            }
+        }
     }
 }
