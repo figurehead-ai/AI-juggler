@@ -16,8 +16,7 @@ fn row(project: Option<&str>, folder: &str, app: &str, live: bool, archived: boo
     of[EntityKind::Tool.index()] = Some("claude-code".into());
     Row {
         of,
-        live,
-        archived,
+        standing: Standing::of_session(live, archived),
         more_pools: Vec::new(),
     }
 }
@@ -72,6 +71,37 @@ fn an_entity_counts_its_sessions_by_state_and_what_they_are_on() {
     let none = answer(&parts, &entity(EntityKind::Project, "p-9"));
     assert_eq!(none.sessions.all, 0);
     assert_eq!(none.apps, 0);
+}
+
+/// 0.5.11 (the coordinator's ruling): a session running in the
+/// background (a live headless run) isn't open, and it isn't ended: a
+/// project's, folder's or App's counts hold it in All only.
+#[test]
+fn a_run_in_the_background_counts_in_all_only() {
+    let mut background = row(Some("p-1"), "work", "cli:work", false, false);
+    background.standing = Standing::Background;
+    let outside = Part::of(
+        [
+            background,
+            row(Some("p-1"), "work", "cli:work", true, false),
+            row(Some("p-1"), "work", "cli:work", false, false),
+        ],
+        Snapshot::default(),
+        StoredStamps::default(),
+    );
+    let parts = [Arc::new(Part::default()), Arc::new(outside)];
+    for asked in [
+        entity(EntityKind::Project, "p-1"),
+        entity(EntityKind::Folder, "work"),
+        entity(EntityKind::App, "cli:work"),
+    ] {
+        let counts = answer(&parts, &asked).sessions;
+        assert_eq!(
+            (counts.all, counts.open, counts.ended, counts.archived),
+            (3, 1, 1, 0),
+            "{asked:?}"
+        );
+    }
 }
 
 /// What each change must make stale, written from the task (AJ-E3102),

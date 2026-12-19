@@ -129,7 +129,6 @@ mod tests {
     /// a live headless run crosses as finished.
     #[test]
     fn a_console_reads_open_where_bot_does() {
-        use crate::features::bot::dto::BotState;
         for live in [false, true] {
             for background in [false, true] {
                 let mut r = row(live, Some("working"));
@@ -143,7 +142,8 @@ mod tests {
                 let console_open = status_of(&r, false, false) != "finished";
                 assert_eq!(
                     console_open,
-                    bot.state != Some(BotState::Ended),
+                    bot.state
+                        .is_some_and(|s| crate::features::bot::check::OPEN.contains(&s)),
                     "live {live}, background {background}"
                 );
             }

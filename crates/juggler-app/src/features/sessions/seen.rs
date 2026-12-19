@@ -67,6 +67,14 @@ pub const fn open(row: &ConversationInfo) -> bool {
     row.live && !row.background
 }
 
+/// Running now as a headless run (`-p`, `exec`, an SDK): a process runs
+/// it, by the same facts [`open`] reads, and not interactively. Not open,
+/// and not ended either: it is still running, in the background.
+#[must_use]
+pub const fn running_headless(row: &ConversationInfo) -> bool {
+    row.live && row.background
+}
+
 /// The conversation-index sessions that the window's working set
 /// holds (open, idle in an app, or active this week), the open ones
 /// first, then the newest, at most [`MOST`]. Takes the storage lock for a

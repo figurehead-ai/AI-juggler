@@ -100,6 +100,63 @@ pub const fn conversation_open(row: &ConversationInfo) -> bool {
     super::seen::open(row)
 }
 
+/// Whether a conversation-index session is running now as a headless run
+/// ([`super::seen::running_headless`]): not open, by [`conversation_open`],
+/// and never ended while its process runs. A technical state of the
+/// session, never who started it.
+#[must_use]
+pub const fn conversation_running_headless(row: &ConversationInfo) -> bool {
+    super::seen::running_headless(row)
+}
+
+/// Which of a list's state counts a session is in: Open, Ended or
+/// Archived (`SessionsCountsInfo`), or none of them while it runs in the
+/// background (a live headless run: not open, and not ended). Every
+/// session counts in All. The relation counts, the session list's own
+/// counts and which rows its Open, Ended and Archived tabs show all read
+/// this one value.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Standing {
+    /// Open now.
+    Open,
+    /// Running in the background: a live headless run.
+    Background,
+    /// Ended, not archived.
+    #[default]
+    Ended,
+    /// Archived in AI Juggler, and not running.
+    Archived,
+}
+
+impl Standing {
+    /// A stored session's: open (`open`), else archived or ended.
+    #[must_use]
+    pub const fn of_session(open: bool, archived: bool) -> Self {
+        if open {
+            Self::Open
+        } else if archived {
+            Self::Archived
+        } else {
+            Self::Ended
+        }
+    }
+}
+
+/// A conversation-index session's [`Standing`]: open by
+/// [`conversation_open`]; running in the background by
+/// [`conversation_running_headless`]; else archived in AI Juggler, or
+/// ended.
+#[must_use]
+pub const fn conversation_standing(row: &ConversationInfo) -> Standing {
+    if conversation_open(row) {
+        Standing::Open
+    } else if conversation_running_headless(row) {
+        Standing::Background
+    } else {
+        Standing::of_session(false, row.archived_here)
+    }
+}
+
 /// `rows` with each one's [`session_unlisted`] and [`session_open`] on it,
 /// as the window gets them. Takes the storage lock for a moment; the
 /// caller holds none.
