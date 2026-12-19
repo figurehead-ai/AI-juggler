@@ -115,19 +115,7 @@ mod tests {
             AppState::init_with_registry(dir.join("data"), AdapterRegistry::new()).unwrap(),
         );
         let storage = state.storage.lock().unwrap();
-        storage
-            .accounts()
-            .insert(&crate::test_support::account(
-                "acc",
-                "fake",
-                "Work",
-                dir.join("acc"),
-            ))
-            .unwrap();
-        storage
-            .profiles()
-            .insert(&crate::test_support::launch_settings("rec", "Main", "acc"))
-            .unwrap();
+        crate::test_support::main_on_work(&storage, dir);
         storage
             .sessions()
             .insert(&InstanceRecord {

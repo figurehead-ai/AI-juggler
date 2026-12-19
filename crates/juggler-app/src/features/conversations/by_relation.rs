@@ -140,37 +140,13 @@ mod tests {
 
     fn conversation(id: &str, folder: &str, project: Option<&str>) -> ConversationInfo {
         ConversationInfo {
-            started_from: None,
-            app: None,
-            id: id.into(),
             tool: "claude-code".into(),
             account_id: folder.into(),
             account_label: folder.into(),
             project_id: project.map(Into::into),
-            cwd: None,
-            title: None,
-            git_branch: None,
-            started_in: None,
             started_ms: Some(1),
             last_activity_ms: Some(5),
-            tokens: None,
-            live: false,
-            session_id: None,
-            places: Vec::new(),
-            pid: None,
-            state: None,
-            probably: false,
-            viewed_ms: None,
-            background: false,
-            inactive: false,
-            subtask_count: None,
-            app_archived: false,
-            archived_here: false,
-            app_unlisted: false,
-            resume_refusal: None,
-            paused: None,
-            open: false,
-            unlisted: None,
+            ..crate::test_support::conversation(id)
         }
     }
 

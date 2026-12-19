@@ -1187,37 +1187,11 @@ mod tests {
 
     fn conversation(id: &str, last_ms: i64, live: bool, inactive: bool) -> ConversationInfo {
         ConversationInfo {
-            id: id.to_owned(),
-            tool: "t".to_owned(),
-            account_id: "a".to_owned(),
-            account_label: "A".to_owned(),
-            project_id: None,
-            cwd: None,
-            title: None,
-            git_branch: None,
-            started_in: None,
-            started_from: None,
-            app: None,
             started_ms: Some(last_ms),
             last_activity_ms: Some(last_ms),
-            tokens: None,
             live,
-            session_id: None,
-            places: Vec::new(),
-            pid: None,
-            state: None,
-            probably: false,
-            viewed_ms: None,
-            background: false,
             inactive,
-            subtask_count: None,
-            app_archived: false,
-            archived_here: false,
-            app_unlisted: false,
-            resume_refusal: None,
-            paused: None,
-            open: false,
-            unlisted: None,
+            ..crate::test_support::conversation(id)
         }
     }
 

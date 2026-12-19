@@ -149,19 +149,7 @@ mod tests {
         };
         let dir = tempfile::tempdir().unwrap();
         let storage = juggler_core::storage::Storage::open_in_memory().unwrap();
-        storage
-            .accounts()
-            .insert(&crate::test_support::account(
-                "acc",
-                "fake",
-                "Work",
-                dir.path().join("acc"),
-            ))
-            .unwrap();
-        storage
-            .profiles()
-            .insert(&crate::test_support::launch_settings("rec", "Main", "acc"))
-            .unwrap();
+        crate::test_support::main_on_work(&storage, dir.path());
         storage
             .sessions()
             .insert(&crate::test_support::instance(
@@ -203,39 +191,7 @@ mod tests {
 
     /// A conversation-index session, closed, in no app.
     fn conversation() -> ConversationInfo {
-        ConversationInfo {
-            id: "c".to_owned(),
-            tool: "t".to_owned(),
-            account_id: "a".to_owned(),
-            account_label: "A".to_owned(),
-            project_id: None,
-            cwd: None,
-            title: None,
-            git_branch: None,
-            started_in: None,
-            started_from: None,
-            app: None,
-            started_ms: None,
-            last_activity_ms: None,
-            tokens: None,
-            live: false,
-            session_id: None,
-            places: Vec::new(),
-            pid: None,
-            state: None,
-            probably: false,
-            viewed_ms: None,
-            background: false,
-            inactive: false,
-            subtask_count: None,
-            app_archived: false,
-            archived_here: false,
-            app_unlisted: false,
-            resume_refusal: None,
-            paused: None,
-            open: false,
-            unlisted: None,
-        }
+        crate::test_support::conversation("c")
     }
 
     /// The one table the window reads these rules from

@@ -49,37 +49,17 @@ fn own(id: &str, status: &str, started: i64) -> OwnRow {
 
 fn talk(id: &str, state: &str, last: i64) -> ConversationInfo {
     ConversationInfo {
-        started_from: None,
-        app: None,
-        id: id.into(),
         tool: "tool-a".into(),
         account_id: "f-work".into(),
         account_label: "Work".into(),
-        project_id: None,
         cwd: Some("/w/shop".into()),
-        title: None,
         git_branch: Some("main".into()),
-        started_in: None,
         started_ms: Some(last - 100),
         last_activity_ms: Some(last),
-        tokens: None,
         live: true,
-        session_id: None,
-        places: Vec::new(),
-        pid: None,
         state: Some(state.into()),
-        probably: false,
-        viewed_ms: None,
-        background: false,
-        inactive: false,
         subtask_count: Some(2),
-        app_archived: false,
-        archived_here: false,
-        app_unlisted: false,
-        resume_refusal: None,
-        paused: None,
-        open: false,
-        unlisted: None,
+        ..crate::test_support::conversation(id)
     }
 }
 

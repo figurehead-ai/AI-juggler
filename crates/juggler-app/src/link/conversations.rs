@@ -110,37 +110,16 @@ mod tests {
 
     fn row(live: bool, state: Option<&str>) -> ConversationInfo {
         ConversationInfo {
-            started_from: None,
-            app: None,
-            id: "c-1".into(),
             tool: "claude-code".into(),
             account_id: "acct-work".into(),
             account_label: "Work".into(),
-            project_id: None,
             cwd: Some("/work/space/blog".into()),
             title: Some("Tidy the build script".into()),
-            git_branch: None,
-            started_in: None,
             started_ms: Some(1_000),
             last_activity_ms: Some(2_000),
-            tokens: None,
             live,
-            session_id: None,
-            places: Vec::new(),
-            pid: None,
             state: state.map(str::to_owned),
-            probably: false,
-            viewed_ms: None,
-            background: false,
-            inactive: false,
-            subtask_count: None,
-            app_archived: false,
-            archived_here: false,
-            app_unlisted: false,
-            resume_refusal: None,
-            paused: None,
-            open: false,
-            unlisted: None,
+            ..crate::test_support::conversation("c-1")
         }
     }
 
