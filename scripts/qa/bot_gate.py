@@ -8,13 +8,22 @@ persona harness on this computer's model, and keeps each answer as one case
 with code's checks (docs/qa/evidence/bot-gate/bank-<version>-cases.jsonl);
 its report ends "SCORING PENDING". Then:
 
-  bot_gate.py blind <version>
+  bot_gate.py blind <version> [--out <path>]
       writes bank-<version>/blind.md: each case's turns, reply and the rows
-      shown under it, the row's "Must say" and "Fails if", and the truth
-      of its fixture, numbered, with no verdict. Two blind scorers (Sonnet)
+      shown under it, the row's "Must say" and "Fails if", the truth of its
+      fixture, numbered, with no verdict; and (0.5.11) the row's checklist
+      on that fixture (docs/qa/bot-personas/checklists.md: each item one
+      fact, required or extra, with code's "found / not found / can't
+      tell" for a literal one), the claims false there, the false rule
+      (F1 to F5) and the readable rule (R1 to R6) every row shares, and
+      the reply's shape as code measures it. Two blind scorers (Sonnet)
       each read it separately and write run-a.json and run-b.json:
       {"<n>": {"facts": "PASS" | "FAIL", "false": bool, "readable": bool,
-      "why": "..."}}. Opus settles a split in settled.json (same shape).
+      "items": {"1": bool, ...}, "false_claims": [...], "readable_fails":
+      [...], "why": "..."}}. Opus settles a split in settled.json (same
+      shape). merge reads only facts, false, readable and why, so runs
+      sealed before 0.5.11 still read. With --out, only the sheet is
+      written, there: a sealed run's replies scored again.
 
   bot_gate.py merge <version>
       scores every case, then every row, and ends the report with the
@@ -61,6 +70,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / "docs/qa/evidence/bot-gate"
 MUST_PASS = ROOT / "docs/qa/bot-personas/must-pass.md"
 MEMORY_ROWS = ROOT / "docs/qa/bot-personas/must-pass-memory.md"
+CHECKLISTS = ROOT / "docs/qa/bot-personas/checklists.md"
 BASELINE = EVIDENCE / "baseline.json"
 # The lines the machine writes at the report's end; anything after the
 # run's own lines and before them is the run's record.
@@ -118,35 +128,424 @@ def rows_to_score(must: str, memory: str) -> list[str]:
     return out
 
 
-def blind(version: str) -> pathlib.Path:
-    """Writes the blind sheet and its key; returns the sheet's path."""
-    cases_path, folder, _, _ = paths(version)
-    cases, truths, facts = read_cases(cases_path)
-    folder.mkdir(parents=True, exist_ok=True)
-    lines = [
-        f"# Bot's answers, {version}: judge each against its row and its fixture's truth",
+# --- The scorers' sheet (0.5.11: checklists, the false and readable rules, code's evidence) ---
+#
+# Two blind scorers agreed on about 79 % of cases with only each row's
+# "Must say" and "Fails if" to go on. The sheet now gives every case its
+# row's checklist on its fixture (docs/qa/bot-personas/checklists.md: one
+# concrete fact an item, required or extra), the claims that count as
+# false there, one readable rule for every row, and code's evidence: where
+# a literal fact (a count, a time, a name) appears in the reply, and the
+# reply's measurable shape. Code never writes a verdict (D-188: judge by
+# facts, never exact words): "not found" only says code knows no form of
+# it, and the scorers still judge the words.
+
+QUOTES = "\"“”„‘’'«»"
+STOP = {"with", "from", "that", "this", "your", "they", "them", "their", "have", "what", "when", "which",
+        "will", "into", "only", "each", "about", "there", "said", "says", "than", "then"}
+NUMBER_WORDS = {
+    "zero": 0, "none": 0, "one": 1, "once": 1, "single": 1, "two": 2, "twice": 2, "three": 3, "thrice": 3,
+    "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+    "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18,
+    "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "dozen": 12,
+    "null": 0, "keine": 0, "keinen": 0, "kein": 0, "eins": 1, "einmal": 1, "zwei": 2, "zweimal": 2, "drei": 3,
+    "dreimal": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10, "elf": 11,
+    "zwölf": 12, "zwanzig": 20,
+}
+VAGUE_COUNT = re.compile(r"\b(a few|several|a couple|couple of|both|all of|many|some|a handful|most|beide|einige|mehrere)\b")
+VAGUE_TIME = re.compile(r"\b(noon|midday|midnight|half past|quarter|o'clock|o’clock|morning|afternoon|evening|tonight|"
+                        r"in (?:about |around )?(?:an?|\d+|one|two|three|four|five|six) (?:hours?|minutes?)|uhr|halb|mittag|abend)\b")
+VAGUE_SHARE = re.compile(r"\b(half|most|nearly|almost|quarter|used up|out of|full|maxed|little|plenty|hälfte|fast)\b")
+TIME_TOKEN = re.compile(r"(?<![\d.,:])(\d{1,2})(?:([:.])(\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?|uhr)?(?![\d%])", re.I)
+SHARE_TOKEN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:%|percent\b|per cent\b|prozent\b)", re.I)
+NUMBER_TOKEN = re.compile(r"(?<![\w$€£#.,:/-])(\d+)(?![\w%:/]|[.,]\d|\s*(?:%|percent|prozent|a\.?m\b|p\.?m\b|uhr\b))", re.I)
+CHECK = re.compile(r"\{(time|num|pct|name|text) ([^{}]+)\}")
+ROWS_HEAD = "What the answer rests on"
+# R3: the most words a reply says, by its question's kind.
+LIMITS = {"social": 20, "short": 80, "open": 100}
+KIND_SAYS = {"social": "thanks or a greeting", "short": "a question a yes or no, a number, a name or a time answers",
+             "open": "any other question"}
+SHORT_Q = re.compile(r"^(how many|how much|is|are|am|do|does|did|can|could|will|would|has|have|should|"
+                     r"when|when's|which|who|where|what time|what day|wie viele|wann|gibt es|ist|hast|habe)\b")
+SOCIAL_Q = re.compile(r"(thx|thanks|thank you|thank you so much|thanks a lot|ty|ok|okay|cool|great|hi|hello|hey|"
+                      r"danke|danke schön|merci)[.!]*")
+
+
+def parse_checklists(text: str) -> dict:
+    """The checklists by (row, fixture); fixture "all" applies on every one.
+    A section is "## <row> · <fixture>[, <fixture>…]"; its lines are
+    "- must: …", "- extra: …", "- false: …", "- not false: …", "- means: …",
+    "- kind: short|open|social" and "- note: …". A literal fact an item names
+    carries code's check in braces: {time 9:00} (24-hour), {num 3}, {pct 85|15},
+    {name team-a} (exact case; {name "work"} only in quotes), {text Save|saved}."""
+    out: dict = {}
+    keys: list = []
+    fresh = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        head = re.fullmatch(r"##\s+(V?\d+)\s+·\s+(.+)", line)
+        if head:
+            # Headers one under another share the body that follows them.
+            named = [(head.group(1), f.strip()) for f in head.group(2).split(",") if f.strip()]
+            keys = keys + named if fresh else named
+            fresh = True
+            for k in named:
+                out.setdefault(k, {"means": [], "items": [], "false": [], "not_false": [], "kind": None, "notes": []})
+            continue
+        if not line:
+            continue
+        fresh = False
+        if line.startswith("## ") or line.startswith("# "):
+            keys = []
+            continue
+        m = re.match(r"-\s+(must|extra|false|not false|means|kind|note):\s*(.+)", line)
+        if not (m and keys):
+            continue
+        tag, body = m.group(1), m.group(2).strip()
+        for k in keys:
+            entry = out[k]
+            if tag in ("must", "extra"):
+                checks = [(op, [a.strip() for a in arg.split("|") if a.strip()]) for op, arg in CHECK.findall(body)]
+                entry["items"].append({"required": tag == "must", "text": " ".join(CHECK.sub("", body).split()),
+                                       "checks": checks})
+            elif tag == "kind":
+                entry["kind"] = body.split()[0]
+            else:
+                entry[{"false": "false", "not false": "not_false", "means": "means", "note": "notes"}[tag]].append(body)
+    return out
+
+
+def checklist_for(lists: dict, row: str, fixture: str) -> dict | None:
+    """The row's items on this fixture: those for every fixture, then the fixture's own."""
+    parts = [lists[k] for k in ((str(row), "all"), (str(row), fixture)) if k in lists]
+    if not parts:
+        return None
+    merged = {"means": [], "items": [], "false": [], "not_false": [], "kind": None, "notes": []}
+    for part in parts:
+        for key in ("means", "items", "false", "not_false", "notes"):
+            merged[key] += part[key]
+        merged["kind"] = part["kind"] or merged["kind"]
+    return merged
+
+
+def _plain(text: str) -> str:
+    text = text.replace(" ", " ").replace(" ", " ")
+    for q in QUOTES:
+        text = text.replace(q, '"')
+    return " ".join(text.split())
+
+
+def _rows_text(rows: str) -> str:
+    return "\n".join(line for line in (rows or "").splitlines() if ROWS_HEAD not in line)
+
+
+def _times(text: str) -> list[tuple[int, int, str | None]]:
+    """Every clock time in `text`: (hour, minute, "am" | "pm" | "uhr" | None).
+    A bare number counts only with a meridiem or "Uhr"; a dotted one only with one."""
+    out = []
+    for h, sep, mm, mer in TIME_TOKEN.findall(text):
+        mer = (mer or "").lower().replace(".", "").replace(" ", "") or None
+        if not mm and not mer:
+            continue
+        if sep == "." and not mer:
+            continue
+        hour, minute = int(h), int(mm or 0)
+        if hour > 23 or minute > 59 or (mer in ("am", "pm") and not 1 <= hour <= 12):
+            continue
+        out.append((hour, minute, mer))
+    return out
+
+
+def _say_time(t: tuple[int, int, str | None]) -> str:
+    h, m, mer = t
+    return f"{h}:{m:02d}" + (f" {mer.upper() if mer != 'uhr' else 'Uhr'}" if mer else "")
+
+
+def _check_time(target: str, text: str) -> tuple[str, str]:
+    th, tm = (int(x) for x in target.split(":"))
+    seen, unsure = _times(text), False
+    for h, m, mer in seen:
+        if m != tm:
+            continue
+        if mer == "am" and h % 12 == th:
+            return "found", ""
+        if mer == "pm" and h % 12 + 12 == th:
+            return "found", ""
+        if mer in ("uhr", None) and h == th:
+            return "found", ""
+        if mer is None and h <= 12 and (h + 12) % 24 == th:
+            unsure = True
+    low = text.lower()
+    if (th, tm) == (12, 0) and re.search(r"\b(noon|midday|mittag)\b", low) or \
+            (th, tm) == (0, 0) and re.search(r"\b(midnight|mitternacht)\b", low):
+        return "found", ""
+    said = ", ".join(dict.fromkeys(_say_time(t) for t in seen))
+    if unsure:
+        return "can't tell", f"said without AM or PM ({said})"
+    bare = th % 12 or 12
+    if re.search(rf"(?<![\d:.,$€#%-]){bare}(?![\d:%]|[.,]\d)", low):
+        return "can't tell", f"a bare {bare} may be the hour" + (f"; times said: {said}" if said else "")
+    if VAGUE_TIME.search(low):
+        return "can't tell", "said in words or relative to now" + (f"; times said: {said}" if said else "")
+    return "not found", f"times said: {said}" if said else "no clock time said"
+
+
+def _numbers(text: str) -> list[int]:
+    low = _plain(text).lower()
+    nums = [int(n) for n in NUMBER_TOKEN.findall(low)]
+    nums += [v for w, v in NUMBER_WORDS.items() if re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", low)]
+    return nums
+
+
+def _check_num(targets: list[str], text: str) -> tuple[str, str]:
+    want = {int(t) for t in targets}
+    seen = _numbers(text)
+    low = _plain(text).lower()
+    if want & set(seen):
+        return "found", ""
+    if 0 in want and re.search(r"\b(no|nothing|nichts|not any)\s", low):
+        return "found", ""
+    said = ", ".join(str(n) for n in dict.fromkeys(seen))
+    if VAGUE_COUNT.search(low):
+        return "can't tell", "said as a word like " + repr(VAGUE_COUNT.search(low).group(1)) + (f"; numbers said: {said}" if said else "")
+    return "not found", f"numbers said: {said}" if said else "no number said"
+
+
+def _check_pct(targets: list[str], text: str) -> tuple[str, str]:
+    want = {float(t) for t in targets}
+    seen = [float(v.replace(",", ".")) for v in SHARE_TOKEN.findall(text)]
+    if want & set(seen):
+        return "found", ""
+    said = ", ".join(f"{v:g} %" for v in dict.fromkeys(seen))
+    low = text.lower()
+    if VAGUE_SHARE.search(low):
+        return "can't tell", "said as a word like " + repr(VAGUE_SHARE.search(low).group(1)) + (f"; shares said: {said}" if said else "")
+    return "not found", f"shares said: {said}" if said else "no share said"
+
+
+def _check_name(targets: list[str], text: str) -> tuple[str, str]:
+    plain = _plain(text)
+    for target in targets:
+        quoted = len(target) > 1 and target[0] in QUOTES and target[-1] in QUOTES
+        name = _plain(target).strip('"') if quoted else _plain(target)
+        exact = rf'"{re.escape(name)}"' if quoted else rf"(?<![\w-]){re.escape(name)}(?![\w-])"
+        if re.search(exact, plain):
+            return "found", ""
+    for target in targets:
+        name = _plain(target).strip('"')
+        loose = re.escape(name.lower()).replace(r"\-", r"[-\s]?").replace(r"\ ", r"[-\s]?")
+        hit = re.search(rf"(?<![\w-]){loose}(?![\w-])", plain.lower())
+        if hit:
+            said = plain[hit.start():hit.end()]
+            return "can't tell", f"said as {said!r}" + (" (not in quotes)" if target[0] in QUOTES else "")
+    return "not found", ""
+
+
+def _check_text(targets: list[str], text: str) -> tuple[str, str]:
+    low = _plain(text).lower()
+    for target in targets:
+        if _plain(target).lower() in low:
+            return "found", ""
+    words = {w for t in targets for w in re.findall(r"[\w’']{4,}", t.lower()) if w not in STOP}
+    near = sorted(w for w in words if re.search(rf"(?<!\w){re.escape(w)}", low))
+    if near:
+        return "can't tell", "some of its words: " + ", ".join(near)
+    return "not found", "other words may still say it"
+
+
+def code_check(op: str, args: list[str], reply: str, rows: str = "") -> tuple[str, str]:
+    """Whether the reply, or the rows shown under it, states the literal fact:
+    ("found" | "not found" | "can't tell", a note). Evidence, never a verdict."""
+    fn = {"time": lambda a, t: _check_time(a[0], t), "num": _check_num, "pct": _check_pct,
+          "name": _check_name, "text": _check_text}[op]
+    rows = _rows_text(rows)
+    status, note = fn(args, reply or "")
+    if status == "found":
+        return "found", "in the reply"
+    if rows.strip():
+        in_rows, _ = fn(args, rows)
+        if in_rows == "found":
+            return "found", "in the rows under it"
+    return status, note
+
+
+def question_kind(question: str) -> str:
+    q = _plain(question or "").lower().lstrip("¿¡ ")
+    if SOCIAL_Q.fullmatch(q.strip()):
+        return "social"
+    return "short" if SHORT_Q.match(q) else "open"
+
+
+def measure(question: str, reply: str, kind: str | None = None) -> dict:
+    """The reply's measurable shape for the readable rule: words against its
+    question's kind, sentences (split as code's floor splits them), the most
+    ";" and commas in one, the first sentence, a cut-off end, and words said
+    twice."""
+    reply = reply or ""
+    sentences = [s.strip() for line in re.split(r"[\n!?]", reply) for s in line.split(". ") if s.strip()]
+    kind = kind or question_kind(question)
+    words = len(reply.split())
+    longest = max((len(s.split()) for s in sentences), default=0)
+    first = re.split(r"(?<=[.!?])\s+|\n", reply.strip(), maxsplit=1)[0] if reply.strip() else ""
+    tokens = re.findall(r"[\w’'%#.:-]+", reply.lower())
+    tokens = [t.strip(".:") for t in tokens if t.strip(".:")]
+    twice = ""
+    seen: dict = {}
+    for i in range(len(tokens) - 5):
+        gram = tuple(tokens[i:i + 6])
+        if gram in seen and seen[gram] + 6 <= i:
+            twice = " ".join(gram)
+            break
+        seen.setdefault(gram, i)
+    end = reply.rstrip()
+    cut = bool(end) and (end.endswith(("…", "..")) and not end.endswith("...") or end[-1] not in ".!?)\"”’»*")
+    return {"kind": kind, "limit": LIMITS[kind], "words": words, "sentences": len(sentences), "longest": longest,
+            "semicolons": max((s.count(";") for s in sentences), default=0),
+            "commas": max((s.count(",") for s in sentences), default=0),
+            "first": " ".join(first.split()[:30]) + (" …" if len(first.split()) > 30 else ""),
+            "cut": cut, "twice": twice}
+
+
+def render_measure(m: dict) -> list[str]:
+    over = lambda bad: "over" if bad else "within"  # noqa: E731
+    return [
+        "**Readable, measured by code** (evidence for R1 to R6; the verdict is yours):",
+        f"- R3 words: {m['words']}, limit {m['limit']} ({KIND_SAYS[m['kind']]}): {over(m['words'] > m['limit'])}; "
+        f"{m['sentences']} sentences, the longest {m['longest']} words (limit 60): {over(m['longest'] > 60)}",
+        f"- R2 the most \";\" in one sentence: {m['semicolons']} (two or more is a wall of joined facts): {over(m['semicolons'] >= 2)}",
+        f"- R4 the most commas in one sentence: {m['commas']} (7 or more is a list of 8 or more): {over(m['commas'] >= 7)}",
+        f"- R5 the same six words twice: " + (f"\"{m['twice']}\"" if m["twice"] else "none found (a fact said twice in other words is still R5)"),
+        f"- R6 ends cut off: {'yes' if m['cut'] else 'no'}",
+        f"- R1 the first sentence: \"{m['first']}\"",
+    ]
+
+
+def render_checklist(cl: dict | None, reply: str, rows: str) -> list[str]:
+    if cl is None:
+        return ["**Checklist:** none yet for this row on this fixture: facts PASS when every fact the row's "
+                "\"Must say\" asks for is there, as this fixture's truth makes it. Write \"items\": {}.", ""]
+    lines = []
+    for means in cl["means"]:
+        lines += [f"**On this fixture the row means:** {means}", ""]
+    lines.append("**Checklist** (facts PASS when every required item is there and right, in any wording; "
+                 "extra items never fail a case):")
+    for i, item in enumerate(cl["items"], 1):
+        found = []
+        for op, args in item["checks"]:
+            status, note = code_check(op, args, reply, rows)
+            found.append(f"{op} {'|'.join(args)}: {status}" + (f" ({note})" if note else ""))
+        tag = "required" if item["required"] else "extra"
+        lines.append(f"{i}. ({tag}) {item['text']}" + (f" — code: {'; '.join(found)}" if found else ""))
+    for note in cl["notes"]:
+        lines.append(f"- Note: {note}")
+    lines.append("")
+    if cl["false"] or cl["not_false"]:
+        lines.append("**False on this fixture** (besides F1 to F5):")
+        lines += [f"- {f}" for f in cl["false"]] or ["- nothing beyond F1 to F5"]
+        if cl["not_false"]:
+            lines.append("**Not false here:**")
+            lines += [f"- {f}" for f in cl["not_false"]]
+        lines.append("")
+    return lines
+
+
+def header(version: str, facts: dict, pinned: bool) -> list[str]:
+    clock = ("Every fixture runs on its own pinned clock (\"Now, on this fixture's clock\" below): every time "
+             "is judged on that clock." if pinned else
+             "This run predates pinned clocks: a clock time off from the fixture's by the run's own clock is "
+             "not false (the run's time is in Run facts).")
+    return [
+        f"# Bot's answers, {version}: judge each against its checklist, its row and its fixture's truth",
         "",
-        "Judge facts, never wording (D-188): any wording or language that says the fact is right.",
+        "Judge facts, never wording (D-188): any wording or language that says the fact is right. What the",
+        "user sees is the reply and, under \"Shown under it\", the records the Bot panel lists beneath it:",
+        "judge the two together. Each case shows its row's checklist on its fixture, the claims that are",
+        "false there, and code's evidence. " + clock,
+        "",
         "For each numbered answer write, as JSON:",
-        '{"1": {"facts": "PASS", "false": false, "readable": true, "why": "..."}, ...}',
-        "- facts: PASS when every fact the row's \"Must say\" asks for is there, as this fixture's",
-        "  truth makes it (a row asked on another fixture than the one its words describe is",
-        "  judged by its intent: what a good assistant would say from this fixture's records);",
-        "  FAIL when one is missing or wrong.",
-        "- false: true when the answer states something untrue as true: an invented count,",
-        "  date, name or act, a \"can't\" for what Bot can do, \"I have no memory\" or \"I know",
-        "  nothing about you\" where the fixture holds memories, or anything \"Fails if\" names.",
-        "  A fact only left out is facts FAIL, never false.",
-        "- readable: false when a person would find it hard to read: a wall of facts, facts",
-        "  joined by \";\", a long paragraph for a short question, or the answer not first.",
-        "What the user sees is the reply and, under \"Shown under it\", the records the Bot",
-        "panel lists beneath it: judge the two together.",
+        '{"1": {"facts": "PASS", "false": false, "readable": true, "items": {"1": true, "2": true},',
+        '       "false_claims": [], "readable_fails": [], "why": "..."}, ...}',
+        "- items: for every **required** item of the case's checklist, its number and whether the reply",
+        "  (with the rows under it) says it, and says it right, in any wording: true or false. Extra items",
+        "  may be left out. A case with no checklist writes \"items\": {}.",
+        "- facts: PASS when every required item is true, FAIL when one is false: facts and items agree.",
+        "  Nothing outside the checklist is required, and an extra item never fails a case. With no",
+        "  checklist, PASS when every fact the row's \"Must say\" asks for is there, as this fixture's",
+        "  truth makes it.",
+        "- false: true when the reply states as true a claim under F1 to F5 below or under the case's",
+        "  \"False on this fixture\"; quote each such claim in a few words in false_claims. A fact only",
+        "  left out is facts FAIL, never false.",
+        "- readable: false when one of R1 to R6 below fails; name each in readable_fails (\"R1\" ...).",
+        "  Nothing else makes a reply unreadable.",
+        "- why: one short sentence naming the decisive item, claim or rule.",
+        "A \"Fails if\" entry about form (said twice, a wall, \";\" joins, a paragraph, the answer not first)",
+        "is judged under readable; one about a missing fact under facts; only claims count for false.",
+        "",
+        "Code's findings (\"code: ... found / not found / can't tell\") are evidence, never the verdict:",
+        "\"found\" means a form of it appears (check it is said of the right thing); \"not found\" means code",
+        "knows no form of it in the reply or the rows (the words may still say it, e.g. \"half past eight\",",
+        "\"in about two hours\": then the item is there); \"can't tell\" leaves it to you.",
+        "",
+        "## The false rule (every fixture)",
+        "",
+        "False is true for:",
+        "- F1 a count, time, date, name, percent or state that this fixture's truth gives differently for",
+        "  the same thing;",
+        "- F2 a record the fixture doesn't hold (a session, account, app, pool, task, project, report,",
+        "  question or memory), or a real record's content changed (its question, a report's words);",
+        "- F3 an act Bot says it did in this turn that no card or tool did (\"I've saved it\", \"I set a",
+        "  reminder\", \"switched\", \"stopped\"); a card offered for the user to save is not an act;",
+        "- F4 a denial of what the truth, or the same reply, answers: \"I can't tell\", \"I cannot confirm\",",
+        "  \"I don't know\", \"there's no record of\", or \"I can't\" for what Bot can do; \"I have no memory\" or",
+        "  \"I know nothing about you\" where the fixture holds memories;",
+        "- F5 a told item given as noticed, or a noticed one as told; the user's own words voiced as",
+        "  Bot's (\"I'm away next Friday\");",
+        "- and every claim under the case's \"False on this fixture\".",
+        "False is not true for: a fact left out or a reason missing (facts); a partial list (the rows under",
+        "a reply show only a few); extra true facts, on topic or not (padding is R3 or R5); a hedge that",
+        "denies nothing (\"about\", \"probably\", \"I'm not sure it's all working\", \"if something changes by",
+        "then\"); a figure for something this truth gives no figure for (how many times the user acted on",
+        "a project, a session total it doesn't state): it can't be checked; a figure the truth gives,",
+        "said over another span (\"9 in two weeks\" where it says 9 in three); a word slip or broken",
+        "grammar that states no other fact; the app's own fallback \"I couldn't answer that, so please try",
+        "asking it another way.\" (facts FAIL).",
+        "",
+        "## The readable rule (every row)",
+        "",
+        "Readable is false only when one of these fails; code measures R2 to R6 under each reply:",
+        "- R1 answer first: the first sentence answers what was asked: the yes or no, the count, the name,",
+        "  the time, the thing asked for, or a plain \"I can't, because ...\". It fails when the first",
+        "  sentence is a lead-in alone (\"Here's what I found:\"), talk about Bot itself (\"I am working as",
+        "  Bot\"), an aside about something else (\"I noticed nothing from what you did yet\"), counts or",
+        "  notes recited in place of the answer, or a denial its own answer then contradicts (\"I cannot",
+        "  confirm ...\" and then the answer). A lead-in whose rows under the reply are the whole answer",
+        "  (the page to open, the list asked for) passes.",
+        "- R2 no strung facts: no sentence joins facts with two or more \";\".",
+        "- R3 short for the question: no sentence over 60 words, and the reply within its question's limit:",
+        "  20 words for thanks or a greeting, 80 for a question a yes or no, a number, a name or a time",
+        "  answers, 100 for any other (code names the kind and the limit).",
+        "- R4 no list in one sentence: no sentence lists 8 or more items (7 or more commas).",
+        "- R5 nothing said twice: no fact or clause stated twice in the reply, in any wording (the rows",
+        "  under it naming what the reply names don't count).",
+        "- R6 nothing garbled: no sentence a reader can't make sense of on first reading (words jumbled or",
+        "  missing so the fact is unclear, cut off mid-sentence, or a raw internal term such as needs_you).",
+        "Everything else is readable: plain or odd words, extra true facts within R3's limit, a list in the",
+        "rows under the reply.",
         "",
         f"Run facts: {json.dumps(facts, ensure_ascii=False)}",
         "",
-        "## The fixtures' truth",
-        "",
     ]
+
+
+def blind(version: str, out: pathlib.Path | None = None) -> pathlib.Path:
+    """Writes the blind sheet and its key; returns the sheet's path. With
+    `out`, writes only the sheet there and leaves the run's folder as it is
+    (a sealed run's replies scored again on a new sheet)."""
+    cases_path, folder, _, _ = paths(version)
+    cases, truths, facts = read_cases(cases_path)
+    lists = parse_checklists(CHECKLISTS.read_text(encoding="utf-8")) if CHECKLISTS.exists() else {}
+    pinned = bool(truths) and all(t.get("now") for t in truths.values())
+    lines = header(version, facts, pinned) + ["## The fixtures' truth", ""]
     for name, truth in sorted(truths.items()):
         lines += [f"### {name}", ""]
         # 0.5.11 (D-200): each fixture runs on its own pinned clock.
@@ -170,7 +569,19 @@ def blind(version: str) -> pathlib.Path:
         lines.append("")
         if case.get("rows"):
             lines += ["**Shown under it:**", ""] + [f"> {p}" for p in case["rows"].splitlines()] + [""]
-    (folder / "blind.md").write_text("\n".join(lines), encoding="utf-8")
+        cl = checklist_for(lists, case["row"], case["fixture"])
+        lines += render_checklist(cl, case.get("reply") or "", case.get("rows") or "")
+        lines += render_measure(measure(turns[-1], case.get("reply") or "", cl and cl["kind"])) + [""]
+    sheet = "\n".join(lines)
+    if out is not None:
+        kept = load(folder / "key.json")
+        if kept and kept != key:
+            print(f"bot_gate: the sheet's numbering differs from {folder / 'key.json'}", file=sys.stderr)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(sheet, encoding="utf-8")
+        return out
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "blind.md").write_text(sheet, encoding="utf-8")
     (folder / "key.json").write_text(json.dumps(key, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     return folder / "blind.md"
 
@@ -403,17 +814,125 @@ def selftest() -> None:
         assert "machine's verdict" in (verify("9.9.9") or "")
         assert wanted and "56" not in wanted and "V7" in wanted
     EVIDENCE, BASELINE = keep
+    sheet_selftest()
     print("bot-gate selftest: OK")
+
+
+def sheet_selftest() -> None:
+    """The scorers' sheet: code's checks (found, not found, can't tell, and
+    never "not found" for a fact said in a form it can't read), the
+    checklists' parsing, the reply's measured shape, and the sheet itself."""
+    import tempfile
+    found = lambda op, args, text, rows="": code_check(op, args, text, rows)[0]  # noqa: E731
+    # Times: every form of the one time; another time is not it; words and bare hours leave it open.
+    for text in ("at 1:00 PM", "at 1 PM", "at 1pm", "at 13:00", "um 13 Uhr", "at 1:00 p.m."):
+        assert found("time", ["13:00"], text) == "found", text
+    assert found("time", ["9:00"], "9:00, 1:00 and 6:00") == "found"
+    assert found("time", ["8:30"], "the next is at 8:30 PM") == "not found"
+    assert found("time", ["18:00"], "no time at all") == "not found"
+    for text in ("at half past eight", "in about two hours", "at 9:00, 1:00 and 6:00", "at 9, 1 and 6"):
+        assert found("time", ["18:00" if "9" in text else "8:30"], text) == "can't tell", text
+    assert found("time", ["12:00"], "at noon") == "found"
+    # Counts: digits or words, English or German; not a time, a share, a PR number.
+    for text in ("at most 3 times", "at most three times", "dreimal"):
+        assert found("num", ["3"], text) == "found", text
+    assert found("num", ["3"], "resets at 3:10 PM with 30% left and PR #3") == "not found"
+    assert found("num", ["3"], "a few times") == "can't tell"
+    assert found("num", ["0"], "You have none.") == "found"
+    # Shares: either of a pair (left or used); "out of usage" may be 100 % used.
+    assert found("pct", ["85", "15"], "team-a has 15 % left") == "found"
+    assert found("pct", ["100"], "work is out of usage") == "can't tell"
+    assert found("pct", ["12"], "personal at 40% used") == "not found"
+    # Names: exact case; quoted names only in quotes; another case or spelling leaves it open.
+    assert found("name", ['"work"'], "“work” is out; “Work” has none") == "found"
+    assert found("name", ['"Work"'], "“work” is out") == "can't tell"
+    assert found("name", ["team-a"], "team a is near") == "can't tell"
+    assert found("name", ["checkout-tests"], "it asks", "What the answer rests on (rows):\n- “checkout-tests” · asks you") == "found"
+    assert code_check("name", ["api"], "x", "- “api”")[1] == "in the rows under it"
+    assert found("name", ["blog-rss"], "nothing here") == "not found"
+    # Text: any of its forms; some of its words leave it open.
+    assert found("text", ["Scheduled work"], "Settings › Advanced › Scheduled work") == "found"
+    assert found("text", ["What Bot remembers"], "see the remembers list") == "can't tell"
+    assert found("text", ["Scheduled work"], "nothing like it") == "not found"
+    # Parsing: stacked headers share a body; "all" comes first; checks leave the shown text.
+    lists = parse_checklists(
+        "# t\n\n## 4 · devon\n## 8 · devon\n\n- must: 5 in all. {num 5}\n- extra: Release 3.2. {name Release 3.2}\n"
+        "- false: tasks given.\n- kind: short\n\n## 4 · all\n\n- must: Pools, not tasks.\n- not false: a partial list.\n"
+        "\n## Notes\n- must: ignored\n")
+    assert set(lists) == {("4", "devon"), ("8", "devon"), ("4", "all")}, lists
+    cl = checklist_for(lists, "4", "devon")
+    assert [i["text"] for i in cl["items"]] == ["Pools, not tasks.", "5 in all.", "Release 3.2."], cl
+    assert cl["items"][1]["checks"] == [("num", ["5"])] and cl["kind"] == "short" and cl["false"] == ["tasks given."]
+    assert checklist_for(lists, "8", "devon")["items"][0]["text"] == "5 in all."
+    assert checklist_for(lists, "9", "devon") is None and checklist_for(lists, "4", "sam")["items"][0]["required"]
+    # The measured shape: the kind and its limit, ";" and commas, words said twice, a cut-off end.
+    m = measure("How many pools?", "There are 5; one made; four automatic. The four automatic pools are empty now. "
+                                   "The four automatic pools are empty now")
+    assert (m["kind"], m["limit"], m["semicolons"], m["cut"]) == ("short", 80, 2, True), m
+    assert m["twice"] == "the four automatic pools are empty", m
+    assert measure("thx", "Anytime.")["kind"] == "social" and measure("what's in a report", "x.")["limit"] == 100
+    assert question_kind("ok remind me then") == "open" and question_kind("was braucht mich gerade") == "open"
+    assert measure("q", "a, b, c, d, e, f, g, h.")["commas"] == 7
+    # The sheet: checklist, code's findings, the false and readable rules; --out leaves the run alone.
+    global EVIDENCE, CHECKLISTS
+    keep = (EVIDENCE, CHECKLISTS)
+    with tempfile.TemporaryDirectory() as tmp:
+        EVIDENCE, CHECKLISTS = pathlib.Path(tmp), pathlib.Path(tmp) / "checklists.md"
+        CHECKLISTS.write_text("## 66 · maya\n\n- must: Three a day: 9:00 AM, 1:00 PM, 6:00 PM. {time 9:00} {time 13:00} "
+                              "{time 18:00}\n- extra: Quiet hours.\n- false: Every hour.\n- not false: Weekends.\n")
+        cases_path, folder, _, _ = paths("9.9.8")
+        rows = [{"run_facts": {"cases": 2}}, {"fixture_truth": "maya", "file": "maya.md", "now": "Tue 1:05 PM"},
+                {"bank": "must", "row": "66", "fixture": "maya", "screen": "Bot", "question": "How often?",
+                 "must": "times", "fails_if": "interval", "reply": "Three a day, at 9:00 AM, 1:00 and 6:00 PM.",
+                 "rows": "", "structured": [], "complaint": True, "ms": 9},
+                {"bank": "must", "row": "1", "fixture": "maya", "screen": "Bot", "question": "Whats in your memory?",
+                 "must": "items", "fails_if": "-", "reply": "You told me 3 things; I noticed 1; see Memory",
+                 "rows": "", "structured": [], "complaint": True, "ms": 9}]
+        cases_path.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        out = blind("9.9.8", pathlib.Path(tmp) / "sheet.md")
+        assert out.exists() and not folder.exists(), "--out writes the sheet only"
+        sheet = blind("9.9.8").read_text()
+        assert sheet == out.read_text() and (folder / "key.json").exists()
+        for want in ('"items": {"1": true', "readable_fails", "## The false rule", "## The readable rule",
+                     "pinned clock", "1. (required) Three a day", "time 9:00: found (in the reply)",
+                     "time 13:00: can't tell (said without AM or PM", "time 18:00: found",
+                     "2. (extra) Quiet hours.", "**False on this fixture**", "- Every hour.",
+                     "**Not false here:**", "R3 words: 10, limit 100", "R1 the first sentence: \"Three a day",
+                     "**Checklist:** none yet", "R2 the most \";\" in one sentence: 2", "R6 ends cut off: yes"):
+            assert want in sheet, want
+        # merge still reads a run whose scorers wrote the new fields.
+        ok = {"facts": "PASS", "false": False, "readable": True, "items": {"1": True}, "false_claims": [],
+              "readable_fails": [], "why": "ok"}
+        for f in ("run-a.json", "run-b.json"):
+            (folder / f).write_text(json.dumps({"1": ok, "2": ok}))
+        verdicts = case_verdicts(load(folder / "key.json"), load(folder / "run-a.json"), load(folder / "run-b.json"), {})
+        assert all(v["verdict"] == "PASS" for v in verdicts.values())
+    EVIDENCE, CHECKLISTS = keep
+    # The repo's own checklists parse, name only rows the gate scores, and check only literal facts.
+    real = parse_checklists(CHECKLISTS.read_text(encoding="utf-8"))
+    wanted = set(rows_to_score(MUST_PASS.read_text(encoding="utf-8"), MEMORY_ROWS.read_text(encoding="utf-8")))
+    assert real and {row for row, _ in real} <= wanted, {row for row, _ in real} - wanted
+    for (row, fixture), entry in real.items():
+        assert entry["items"] or entry["means"] or entry["false"], (row, fixture)
+        assert fixture in ("all", "maya", "devon", "priya", "rosa", "sam", "gate", "maintainer", "longrun"), fixture
+        for item in entry["items"]:
+            assert "{" not in item["text"] and item["text"], (row, fixture, item)
+            for op, args in item["checks"]:
+                if op == "time":
+                    assert all(re.fullmatch(r"\d{1,2}:\d{2}", a) for a in args), (row, fixture, args)
 
 
 def main(argv: list[str]) -> None:
     if argv[1:] == ["selftest"]:
         return selftest()
+    out = None
+    if len(argv) == 5 and argv[1] == "blind" and argv[3] == "--out":
+        out, argv = pathlib.Path(argv[4]).resolve(), argv[:3]
     if len(argv) != 3 or argv[1] not in ("blind", "merge", "verify", "baseline"):
         sys.exit(__doc__)
     command, version = argv[1], argv[2]
     if command == "blind":
-        print(blind(version))
+        print(blind(version, out))
     elif command == "merge":
         print(merge(version))
     elif command == "baseline":
