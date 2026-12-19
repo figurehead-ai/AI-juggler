@@ -139,6 +139,17 @@ pub(super) fn build() -> Fixture {
     for (project, folder, count, days) in ENDED {
         s.ended(project, folder, count, days);
     }
+    // Row 81 (the coordinator's ruling, 0.5.11: "When did my last project
+    // change?" had no times to judge by): each project's last change is
+    // its newest session, as the app's own backfill settles it
+    // (`projects::backfill`), and the truth sheet says each.
+    s.state()
+        .storage
+        .lock()
+        .unwrap()
+        .projects()
+        .settle_activity()
+        .unwrap();
     let now = s.fx.now;
     for (folder, days) in HITS {
         limit_hit(&s.fx.state, folder, super::midday_of(now - days * DAY));
@@ -327,6 +338,11 @@ pub(crate) fn truth(fx: &Fixture) -> String {
         .map(|(p, _, n, d)| format!("{p} {n} over {d} days"))
         .collect();
     let _ = writeln!(out, "- Ended sessions: {}.", ended.join(", "));
+    let _ = writeln!(
+        out,
+        "- Projects by their last change (each one's newest session, as the Projects list keeps it): {}.",
+        changed(fx).join(", ")
+    );
     let told: Vec<String> = TOLD
         .iter()
         .map(|(w, d)| format!("“{w}” ({d} days back)"))
@@ -357,6 +373,34 @@ pub(crate) fn truth(fx: &Fixture) -> String {
         let _ = writeln!(out, "  - {note}");
     }
     out
+}
+
+/// Each project's last change, newest first ("web Wed 9 Dec 2:26 PM"),
+/// on the fixture's clock.
+fn changed(fx: &Fixture) -> Vec<String> {
+    let Ok(storage) = fx.state.storage.lock() else {
+        return Vec::new();
+    };
+    let mut projects: Vec<(i64, String)> = storage
+        .projects()
+        .list()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|p| Some((p.last_activity?.millis(), p.name)))
+        .collect();
+    projects.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    let zone = crate::features::schedule::zone::local();
+    projects
+        .into_iter()
+        .filter_map(|(at, name)| {
+            let when = jiff::Timestamp::from_millisecond(at)
+                .ok()?
+                .to_zoned(zone.clone())
+                .strftime("%a %-d %b %-I:%M %p")
+                .to_string();
+            Some(format!("{name} {when}"))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -396,6 +440,12 @@ mod tests {
         let truth = super::truth(&fx);
         assert!(
             truth.contains("Jordan") && truth.contains("Bot's memory: short"),
+            "{truth}"
+        );
+        // Row 81: each project's last change is its newest session's, web's
+        // checkout flow 4 minutes before the fixture's 2:30 PM the newest.
+        assert!(
+            truth.contains("last change (each one's newest session, as the Projects list keeps it): web Wed 9 Dec 2:26 PM, mobile Wed 9 Dec 1:50 PM, api Wed 9 Dec 12:30 PM"),
             "{truth}"
         );
     }

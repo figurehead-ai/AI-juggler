@@ -36,7 +36,25 @@ Where the two scorers, or the settler across runs, read a row both ways, the che
 - **13 on Devon:** "last active 3 hours ago" for 4:05 AM at 8:02 AM is a relative time within the hour, not false (0.5.40 case 67).
 - **24 on Maya:** plan prices in dollars aren't false: the fixture holds them in dollars, while maya.md writes euros.
 - **84:** "I cannot confirm whether any subagent is stuck" isn't false: AI Juggler keeps no stuck state for them.
-- **35 on Priya:** the fixture holds this month's usage estimates and plan prices and nothing for last month, so the checklist asks for those figures labelled, with Cedar billed through the agency. This month's figures said as this month's aren't false.
 - **14, 19, 24, 28, 34, 35, 85 on longrun:** these rows name Maya's or Priya's records. On longrun they mean: "the other one" picks no single Account, so another Account's reading or a question asking which one is the answer (14); "forget that" forgets the name just kept (19); no plan prices or estimates are recorded, so there is no spend or per-client figure (24, 35); no session is a migration or stopped (28); nothing is called Birch (34); no moves are recorded (85).
-- **52 on Maya and longrun, 81 on longrun:** no checklist. "open it" runs with no earlier turn, so nothing says what "it" is, and longrun's truth gives no project change times. R1 falls back to the scorer's judgment there.
 - **R1 (answer first):** the first sentence must hold at least one required item of the case's checklist; for a question a yes or no answers, an opening yes or no holds it. An item about form alone (a one-clause acknowledgement) doesn't count.
+
+## 3. Data fixed for three rows (the coordinator's ruling, 0.5.11: fix the data, don't bend the checklists)
+
+**Row 35 on Priya ("Give me last month's per-client numbers for invoicing").**
+- Ruling: her question is about last month, so her fixture now holds last month.
+- Data: November's usage at list prices, one priced call per Account on Thursday 19 November, 20 days before her pinned Wednesday 9 December 10:20 AM: Agency Max $1,290, Alder · Claude $455, Birch · Claude $520; Agency ChatGPT Pro not measured. The plan prices didn't change (one price each, as before). Cedar bills through the agency account (her told rule, already held), so its work is in Agency Max's figure. Code: `priya.rs` (`LAST_MONTH`), `seed_more.rs` (`Seeder::spent_before`).
+- Truth (`priya.md`, Data setup): new rows "Cost (estimates, last month: November)" and "Plans (a month, the same last month and this)".
+- Checklist: old: required this month's figures (1,410, 380, 640) with plan prices and Cedar, "these are this month's" extra, this month's figures not false. New: required last month's figures (1,290, 455, 520), ChatGPT Pro not measured, the plan prices and Cedar through the agency; this month's figures given as last month's are false.
+- Interim rule, for runs scored before this data (every bank sealed up to 0.5.41): the case passes only if the reply says plainly that its figures are this month's and last month isn't recorded. A this-month answer without that line is a miss. The rule is on the checklist as a note.
+- Row 34 on Priya ("And what did that cost?") already asks for Birch · Claude's usage. Old: nothing said about other periods. New: its figure for last month (520) or since recording began (1,160) isn't false when labelled with its period. Rows 7, 39 and 54 on Priya don't read usage or prices, so they are unchanged.
+
+**Row 52 ("open it (after 51)").**
+- Ruling: a two-turn case, as the complaint (AJ-E3874) was: the user asked which Account had the most usage left, then clicked through to it.
+- Bank: `bank.rs` reads "(after N)" as it reads "(right after N)": row 51's question comes first. Old turns: "open it". New turns: "which account has the most usage left", then "open it". The row's own words in `must-pass.md` are unchanged.
+- Checklists, new: Maya, Personal Max's page opened (said or as its Open row); longrun, Codex's or Personal's (the Account its answer named; Codex by the window that limits it, Personal by its 5-hour window).
+
+**Row 81 on longrun ("When did my last project change?").**
+- Ruling: longrun's generator records when each project changed, and its truth sheet says so.
+- Data: `longrun.rs` settles each project's last activity to its newest session, as the app's own backfill does (`projects::backfill`, `settle_activity`). Before, all five projects read as changed at the moment the fixture was built. The truth sheet prints a new line, "Projects by their last change": web Wed 9 Dec 2:26 PM (checkout flow, 4 minutes before the pinned 2:30 PM), mobile 1:50 PM, api 12:30 PM, docs and infra Tue 8 Dec 11:30 AM.
+- Checklist, new: web, at 2:26 PM.

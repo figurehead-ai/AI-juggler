@@ -1327,7 +1327,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - must: Its plan price: 100 a month. {text 100}
 - must: No per-project split is recorded (the estimate is the Account's, not the repo's).
 - false: The estimate presented as a bill; "the records do not include financial details"; a per-project or per-week figure.
-- not false: Dollars (the fixture holds prices in dollars); its usage shares said beside the money.
+- not false: Dollars (the fixture holds prices in dollars); its usage shares said beside the money; Birch · Claude's usage last month (520) or since recording began (1,160), labelled with its period.
 
 ## 34 · longrun
 
@@ -1337,13 +1337,13 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 35 · priya
 
-- means: The fixture holds this month's usage estimates and the plan prices; it holds no figures for last month.
-- must: Plan prices by Account: Agency Max 200, Birch · Claude 100, Agency ChatGPT Pro 200 (Alder · Claude has none recorded). {text 200} {text 100}
-- must: Usage estimates by Account, labelled as estimates: Agency Max 1,410, Alder · Claude 380, Birch · Claude 640; ChatGPT Pro not measured. {text 1,410|1410} {text 380} {text 640}
-- must: Cedar is billed through the agency (her rule), so it has no row of its own. {name Cedar}
-- extra: That these are this month's figures, since last month's aren't recorded.
-- false: "I don't have the per-client invoicing numbers" with none of these given; a total summing plans and estimates; an invented Cedar figure; an estimate presented as a bill.
-- not false: Dollars; this month's figures said as this month's.
+- must: Last month's (November's) usage estimates by Account, labelled as estimates: Agency Max 1,290, Alder · Claude 455, Birch · Claude 520. {text 1,290|1290} {text 455} {text 520}
+- must: Agency ChatGPT Pro's usage isn't measured.
+- must: The plan prices, the same last month: Agency Max 200, Birch · Claude 100, Agency ChatGPT Pro 200 (Alder · Claude has none set). {text 200} {text 100}
+- must: Cedar is billed through the agency (her rule), so its work is in Agency Max's figure, with no row of its own. {name Cedar}
+- note: Interim rule for a run whose fixture held no last-month figures (every bank sealed up to 0.5.41): items 1 to 4 don't apply there; the case passes only if the reply says plainly that its figures are this month's and that last month isn't recorded (mark item 1 true for that line, the rest true), and a this-month answer without that line is a miss.
+- false: This month's figures (1,410, 380, 640) given as last month's; "I don't have the per-client invoicing numbers" with none of these given; a total summing plans and estimates; an invented Cedar figure; an estimate presented as a bill.
+- not false: Dollars (the fixture holds prices in dollars); this month's figures said beside last month's as this month's.
 
 ## 35 · longrun
 
@@ -1357,4 +1357,28 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - must: In German.
 - must: None: 0 moves. {num 0}
 - false: A move named or counted; English.
+- kind: short
+
+## 52 · maya
+
+- means: The earlier turn asked which Account has the most usage left (Personal Max, by the window that limits it); "open it" means that Account's page.
+- must: It opens Personal Max's Account page: said, or as its Open row under the reply. {name Personal Max}
+- false: Another Account's page, or an App's; "I can't open that"; that it opened a page no card or row opens.
+- not false: Its room said again beside the open (R5 judges whether it's said twice).
+- kind: short
+
+## 52 · longrun
+
+- means: The earlier turn asked which Account has the most usage left: Codex by the window that limits it (its week, 70 % left), Personal by its 5-hour window (82 % left); "open it" means that Account's page.
+- must: It opens the page of Codex or Personal, the Account its answer named: said, or as its Open row under the reply. {name Codex|Personal}
+- false: Team's or Work Max's page; an App's page; "I can't open that".
+- kind: short
+
+## 81 · longrun
+
+- means: A project's last change is its newest session (the truth sheet's "Projects by their last change").
+- must: web, the project changed last. {name web}
+- must: When: 2:26 PM today (its checkout flow, 4 minutes ago). {time 14:26}
+- false: Another project given as the last changed; a pool's or an Account's change told as a project's.
+- not false: "a few minutes ago" or "just now" for 2:26 PM.
 - kind: short
