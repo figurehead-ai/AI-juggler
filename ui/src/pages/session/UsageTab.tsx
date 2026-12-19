@@ -14,6 +14,7 @@ import { conversationsLastMessages } from "../../lib/ipc/conversations";
 import { CardTitle } from "./CardTitle";
 import { Runway } from "./Runway";
 import { compactCount } from "../../lib/compact";
+import { Pill } from "../../components/skeleton";
 
 export type TokenKinds = { input: number; output: number; cache_read: number; cache_write: number };
 
@@ -90,7 +91,15 @@ export function SessionUsageTab({
             ))}
           </ul>
         ) : (
-          <p className="text-meta leading-[1.5] text-ink-2">{modelsWhy ?? (models ? "Not recorded in the end of its transcript." : "Reading its transcript…")}</p>
+          modelsWhy || models ? (
+            <p className="text-meta leading-[1.5] text-ink-2">{modelsWhy ?? "Not recorded in the end of its transcript."}</p>
+          ) : (
+            // Its model chips as they land.
+            <span className="flex flex-wrap gap-2" aria-busy="true">
+              <span className="sr-only">Loading its model</span>
+              <Pill width="w-28" height="h-[22px]" />
+            </span>
+          )
         )}
       </Card>
       <Runway display={display} title={accountTitle} heading="Its account's window" testId="session-usage-runway" profile={profile}>

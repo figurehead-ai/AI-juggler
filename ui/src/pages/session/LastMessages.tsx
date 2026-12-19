@@ -33,6 +33,7 @@ import { FeedRefContext } from "./feed-ref";
 import { FindBar, FindButton } from "./FindBar";
 import { ReplyArea } from "./ReplyArea";
 import { useConversationFind, type ConversationFind } from "./useConversationFind";
+import { Bone } from "../../components/skeleton";
 
 /** Why there's nothing to show, in words. */
 const NONE: Record<string, string> = {
@@ -285,9 +286,9 @@ function Empty({ chat, further, onRetry }: { chat: FeedState; further: boolean; 
       failed={chat.status === "failed" && chat.why ? `Couldn't read them: ${chat.why}` : undefined}
       skeleton={
         <output className="flex flex-1 flex-col gap-5 px-5 py-6" aria-label={further ? "Looking further back" : "Loading the conversation"} data-testid="last-messages-skeleton">
-          <span className="ml-auto h-10 w-1/2 rounded-2xl bg-skeleton motion-safe:animate-pulse" />
-          <span className="h-16 w-3/4 rounded-2xl bg-skeleton motion-safe:animate-pulse" />
-          <span className="ml-auto h-8 w-1/3 rounded-2xl bg-skeleton motion-safe:animate-pulse" />
+          <Bone className="ml-auto h-10 w-1/2 rounded-2xl" />
+          <Bone className="h-16 w-3/4 rounded-2xl" />
+          <Bone className="ml-auto h-8 w-1/3 rounded-2xl" />
         </output>
       }
       empty={<NoTurns chat={chat} />}

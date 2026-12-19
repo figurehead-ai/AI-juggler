@@ -15,7 +15,7 @@ import { IconBroom, IconGoTo } from "../../components/icons-actions";
 import { byteSize } from "../../lib/compact";
 import { errorText } from "../../lib/bridge";
 import { CACHE_LIMITS_MB, cacheClear, cacheSetLimit, cacheSetOn, cacheStatus, type CacheInfo, type CacheRowInfo } from "../../lib/ipc/cache";
-import { PaneSection, SettingRow, SwitchRow } from "./parts";
+import { PaneSection, SettingLineBone, SettingRow, SwitchBone, SwitchRow } from "./parts";
 import { IconGauge } from "../../components/bot/bot-icons";
 import { IconStorage } from "../../components/icons-settings";
 import { THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
@@ -126,7 +126,8 @@ export function LocalCacheSection(): JSX.Element {
         footer="On this computer only, readable by you only, and never sent. Everything in it can be rebuilt from your tools' files, except Bot's conversation, which is your own words."
       >
         {info === null ? (
-          <SettingRow icon={IconStorage} title="Keep a cache on this computer" description={error ?? "Reading its size…"} testId="cache-loading" />
+          // The switch's row as it lands: its size line and its switch as bones.
+          <SettingRow icon={IconStorage} title="Keep a cache on this computer" description={error ?? <SettingLineBone label="Reading the cache's size" />} control={error ? undefined : <SwitchBone />} testId="cache-loading" />
         ) : (
           <>
             <SwitchRow icon={IconStorage}

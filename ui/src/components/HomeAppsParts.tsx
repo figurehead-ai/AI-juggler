@@ -99,7 +99,7 @@ export function NoApps({ reading }: { reading: boolean }): JSX.Element {
   return (
     <HomeSection id="home-apps" label="Your apps" className="min-w-0">
       {reading ? (
-        <div aria-hidden="true" className="flex flex-col gap-1 rounded-xl bg-surface p-2 motion-safe:animate-pulse" data-testid="home-apps-pending">
+        <div aria-hidden="true" className="flex flex-col gap-1 rounded-xl bg-surface p-2" data-testid="home-apps-pending">
           {[0, 1].map((index) => (
             <span key={index} className="flex items-start gap-3 px-2 py-1.5">
               <Bar className="size-5 shrink-0" />

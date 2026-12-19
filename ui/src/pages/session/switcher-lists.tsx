@@ -11,6 +11,7 @@ import { subagentsList, type SubagentInfo } from "../../lib/ipc/subagents";
 import { useLoadDeadline } from "../../lib/loading";
 import type { SessionModel } from "./model";
 import { useHeardSubagentCounts } from "./useSubagents";
+import { Bone } from "../../components/skeleton";
 
 /** How many ended subagents the folded list shows. */
 const DONE_SHOWN = 8;
@@ -80,9 +81,9 @@ export function SwitcherLoading({ listed, round, onRetry, children }: { listed: 
   const { slow, timedOut } = useLoadDeadline(!listed, what, { round });
   const skeleton = (
     <output aria-label={`Reading ${what}`} className="flex max-h-40 min-h-0 flex-col gap-2 p-1.5 @xl:max-h-none @xl:p-0 @xl:pr-1" data-testid="switcher-skeleton">
-      <span className="h-9 rounded-lg bg-skeleton motion-safe:animate-pulse" />
+      <Bone className="h-9 rounded-lg" />
       {[0, 1, 2].map((n) => (
-        <span key={n} className="ml-[25px] h-7 rounded-md bg-skeleton motion-safe:animate-pulse" />
+        <Bone key={n} className="ml-[25px] h-7 rounded-md" />
       ))}
     </output>
   );

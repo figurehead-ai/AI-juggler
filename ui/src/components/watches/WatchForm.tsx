@@ -28,6 +28,7 @@ import { CONDITION_ICONS, IconBin, IconCheckCircle, IconChevronD, IconChevronL, 
 import { pastWhen } from "../../lib/time-words";
 import { UntilChoice } from "./WatchFormUntil";
 import { BotFillNote, NearestTag, QuietLeft, consequenceOf, sectionHelps } from "./WatchFormBot";
+import { IconBone, TextBone } from "../skeleton";
 
 export interface WatchFormProps {
   mode: "new" | "edit";
@@ -149,8 +150,15 @@ function ConditionCards({ state, catalogue, onFlip, onParam, labelledBy }: { sta
         what="the conditions"
         skeleton={
           <div aria-hidden="true" className="grid grid-cols-2 gap-2.5" data-testid="watch-conditions-skeleton">
+            {/* Each condition's card: its mark, its name, its line. */}
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-[82px] animate-pulse rounded-card bg-skeleton/60" />
+              <span key={i} className="flex h-[82px] flex-col gap-1.5 rounded-card bg-surface-2 p-3">
+                <span className="flex items-center gap-2">
+                  <IconBone size="size-4" />
+                  <TextBone size="body" width={i % 2 === 0 ? "w-1/2" : "w-2/5"} />
+                </span>
+                <TextBone size="meta" width="w-4/5" />
+              </span>
             ))}
           </div>
         }

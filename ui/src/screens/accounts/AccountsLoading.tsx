@@ -9,6 +9,7 @@ import { useState, type JSX } from "react";
 import { LoadingState } from "../../components/LoadingState";
 import { RowPlaceholders } from "../../components/Placeholder";
 import { useReadState } from "../../lib/loading";
+import { Bone } from "../../components/skeleton";
 
 export function AccountsLoading({ failed, onRetry }: { failed: string | undefined; onRetry: () => void }): JSX.Element {
   // `round` restarts the clock (a Retry).
@@ -22,7 +23,7 @@ export function AccountsLoading({ failed, onRetry }: { failed: string | undefine
         what="your accounts"
         skeleton={
           <div className="flex flex-col gap-5" data-testid="profiles-loading">
-            <span className="block h-6 w-32 rounded bg-skeleton motion-safe:animate-pulse" aria-hidden="true" />
+            <Bone className="h-6 w-32 rounded" />
             <RowPlaceholders shape="card" rows={3} label="Loading accounts" />
           </div>
         }

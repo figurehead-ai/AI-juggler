@@ -42,6 +42,7 @@ import { useNowWhile } from "../../lib/ai-broker";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
 import type { BotStepLineInfo } from "../../types/generated/BotStepLineInfo";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
+import { Bone } from "../skeleton";
 
 /** Row 3's first action (one fill step) and the rest (no fill). */
 const ACTION_FIRST = "inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface-2 px-3 text-meta font-medium text-ink outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60";
@@ -104,7 +105,19 @@ function Cites({ rows }: { rows: readonly BotRowInfo[] }): JSX.Element {
 function RunSteps({ run }: { run: string }): JSX.Element {
   const fetchPage = useCallback((request: PageRequest) => botRunSteps(run, request).then((page) => ({ ...page, items: page.items.filter(shownStep), total: null })), [run]);
   const list = useWindowedPages<BotStepLineInfo>(`bot-run-steps:${run}`, fetchPage, { keyOf: (step) => String(step.seq) });
-  if (list.loading) return <span className="text-faint">{STATUS.stepsLoading}</span>;
+  if (list.loading) {
+    // Its steps as they land: one 22 px line each.
+    return (
+      <span className="flex flex-col" aria-busy="true" data-testid="bot-steps-loading">
+        <span className="sr-only">{STATUS.stepsLoading}</span>
+        {["w-3/5", "w-2/5", "w-1/2"].map((width) => (
+          <span key={width} aria-hidden="true" className="flex h-[22px] items-center">
+            <Bone className={`h-2 rounded ${width}`} />
+          </span>
+        ))}
+      </span>
+    );
+  }
   return (
     <WindowedList
       list={list}

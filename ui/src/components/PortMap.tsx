@@ -5,6 +5,7 @@ import { useWindowedPages, type PageRequest } from "../lib/paged";
 import { WindowedRows } from "./WindowedRows";
 import { Button } from "./primitives";
 import { errorText } from "../lib/bridge";
+import { TableSkeleton } from "./skeleton";
 
 /**
  * AJ-E505: the port occupancy map — "users think in ports, so the
@@ -119,9 +120,11 @@ export function PortInventoryList(props: { bridge?: PortsBridge }) {
   }
   if (list.loading && list.items.length === 0) {
     return (
-      <p className="text-label text-muted" data-testid="port-inventory-loading">
-        Reading the listener table…
-      </p>
+      // The listener table as it lands: port, process, address, how long.
+      <div aria-busy="true" data-testid="port-inventory-loading">
+        <span className="sr-only">Reading the listener table</span>
+        <TableSkeleton columns={[{ width: "w-20", numeric: true }, {}, { width: "w-32" }, { width: "w-20", numeric: true }]} rows={4} py="py-1.5" />
+      </div>
     );
   }
   if (note !== null) {

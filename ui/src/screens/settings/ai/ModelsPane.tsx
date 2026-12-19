@@ -42,11 +42,14 @@ import { JobsTable } from "./ModelsJobs";
 import { OthersSection } from "./ModelsOthers";
 import { AppleTip, NothingCard, RecommendedCard, RecommendedSection } from "./ModelsRecommended";
 import { PAGE, chipWords, memoryWords } from "./models-words";
+import { ListSkeleton } from "../../../components/ListSkeleton";
+import { Bone } from "../../../components/skeleton";
 
 function MacStrip({ catalog }: { catalog: ModelsCatalog | null }): JSX.Element {
   const mac = catalog?.mac;
   const offline = catalog !== null && !catalog.listed && !navigator.onLine;
   const dot = <span aria-hidden="true" className="size-[3px] rounded-full bg-faint" />;
+  const factsLate = useLoadDeadline(!mac, "this computer's facts").timedOut;
   return (
     <p className="inline-flex shrink-0 flex-wrap items-center gap-2.5 rounded-full bg-surface py-1.5 pr-3 pl-2 text-label whitespace-nowrap text-ink-2" data-testid="models-mac">
       <IconChip width={14} height={14} aria-hidden="true" />
@@ -60,8 +63,23 @@ function MacStrip({ catalog }: { catalog: ModelsCatalog | null }): JSX.Element {
           {dot}
           {PAGE.free(mac.free_disk_bytes)}
         </>
+      ) : factsLate ? (
+        // AJ-E1552: past the deadline, never a skeleton for ever.
+        <>
+          {dot}
+          {PAGE.unread}
+        </>
       ) : (
-        <span className="text-muted">{PAGE.loading}</span>
+        // The Mac's facts as they land: its chip, memory and free disk.
+        <span className="inline-flex items-center gap-2.5" aria-busy="true">
+          <span className="sr-only">{PAGE.loading}</span>
+          {dot}
+          <Bone className="h-2 w-16 rounded" />
+          {dot}
+          <Bone className="h-2 w-20 rounded" />
+          {dot}
+          <Bone className="h-2 w-16 rounded" />
+        </span>
       )}
       {offline && (
         <>
@@ -95,7 +113,9 @@ function Head({ catalog }: { catalog: ModelsCatalog | null }): JSX.Element {
 }
 
 function Skeleton(): JSX.Element {
-  return <output aria-label="Loading the AI models" className="block h-56 animate-pulse rounded-2xl bg-skeleton/60" data-testid="models-skeleton" />;
+  // The models' cards as they land: each its mark, its name over its
+  // line, and its action.
+  return <ListSkeleton label="Loading the AI models" rows={3} testId="models-skeleton" />;
 }
 
 /** The Recommended group: the pick, or why there's none; Apple's tip;

@@ -35,6 +35,7 @@ import { homeRelative } from "../../lib/project-words";
 import { AppKindBadge } from "../../components/AppKindBadge";
 import { ProfileRoomChip } from "../../components/RoomChip";
 import { useLastUsed, type LastUsed } from "../../lib/app-last-used";
+import { RowBones } from "../../components/skeleton";
 
 /** D-178: why Restart and Quit are greyed. */
 const NOT_RUNNING = "It isn't running now: Start opens it";
@@ -94,7 +95,19 @@ export function AppsSection({
   // A CLI App the read sessions say nothing of: its own newest one, asked.
   const last = useLastUsed(counted.filter((row) => row.app.kind === "cli" && row.sessions === 0).map((row) => row.app.id));
   const rows = useMemo(() => counted.map((row) => withLastUsed(row, last.get(row.app.id))), [counted, last]);
-  if (apps === null) return <p className="text-meta text-ink-2">Reading your apps…</p>;
+  if (apps === null)
+    // The rows as they land (AppRow): its icon, its name over its line,
+    // its action on the right (the standing loading rule).
+    return (
+      <ul className="flex flex-col gap-0.5 rounded-xl bg-surface py-1" aria-label="Loading your apps" aria-busy="true" data-testid="accounts-apps-loading">
+        <li className="sr-only">Loading your apps</li>
+        {[0, 1, 2].map((row) => (
+          <li key={row} aria-hidden="true">
+            <RowBones index={row} action="w-16" className="px-3 py-2.5" />
+          </li>
+        ))}
+      </ul>
+    );
   if (rows.length === 0) return <p className="text-meta text-ink-2" data-testid="accounts-apps-empty">No apps yet. Add one with Add an app.</p>;
   return (
     // D-117 (round 2): rows on the surface, apart by space: no frame, no rules.

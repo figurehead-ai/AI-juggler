@@ -6,6 +6,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { SignInCard } from "./SignInCard";
+import { expectDesignedSkeleton, shownWords } from "../test/loading-kit";
 
 vi.mock("./TerminalView", () => ({
   TerminalView: ({ id }: { id: string }) => <div data-testid={`terminal-${id}`} />,
@@ -26,7 +27,9 @@ it("draws a skeleton in the terminal frame while its code loads, then the termin
   );
   const frame = screen.getByTestId("sign-in-terminal");
   expect(screen.getByRole("status", { name: "Loading the terminal" })).toBeTruthy();
-  expect(frame.textContent).toBe("");
+  // Nothing on screen but the skeleton's bones (its label is for readers).
+  expect(shownWords(frame)).toEqual([]);
+  expectDesignedSkeleton(frame);
   expect(frame.children.length).toBeGreaterThan(0);
   expect(await screen.findByTestId("terminal-login-1")).toBeTruthy();
   expect(screen.queryByRole("status", { name: "Loading the terminal" })).toBeNull();

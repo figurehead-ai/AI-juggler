@@ -15,6 +15,7 @@ import { usePagedState } from "../../lib/paged-state";
 import { useWindowedPages, type PageRequest } from "../../lib/paged";
 import { useListWindow } from "../../lib/use-list-window";
 import type { Choice } from "./Toolbar";
+import { ListSkeleton } from "../../components/ListSkeleton";
 
 /** A row's height before it's drawn (px). */
 const ROW_PX = 40;
@@ -87,7 +88,7 @@ export function HistoryView({
           state={read.state}
           slow={read.slow}
           what="the history"
-          skeleton={<output className="block h-40 animate-pulse rounded-card bg-skeleton" aria-label="Loading the history" data-testid="cleanup-history-loading" />}
+          skeleton={<ListSkeleton label="Loading the history" rows={3} testId="cleanup-history-loading" />}
           empty={
             <p className="px-4 py-10 text-center text-body text-ink-2" data-testid="cleanup-history-empty">
               {picked ? "Nothing of this project's was stopped in the last 7 days." : "Nothing was stopped in the last 7 days."} What you or AI Juggler stops shows up here.

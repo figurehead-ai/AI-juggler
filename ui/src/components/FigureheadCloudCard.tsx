@@ -17,6 +17,7 @@ import { errorText } from "../lib/bridge";
 import { figureheadClaim, figureheadDismissNotice, figureheadLinkCancel, figureheadLinkPoll, figureheadLinkStart, figureheadOpenPage, figureheadSaveChoices, figureheadStatus } from "../lib/ipc/figurehead";
 import type { FigureheadStatusInfo } from "../types/generated/FigureheadStatusInfo";
 import { MACHINE_WORD, THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
+import { ButtonBone, TextLines } from "./skeleton";
 
 /** The account's state and the calls that change it: the one connect
  * flow, Settings' own (D-97: first run no longer asks). */
@@ -92,7 +93,12 @@ function FigureheadFlow({ fh }: { fh: Figurehead }): JSX.Element {
         </p>
       )}
       {status === null ? (
-        <p className="text-xs text-ink-2">Loading…</p>
+        // The card's body as it lands: its line, then its action.
+        <div className="flex flex-col gap-2" aria-busy="true" data-testid="figurehead-cloud-loading">
+          <span className="sr-only">Loading Figurehead Cloud</span>
+          <TextLines lines={2} size="meta" last="w-1/2" />
+          <ButtonBone width="w-28" />
+        </div>
       ) : status.state === "signed_out" ? (
         <SignedOut
           status={status}

@@ -46,6 +46,7 @@ import { Alert } from "./Alert";
 import { Section } from "./Section";
 import { ToolLogo } from "./ToolLogo";
 import { toolIdByName } from "../lib/tools";
+import { ListSkeleton } from "./ListSkeleton";
 
 /** A file the master can be applied to that differs from it, or isn't
  * there. */
@@ -136,7 +137,10 @@ function RulesSection({ project, slot }: { project: ProjectInfo; slot: HTMLEleme
   const target = rules?.files.find((file) => file.name === open && canApply(file)) ?? null;
 
   if (!rules) {
-    return error ? <Alert level="broken" live="alert">{error}</Alert> : <p className="text-meta text-ink-2">Reading the rules files…</p>;
+    return error ? <Alert level="broken" live="alert">{error}</Alert> : (
+      // The rules files as they land: one row each (name, line, action).
+      <ListSkeleton label="Reading the rules files" rows={3} height="h-12" flat testId="project-sync-rules-loading" />
+    );
   }
   const applicable = rules.files.filter(canApply);
   return (

@@ -17,6 +17,7 @@ import type { SubagentRowInfo, SubagentsQuery } from "../../lib/ipc/subagents";
 import { SubagentTree } from "./SubagentTree";
 import { useSubagentRows, type SubagentsMeta, type SubagentsSource } from "./useSubagentRows";
 import { kindWords, shareWords } from "./words";
+import { Bone } from "../../components/skeleton";
 
 /** The type filter's value for subagents with no type recorded (the
  * backend's `NO_KIND`). */
@@ -235,7 +236,7 @@ export function SubagentsView({
           skeleton={
             <output className="flex flex-col gap-1.5" aria-label="Loading its subagents" data-testid="subagents-loading">
               {[0, 1, 2, 3].map((row) => (
-                <span key={row} className="h-11 rounded-lg bg-skeleton motion-safe:animate-pulse" />
+                <Bone key={row} className="h-11 rounded-lg" />
               ))}
             </output>
           }

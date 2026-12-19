@@ -108,9 +108,9 @@ export function UsageScreen({
           {/* AJ-E2902: what the cost bought, and what it didn't. */}
           <div className={`@container ${GRID}`} data-testid="usage-cuts">
             <div className={SPAN.full}>
-              <CostCutTiles data={cuts.data} input={cuts.input} projects={projectNames} labels={appNames} />
+              <CostCutTiles data={cuts.data} loading={cuts.data === null && cuts.loading} input={cuts.input} projects={projectNames} labels={appNames} />
             </div>
-            <CostByAccount data={cuts.data} busy={cuts.loading && cuts.data !== null} className={SPAN.full} />
+            <CostByAccount data={cuts.data} busy={cuts.loading && cuts.data !== null} loading={cuts.data === null && cuts.loading} className={SPAN.full} />
           </div>
           {/* Each a full line, as every card above (the 0.4 review, 37: a
               half-width Monthly caps left an empty half beside it). */}

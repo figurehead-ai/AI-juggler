@@ -10,6 +10,7 @@ import type { BotMemorySummaryInfo, MemoryTier } from "../../../lib/ipc/bot-memo
 import type { LoadState } from "../../../lib/loading";
 import { LoadingState } from "../../LoadingState";
 import { MEMORY } from "./memory-words";
+import { Bone } from "../../skeleton";
 
 const TILE = "flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-surface px-3.5 py-3 text-left inset-ring-1 inset-ring-hairline/75";
 
@@ -59,7 +60,7 @@ export function MemoryTiles({ summary, state, onRetry, tier, onTier }: { summary
             {tiles.map((t) => (
               <div key={t.tier} className={TILE}>
                 <span className="section-label">{t.title}</span>
-                <span className="my-1 h-6 w-8 rounded bg-skeleton motion-safe:animate-pulse" />
+                <Bone className="my-1 h-6 w-8 rounded" />
                 <span className="text-meta text-muted">{t.help}</span>
               </div>
             ))}

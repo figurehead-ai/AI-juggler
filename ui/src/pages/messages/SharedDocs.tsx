@@ -15,6 +15,7 @@ import { usePagedState } from "../../lib/paged-state";
 import { ago } from "../../lib/time-words";
 import { messagesDoc, messagesDocs, onMessagesChanged, type DocContent, type DocInfo } from "../../lib/ipc/messages";
 import { byteSize } from "../../lib/compact";
+import { ListSkeleton } from "../../components/ListSkeleton";
 
 /** What was found in a doc and how it was treated. */
 export function withheldWords(doc: DocInfo): string {
@@ -47,7 +48,7 @@ export function SharedDocs({ poolId, now }: { poolId: string; now: number }): JS
         state={list.state}
         slow={list.slow}
         what="the shared documents"
-        skeleton={<output className="h-10 rounded-lg bg-skeleton motion-safe:animate-pulse" aria-label="Loading the documents" data-testid="shared-docs-skeleton" />}
+        skeleton={<ListSkeleton label="Loading the documents" rows={2} height="h-10" flat lines={1} testId="shared-docs-skeleton" />}
         empty={
           <p className="text-meta text-ink-2" data-testid="shared-docs-empty">
             None yet. When an agent shares a document with this pool, it shows here, with any secrets handled as you chose for handovers.

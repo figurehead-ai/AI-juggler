@@ -12,7 +12,7 @@ import { Disclosure } from "../../components/controls";
 import { errorText } from "../../lib/bridge";
 import { byteSize } from "../../lib/compact";
 import { debugLogClear, debugLogShow, debugModeGet, debugModeSet, type DebugModeInfo } from "../../lib/ipc/report";
-import { PaneSection, SettingRow, SwitchRow } from "./parts";
+import { PaneSection, SettingLineBone, SettingRow, SwitchBone, SwitchRow } from "./parts";
 import { IconBug } from "../../components/icons-settings";
 import { IconFolderOpen } from "../../components/icons-actions";
 
@@ -54,7 +54,8 @@ export function DebugModeSection(): JSX.Element {
       footer="On this computer only, readable by you only. It goes with a bug report only when you choose to send it."
     >
       {info === null ? (
-        <SettingRow icon={IconBug} title="Keep a detailed log" description={error ?? "Reading…"} testId="debug-loading" />
+        // The switch's row as it lands: its line and its switch as bones.
+        <SettingRow icon={IconBug} title="Keep a detailed log" description={error ?? <SettingLineBone label="Reading the log's setting" />} control={error ? undefined : <SwitchBone />} testId="debug-loading" />
       ) : (
         <>
           <SwitchRow icon={IconBug}

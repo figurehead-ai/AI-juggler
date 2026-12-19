@@ -27,6 +27,7 @@ import type { ProjectInfo } from "../../types/generated/ProjectInfo";
 import type { Row } from "../SessionsList";
 import { CheckoutCallout, OpenSessions } from "./Callouts";
 import { ranWithin, WeekTokensTile, WhoDidTheWork } from "./WhoDidTheWork";
+import { BusyLine, ChartSkeleton, LanesSkeleton, LegendSkeleton } from "../../components/skeleton";
 
 export function ProjectOverviewView({
   project,
@@ -56,7 +57,7 @@ export function ProjectOverviewView({
   onOpenSession: (id: string) => void;
   onAllSessions: () => void;
 }): JSX.Element {
-  const [split, setSplit] = useState<"profile" | "tool" | "model">("profile");
+  const [split, setSplit] = useState<Split>("profile");
   const month = useUsageHistory("30d", split, { project: project.id }, 0);
   const week = useUsageHistory("7d", "profile", { project: project.id }, 0);
   const data = month.data;
@@ -69,17 +70,19 @@ export function ProjectOverviewView({
   const last = lastWorked(project) || rows[0]?.last || 0;
   const apps = open?.apps ?? 0;
   const daily = data ? data.edges_ms.slice(1).map((_, i) => data.series.reduce((sum, entry) => sum + (entry.io[i] ?? 0), 0)) : [];
-  const empty = data !== null && data.totals.messages === 0;
-  const words = bucketWords(cut.step);
+  // The standing loading rule: until the month's figures come, the
+  // charts are their skeletons, shaped like what lands.
+  const loading = data === null && month.error === null;
   return (
-    <div className="@container flex flex-col gap-grid" data-testid="project-visual-overview">
+    <div className="@container flex flex-col gap-grid" data-testid="project-visual-overview" aria-busy={loading || undefined}>
+      {loading && <BusyLine label="Loading this project's usage" />}
       <div className="grid grid-cols-2 gap-grid @min-[860px]:grid-cols-4" data-testid="project-summary">
         <StatTile
           label="Open sessions"
           icon={<IconPlay width={15} height={15} />}
           value={open?.open ?? live.length}
           unit="count"
-          note={(open?.open ?? live.length) === 0 ? `Nothing running here${last > 0 ? ` · last worked ${agoWords(last, now)}` : ""}` : [apps > 0 && `${apps} ${apps === 1 ? "app" : "apps"}`, needs > 0 && `${needs} ${needs === 1 ? "needs" : "need"} you`, open && open.working > 0 && `${open.working} working`].filter(Boolean).join(" · ")}
+          note={openNote(open?.open ?? live.length, { apps, needs, working: open?.working ?? 0, last, now })}
           testId="tile-open"
         />
         <StatTile
@@ -87,7 +90,8 @@ export function ProjectOverviewView({
           icon={<IconTasks width={15} height={15} />}
           value={tasks?.open ?? null}
           unit="count"
-          note={<span data-testid="tile-tasks-note">{taskWords(taskCounts)}</span>}
+          loading={taskCounts === null}
+          note={taskCounts === null ? undefined : <span data-testid="tile-tasks-note">{taskWords(taskCounts)}</span>}
           testId="tile-tasks"
         />
         <WeekTokensTile week={week.data} trend={daily} rows={rows} now={now} />
@@ -101,52 +105,71 @@ export function ProjectOverviewView({
         />
       </div>
       <div className={GRID}>
-        <Section
-          title="Activity"
-          icon={<IconChart />}
-          sub={`new tokens on ${project.name}, per day`}
-          className={SPAN.wide}
-          busy={month.loading && data !== null}
-          testId="project-activity"
-          actions={
-            <Segmented
-              label="Split by"
-              size="sm"
-              segments={[
-                { value: "profile", label: "App" },
-                { value: "tool", label: "Tool" },
-                { value: "model", label: "Model" },
-              ]}
-              value={split}
-              onChange={setSplit}
-            />
-          }
-        >
-          <Legend label="Series" items={series.map((entry) => ({ key: entry.key, label: entry.label, color: entry.color, value: short(entry.values.reduce((a, b) => a + b, 0), "tokens") }))} />
-          <ChartBody empty={data === null || empty} emptyWords={activityEmpty(data, ranWithin(rows, now, 30))} height={240} table={{ columns: [], rows: [] }} showTable={false} caption="">
-            <TimeChart edges={cut.edges} series={series} unit="tokens" height={240} label={`Tokens per day on ${project.name}`} bucketWords={words} tickWords={tickWords(cut.step)} shade={weekend(cut.step)} />
-          </ChartBody>
-        </Section>
-        <WhoDidTheWork project={project} data={data} rows={rows} />
+        <ProjectActivity project={project} split={split} onSplit={setSplit} month={month} series={series} loading={loading} rows={rows} now={now} />
+        <WhoDidTheWork project={project} data={data} loading={loading} rows={rows} />
         <OpenSessions projectId={project.id} rows={rows} onAll={onAllSessions} onOpenSession={onOpenSession} className="@min-[1400px]:col-span-2" />
         <CheckoutCallout project={project} sharedBy={sharedBy} />
         {accounts}
-        <Travelled project={project} data={data} cut={cut} onOpenSession={onOpenSession} />
+        <Travelled project={project} data={data} loading={loading} cut={cut} onOpenSession={onOpenSession} />
         {checkouts}
       </div>
     </div>
   );
 }
 
+type Split = "profile" | "tool" | "model";
+
+/** The Activity card: new tokens per day, split by App, tool or model;
+ * its legend and chart are skeletons until the month's figures come. */
+function ProjectActivity({ project, split, onSplit, month, series, loading, rows, now }: { project: ProjectInfo; split: Split; onSplit: (split: Split) => void; month: ReturnType<typeof useUsageHistory>; series: ReturnType<typeof chartSeries>; loading: boolean; rows: Row[]; now: number }): JSX.Element {
+  const cut = month.cut;
+  return (
+    <Section
+      title="Activity"
+      icon={<IconChart />}
+      sub={`new tokens on ${project.name}, per day`}
+      className={SPAN.wide}
+      busy={month.loading && month.data !== null}
+      loading={loading}
+      testId="project-activity"
+      actions={
+        <Segmented
+          label="Split by"
+          size="sm"
+          segments={[
+            { value: "profile", label: "App" },
+            { value: "tool", label: "Tool" },
+            { value: "model", label: "Model" },
+          ]}
+          value={split}
+          onChange={onSplit}
+        />
+      }
+    >
+      {loading ? <LegendSkeleton items={2} /> : <Legend label="Series" items={series.map((entry) => ({ key: entry.key, label: entry.label, color: entry.color, value: short(entry.values.reduce((a, b) => a + b, 0), "tokens") }))} />}
+      <ChartBody empty={month.data === null || month.data.totals.messages === 0} emptyWords={activityEmpty(month.data, ranWithin(rows, now, 30))} height={240} table={{ columns: [], rows: [] }} showTable={false} caption="" loading={loading} skeleton={<ChartSkeleton height={240} buckets={cut.edges.length - 1} />}>
+        <TimeChart edges={cut.edges} series={series} unit="tokens" height={240} label={`Tokens per day on ${project.name}`} bucketWords={bucketWords(cut.step)} tickWords={tickWords(cut.step)} shade={weekend(cut.step)} />
+      </ChartBody>
+    </Section>
+  );
+}
+
+/** The Open sessions tile's line: nothing running and when it last
+ * worked, or its apps, who needs you and what works. */
+function openNote(count: number, { apps, needs, working, last, now }: { apps: number; needs: number; working: number; last: number; now: number }): string {
+  if (count === 0) return `Nothing running here${last > 0 ? ` · last worked ${agoWords(last, now)}` : ""}`;
+  return [apps > 0 && `${apps} ${apps === 1 ? "app" : "apps"}`, needs > 0 && `${needs} ${needs === 1 ? "needs" : "need"} you`, working > 0 && `${working} working`].filter(Boolean).join(" · ");
+}
+
 /** The activity chart with nothing on it: never "no usage" beside
  * sessions that ran (D-103.9). */
 function activityEmpty(data: ReturnType<typeof useUsageHistory>["data"], ran: number): string {
-  if (data === null) return "Reading usage…";
+  if (data === null) return "Couldn't read this project's usage.";
   return ran > 0 ? `No token use is recorded in the files of its ${ran === 1 ? "session" : `${ran} sessions`} in the last 30 days` : "No usage here in the last 30 days";
 }
 
 /** How the work travelled: who worked here day by day, and each move. */
-function Travelled({ project, data, cut, onOpenSession }: { project: ProjectInfo; data: ReturnType<typeof useUsageHistory>["data"]; cut: ReturnType<typeof useUsageHistory>["cut"]; onOpenSession: (id: string) => void }): JSX.Element {
+function Travelled({ project, data, loading, cut, onOpenSession }: { project: ProjectInfo; data: ReturnType<typeof useUsageHistory>["data"]; loading: boolean; cut: ReturnType<typeof useUsageHistory>["cut"]; onOpenSession: (id: string) => void }): JSX.Element {
   const [moved, setMoved] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -166,11 +189,13 @@ function Travelled({ project, data, cut, onOpenSession }: { project: ProjectInfo
   const moves = (data?.switches ?? []).map((move) => ({ at: move.at_ms, from: move.from_profile, to: move.to_profile, words: move.state }));
   const only = lanes[0]?.label;
   return (
-    <Section title="How this work travelled" icon={<IconRoute />} sub="who worked here, day by day; arrows are moves between apps" className={SPAN.full} testId="project-switch-graph-card">
-      {lanes.length === 0 || lanes.every((lane) => lane.values.length === 0) ? (
+    <Section title="How this work travelled" icon={<IconRoute />} sub="who worked here, day by day; arrows are moves between apps" className={SPAN.full} loading={loading} testId="project-switch-graph-card">
+      {loading ? (
+        <LanesSkeleton lanes={2} days={cut.edges.length - 1} />
+      ) : lanes.length === 0 || lanes.every((lane) => lane.values.length === 0) ? (
         // AJ-E3604 (D-117): the empty line without a box (no dashed borders).
         <p className="px-4 py-6 text-center text-meta text-ink-2">
-          {data === null ? "Reading usage…" : "No work here in the last 30 days. When a session here moves to another app, the move shows on this line."}
+          {data === null ? "Couldn't read this project's usage." : "No work here in the last 30 days. When a session here moves to another app, the move shows on this line."}
         </p>
       ) : (
         <Timeline lanes={lanes} edges={cut.edges} moves={moves} label={`Who worked on ${project.name}, day by day`} bucketWords={bucketWords(cut.step)} tickWords={tickWords(cut.step)} />

@@ -214,7 +214,7 @@ export function SessionTasks({ session, now }: { session: InstanceInfo; now: num
         state={shown.state}
         slow={shown.slow}
         what="its tasks"
-        skeleton={<output className="h-16 rounded-lg bg-skeleton motion-safe:animate-pulse" aria-label="Loading its tasks" data-testid="session-tasks-skeleton" />}
+        skeleton={<ListSkeleton label="Loading its tasks" rows={2} testId="session-tasks-skeleton" />}
         empty={
           <p className="rounded-lg border border-dashed border-hairline px-3 py-4 text-meta text-ink-2" data-testid="session-tasks-empty">
             It holds no task and hasn't worked one. When its agent takes a task in its pool, it shows here.

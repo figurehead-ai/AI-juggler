@@ -26,6 +26,7 @@ import { floodedLines, loudLines } from "../lib/needs-order";
 import { useMessageAbout } from "../lib/ipc/messages";
 import { RAIL_NEEDS_PLACE, keptShape, useKeepShape } from "../lib/needs-place";
 import { LoadingState } from "./LoadingState";
+import { Bone } from "./skeleton";
 
 const ENDED = new Set(["finished", "stopped", "failed", "handed_over"]);
 
@@ -174,7 +175,7 @@ export function NeedsYouSection({ rows, sessions, projects, onSelect, ...props }
   if (!known) {
     const kept = keptShape(RAIL_NEEDS_PLACE);
     if (kept && kept.rows > 0 && kept.height > 0) {
-      const skeleton = <span className="mb-1 block rounded-lg bg-skeleton motion-safe:animate-pulse" style={{ height: kept.height }} />;
+      const skeleton = <Bone className="mb-1 rounded-lg" style={{ height: kept.height }} />;
       return (
         <LoadingState state="loading" what="what needs you" skeleton={skeleton} empty={null} onRetry={() => undefined}>
           {null}

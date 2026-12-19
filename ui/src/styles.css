@@ -44,6 +44,9 @@
   --color-frame: transparent;
   /* 0.3.2: loading placeholders, seen on the page and on a card alike. */
   --color-skeleton: #242935;
+  /* The skeleton kit's shimmer (the standing loading rule, 2026-12-18):
+     the soft light that sweeps across every bone, a step above it. */
+  --color-skeleton-shine: #f3f5f912;
 
   /* Text: four levels. ink for headings and values, ink-2 for sentences,
      muted for labels, faint for hints. Each clears AA on every surface,
@@ -305,6 +308,7 @@ body {
   --color-control: #0e12190f;
   --color-control-hi: #0e12191a;
   --color-skeleton: #ced3dd; /* surface-3 vanished on the grey page; 0.3.2: darker, 1.3:1 on the page */
+  --color-skeleton-shine: #ffffff8c;
   --shadow-edge: 0 2px 6px -1px rgba(14, 18, 25, 0.14);
   --shadow-card: 0 1px 2px rgba(14, 18, 25, 0.06), 0 10px 28px -12px rgba(14, 18, 25, 0.18);
   --shadow-popover: 0 1px 2px rgba(14, 18, 25, 0.06), 0 10px 28px -12px rgba(14, 18, 25, 0.18);
@@ -432,6 +436,46 @@ body {
 }
 
 /* ---- Motion utilities (iteration 2) ---- */
+
+/* The skeleton kit's bone (components/skeleton, the standing loading
+   rule of 2026-12-18): every loading shape is the skeleton tone with one
+   soft light sweeping across it. The light is fixed to the window, so
+   every bone on screen shares one sweep, left to right, as if lit by the
+   same lamp, instead of each blinking on its own (each bone starts in
+   step with the window's clock: Bones.tsx). 1.8 s, eased; the light is
+   off screen for the last third, so it breathes rather than strobes.
+   Eight sweeps (about 14 s, past a read's 12 s deadline), then still:
+   no animation loops for ever (0.4.5). Reduced motion: still bones. */
+.skeleton-bone {
+  background-color: var(--color-skeleton);
+  background-image: linear-gradient(100deg, transparent 0%, transparent 38%, var(--color-skeleton-shine) 50%, transparent 62%, transparent 100%);
+  background-size: 100vw 100%;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-position: -100vw 0;
+  animation: skeleton-sweep 1.8s cubic-bezier(0.45, 0, 0.25, 1) 8;
+}
+@keyframes skeleton-sweep {
+  0% {
+    background-position: -100vw 0;
+  }
+  70%,
+  100% {
+    background-position: 100vw 0;
+  }
+}
+/* The slow line's arrival inside a skeleton: a soft fade, no jump. */
+@keyframes skeleton-note-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.skeleton-note {
+  animation: skeleton-note-in 400ms ease-out 1;
+}
 
 /* Live status pulse: breathing dot for running things. */
 /* AJ-E2505: a toast's time left (Toast.tsx), paused on hover. */
@@ -799,8 +843,13 @@ main:has(> [data-offline]) [data-testid="home-scroll"] {
     animation-iteration-count: 1 !important;
     transition: none !important;
   }
-  .dot-live, .animate-breathe, .welcome-rise, .feed-fresh {
+  .dot-live, .animate-breathe, .welcome-rise, .feed-fresh, .skeleton-note {
     animation: none !important;
+  }
+  /* Still bones: the skeleton tone alone, no light sweeping. */
+  .skeleton-bone {
+    animation: none !important;
+    background-image: none;
   }
 }
 

@@ -14,7 +14,7 @@ import type { QuotaDisplayData, WindowDisplay } from "../../lib/ipc/quota";
 import { Gauge } from "../charts/Gauge";
 import { LimitHistory } from "../charts/LimitHistory";
 import { Sparkline } from "../charts/StatTile";
-import { READING_SHORT } from "../../lib/history-reading";
+import { GaugeBones, SparkSkeleton, TextBone } from "../skeleton";
 import { resetsWords } from "../../lib/time-words";
 import { creditsConsequence, creditsUntil, usingCredits, usingCreditsWords } from "../../lib/credits";
 import { attentionLevel, type AttentionLevel } from "../../lib/attention";
@@ -145,6 +145,7 @@ export function RunwayPanel({
   unreadSaidAbove = false,
   live = null,
   outSaid = false,
+  loading = false,
 }: {
   display: QuotaDisplayData | undefined;
   /** The profile whose readings draw the week (the account's measured one). */
@@ -162,6 +163,9 @@ export function RunwayPanel({
    * the words stay calm); with `outSaid`, an Out line beside it says Out. */
   live?: number | null;
   outSaid?: boolean;
+  /** Its limits' first read is under way: the gauges and the week are
+   * their skeletons (the standing loading rule), never "Not measured". */
+  loading?: boolean;
 }): JSX.Element {
   const start = now - 7 * 86_400_000;
   const hour = Math.floor(now / 3_600_000);
@@ -169,6 +173,18 @@ export function RunwayPanel({
   const week = limits.data?.weekly.points ?? [];
   const five = limits.data?.five_hour.windows ?? [];
   const hasHistory = week.length > 1 || five.length > 0;
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-3.5" aria-busy="true" data-testid="account-runway-skeleton">
+        <span className="sr-only">Loading {name}'s limits</span>
+        <div className="grid grid-cols-1 gap-3 @min-[500px]:grid-cols-2">
+          <GaugeBones />
+          <GaugeBones />
+        </div>
+        <UsageLine usage={null} usageTotal={null} name={name} color={color} reading />
+      </div>
+    );
+  }
   if (display?.unavailable_reason) {
     return (
       <div className="flex flex-col gap-3">
@@ -227,17 +243,24 @@ function CreditsLine({ display, now }: { display: QuotaDisplayData | undefined; 
  * limits or not; while the first read of the history runs, a zero is
  * "Reading your history…" (the 0.2 walk, F6). */
 function UsageLine({ usage, usageTotal, name, color, reading }: { usage: number[] | null; usageTotal: number | null; name: string; color: string; reading: boolean }): JSX.Element {
-  const pending = reading && (usageTotal ?? 0) === 0;
+  // Still being read (the week's first read, or the history's): the
+  // figure and its trend are the kit's bones (the standing loading rule:
+  // never a bare "—" or a "Reading…" in a figure's place).
+  const waiting = usageTotal == null || (reading && usageTotal === 0);
   return (
-    <div className="flex items-end gap-3" data-testid="runway-usage">
+    <div className="flex items-end gap-3" data-testid="runway-usage" aria-busy={waiting || undefined}>
       <span className="flex shrink-0 flex-col">
         <span className="text-label text-muted">Last 7 days, new tokens</span>
-        <span className="text-section tabular-nums text-ink" title={usageTotal == null ? undefined : `${Math.round(usageTotal).toLocaleString("en-US")} tokens`}>
-          {pending ? READING_SHORT : usageTotal == null ? "—" : `${tokenWords(Math.round(usageTotal))} tokens`}
-        </span>
+        {waiting ? (
+          <TextBone size="section" width="w-24" />
+        ) : (
+          <span className="text-section tabular-nums text-ink" title={`${Math.round(usageTotal).toLocaleString("en-US")} tokens`}>
+            {`${tokenWords(Math.round(usageTotal))} tokens`}
+          </span>
+        )}
       </span>
       <span className="min-w-0 flex-1">
-        <Sparkline values={usage ?? []} label={`${name}: tokens over the last 7 days`} color={color} height={34} />
+        {waiting ? <SparkSkeleton height={34} seed={name.length} /> : <Sparkline values={usage ?? []} label={`${name}: tokens over the last 7 days`} color={color} height={34} />}
       </span>
     </div>
   );

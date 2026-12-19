@@ -22,6 +22,7 @@ import { useWindowedPages, type PageRequest } from "../../lib/paged";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
 import type { ReportCite } from "../../types/generated/ReportCite";
 import type { BotRowKind } from "../../types/generated/BotRowKind";
+import { TextBone, TextLines } from "../skeleton";
 
 export const REPORTS = {
   tab: "Reports",
@@ -86,7 +87,17 @@ export function BotReports({ now, onReply }: { now: number; onReply: () => void 
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface inset-ring-1 inset-ring-hairline/75" aria-label={REPORTS.label} data-testid="bot-reports">
       <div className="min-h-0 flex-1">
         {list.loading ? (
-          <p className="px-4 py-3 text-meta text-muted">{REPORTS.loading}</p>
+          // The reports as they land: a title, its lines, a cited row.
+          <div className="flex flex-col gap-4 px-4 py-3" aria-busy="true" data-testid="bot-reports-loading">
+            <span className="sr-only">{REPORTS.loading}</span>
+            {[0, 1].map((report) => (
+              <span key={report} aria-hidden="true" className="flex flex-col gap-1">
+                <TextBone size="label" width="w-24" />
+                <TextBone size="section" width={report === 0 ? "w-1/2" : "w-2/5"} />
+                <TextLines lines={3} />
+              </span>
+            ))}
+          </div>
         ) : (
           <WindowedList
             list={list}

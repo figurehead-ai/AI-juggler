@@ -26,7 +26,7 @@ import { runwayMark, runwayOf } from "../components/AccountRunway";
 import { useMachineLevel, type ThisMacInfo } from "../lib/machine";
 import { LegendPopover } from "../components/LegendPopover";
 import { sessionLabel } from "../lib/stop";
-import { HomeLoading } from "./HomeLoading";
+import { HomeHeadline, HomeLoading } from "./HomeLoading";
 import { Welcome } from "../components/Welcome";
 import { useKnownPlaces } from "../lib/places";
 import { HomeFeed } from "../components/HomeFeed";
@@ -385,10 +385,9 @@ export function HomeScreen({
         <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
           {/* D-117: the title in ink; the pinned zone's count carries the colour. */}
-          <h1 className="text-title text-ink" data-testid="home-heading">
-            {headline}
+          <HomeHeadline words={headline} checking={needCount === 0 && !needsNow.known}>
             {parts.length > 0 && <span className="sr-only" data-testid="home-heading-parts">: {parts.join(", ")}</span>}
-          </h1>
+          </HomeHeadline>
           {counts.length > 0 && (
             <p className="flex flex-wrap items-center gap-x-1.5 text-body text-ink-2" data-testid="home-counts">
               {counts.map((part, index) => (
