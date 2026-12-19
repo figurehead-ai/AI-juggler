@@ -145,6 +145,17 @@ pub fn predicate(name: &str) -> Option<&'static Predicate> {
     PREDICATES.iter().find(|p| p.name == name)
 }
 
+/// 0.5.11 (the control run on Bot's memory rows): whether a State of
+/// `name` is one of the user's own settings said as a fact about them
+/// (`name_is`, `report_pref`, …: the user's node its only subject, a
+/// value its object). What it holds is what a told record keeps, so
+/// Bot's memory topic says it once, as told.
+#[must_use]
+pub fn about_you(name: &str) -> bool {
+    predicate(name)
+        .is_some_and(|p| p.subjects == ["user"] && matches!(p.object, super::types::Object::Value))
+}
+
 /// Every quality dimension.
 #[must_use]
 pub const fn qualities() -> &'static [QualityDim] {

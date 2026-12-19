@@ -47,6 +47,8 @@ mod subs;
 pub use seeded::Place;
 
 #[cfg(test)]
+mod memory_request_tests;
+#[cfg(test)]
 mod request_shape_tests;
 #[cfg(test)]
 pub(crate) mod run12_tests;
@@ -652,6 +654,17 @@ impl Run<'_, '_> {
         self.give_abilities(sink);
         self.give_floor(sink);
         self.passage_up(&ready);
+        // 0.5.11 (the control run on Bot's memory rows): with Bot's memory
+        // topic in the context, what was told and noticed is said there
+        // only, every item once; the card keeps who the user is.
+        let memory = |line: &String| {
+            crate::features::bot::about::LABELS
+                .iter()
+                .any(|label| line.starts_with(&format!("{label} (memory):")))
+        };
+        if !self.you.is_empty() && self.world.iter().any(memory) {
+            self.you = crate::features::bot::user_card::without_memory(&self.you);
+        }
     }
 
     fn go(&mut self, sink: &mut dyn RunSink) -> Outcome {

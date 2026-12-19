@@ -281,7 +281,7 @@ pub(crate) fn next_sentence(
         "off" => "No report comes: reports are switched off until they are turned on".to_owned(),
         "battery" => "The next report waits, as the battery is low".to_owned(),
         "away" => format!(
-            "The next report comes when the user is back at the {}, covering what they missed",
+            "The next report comes when you're back at the {}, covering what you missed",
             juggler_platform::system::computer_noun().0
         ),
         _ => format!(

@@ -396,32 +396,48 @@ pub fn summary(storage: &Storage) -> AppResult<BotMemorySummaryInfo> {
     })
 }
 
-/// What Bot keeps of the conversation and of what it learned, for Bot's
-/// own words about its memory: earlier questions kept as summaries (the
-/// kinds whose words are a turn's), and the memories it learned (every
-/// row not the user's own words or watch).
+/// One memory the screen lists, as Bot's memory topic reads it: the row
+/// as the list shows it, and the predicate a State says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BotListed {
+    /// The row, as the list shows it.
+    pub item: BotMemoryItemInfo,
+    /// A State's predicate (`usual_account`, `report_pref`, …).
+    pub predicate: Option<String>,
+}
+
+/// 0.5.11 (the control run on Bot's memory rows 1–3 and 42: the topic
+/// counted facts it never named): the rows of `sort` the list shows, put
+/// away ones aside, read through the screen's own listing, sentences and
+/// refusals ([`row_of`]), at most `limit`, the most recently used first:
+/// what the screen shows and what Bot is given about its memory come
+/// from one reader.
 #[must_use]
-pub fn kept_counts(storage: &Storage) -> (u64, u64) {
+pub fn listed_for_bot(storage: &Storage, sort: &str, limit: u32, now_ms: i64) -> Vec<BotListed> {
     if !storage.world().installed() {
-        return (0, 0);
+        return Vec::new();
     }
+    let Ok(filter) = filter_of(None, Some(sort), None, None) else {
+        return Vec::new();
+    };
     let screen = storage.memory_screen();
-    let turns: Vec<&str> = pack::kinds()
-        .iter()
-        .filter(|k| k.said == Said::Turn)
-        .map(|k| k.name)
-        .collect();
-    let asked = screen.count_kinds(&turns).unwrap_or(0);
-    let counts = screen.listed(listing()).counts().unwrap_or_default();
-    let learned = counts
-        .sorts
-        .iter()
-        .filter(|(code, _)| {
-            Sort::of_code(code).is_none_or(|s| !matches!(s, Sort::Note | Sort::Commitment))
+    let mut rows = screen
+        .listed(listing())
+        .page(&filter, None, limit)
+        .unwrap_or_default();
+    rows.sort_by(|a, b| b.rank().cmp(&a.rank()).then(b.id.cmp(&a.id)));
+    let (names, links) = names_for(storage, &rows);
+    rows.iter()
+        .filter_map(|row| {
+            let item = row_of(storage, &names, &links, row, now_ms)?;
+            let predicate = row
+                .props
+                .get("predicate")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            Some(BotListed { item, predicate })
         })
-        .map(|(_, n)| n)
-        .sum();
-    (asked, learned)
+        .collect()
 }
 
 /// The filter the screen asked for.

@@ -465,6 +465,7 @@ fn agent11(state: &Arc<AppState>, world: &World) -> super::assemble::WorldContex
             facets: &[],
             about_user: false,
             room: 0,
+            skip: &[],
         },
     )
 }
@@ -490,6 +491,7 @@ fn ask_plain(
             facets: &[],
             about_user: false,
             room: 0,
+            skip: &[],
         },
     )
 }
@@ -524,6 +526,7 @@ fn the_screen_s_record_seeds_the_walk_and_always_goes_in() {
                 facets: &[],
                 about_user: false,
                 room: 0,
+                skip: &[],
             },
         )
     };
@@ -663,6 +666,7 @@ fn a_topics_context_seeds_from_its_own_turns() {
                 facets: &[],
                 about_user: false,
                 room: 0,
+                skip: &[],
             },
         )
         .text

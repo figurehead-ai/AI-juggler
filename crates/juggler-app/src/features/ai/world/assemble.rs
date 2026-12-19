@@ -104,6 +104,20 @@ fn event_family(key: &str) -> Option<String> {
     Some(format!("{event}:{subject}"))
 }
 
+/// Whether another section says the node `key` already (`skip`): it is
+/// there, or it is an Event whose Pattern is (an Event's family is its
+/// Pattern's key without the sort).
+fn said_elsewhere(key: &str, skip: &[String]) -> bool {
+    if skip.is_empty() {
+        return false;
+    }
+    skip.iter().any(|k| k == key)
+        || event_family(key).is_some_and(|family| {
+            let pattern = format!("{}:{family}", super::pack::Sort::Pattern.code());
+            skip.contains(&pattern)
+        })
+}
+
 /// A node the context couldn't read, in words: its kind and its name
 /// snapshot (`Session “web”`), or its kind alone; `None` for a node that
 /// is structure only (a topic, the user: never a line by design).
@@ -250,6 +264,12 @@ pub struct Ask<'a> {
     /// [`SHARE_TOKENS`] keeps that share. On this computer the most nodes
     /// grow with it from [`TOP_ON_DEVICE`], each still past the bar.
     pub room: u32,
+    /// 0.5.11 (the control run on Bot's memory rows: the walk said told
+    /// items, the name and patterns again beside Bot's memory topic): the
+    /// node keys another section of the request already says. None of
+    /// them goes in, nor an Event whose Pattern is among them (the
+    /// Pattern says how often), and none asks its question.
+    pub skip: &'a [String],
 }
 
 fn row_key(row: &BotRowInfo) -> String {
@@ -791,7 +811,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         if order.len() >= TOP_K * 2 {
             break;
         }
-        if ablated(&why_it.key).is_some() {
+        if ablated(&why_it.key).is_some() || said_elsewhere(&why_it.key, ask.skip) {
             continue;
         }
         // 0.5.10 (AJ-E3888, the cost gate on the maintainer's shape: a

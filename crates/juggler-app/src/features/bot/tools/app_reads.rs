@@ -50,6 +50,7 @@ impl AppReads {
         vector: Option<&[f32]>,
         (observed, about_user, room): (bool, bool, u32),
         facets: crate::features::ai::world::resolve::FacetScores<'_>,
+        skip: &[String],
     ) -> Result<crate::features::ai::world::assemble::WorldContext, ToolError> {
         let world = self.world()?;
         Ok(crate::features::ai::world::assemble::assemble(
@@ -69,6 +70,7 @@ impl AppReads {
                 facets,
                 about_user,
                 room,
+                skip,
             },
         ))
     }
@@ -538,12 +540,23 @@ impl Reads for AppReads {
             ..
         } = *ask;
         let facets = crate::features::bot::features::facet_scores(question, meaning);
+        // Bot's own topics first: the memory topic names the memories it
+        // says (0.5.11), and the walk leaves those out (one fact, one slot).
+        let (about, covered) = crate::features::bot::about::retrieved(
+            &self.state,
+            question,
+            (on_device, ask.about_user),
+            self.now_ms,
+            &self.totals(),
+            meaning,
+        );
         let context = self.assembled(
             question,
             (ask.talked, ask.screen),
             meaning.and_then(crate::features::bot::meaning::Meaning::vector),
             (on_device, ask.about_user, ask.room),
             &facets,
+            &covered,
         )?;
         let mut out: Vec<(String, Vec<BotRowInfo>)> = context
             .lines
@@ -556,18 +569,7 @@ impl Reads for AppReads {
             })
             .collect();
         let bare = |line: String| (line, Vec::new());
-        out.extend(
-            crate::features::bot::about::retrieved(
-                &self.state,
-                question,
-                (on_device, ask.about_user),
-                self.now_ms,
-                &self.totals(),
-                meaning,
-            )
-            .into_iter()
-            .map(bare),
-        );
+        out.extend(about.into_iter().map(bare));
         // 0.5.9 (AJ-E3872, "passages, not titles"): the guide's best one or
         // two passages for the question, by meaning (words without
         // embeddings), when one reaches the floor; never a page's title
@@ -686,7 +688,14 @@ impl Reads for AppReads {
         vector: Option<&[f32]>,
     ) -> Result<Vec<(String, Vec<crate::features::ai::tools::Row>)>, ToolError> {
         let facets = crate::features::bot::features::facet_scores(query, None);
-        let context = self.assembled(query, (about, None), vector, (false, false, 0), &facets)?;
+        let context = self.assembled(
+            query,
+            (about, None),
+            vector,
+            (false, false, 0),
+            &facets,
+            &[],
+        )?;
         let mut out: Vec<(String, Vec<crate::features::ai::tools::Row>)> = context
             .lines
             .into_iter()

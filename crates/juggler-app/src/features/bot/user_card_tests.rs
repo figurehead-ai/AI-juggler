@@ -63,8 +63,8 @@ fn the_card_says_what_bot_knows_with_nothing_told() {
     assert_eq!(
         said,
         [
-            "- The user has 3 accounts: 2 Claude and 1 Codex.",
-            "- This week the user worked in \u{201c}shop-api\u{201d} and \u{201c}docs-site\u{201d}.",
+            "- You have 3 accounts: 2 Claude and 1 Codex.",
+            "- This week you worked in \u{201c}shop-api\u{201d} and \u{201c}docs-site\u{201d}.",
         ]
     );
 }
@@ -83,15 +83,13 @@ fn the_name_and_what_was_told_lead_the_card() {
         ],
     };
     let said = lines(&told, &world());
-    assert_eq!(said[0], "- The user told Bot their name is Sam.");
+    assert_eq!(said[0], "- You told Bot your name is Sam.");
     assert!(
-        said[1].starts_with(
-            "- The user told Bot, in their own words, \u{201c}I like short answers\u{201d} ("
-        ),
+        said[1].starts_with("- You told Bot: \u{201c}I like short answers\u{201d} ("),
         "{said:?}"
     );
     assert!(
-        said[2].starts_with("- The user told Bot, in their own words, \u{201c}I review"),
+        said[2].starts_with("- You told Bot: \u{201c}I review"),
         "{said:?}"
     );
     assert!(said[2].contains("\u{2026}\u{201d} ("), "{said:?}");
@@ -116,11 +114,11 @@ fn what_bot_noticed_is_on_the_card_and_it_shortens_from_the_end() {
     assert_eq!(
         card,
         [
-            "- The user told Bot their name is Sam.",
-            "- The user told Bot, in their own words, \u{201c}I like short answers\u{201d} (just now).",
+            "- You told Bot your name is Sam.",
+            "- You told Bot: \u{201c}I like short answers\u{201d} (just now).",
             "- Bot noticed from what happened that account \u{201c}Work\u{201d} hit its limit 4 times since Monday.",
-            "- The user has 3 accounts: 2 Claude and 1 Codex.",
-            "- This week the user worked in \u{201c}shop-api\u{201d} and \u{201c}docs-site\u{201d}.",
+            "- You have 3 accounts: 2 Claude and 1 Codex.",
+            "- This week you worked in \u{201c}shop-api\u{201d} and \u{201c}docs-site\u{201d}.",
             "- Lately, session \u{201c}web\u{201d} failed today.",
         ]
     );
@@ -240,7 +238,7 @@ fn a_name_is_kept_under_one_key_and_leads_the_card() {
     let card = app.card();
     assert_eq!(
         card.first().map(String::as_str),
-        Some("- The user told Bot their name is Alex.")
+        Some("- You told Bot your name is Alex.")
     );
 }
 
@@ -262,7 +260,7 @@ fn a_reply_language_is_kept_under_one_key_and_shown_on_the_card() {
     let card = app.card();
     assert!(
         card.iter()
-            .any(|l| l == "- The user asked for answers and reports in German."),
+            .any(|l| l == "- You asked for answers and reports in German."),
         "{card:?}"
     );
     assert!(
@@ -276,7 +274,7 @@ fn a_reply_language_is_kept_under_one_key_and_shown_on_the_card() {
     };
     assert_eq!(
         lines(&told, &World::default()),
-        ["- The user asked for answers and reports in tlh."]
+        ["- You asked for answers and reports in tlh."]
     );
 }
 

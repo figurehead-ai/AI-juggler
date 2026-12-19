@@ -130,6 +130,7 @@ fn the_bank_context_audit() {
                                 facets: &[],
                                 about_user: false,
                                 room: 0,
+                                skip: &[],
                             },
                         )
                     })

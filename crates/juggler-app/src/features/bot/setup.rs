@@ -540,7 +540,7 @@ pub fn idle_line(walk: Option<&Walk>) -> Option<String> {
         "starts"
     };
     Some(format!(
-        "{IDLE_LEAD}{how}, and it {goes} only when the user asks for it."
+        "{IDLE_LEAD}{how}, and it {goes} only when you ask for it."
     ))
 }
 

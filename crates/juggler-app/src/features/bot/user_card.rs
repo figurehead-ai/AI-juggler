@@ -18,6 +18,14 @@
 //! this week's projects and the last notable events. The user's own acts
 //! are said to "you" under a lead that names them theirs (the control
 //! run: "The user acted on …" came back as "they acted on …").
+//!
+//! 0.5.11 (the control run on Bot's memory rows 1–3 and 42): **one
+//! voice**, the user "you" and Bot "Bot" on every line (the request said
+//! "The user told Bot" here and "You told Bot" in the context); no "in
+//! their own words"; an event its Pattern already counts isn't said again
+//! (`noticed`); and when Bot's memory topic is in the context, what was
+//! told and noticed is said there only, every item once
+//! ([`without_memory`]).
 
 use super::world::World;
 
@@ -31,20 +39,20 @@ pub const CLOSING: &str = "</user>";
 // acted on …"); the user's own acts said to "you" ("You acted on …"),
 // as Bot speaks to them, under [`ACTS_LEAD`].
 /// A told thing's line starts with this (the quote follows).
-pub const TOLD_LEAD: &str = "- The user told Bot, in their own words, ";
+pub const TOLD_LEAD: &str = "- You told Bot: ";
 /// A thing Bot noticed starts with this.
 pub const NOTICED_LEAD: &str = "- Bot noticed from what happened that ";
 /// A thing Bot noticed of the user's own acts starts with this, the act
 /// said to "you" ("You acted on project “web” 18 times …").
 pub const ACTS_LEAD: &str = "- Your own acts, as Bot noticed them: ";
 /// The name's line starts with this.
-pub const NAME_LEAD: &str = "- The user told Bot their name is ";
+pub const NAME_LEAD: &str = "- You told Bot your name is ";
 /// The reply language's line starts with this.
-pub const LANG_LEAD: &str = "- The user asked for answers and reports in ";
+pub const LANG_LEAD: &str = "- You asked for answers and reports in ";
 /// The Accounts' line starts with this.
-const ACCOUNTS_LEAD: &str = "- The user has ";
+const ACCOUNTS_LEAD: &str = "- You have ";
 /// This week's projects' line starts with this.
-const PROJECTS_LEAD: &str = "- This week the user worked in ";
+const PROJECTS_LEAD: &str = "- This week you worked in ";
 /// A notable event's line starts with this.
 const HAPPENED_LEAD: &str = "- Lately, ";
 
@@ -54,6 +62,9 @@ pub const TOLD_MAX: usize = 3;
 pub const NOTICED_MAX: usize = 3;
 /// The most notable events the card names (the latest first).
 pub const HAPPENED_MAX: usize = 3;
+/// The latest events read to pick them from (those a Pattern said on the
+/// card already counts are left out).
+const HAPPENED_READ: usize = 12;
 /// The most characters of one told thing.
 const TOLD_CHARS: usize = 90;
 /// The most projects the card names.
@@ -146,6 +157,7 @@ pub fn told(storage: &juggler_core::storage::Storage, facts_max: usize) -> Told 
         }
     }
     let records = told_records(storage, TOLD_READ);
+    let prefs = crate::features::reports::prefs::read(storage).unwrap_or_default();
     let value = |record: &juggler_core::storage::memory::Record| {
         record
             .payload
@@ -160,7 +172,7 @@ pub fn told(storage: &juggler_core::storage::Storage, facts_max: usize) -> Told 
             out.lang = out.lang.take().or_else(|| value(record));
         } else if out.facts.len() < facts_max {
             out.facts
-                .push((super::about::told_words(record), record.as_of_ms));
+                .push((super::about::told_said(record, &prefs), record.as_of_ms));
         }
     }
     out
@@ -329,6 +341,7 @@ pub fn noticed(
             .filter(|said| said.source != memories::Source::User)
             .map(|said| memories::line(&said, now))
     };
+    let mut counted: Vec<String> = Vec::new();
     if let Some(kind) = Sort::Pattern.node_kind() {
         let mut rows = reader
             .between(kind, (0, now), PATTERNS_READ)
@@ -338,14 +351,27 @@ pub fn noticed(
             if out.items.len() >= NOTICED_MAX {
                 break;
             }
-            out.items
-                .extend(said(row).map(|line| with_sure(&line, row.confidence)));
+            if let Some(line) = said(row) {
+                out.items.push(with_sure(&line, row.confidence));
+                counted.push(row.key.clone());
+            }
         }
     }
     out.items.extend(learned);
-    out.happened = memories::happened(&reader, (0, now), HAPPENED_MAX)
+    // 0.5.11 (the control run: "22 times on 19 days" and "twice today"
+    // said one act twice): an event whose Pattern is said above is
+    // counted there.
+    let of_counted = |row: &gyrus::NodeRow| {
+        row.props
+            .get("pattern")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|key| counted.iter().any(|c| c == key))
+    };
+    out.happened = memories::happened(&reader, (0, now), HAPPENED_READ)
         .iter()
+        .filter(|row| !of_counted(row))
         .filter_map(said)
+        .take(HAPPENED_MAX)
         .collect();
     out
 }
@@ -429,6 +455,40 @@ pub(crate) fn clause(sentence: &str) -> String {
         }
         _ => sentence,
     }
+}
+
+/// The line that stands for what was told and noticed when Bot's memory
+/// topic is in the context ([`without_memory`]).
+pub const IN_CONTEXT: &str =
+    "- What else you told Bot, and what Bot noticed, is listed under Bot's memory in <context>.";
+
+/// 0.5.11 (the control run on Bot's memory rows: the card quoted the
+/// newest three told items and three things noticed, the memory topic all
+/// of them again, and Apple's model answered "What's in your memory?"
+/// from the card's three alone): with Bot's memory topic in the context,
+/// the card keeps who the user is (the name, the language, the setup
+/// walk's line, the Accounts, this week's projects) and one line saying
+/// where the rest is; what was told and noticed is said there only, every
+/// item once.
+#[must_use]
+pub fn without_memory(card: &[String]) -> Vec<String> {
+    let memory = [TOLD_LEAD, NOTICED_LEAD, ACTS_LEAD, HAPPENED_LEAD];
+    let mut out: Vec<String> = Vec::new();
+    let mut said = false;
+    for line in card {
+        if memory.iter().any(|lead| line.starts_with(lead)) {
+            if !said {
+                out.push(IN_CONTEXT.to_owned());
+                said = true;
+            }
+            continue;
+        }
+        out.push(line.clone());
+    }
+    if !said {
+        out.push(IN_CONTEXT.to_owned());
+    }
+    out
 }
 
 /// [`block`] with nothing noticed (a test's card, or Bot's memory off).

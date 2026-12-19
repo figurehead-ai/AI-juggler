@@ -424,23 +424,20 @@ fn class_f_the_memory_read_says_where_each_thing_came_from() {
         "{rosa}"
     );
     assert!(!rosa.contains("proj-"), "{rosa}");
-    assert!(
-        rosa.contains("Bot keeps 4 things the user told it"),
-        "{rosa}"
-    );
+    assert!(rosa.contains("Bot keeps 4 things you told it"), "{rosa}");
     let sam = memory_read("sam");
     assert!(
-        sam.contains("Bot keeps 0 things the user told it and 0 things it noticed"),
+        sam.contains("Bot keeps 0 things you told it and 0 things it noticed"),
         "{sam}"
     );
     assert!(
-        sam.contains("Learning from what the user does is on and has just started"),
+        sam.contains("Learning from what you do is on and has just started"),
         "{sam}"
     );
     assert!(!sam.to_lowercase().contains("memory is empty"), "{sam}");
     let devon = memory_read("devon");
     assert!(
-        devon.contains("Learning from what the user does is on and has"),
+        devon.contains("Learning from what you do is on and has"),
         "{devon}"
     );
 }
@@ -457,7 +454,7 @@ fn memory_lines_are_labelled_by_where_they_came_from() {
     let told = model.requests.borrow()[0].prompt.clone();
     assert!(
         told.contains(
-            "How Bot works (memory): Bot keeps 4 things the user told it, 2 things it noticed"
+            "How Bot works (memory): Bot keeps 4 things you told it, 2 things it noticed"
         ),
         "{told}"
     );

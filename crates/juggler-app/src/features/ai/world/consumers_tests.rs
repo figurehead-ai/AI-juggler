@@ -173,6 +173,7 @@ fn context(
             facets: &[],
             about_user: false,
             room: 0,
+            skip: &[],
         },
     )
     .lines

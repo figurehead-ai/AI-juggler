@@ -21,7 +21,7 @@ use crate::features::bot::commands::bot_ask_with;
 use crate::features::bot::dto::BotAskInput;
 use crate::features::bot::fake::Fake;
 use crate::features::bot::personas::bank::Screen;
-use crate::features::bot::user_card::{ACTS_LEAD, NOTICED_LEAD, TOLD_LEAD};
+use crate::features::bot::user_card::{ACTS_LEAD, IN_CONTEXT, NOTICED_LEAD, TOLD_LEAD};
 
 /// The tools' heading, where the request's instructions part ends.
 const TOOLS_HEAD: &str = "\n\nTools you may call this step:";
@@ -208,13 +208,32 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
         }
         // What the user told Bot, marked as theirs, and what Bot noticed
         // (the user's own acts said to "you", under a lead naming them
-        // theirs).
-        assert!(user.contains(TOLD_LEAD), "{}", at(user));
-        assert!(
-            user.contains(NOTICED_LEAD) || user.contains(ACTS_LEAD),
-            "{}",
-            at(user)
-        );
+        // theirs). 0.5.11: with Bot's memory topic in the context, said
+        // there only, the card pointing at it.
+        if user.contains(IN_CONTEXT.trim_start_matches("- ")) {
+            assert!(!user.contains(TOLD_LEAD), "{}", at(user));
+            assert!(
+                context.contains("You told Bot (memory): "),
+                "{}",
+                at(context)
+            );
+            assert!(
+                context.lines().any(|l| {
+                    (l.starts_with("- Bot noticed (memory): ")
+                        && !l.contains("Learning from what you do"))
+                        || l.starts_with("- Your own acts, as Bot noticed them (memory): ")
+                }),
+                "{}",
+                at(context)
+            );
+        } else {
+            assert!(user.contains(TOLD_LEAD), "{}", at(user));
+            assert!(
+                user.contains(NOTICED_LEAD) || user.contains(ACTS_LEAD),
+                "{}",
+                at(user)
+            );
+        }
         user_acts_read_as_theirs(user);
         // No count of 0 that wasn't asked about.
         let card =
@@ -330,7 +349,7 @@ fn every_told_item_reaches_a_question_about_the_user() {
         }
         if context.contains(&format!("{} (memory): ", LABELS[1])) {
             assert!(
-                context.contains("What the user tells Bot always wins over what Bot noticed."),
+                context.contains("What you tell Bot always wins over what Bot noticed."),
                 "{question}: {context}"
             );
         }
