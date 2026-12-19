@@ -400,10 +400,24 @@ fn about_counts_each_sort() {
         .iter()
         .find(|l| l.starts_with("- Bot keeps "))
         .unwrap_or_else(|| panic!("{said:#?}"));
-    // Work's and Personal's limit hits: 2 patterns, and their event days,
-    // counted in a plain sentence.
-    assert!(line.contains(" 2 patterns"), "{line}");
-    assert!(line.contains(" events"), "{line}");
+    // The patterns the What Bot remembers screen lists (Work's limit hits;
+    // Personal's one hit is no pattern yet), counted in a plain sentence,
+    // the same number the screen shows. Events aren't counted: Bot is never
+    // given them as rows, and a count of things it can't name invites a
+    // made-up list.
+    let shown = {
+        let storage = state.storage.lock().unwrap();
+        crate::features::bot::memory_screen::summary(&storage)
+            .expect("the screen's summary")
+            .sorts
+            .iter()
+            .find(|sort| sort.sort == "pattern")
+            .map_or(0, |sort| sort.count)
+    };
+    assert!(shown > 0, "{line}");
+    let word = if shown == 1 { "pattern" } else { "patterns" };
+    assert!(line.contains(&format!(" {shown} {word}")), "{line}");
+    assert!(!line.contains(" events"), "{line}");
 }
 
 /// The persona bank (§11): each persona's first Account, hit 3 times on 2
