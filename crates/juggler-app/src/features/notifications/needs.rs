@@ -293,7 +293,10 @@ fn conversation_kind(c: &ConversationInfo, seen: Option<i64>) -> Option<&'static
     }
 }
 
-fn hidden(c: &ConversationInfo, apps: &HashSet<String>) -> bool {
+/// Whether `c` is in an app turned off in Settings › Desktop apps
+/// (`apps`, [`hidden_apps`]): the rule the rail and Home read
+/// (`lib/shown-apps.ts`' `splitHidden`: its first place's app), and Bot.
+pub(crate) fn hidden(c: &ConversationInfo, apps: &HashSet<String>) -> bool {
     c.places
         .first()
         .and_then(|place| place.app_id.as_ref())
@@ -925,15 +928,23 @@ pub(crate) fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
                     .collect()
             })
             .unwrap_or_default();
-        for (key, value) in settings.list().unwrap_or_default() {
-            if let Some(app) = key.strip_prefix("show_sessions_from.")
-                && value == "0"
-            {
-                sources.hidden_apps.insert(app.to_owned());
-            }
-        }
+        sources.hidden_apps = hidden_apps(&storage);
     }
     sources
+}
+
+/// The apps turned off in Settings › Desktop apps, by id (each one's
+/// `show_sessions_from.<app>` set to "0", as `lib/desktop-apps.ts` saves
+/// it): what Needs you, and Bot's sessions, leave out ([`hidden`]).
+pub(crate) fn hidden_apps(storage: &juggler_core::storage::Storage) -> HashSet<String> {
+    storage
+        .app_settings()
+        .list()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(key, value)| key.starts_with("show_sessions_from.") && value == "0")
+        .filter_map(|(key, _)| key.strip_prefix("show_sessions_from.").map(str::to_owned))
+        .collect()
 }
 
 /// The tick: works Needs you out, keeps the model in step, ends the

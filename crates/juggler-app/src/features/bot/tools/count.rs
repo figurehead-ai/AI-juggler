@@ -122,9 +122,6 @@ impl TypedTool for CountTool {
             verdict: Some(serde_json::json!({
                 "of": counted.ask.of.word(),
                 "total": counted.total,
-                "empty_project_pools": counted.unlisted,
-                // Any kind with a split: how many its screen lists.
-                "listed": counted.split.as_ref().map(|s| s.listed),
                 "sentences": [{
                     "text": counted.sentence,
                     "rows": counted.cites.iter().map(|n| n.saturating_sub(1)).collect::<Vec<u32>>(),
@@ -190,9 +187,7 @@ pub fn card(
         let beside = match of {
             Of::Sessions => counted(of, Said::Open, &world).map(|n| format!(" ({n} open)")),
             Of::Tasks => counted(of, Said::Blocked, &world).map(|n| format!(" ({n} blocked)")),
-            // 0.5.6: the pools the screen lists apart from the empty ones
-            // AI Juggler keeps per project.
-            // 0.5.7 (class C): and who made them.
+            // 0.5.7 (class C): the pools Pools lists, by who made them.
             Of::Pools => pools_beside(&world),
             _ => None,
         };
@@ -209,23 +204,19 @@ pub fn card(
 /// The card's pools beside their total: who made them, the user's own
 /// named (up to three, none hidden: the final bank, must 4 and 8, said
 /// "1 made by you" and never "Release 3.2"); `None` when every pool is
-/// the user's.
+/// the user's. 0.5.11: of the pools Pools lists (`world::gather` reads no
+/// other), so the card's total is the screen's.
 pub(crate) fn pools_beside(world: &crate::features::bot::world::World) -> Option<String> {
-    let empty = world.pools.iter().filter(|p| p.unlisted.is_some()).count();
     let mine: Vec<&str> = world
         .pools
         .iter()
-        .filter(|p| !p.made_by_app && p.unlisted.is_none())
+        .filter(|p| !p.made_by_app)
         .map(|p| (!p.name_hidden).then_some(p.title.as_str()))
         .collect::<Option<Vec<_>>>()
         .unwrap_or_default();
-    let made = world
-        .pools
-        .iter()
-        .filter(|p| !p.made_by_app && p.unlisted.is_none())
-        .count();
-    let kept = world.pools.len() - empty - made;
-    (empty + kept > 0).then(|| {
+    let made = world.pools.iter().filter(|p| !p.made_by_app).count();
+    let kept = world.pools.len() - made;
+    (kept > 0).then(|| {
         let named = if (1..=3).contains(&mine.len()) {
             let quoted: Vec<String> = mine
                 .iter()
@@ -239,21 +230,11 @@ pub(crate) fn pools_beside(world: &crate::features::bot::world::World) -> Option
         } else {
             String::new()
         };
-        let mut parts = vec![format!("{made} made by the user{named}")];
-        if kept > 0 {
-            parts.push(format!(
-                "{kept} project pool{} made automatically and shown on Pools",
-                if kept == 1 { "" } else { "s" }
-            ));
-        }
-        if empty > 0 {
-            parts.push(format!(
-                "{empty} empty automatic one{} not on Pools",
-                if empty == 1 { "" } else { "s" }
-            ));
-        }
         // Bot v3 (principle 2): never "; "-joined.
-        format!(" ({})", parts.join(", "))
+        format!(
+            " ({made} made by the user{named}, {kept} project pool{} made automatically and shown on Pools)",
+            if kept == 1 { "" } else { "s" }
+        )
     })
 }
 

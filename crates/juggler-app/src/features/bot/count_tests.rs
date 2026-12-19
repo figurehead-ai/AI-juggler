@@ -552,54 +552,44 @@ fn a_state_the_names_carry_is_counted_from_them() {
     );
 }
 
-/// 0.5.6 (finding 4a): the empty pools AI Juggler keeps per project are
-/// counted and said apart, never as the user's ("82 pools: aij-lab-0.2 ·
-/// all sessions, …" where the Pools screen showed none).
+/// 0.5.6 (finding 4a), 0.5.7 (class C, must-pass 4, Devon): the user's
+/// pool and AI Juggler's project pools on Pools, each said with its
+/// names. 0.5.11: the empty project pool Pools doesn't list is never in
+/// Bot's records (`world::gather` reads `pools::listed_pools`), so it is
+/// never said.
 #[test]
-fn empty_project_pools_are_said_apart_from_the_users() {
-    let empty = |name: &str| BotRowInfo {
-        made_by_app: true,
-        unlisted: Some(crate::features::bot::world::EMPTY_PROJECT_POOL.to_owned()),
-        ..row(BotRowKind::Pool, name, None)
-    };
-    let mut world = World {
-        pools: vec![empty("lab · all sessions"), empty("web · all sessions")],
-        ..World::default()
-    };
-    let c = counted(Of::Pools, Said::Any, &world);
-    assert_eq!((c.total, c.unlisted), (2, 2));
-    assert!(c.cites.is_empty(), "no empty pool is named as the user's");
-    assert_eq!(
-        c.sentence,
-        "You haven't made any pools. AI Juggler made 2 empty project pools automatically, which Pools lists once work joins them."
-    );
-    world.pools.push(row(BotRowKind::Pool, "Release", None));
-    let c = counted(Of::Pools, Said::Any, &world);
-    assert_eq!(c.rows[0].title, "Release", "the listed pools come first");
-    assert_eq!(c.cites, [1]);
-    assert_eq!(
-        c.sentence,
-        "You made 1 pool: \u{201c}Release\u{201d}. AI Juggler also made 2 empty project pools automatically, which Pools lists once work joins them."
-    );
-    // 0.5.7 (class C, must-pass 4, Devon): the user's pool, AI Juggler's
-    // project pools on Pools and its empty one, each said with its names.
+fn pools_are_said_by_who_made_them() {
     let kept = |name: &str| BotRowInfo {
         made_by_app: true,
         ..row(BotRowKind::Pool, name, None)
     };
+    let sam = World {
+        pools: vec![
+            kept("lab \u{b7} all sessions"),
+            kept("web \u{b7} all sessions"),
+        ],
+        ..World::default()
+    };
+    let c = counted(Of::Pools, Said::Any, &sam);
+    assert_eq!(c.total, 2);
+    assert_eq!(
+        c.sentence,
+        "You haven't made any pools. AI Juggler made 2 project pools automatically, on Pools: \u{201c}lab \u{b7} all sessions\u{201d} and \u{201c}web \u{b7} all sessions\u{201d}."
+    );
     let devon = World {
         pools: vec![
             row(BotRowKind::Pool, "Release 3.2", None),
             kept("api \u{b7} all sessions"),
             kept("web \u{b7} all sessions"),
-            empty("No project \u{b7} all sessions"),
         ],
         ..World::default()
     };
     let c = counted(Of::Pools, Said::Any, &devon);
+    assert_eq!(c.rows[0].title, "api \u{b7} all sessions", "by name");
+    assert_eq!(c.cites, [1, 2, 3]);
     assert_eq!(
         c.sentence,
-        "You made 1 pool: \u{201c}Release 3.2\u{201d}. AI Juggler also made 2 project pools automatically, on Pools: \u{201c}api \u{b7} all sessions\u{201d} and \u{201c}web \u{b7} all sessions\u{201d}. 1 more is empty, so Pools doesn't list it yet: \u{201c}No project \u{b7} all sessions\u{201d}."
+        "You made 1 pool: \u{201c}Release 3.2\u{201d}. AI Juggler also made 2 project pools automatically, on Pools: \u{201c}api \u{b7} all sessions\u{201d} and \u{201c}web \u{b7} all sessions\u{201d}."
     );
     let says = |text: &str| {
         vec![BotWrittenPart {

@@ -213,6 +213,13 @@ fn candidates<'w>(
     if let Some(scope) = scope {
         pool.retain(|row| in_scope(row, scope));
     }
+    // 0.5.11 (the maintainer's ruling: Bot's counts match the screens): a
+    // count, or a whole list, is of what its screen lists; a record its
+    // screen leaves out (an archived session, a forgotten project's, one
+    // in an app turned off) is found by its name or its time only.
+    if reading.count {
+        pool.retain(|row| row.unlisted.is_none());
+    }
     pool
 }
 

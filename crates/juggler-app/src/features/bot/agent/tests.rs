@@ -1443,19 +1443,17 @@ fn saying_nothing_was_spent_without_a_spend_read_goes_back_unread() {
 /// saying code's count and the pools' names stands whole, never cut.
 #[test]
 fn a_retry_said_as_code_counted_it_stands_whole() {
-    use crate::features::bot::world::{EMPTY_PROJECT_POOL, empty_row};
-    let auto = |name: &str, empty: bool| {
+    use crate::features::bot::world::empty_row;
+    let auto = |name: &str| {
         let mut row = empty_row(BotRowKind::Pool, name.to_owned(), name.to_owned());
         row.made_by_app = true;
-        row.unlisted = empty.then(|| EMPTY_PROJECT_POOL.to_owned());
         row
     };
     let fixture = Fixture {
         world: std::sync::Arc::new(crate::features::bot::world::World {
             pools: vec![
-                auto("plant-swap \u{b7} all sessions", false),
-                auto("wedding-site \u{b7} all sessions", false),
-                auto("No project \u{b7} all sessions", true),
+                auto("plant-swap \u{b7} all sessions"),
+                auto("wedding-site \u{b7} all sessions"),
             ],
             ..crate::features::bot::tools::tests::world()
         }),
@@ -1467,10 +1465,6 @@ fn a_retry_said_as_code_counted_it_stands_whole() {
             &[
                 (
                     "AI Juggler made 2 project pools automatically, on Pools: \u{201c}plant-swap \u{b7} all sessions\u{201d} and \u{201c}wedding-site \u{b7} all sessions\u{201d}.",
-                    &["pools"],
-                ),
-                (
-                    "1 more is empty, so Pools doesn't list it yet: \u{201c}No project \u{b7} all sessions\u{201d}.",
                     &["pools"],
                 ),
                 ("You haven't made any pools.", &["pools"]),

@@ -269,14 +269,15 @@ impl Reads for AppReads {
             .storage
             .lock()
             .map_err(|_| ToolError::Failed("the pools couldn't be read"))?;
-        Ok(storage
-            .pools()
-            .list()
+        // 0.5.11: the Pools screen's own read, each pool by its name on
+        // screen and whether the screen lists it.
+        Ok(crate::features::pools::pools_on_screen(&storage)
             .map_err(|_| ToolError::Failed("the pools couldn't be read"))?
             .into_iter()
-            .map(|pool| PoolBrief {
-                id: pool.id,
-                name: pool.name,
+            .map(|on| PoolBrief {
+                id: on.pool.id,
+                name: on.name,
+                listed: on.listed,
             })
             .collect())
     }

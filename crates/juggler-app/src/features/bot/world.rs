@@ -502,8 +502,16 @@ fn task_needs(state: &Arc<AppState>) -> HashMap<String, &'static str> {
         .collect()
 }
 
+/// Why the rail and Home don't list a session in another app: the user
+/// turned that app's sessions off in Settings › Desktop apps.
+const APP_TURNED_OFF: &str = "its app's sessions are turned off in Settings";
+
 /// Why the rail doesn't list a session (`ui/src/shell/use-app-data.ts`'s
-/// rule): it's archived, or its project is forgotten; History keeps both.
+/// rule): it's archived, or its project is forgotten (`kept` holds the
+/// projects the Projects screen lists, `manage::is_forgotten`); History
+/// keeps both. 0.5.11: a session the rail doesn't list is in no count or
+/// whole list of Bot's (`lookup`'s candidates), only found by its name or
+/// its time.
 fn session_unlisted(
     row: &crate::features::sessions::dto::InstanceInfo,
     kept: &std::collections::HashSet<&str>,
@@ -519,13 +527,18 @@ fn session_unlisted(
 
 /// 0.5.5 J16: every project's name by id (through the guard), and the
 /// ones the user hasn't forgotten, for a count.
+///
+/// 0.5.11: forgotten by the Projects screen's own rule
+/// (`manage::is_forgotten`, which `projects_list` marks rows by): a
+/// project forgotten and worked in since is back on the screen, so it is
+/// back in Bot's count and its sessions back on the rail.
 fn projects_named(
     projects: Vec<juggler_core::model::ProjectRecord>,
     removed: &mut Vec<String>,
 ) -> (HashMap<String, String>, Vec<Named>) {
     let kept: Vec<String> = projects
         .iter()
-        .filter(|p| p.forgotten_at.is_none())
+        .filter(|p| !crate::manage::is_forgotten(p))
         .map(|p| p.id.to_string())
         .collect();
     let named: HashMap<String, String> = projects
@@ -542,18 +555,15 @@ fn projects_named(
     (named, listed)
 }
 
-/// Why an empty project pool isn't on the Pools screen, as Bot says it.
-pub const EMPTY_PROJECT_POOL: &str =
-    "empty; AI Juggler keeps it for its project, and Pools lists it once a session joins";
-
 /// 0.5.5 J21: each pool as a row of its own (its link opens its board).
 ///
-/// 0.5.6: every pool, each saying what it is: the user's, a project's
-/// pool in use, or an empty one AI Juggler keeps for its project, which
-/// the Pools screen lists only once a session joins (`listed`).
+/// 0.5.11 (the maintainer's ruling: Bot's counts match the screens): the
+/// pools the Pools screen lists (`pools::listed_pools`, the screen's own
+/// read), each saying who made it. An empty project pool the screen
+/// doesn't list is in no count or list of Bot's; a look-up by its name
+/// still finds it (`search_records`' pools).
 fn pool_rows<S: BuildHasher>(
     pools: &[(juggler_core::storage::Pool, String)],
-    listed: &std::collections::HashSet<String>,
     projects: &HashMap<String, String, S>,
     removed: &mut Vec<String>,
 ) -> Vec<BotRowInfo> {
@@ -565,7 +575,6 @@ fn pool_rows<S: BuildHasher>(
             BotRowInfo {
                 name_hidden,
                 made_by_app: p.kind == juggler_core::storage::PoolKind::Default,
-                unlisted: (!listed.contains(&p.id)).then(|| EMPTY_PROJECT_POOL.to_owned()),
                 // A pool kept from the start has no time of its own (0): none
                 // is said ("20795 days ago", the persona bank).
                 at_ms: (p.created_at > 0).then_some(p.created_at),
@@ -631,20 +640,16 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     // read (it takes the store's lock: before ours).
     let screen_accounts = super::accounts::listed(state);
     // Read under the lock, guarded after it (I3).
-    let (projects, pools, listed_pools, tasks, accounts) = {
+    let (projects, pools, listed_pools, tasks, accounts, hidden_apps) = {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
         (
             storage.projects().list().unwrap_or_default(),
             // 0.5.5 J22: each pool by its name on screen (a default pool is
             // "api · all sessions", never its bare group label).
             crate::features::pools::shown_pools(&storage).unwrap_or_default(),
-            // 0.5.6: which of them the Pools screen lists (a fact Bot
-            // says, never a filter on what it knows).
-            crate::features::pools::listed_pools(&storage)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|(pool, _)| pool.id)
-                .collect::<std::collections::HashSet<String>>(),
+            // 0.5.11: the pools Bot counts and lists are the ones the
+            // Pools screen lists, by the screen's own read.
+            crate::features::pools::listed_pools(&storage).unwrap_or_default(),
             (
                 storage
                     .tasks()
@@ -656,11 +661,14 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
                     .map_or(0, |counts| counts.iter().map(|(_, n)| *n).sum::<u32>()),
             ),
             super::accounts::rows(state, &storage, &screen_accounts, now_ms),
+            // 0.5.11: the apps whose sessions the user turned off in
+            // Settings, which the rail and Home leave out.
+            crate::features::notifications::needs::hidden_apps(&storage),
         )
     };
     let mut removed = Vec::new();
     let (projects, listed) = projects_named(projects, &mut removed);
-    let pool_rows = pool_rows(&pools, &listed_pools, &projects, &mut removed);
+    let pool_rows = pool_rows(&listed_pools, &projects, &mut removed);
     let pools = pool_names(pools, &mut removed);
     // 0.5.6: what the rail leaves out (an archived session, a forgotten
     // project's) is still known, and says so (AJ-E1007/E1502's rule).
@@ -672,11 +680,13 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
             ..session_row(row, &projects, now_ms, &mut removed)
         })
         .collect();
-    sessions.extend(
-        outside
-            .iter()
-            .map(|row| outside_row(row, &projects, now_ms, &mut removed)),
-    );
+    sessions.extend(outside.iter().map(|row| {
+        BotRowInfo {
+            unlisted: crate::features::notifications::needs::hidden(row, &hidden_apps)
+                .then(|| APP_TURNED_OFF.to_owned()),
+            ..outside_row(row, &projects, now_ms, &mut removed)
+        }
+    }));
     let (tasks, tasks_total) = tasks;
     let tasks_beyond = tasks_total.saturating_sub(u32::try_from(tasks.len()).unwrap_or(u32::MAX));
     let tasks = tasks
@@ -977,24 +987,16 @@ pub fn newest_projects(world: &World) -> Vec<String> {
         .collect()
 }
 
-/// The user's Apps (`apps::users_apps`), each by its id and the name the
-/// rail gives it.
+/// The user's Apps, each by its id and the name the rail gives it.
+///
+/// 0.5.11 (the maintainer's ruling: Bot's counts match the screens): read
+/// by the Apps screen's own read (`apps::list_impl`, the `apps_list`
+/// command), never a copy of its filter: a folder added since the last
+/// read gets its App there before it is counted, as on the screen.
 pub fn app_rows(state: &Arc<AppState>) -> Vec<(String, String)> {
-    let counted = crate::features::apps::counted_profile_folders(state).unwrap_or_default();
     let names = crate::features::subscriptions::app_accounts::app_names(state);
-    let Ok(storage) = state.storage.lock() else {
-        return Vec::new();
-    };
-    let in_use: std::collections::BTreeSet<String> = storage
-        .accounts()
-        .list()
+    crate::features::apps::list_impl(state)
         .unwrap_or_default()
-        .iter()
-        .map(|folder| folder.id.as_str().to_owned())
-        .collect();
-    let stored = storage.apps().list().unwrap_or_default();
-    drop(storage);
-    crate::features::apps::users_apps(stored, &in_use, &counted)
         .into_iter()
         .map(|app| {
             let name = app

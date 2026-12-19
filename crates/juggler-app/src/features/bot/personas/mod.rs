@@ -47,6 +47,8 @@ mod near_calibration;
 mod priya;
 mod rosa;
 mod sam;
+#[cfg(test)]
+mod screen_counts_tests;
 mod seed;
 mod seed_more;
 

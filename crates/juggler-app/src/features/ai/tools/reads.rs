@@ -90,8 +90,11 @@ pub struct FeedAsk {
 pub struct PoolBrief {
     /// Its id.
     pub id: String,
-    /// Its name (the user's), before the guard.
+    /// Its name on screen, before the guard.
     pub name: String,
+    /// 0.5.11: the Pools screen lists it (`pools::is_listed`); one it
+    /// doesn't is found by its name only, never listed.
+    pub listed: bool,
 }
 
 /// One turn of a session as `session_turns` reads it: through the
@@ -218,7 +221,7 @@ pub trait Reads: Send + Sync {
     /// The feed can't be read.
     fn feed_window(&self, ask: &FeedAsk) -> Result<FeedWindow, ToolError>;
 
-    /// Every pool.
+    /// Every pool, as the Pools screen reads it (`pools::pools_on_screen`).
     ///
     /// # Errors
     ///

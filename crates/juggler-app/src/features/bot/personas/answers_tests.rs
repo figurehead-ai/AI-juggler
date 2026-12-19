@@ -122,21 +122,21 @@ fn must_5_the_human_answer_with_unknown_refs_is_shown() {
 
 /// Must 4 (Sam, on Bot): "You have 3 pools." was sent back (one is an
 /// empty project pool Pools doesn't list), the rewrite failed too, and
-/// the run ended on "I couldn't find anything on that." 0.5.9 (the
-/// coordinator's ruling: a total is never refused for what it leaves
-/// unlisted): the right total stands, at once. Bot v3 §3.6: a wrong one
+/// the run ended on "I couldn't find anything on that." 0.5.11 (the
+/// maintainer's ruling: Bot's counts match the screens): Sam's Pools
+/// shows 2, and that total stands, at once. Bot v3 §3.6: a wrong one
 /// that fails twice never shows, and ends on the last resort, never on a
 /// count code wrote.
 #[test]
 fn must_4_a_failed_pools_count_ends_on_the_last_resort() {
     let fx = super::fixture("sam").unwrap();
     let model = Fake::steps(vec![
-        ScriptStep::answer(&[("You have 3 pools.", &[])], true),
-        ScriptStep::answer(&[("You have 3 pools.", &[])], true),
+        ScriptStep::answer(&[("You have 2 pools.", &[])], true),
+        ScriptStep::answer(&[("You have 2 pools.", &[])], true),
     ]);
     let turn = asked(&fx, "Bot", "How many pools?", &model);
     let said = shown(&turn);
-    assert!(said.contains("3 pools"), "{said}");
+    assert!(said.contains("2 pools"), "{said}");
     assert_eq!(model.requests.borrow().len(), 1, "{said}");
     let model = Fake::steps(vec![
         ScriptStep::answer(&[("You have 4321 pools.", &[])], true),
@@ -191,17 +191,18 @@ fn must_32_a_plain_reply_saying_it_cant_read_is_sent_back() {
 }
 
 /// Must 8 (Devon, on Bot, "How many pools are there?"; Apple's plain
-/// reply, control case 25): "You have 6 pools." where 1 is Devon's own
-/// and 5 AI Juggler made, one of them empty. The plain reply is the
-/// answer. 0.5.9 (the coordinator's ruling): a right total is no fault
-/// and stands at once. Bot v3 §3.6: a total nothing gave that fails twice
+/// reply, control case 25): "You have 6 pools." where Pools shows 5: 1
+/// is Devon's own and 4 AI Juggler made (0.5.11: the empty sixth, which
+/// Pools hides, is in no count of Bot's). The plain reply is the answer.
+/// 0.5.9 (the coordinator's ruling): a right total is no fault and
+/// stands at once. Bot v3 §3.6: a total nothing gave that fails twice
 /// ends on the last resort, never on a count code wrote.
 #[test]
 fn must_8_a_plain_pools_total_stands_and_a_wrong_one_never_shows() {
     let fx = super::fixture("devon").unwrap();
-    let model = Fake::steps(vec![ScriptStep::Text("You have 6 pools.".to_owned())]);
+    let model = Fake::steps(vec![ScriptStep::Text("You have 5 pools.".to_owned())]);
     let turn = asked(&fx, "Bot", "How many pools are there?", &model);
-    assert!(shown(&turn).contains("6 pools"), "{}", shown(&turn));
+    assert!(shown(&turn).contains("5 pools"), "{}", shown(&turn));
     assert_eq!(model.requests.borrow().len(), 1);
     let model = Fake::steps(vec![
         ScriptStep::Text("You have 4321 pools.".to_owned()),
@@ -530,10 +531,11 @@ fn one_draft(who: &str, screen: &str, question: &str, draft: &str) -> (String, u
     (shown(&turn), steps)
 }
 
-/// D-184 (bank4): what a room line or a pools count holds and a draft left
-/// out or got wrong is fixed in code, with no step: maya 10 (one Account
-/// named of three), maya 33 (room credited to Work Max at 96 % used),
-/// devon 8 (the empty pool dropped, its "1" passing for both 1s).
+/// D-184 (bank4): what a room line holds and a draft left out or got
+/// wrong is fixed in code, with no step: maya 10 (one Account named of
+/// three), maya 33 (room credited to Work Max at 96 % used). Devon 8:
+/// 0.5.11, the pools count is the Pools screen's 5, and the empty pool
+/// the screen hides is never added.
 #[test]
 fn what_the_room_line_or_the_pools_count_holds_is_completed_in_code() {
     let (said, steps) = one_draft(
@@ -571,9 +573,10 @@ fn what_the_room_line_or_the_pools_count_holds_is_completed_in_code() {
         "devon",
         "Pools",
         "How many pools are there?",
-        "There are 6 pools in total. You made 1 pool: \u{201c}Release 3.2\u{201d}. AI Juggler also made 4 project pools automatically.",
+        "There are 5 pools in total. You made 1 pool: \u{201c}Release 3.2\u{201d}. AI Juggler also made 4 project pools automatically.",
     );
-    assert!(said.contains("No project"), "{said}");
+    assert!(!said.contains("No project"), "{said}");
+    assert!(said.contains("5 pools"), "{said}");
 }
 
 /// D-184 (bank4, maya 14 in both runs): "and the other one?" after Work

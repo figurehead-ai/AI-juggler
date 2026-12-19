@@ -186,16 +186,7 @@ fn fixture_head(out: &mut String, fx: &Fixture) {
             );
         }
         for row in world.pools.iter() {
-            let _ = writeln!(
-                out,
-                "- pool: {}{}",
-                row.title,
-                if row.unlisted.is_some() {
-                    " (not listed on Pools)"
-                } else {
-                    ""
-                }
-            );
+            let _ = writeln!(out, "- pool: {}", row.title);
         }
         for row in world.tasks.iter() {
             let _ = writeln!(

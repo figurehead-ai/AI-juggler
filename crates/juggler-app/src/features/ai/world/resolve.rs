@@ -466,9 +466,6 @@ fn pool_line(
         ));
     }
     let own = world.pools.iter().find(|p| p.id == id);
-    if let Some(why) = own.and_then(|p| p.unlisted.as_deref()) {
-        facts.push((None, format!("not on the Pools screen: {}", neutral(why))));
-    }
     if own.is_some_and(|p| p.made_by_app) {
         facts.push((None, "made by AI Juggler".to_owned()));
     }
