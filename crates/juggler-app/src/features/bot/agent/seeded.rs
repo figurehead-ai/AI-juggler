@@ -67,13 +67,7 @@ impl Run<'_, '_> {
     /// The lines of now: the clock's date and time, then its zone, one a
     /// line (Bot v3: never joined by "; ").
     pub(super) fn now_line(&self) -> String {
-        let env = self.environment();
-        env.clock_lines(self.goal.lang)
-            .lines()
-            .filter(|l| l.starts_with("- Now") || l.starts_with("- Time zone"))
-            .map(|l| l.trim_start_matches("- ").to_owned())
-            .collect::<Vec<_>>()
-            .join("\n")
+        self.environment().now_lines(self.goal.lang)
     }
 
     /// 0.5.8 (the gate: "how much memory does this Mac have" had no figure

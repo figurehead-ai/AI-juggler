@@ -3,7 +3,8 @@
 //! instructions (0.5.10's, the cap lifted by the maintainer's ruling) at
 //! most 770 tokens and the tools 350; the `<user>` block
 //! always there, about 250, with what the user told Bot (marked as theirs)
-//! and what Bot noticed; `<screen>` about 120 and `<now>` about 50 (at most 60); the
+//! and what Bot noticed; `<screen>` about 120 and `<now>` about 50 (at most 70 at
+//! its longest, at any time of day and in any zone); the
 //! smart context (`<context>`) taking the room the others leave; no count
 //! of 0 the question didn't ask about; no fact line joined by "; ".
 //!
@@ -72,6 +73,63 @@ fn first_request(
     fake.requests.borrow()[0].clone()
 }
 
+/// The most the `<now>` block holds at its longest ([`longest_now`]):
+/// 68 measured (10 PM on a September Wednesday, inside quiet hours, the
+/// next report on another day, the longest zone name), and 2 for a
+/// fixture's other words.
+const NOW_MOST: u32 = 70;
+
+/// The longest real time zone name (IANA's), so the `<now>` cap holds on
+/// any Mac whatever its zone.
+const LONGEST_ZONE: &str = "America/Argentina/ComodRivadavia";
+
+/// `persona`'s `<now>` block (tags left out) at its longest: every half
+/// hour of a September week (the longest month's name, every weekday,
+/// two-digit days and hours, in and out of quiet hours), from the lines
+/// the agent gives ([`Environment::now_lines`], `now_facts`,
+/// [`now_piece`]), its zone named as the longest one. The real request's
+/// clock moves with the time of day; this one doesn't.
+///
+/// [`Environment::now_lines`]: crate::features::bot::environment::Environment::now_lines
+/// [`now_piece`]: super::given::now_piece
+fn longest_now(persona: &str) -> String {
+    use crate::features::bot::environment::{Environment, MachineStatus, clock_env};
+    // Thursday 24 September 2026, 00:00 UTC.
+    const START_MS: i64 = 1_790_208_000_000;
+    const HALF_HOUR_MS: i64 = 30 * 60 * 1000;
+    let fx = crate::features::bot::personas::fixture(persona).unwrap();
+    let mut longest = String::new();
+    for step in 0..7 * 48 {
+        let at = START_MS + step * HALF_HOUR_MS;
+        let env = Environment {
+            clock: clock_env(at),
+            machine: MachineStatus::default(),
+        };
+        let now = env
+            .now_lines(crate::features::bot::dto::BotLang::En)
+            .lines()
+            .map(|line| {
+                match line
+                    .strip_prefix("Time zone: ")
+                    .and_then(|zone| zone.split_once(','))
+                {
+                    Some((_, offset)) => format!("Time zone: {LONGEST_ZONE},{offset}"),
+                    None => line.to_owned(),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let facts = crate::features::bot::about_reports::now_facts(&fx.state, at);
+        let piece = super::given::now_piece(&now, &facts);
+        let lines = piece.items.split_last().map_or(&[][..], |(_, lines)| lines);
+        let block = format!("\n{}\n", lines.join("\n"));
+        if estimate(&block) > estimate(&longest) {
+            longest = block;
+        }
+    }
+    longest
+}
+
 #[test]
 fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
     let cases = [
@@ -108,6 +166,7 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
         let (user, now) = (user.unwrap_or_default(), now.unwrap_or_default());
         let screen = block(prompt, "<screen>", "</screen>").unwrap_or_default();
         let context = block(prompt, "<context>", "</context>").unwrap_or_default();
+        let longest = longest_now(persona);
         let sizes = [
             ("instructions", estimate(instructions), 770),
             ("tools", estimate(tools), 350),
@@ -117,22 +176,30 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
             // next report, as they are.
             // 0.5.11: 60, its facts plain sentences, never "Label: value"
             // lines (the gate on 0.5.14: copied as they stood); the
-            // instructions gave back as much.
-            ("now", estimate(now), 60),
+            // instructions gave back as much. 0.5.11, later: measured at
+            // its longest ([`longest_now`], [`NOW_MOST`]), never at the
+            // clock the test runs at (the real one read 62-63 late in the
+            // evening, inside quiet hours, and failed the 60).
+            ("now", estimate(&longest), NOW_MOST),
         ];
         eprintln!(
-            "{persona}, \u{201c}{question}\u{201d}: {} context {} (prompt {}, request {})",
+            "{persona}, \u{201c}{question}\u{201d}: {} context {} (now at this clock {}; prompt {}, request {})",
             sizes
                 .iter()
                 .map(|(name, tokens, _)| format!("{name} {tokens}"))
                 .collect::<Vec<_>>()
                 .join(", "),
             estimate(context),
+            estimate(now),
             estimate(prompt),
             estimate(&request.instructions) + estimate(prompt),
         );
         for (name, tokens, most) in sizes {
-            let shown = if name == "tools" { tools } else { "" };
+            let shown = match name {
+                "tools" => tools,
+                "now" => longest.as_str(),
+                _ => "",
+            };
             assert!(
                 tokens <= most,
                 "{}",

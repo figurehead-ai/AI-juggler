@@ -292,6 +292,19 @@ impl Environment {
         out.trim_end().to_owned()
     }
 
+    /// Bot v3 §3.1: the `<now>` block's clock lines, the date and time,
+    /// then the zone, one a line (never joined by "; "), without the
+    /// facts' `- `.
+    #[must_use]
+    pub fn now_lines(&self, lang: BotLang) -> String {
+        self.clock_lines(lang)
+            .lines()
+            .filter(|l| l.starts_with("- Now") || l.starts_with("- Time zone"))
+            .map(|l| l.trim_start_matches("- ").to_owned())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     /// ADR-0040 §3.4's `clock_env` facts, one `- ` line each: now, the
     /// zone, the region, this computer and AI Juggler's version.
     #[must_use]
