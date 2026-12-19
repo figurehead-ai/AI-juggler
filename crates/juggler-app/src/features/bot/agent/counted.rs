@@ -415,6 +415,7 @@ pub(super) const fn state_key(state: crate::features::bot::dto::BotState) -> &'s
         BotState::Working => "working",
         BotState::Idle => "idle",
         BotState::Parked => "park",
+        BotState::Background => "background",
         BotState::Finished => "finish",
         BotState::Ended => "ended",
         BotState::Done => "done",

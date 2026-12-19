@@ -29,7 +29,7 @@ export interface Piece {
 type Kind = BotRowInfo["kind"];
 
 /** The order clauses and rows come in: what needs you first. */
-const ORDER: BotState[] = ["asks_you", "stuck", "limit", "failed", "blocked", "in_review", "working", "idle", "parked", "finished", "done", "ended", "ready", "todo", "cancelled"];
+const ORDER: BotState[] = ["asks_you", "stuck", "limit", "failed", "blocked", "in_review", "working", "idle", "parked", "background", "finished", "done", "ended", "ready", "todo", "cancelled"];
 
 const NOUN: Record<BotLang, Record<Kind, [string, string]>> = {
   en: { session: ["session", "sessions"], task: ["task", "tasks"], account: ["account", "accounts"], memory: ["memory", "memories"], feed_item: ["post", "posts"], pool: ["pool", "pools"], app: ["App", "Apps"], project: ["project", "projects"] },
@@ -49,6 +49,8 @@ const VERB_EN: Record<BotState, [string, string]> = {
   idle: ["is idle", "are idle"],
   // 0.5.11: waits for its limit's reset; not open.
   parked: ["is parked until its limit resets", "are parked until their limit resets"],
+  // 0.5.11: a live headless run: not open, and never ended while it runs.
+  background: ["is running in the background", "are running in the background"],
   finished: ["finished", "finished"],
   ended: ["ended", "ended"],
   done: ["is done", "are done"],
@@ -66,6 +68,7 @@ const VERB_DE: Record<BotState, [string, string]> = {
   working: ["arbeitet", "arbeiten"],
   idle: ["ist inaktiv", "sind inaktiv"],
   parked: ["ist bis zum Reset geparkt", "sind bis zum Reset geparkt"],
+  background: ["läuft im Hintergrund", "laufen im Hintergrund"],
   finished: ["ist fertig", "sind fertig"],
   ended: ["wurde beendet", "wurden beendet"],
   done: ["ist erledigt", "sind erledigt"],
@@ -144,6 +147,7 @@ export const STATE_WORDS: Record<BotState, string> = {
   working: "Working",
   idle: "Idle",
   parked: "Parked",
+  background: "In the background",
   finished: "Finished",
   ended: "Ended",
   done: "Done",

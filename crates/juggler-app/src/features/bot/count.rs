@@ -201,6 +201,9 @@ pub enum Said {
     Idle,
     /// 0.5.11: parked until its limit resets (never open).
     Parked,
+    /// 0.5.11: running in the background (a live headless run: not open,
+    /// and not ended).
+    Background,
 }
 
 impl Said {
@@ -223,6 +226,7 @@ impl Said {
             Self::InReview => (vec![S::InReview], false),
             Self::Idle => (vec![S::Idle], false),
             Self::Parked => (vec![S::Parked], false),
+            Self::Background => (vec![S::Background], false),
         }
     }
 
@@ -242,6 +246,7 @@ impl Said {
             Self::InReview => (("be", "in review"), "in Prüfung sind"),
             Self::Idle => (("be", "idle"), "im Leerlauf sind"),
             Self::Parked => (("be", "parked"), "geparkt sind"),
+            Self::Background => (("be", "running in the background"), "im Hintergrund laufen"),
         }
     }
 
@@ -271,6 +276,8 @@ impl Said {
             (Self::Idle, BotLang::De) => " (im Leerlauf)",
             (Self::Parked, BotLang::En) => " parked",
             (Self::Parked, BotLang::De) => " (geparkt)",
+            (Self::Background, BotLang::En) => " running in the background",
+            (Self::Background, BotLang::De) => " (laufen im Hintergrund)",
         }
     }
 }

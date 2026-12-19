@@ -82,6 +82,10 @@ pub enum BotState {
     /// 0.5.11: the session is parked until its limit resets (Home's
     /// Parked): calm, and not open (`sessions::shown::session_open`).
     Parked,
+    /// 0.5.11: the session is running in the background (a live headless
+    /// run: `-p`, `exec`, an SDK): not open, and not ended
+    /// (`sessions::shown::conversation_running_headless`).
+    Background,
     /// The session finished.
     Finished,
     /// The session was ended (stopped, handed over).
@@ -120,6 +124,7 @@ impl BotState {
             Self::Working => "working",
             Self::Idle => "idle",
             Self::Parked => "parked",
+            Self::Background => "background",
             Self::Finished => "finished",
             Self::Ended => "ended",
             Self::Done => "done",

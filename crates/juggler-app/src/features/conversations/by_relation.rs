@@ -234,9 +234,11 @@ mod tests {
     /// from) say open where Bot says a session is open (its
     /// `outside_row`), by `sessions::shown::conversation_open`, for every
     /// combination of the facts it reads: a live headless run is not open,
-    /// and it is never counted ended either (it runs in the background).
+    /// and it is never counted ended either: it counts in All only, and
+    /// Bot's state for it is Background (running in the background).
     #[test]
     fn the_counts_open_is_bots_open_by_the_one_rule() {
+        use crate::features::bot::dto::BotState;
         use crate::features::sessions::rows::SessionsCountsInfo;
         for live in [false, true] {
             for background in [false, true] {
@@ -275,6 +277,16 @@ mod tests {
                         assert_eq!(facet.standing, Standing::Background, "{case}");
                         assert_eq!((tally.open, tally.ended), (0, 0), "{case}");
                     }
+                    // Bot says the same: a run in the background is in
+                    // its own state, never Ended, never open.
+                    let expected_bot = if headless {
+                        Some(BotState::Background)
+                    } else if !live {
+                        Some(BotState::Ended)
+                    } else {
+                        bot.state.filter(|_| bot_open)
+                    };
+                    assert_eq!(bot.state, expected_bot, "{case}");
                 }
             }
         }

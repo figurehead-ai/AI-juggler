@@ -29,6 +29,7 @@ pub(crate) const fn state_words(state: BotState) -> &'static str {
         BotState::Working => "working",
         BotState::Idle => "idle",
         BotState::Parked => "parked until its limit resets",
+        BotState::Background => "running in the background (a headless run, not open)",
         BotState::Finished => "finished",
         BotState::Ended => "ended",
         BotState::Done => "done",
@@ -753,6 +754,20 @@ mod tests {
             "“web” ran (2) times."
         );
         assert_eq!(cite_marks_out("“web” (3 files)", &[3]), "“web” (3 files)");
+    }
+
+    /// 0.5.11 (the coordinator's ruling): a live headless run is running in
+    /// the background. The words the model reads for it say so, and never
+    /// that it ended, finished or is open.
+    #[test]
+    fn a_run_in_the_background_reads_as_running_in_the_background() {
+        let words = state_words(BotState::Background);
+        assert!(words.contains("running in the background"), "{words}");
+        for never in ["ended", "finished", "stopped", "open "] {
+            assert!(!words.contains(never), "{words} says {never}");
+        }
+        assert_eq!(BotState::Background.code(), "background");
+        assert_eq!(BotState::Background.level(), 0, "calm");
     }
 
     /// 0.5.2 G53 (Apple's model): "“session” is idle and “session” is

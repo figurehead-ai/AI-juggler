@@ -202,9 +202,10 @@ pub(super) fn state_word(word: &str) -> Option<&'static [BotState]> {
         }
         "blocked" | "blockiert" => &[BotState::Blocked],
         // "active" is working too, as the question's own cue reads it.
-        "working" | "running" | "arbeitet" | "läuft" | "progress" | "active" | "aktiv" => {
-            &[BotState::Working]
-        }
+        "working" | "progress" | "active" | "aktiv" | "arbeitet" => &[BotState::Working],
+        // 0.5.11: a run in the background is running too, never open.
+        "running" | "läuft" => &[BotState::Working, BotState::Background],
+        "background" | "hintergrund" => &[BotState::Background],
         // 0.5.2 G45: open, between turns (the rail's Idle).
         "idle" | "inaktiv" | "leerlauf" => &[BotState::Idle],
         "review" => &[BotState::InReview],
@@ -2052,6 +2053,9 @@ mod tests {
                 BotState::Blocked,
                 BotState::InReview,
                 BotState::Working,
+                // 0.5.11: "running" says a run in the background too; none
+                // of these records is one.
+                BotState::Background,
             ],
             nothing_needs: true,
         };
@@ -2137,6 +2141,30 @@ mod tests {
             ),
             Ok(())
         );
+    }
+
+    /// 0.5.11 (the coordinator's ruling): a session running in the
+    /// background may be said to be running in the background; an answer
+    /// calling it ended or open says what it isn't.
+    #[test]
+    fn a_run_in_the_background_is_never_said_ended_or_open() {
+        let rows = [row("nightly", BotState::Background, None)];
+        assert_eq!(
+            one("“nightly” is running in the background.", &rows),
+            Ok(())
+        );
+        assert_eq!(one("“nightly” is running.", &rows), Ok(()));
+        for wrong in [
+            "“nightly” ended.",
+            "“nightly” is open.",
+            "“nightly” finished.",
+        ] {
+            assert!(
+                matches!(one(wrong, &rows), Err(Refused::State(_))),
+                "{wrong}: {:?}",
+                one(wrong, &rows)
+            );
+        }
     }
 
     /// G15: the words a record's own state is written in are its state's

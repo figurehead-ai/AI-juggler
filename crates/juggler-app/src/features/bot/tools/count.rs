@@ -46,7 +46,7 @@ const OF_WORDS: [&str; 18] = [
     "prs",
 ];
 
-const STATE_WORDS: [&str; 12] = [
+const STATE_WORDS: [&str; 13] = [
     "any",
     "open",
     "waiting_on_you",
@@ -59,6 +59,7 @@ const STATE_WORDS: [&str; 12] = [
     "in_review",
     "idle",
     "parked",
+    "background",
 ];
 
 const COUNT: ToolSpec = ToolSpec::read(

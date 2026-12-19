@@ -446,7 +446,8 @@ pub fn session_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
 /// one started in the user's own terminal, a Codex thread, a Claude app's
 /// session), by its key where a session id goes, named and in the state
 /// its rail row says: open, working, idle or asking (its need, Home's
-/// Needs you: an ask); closed, ended (how isn't known).
+/// Needs you: an ask); a live headless run, running in the background;
+/// closed, ended (how isn't known).
 #[must_use]
 pub fn outside_row<S: BuildHasher>(
     row: &crate::features::conversations::dto::ConversationInfo,
@@ -457,12 +458,16 @@ pub fn outside_row<S: BuildHasher>(
     use crate::features::sessions::seen;
     let raw = crate::features::notifications::needs::conversation_name(row, now_ms);
     let (title, name_hidden) = guarded_into(&raw, removed);
+    // 0.5.11: a live headless run is running in the background: not
+    // open, and never ended while its process runs.
     let state = if shown::conversation_open(row) {
         match row.state.as_deref() {
             Some("working") => BotState::Working,
             Some("asks_you") => BotState::AsksYou,
             _ => BotState::Idle,
         }
+    } else if shown::conversation_running_headless(row) {
+        BotState::Background
     } else {
         BotState::Ended
     };
