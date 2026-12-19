@@ -6,11 +6,11 @@
  * bones, so the shimmer runs across the data, not the frame.
  */
 import type { CSSProperties, JSX } from "react";
-import { Bar, Bone, Dot, NumberBone, TextBone } from "./Bones";
+import { Bar, Bone, Dot, TextBone } from "./Bones";
 
 /** A calm, made-up series (0.2–0.85 of the plot): a slow wave with a
  * little variation, the same on every render. */
-export function ghostValues(count: number, seed = 0): number[] {
+function ghostValues(count: number, seed = 0): number[] {
   return Array.from({ length: count }, (_, i) => {
     const t = i + seed * 3.7;
     const wave = 0.5 + 0.32 * Math.sin(t * 0.55) + 0.14 * Math.sin(t * 1.9 + 1.3);
@@ -88,7 +88,7 @@ export function SparkSkeleton({ height = 36, seed = 0 }: { height?: number; seed
 
 /** A ring of `thickness` (a donut's, a gauge's): a bone with its middle
  * masked out, so the shimmer runs round it. */
-export function RingBone({ size, thickness }: { size: number; thickness: number }): JSX.Element {
+function RingBone({ size, thickness }: { size: number; thickness: number }): JSX.Element {
   const hole = size / 2 - 1 - thickness;
   const mask = `radial-gradient(circle closest-side, transparent ${hole - 0.5}px, #000 ${hole + 0.5}px, #000 calc(100% - 1.5px), transparent calc(100% - 0.5px))`;
   return <Bone className="shrink-0 rounded-full" style={{ width: size, height: size, maskImage: mask, WebkitMaskImage: mask }} />;
@@ -197,28 +197,5 @@ export function GaugeBones({ size = 60 }: { size?: number }): JSX.Element {
         <TextBone size="label" width="w-1/2" />
       </span>
     </span>
-  );
-}
-
-/** A stat tile's inside (charts/StatTile): the label line with its
- * icon, the figure, its change chip, and the sparkline's ghost. */
-export function StatTileBones({ label = true, seed = 0 }: { label?: boolean; seed?: number }): JSX.Element {
-  return (
-    <>
-      {label && (
-        <span className="flex items-center gap-1.5 text-meta">
-          <Dot size="size-[15px]" square />
-          <TextBone size="meta" width="w-20" />
-        </span>
-      )}
-      <NumberBone width={["w-24", "w-20", "w-16", "w-14"][seed % 4]} />
-      <span className="flex items-center gap-2">
-        <Bar className="h-[19px] w-12 rounded-md" />
-        <TextBone size="label" width="w-24" />
-      </span>
-      <div className="mt-auto pt-1">
-        <SparkSkeleton seed={seed} />
-      </div>
-    </>
   );
 }

@@ -35,7 +35,7 @@ import { homeRelative } from "../../lib/project-words";
 import { AppKindBadge } from "../../components/AppKindBadge";
 import { ProfileRoomChip } from "../../components/RoomChip";
 import { useLastUsed, type LastUsed } from "../../lib/app-last-used";
-import { ButtonBone, IconBone, TextBone } from "../../components/skeleton";
+import { RowBones } from "../../components/skeleton";
 
 /** D-178: why Restart and Quit are greyed. */
 const NOT_RUNNING = "It isn't running now: Start opens it";
@@ -102,13 +102,8 @@ export function AppsSection({
       <ul className="flex flex-col gap-0.5 rounded-xl bg-surface py-1" aria-label="Loading your apps" aria-busy="true" data-testid="accounts-apps-loading">
         <li className="sr-only">Loading your apps</li>
         {[0, 1, 2].map((row) => (
-          <li key={row} aria-hidden="true" className="flex min-w-0 items-center gap-3 px-3 py-2.5">
-            <IconBone size="size-6" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <TextBone size="body" width={row % 2 === 0 ? "w-1/3" : "w-2/5"} />
-              <TextBone size="meta" width={row % 2 === 0 ? "w-1/2" : "w-3/5"} />
-            </span>
-            <ButtonBone width="w-16" />
+          <li key={row} aria-hidden="true">
+            <RowBones index={row} action="w-16" className="px-3 py-2.5" />
           </li>
         ))}
       </ul>

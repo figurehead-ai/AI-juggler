@@ -40,7 +40,7 @@ export function Bar({ className, style }: { className: string; style?: CSSProper
 }
 
 /** The type styles a text line can stand in for. */
-export type TextSize = "label" | "meta" | "body" | "section" | "title" | "stat";
+type TextSize = "label" | "meta" | "body" | "section" | "title" | "stat";
 
 /** A line of each type's bar: about its x-height, so it reads as text. */
 const TEXT_BAR: Record<TextSize, string> = {

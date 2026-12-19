@@ -5,7 +5,7 @@
  * bare "—" or a lone "Loading…". docs/design/DESIGN-SYSTEM.md §4.13 has
  * the rule; tests/bundle/loading-looks.test.ts guards it.
  */
-export { Bar, Bone, ButtonBone, Dot, IconBone, Line, NumberBone, Pill, TextBone, TextLines, type TextSize } from "./Bones";
-export { CardSkeleton, RowBones, TableSkeleton, type SkeletonColumn } from "./Blocks";
-export { ChartSkeleton, DonutSkeleton, GaugeBones, HeatmapSkeleton, LanesSkeleton, LegendSkeleton, RingBone, SparkSkeleton, StatTileBones, ghostValues } from "./Charts";
+export { Bar, Bone, ButtonBone, Dot, IconBone, Line, NumberBone, Pill, TextBone, TextLines } from "./Bones";
+export { FieldRowsSkeleton, RowBones, TableSkeleton } from "./Blocks";
+export { ChartSkeleton, DonutSkeleton, GaugeBones, HeatmapSkeleton, LanesSkeleton, LegendSkeleton, SparkSkeleton } from "./Charts";
 export { BusyLine, SkeletonRegion, SlowNote } from "./Region";

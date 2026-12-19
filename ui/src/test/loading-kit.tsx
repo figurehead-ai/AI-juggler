@@ -16,11 +16,11 @@ export const never = <T,>(): Promise<T> => new Promise<T>(() => {});
 
 /** A slow line's words: "Still loading <what>…", or a site's own
  * words of what it is doing ("Reading 3 apps' session files…"). */
-export const SLOW_WORDS = /^(Still loading .+|Reading .+|Still loading)…$/;
+const SLOW_WORDS = /^(Still loading .+|Reading .+|Still loading)…$/;
 
 /** A bare loading placeholder, the thing the standing loading rule
  * (2026-12-18) bans: a lone "—", or a line that only says it loads. */
-export const BARE_LOADING = /^(—|–|-|…|\.\.\.|(Loading|Reading|Fetching|Looking|Checking|Getting)\b[^.!?]*(…|\.\.\.))$/;
+const BARE_LOADING = /^(—|–|-|…|\.\.\.|(Loading|Reading|Fetching|Looking|Checking|Getting)\b[^.!?]*(…|\.\.\.))$/;
 
 /** The words a reader sees in `root`, line by line: every text node not
  * hidden (`aria-hidden`, `.sr-only`), not the slow line, and not an

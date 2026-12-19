@@ -8,7 +8,7 @@
 import type { JSX } from "react";
 import { Bar, Bone, Line } from "./skeleton";
 
-export { Bar, Bone, Line };
+export { Bar, Line };
 
 export type PlaceholderShape = "rail" | "home" | "card";
 

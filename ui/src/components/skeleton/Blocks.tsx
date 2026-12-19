@@ -3,11 +3,11 @@
  * kit's bones at the real thing's padding and line heights.
  */
 import type { JSX } from "react";
-import { Bar, IconBone, TextBone } from "./Bones";
+import { Bar, Bone, ButtonBone, IconBone, TextBone } from "./Bones";
 
 /** One column of a table skeleton: its share of the width and where its
  * figures sit (numbers right-aligned, as the real table's). */
-export type SkeletonColumn = { width?: string; numeric?: boolean; bar?: boolean };
+type SkeletonColumn = { width?: string; numeric?: boolean; bar?: boolean };
 
 const WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-2/5"];
 
@@ -47,31 +47,47 @@ export function TableSkeleton({ columns, rows = 5, header = true, py = "py-2", t
   );
 }
 
-/** A list row: an icon, a name over a line, and a figure on the right. */
-export function RowBones({ index = 0, icon = true, figure = true }: { index?: number; icon?: boolean; figure?: boolean }): JSX.Element {
+/** A list row: an icon, a name over a line, and a figure (or, with
+ * `action`, a button that wide) on the right. `className`: the row's own
+ * padding and surface. */
+export function RowBones({
+  index = 0,
+  icon = true,
+  iconSize = "size-6",
+  figure = true,
+  action,
+  className = "py-2",
+}: {
+  index?: number;
+  icon?: boolean;
+  iconSize?: string;
+  figure?: boolean;
+  action?: string;
+  className?: string;
+}): JSX.Element {
   return (
-    <span aria-hidden="true" className="flex items-center gap-3 py-2">
-      {icon && <IconBone size="size-6" />}
+    <span aria-hidden="true" className={`flex min-w-0 items-center gap-3 ${className}`}>
+      {icon && <IconBone size={iconSize} />}
       <span className="flex min-w-0 flex-1 flex-col">
         <TextBone size="body" width={index % 2 === 0 ? "w-2/5" : "w-1/3"} />
         <TextBone size="meta" width={index % 2 === 0 ? "w-3/5" : "w-1/2"} />
       </span>
-      {figure && <Bar className="h-3 w-12" />}
+      {action ? <ButtonBone width={action} /> : figure && <Bar className="h-3 w-12" />}
     </span>
   );
 }
 
-/** A card: its title line, a few lines and a figure row, on the card
- * surface (the real card's padding and corners). */
-export function CardSkeleton({ lines = 2, className = "" }: { lines?: number; className?: string }): JSX.Element {
+/** A form's field rows as they land: a name field and a value field
+ * each (an environment's overrides), busy, said once. */
+export function FieldRowsSkeleton({ label, rows = 2, testId }: { label: string; rows?: number; testId?: string }): JSX.Element {
   return (
-    <div aria-hidden="true" className={`flex flex-col gap-2 rounded-card bg-surface p-card ${className}`} data-testid="card-skeleton">
-      <span className="flex items-center gap-2.5">
-        <IconBone size="size-[15px]" />
-        <TextBone size="section" width="w-1/3" />
-      </span>
-      {Array.from({ length: lines }, (_, index) => (
-        <TextBone key={index} size="body" width={index === lines - 1 ? "w-1/2" : "w-5/6"} />
+    <div className="flex flex-col gap-2" aria-busy="true" data-testid={testId}>
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, row) => (
+        <span key={row} aria-hidden="true" className="flex items-center gap-2">
+          <Bone className="h-8 w-40 shrink-0 rounded-lg" />
+          <Bone className="h-8 flex-1 rounded-lg" />
+        </span>
       ))}
     </div>
   );
