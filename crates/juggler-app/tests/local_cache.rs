@@ -74,6 +74,7 @@ fn the_switch_removes_the_files_and_is_kept_with_the_limit_across_a_restart() {
             "Floor logos",
             "Feed excerpts",
             "Usage by day",
+            "Usage summaries",
             "Conversation images",
             "Bot's conversation"
         ]

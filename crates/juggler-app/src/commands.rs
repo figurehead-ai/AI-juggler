@@ -62,6 +62,11 @@ pub(crate) fn core_to_app(error: juggler_core::CoreError) -> AppError {
 // ---------------------------------------------------------------------------
 // helpers
 
+/// The storage lock. A long hold is logged at the caller's line
+/// (`#[track_caller]`), never at this one: every long hold through here
+/// was logged as `commands.rs:68`, so the Usage page's 30 s stall (the
+/// limits no Account holds, read without an index) named no one.
+#[track_caller]
 pub(crate) fn lock_storage_arc(
     state: &Arc<AppState>,
 ) -> Result<crate::held::HeldGuard<'_, Storage>, AppError> {

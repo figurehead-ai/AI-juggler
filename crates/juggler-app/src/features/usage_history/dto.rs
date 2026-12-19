@@ -41,7 +41,7 @@ impl UsageQueryInput {
 }
 
 /// A range's usage, summarised for the charts.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, ts_rs::TS)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct UsageHistoryInfo {
     /// The buckets' edges, as asked.
@@ -89,10 +89,15 @@ pub struct UsageHistoryInfo {
     /// the 0.2 walk, F6). `None` once it's done.
     #[ts(type = "number | null")]
     pub reading: Option<u64>,
+    /// When these figures were read, epoch ms: a kept summary
+    /// (`super::kept`) shown while the fresh one is read says its age.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub read_ms: Option<i64>,
 }
 
 /// One group's usage over time.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, ts_rs::TS)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct UsageSeriesInfo {
     /// The group's id: a profile, tool, model or project id (`""` for
@@ -109,7 +114,7 @@ pub struct UsageSeriesInfo {
 }
 
 /// A range's totals.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, ts_rs::TS)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct UsageTotalsInfo {
     /// The tokens, each message counted once.
@@ -129,7 +134,7 @@ pub struct UsageTotalsInfo {
 }
 
 /// One group's share of a range.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, ts_rs::TS)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct UsageShareInfo {
     /// The group's id (`""` for none).
@@ -151,7 +156,7 @@ pub struct UsageShareInfo {
 }
 
 /// A profile's part of a group.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, ts_rs::TS)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct UsagePartInfo {
     /// The profile.
@@ -162,7 +167,7 @@ pub struct UsagePartInfo {
 }
 
 /// One session's usage in a range.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, ts_rs::TS)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct UsageSessionInfo {
     /// The profile it ran on.
@@ -197,7 +202,7 @@ pub struct UsageSessionInfo {
 }
 
 /// A move of work between accounts.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct UsageSwitchInfo {
     /// When, epoch ms.

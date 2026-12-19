@@ -86,4 +86,9 @@ truncated: boolean,
  * conversations it has read so far (the figures are still coming:
  * the 0.2 walk, F6). `None` once it's done.
  */
-reading: number | null, };
+reading: number | null, 
+/**
+ * When these figures were read, epoch ms: a kept summary
+ * (`super::kept`) shown while the fresh one is read says its age.
+ */
+read_ms?: number, };

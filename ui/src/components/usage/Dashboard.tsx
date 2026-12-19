@@ -163,6 +163,11 @@ export function UsageDashboard({
           {readingLine(reading)}
         </p>
       )}
+      {view.age !== null && reading === null && (
+        <output className="block text-meta text-ink-2" data-testid="usage-age">
+          {view.age}
+        </output>
+      )}
       <div className="grid grid-cols-2 gap-grid @min-[860px]:grid-cols-4" data-testid="usage-tiles">
         <StatTile
           label="New tokens"

@@ -21,6 +21,7 @@ pub mod last_messages;
 pub mod list_build;
 pub mod live;
 mod pass;
+pub use pass::files_read;
 pub mod places;
 pub mod procs;
 pub mod saved;
