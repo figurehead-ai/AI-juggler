@@ -12,7 +12,7 @@ import type { ConversationInfo, PlaceInfo } from "./ipc/conversations";
 
 export type DesktopAppKind = "desktop" | "terminal" | "editor";
 
-export interface DesktopApp {
+interface DesktopApp {
   /** The host registry's id (`PlaceInfo.app_id`). */
   id: string;
   name: string;
