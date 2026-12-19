@@ -235,11 +235,11 @@ fn how_often_bot_reports_come_is_in_the_context() {
             "Three times a day, at 9:00 AM, 1:00 PM and 6:00 PM, when something new happened.",
         );
         assert!(
-            prompt.contains("3 a day, at 9:00 AM, 1:00 PM and 6:00 PM"),
+            prompt.contains("3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM"),
             "{persona} {screen:?}: {prompt}"
         );
         assert!(
-            prompt.contains("written_only_when=something new happened"),
+            prompt.contains("One is written only when something new happened"),
             "{persona}: {prompt}"
         );
         assert!(

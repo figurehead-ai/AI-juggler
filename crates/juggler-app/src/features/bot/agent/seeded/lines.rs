@@ -149,11 +149,40 @@ pub(super) fn with_note(line: &str, note: &str) -> String {
     let at = lines
         .iter()
         .skip(1)
-        .position(|l| l.strip_prefix(item).is_none_or(is_name_item))
+        .position(|l| {
+            l.strip_prefix(item)
+                .is_none_or(|said| is_name_item(said.strip_suffix('.').unwrap_or(said)))
+        })
         .map_or(lines.len(), |i| i + 1);
-    let noted = format!("{item}{note}");
+    let noted = format!("{item}{}", ended(note));
     lines.insert(at, &noted);
     lines.join("\n")
+}
+
+/// An item with its end: a full stop unless it has one (the gate on
+/// slices 2-4: items with no end were run together in answers, "“api ·
+/// all sessions”, 0 tasks “billing-svc · all sessions”, 0 tasks").
+/// [`flat`](crate::features::bot::agent::read_back::listing::flat) reads
+/// it back without.
+fn ended(item: &str) -> String {
+    if item.ends_with(['.', '!', '?']) {
+        item.to_owned()
+    } else {
+        format!("{item}.")
+    }
+}
+
+/// `block` with every item line ended ([`ended`]).
+fn items_ended(block: &str) -> String {
+    let item = ITEM.trim_start_matches('\n');
+    block
+        .split('\n')
+        .map(|line| match line.strip_prefix(item) {
+            Some(said) => format!("{item}{}", ended(said)),
+            None => line.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// A listing section's block: its head with `total` `noun`, then a line
@@ -170,7 +199,7 @@ pub(super) fn listing(
     let head = format!("Every one of your {noun} (read by code, complete: {total}):");
     if said.is_empty() && total > 0 {
         // A kind that keeps only its number.
-        return format!("{head}{ITEM}their names aren't kept{beside}");
+        return items_ended(&format!("{head}{ITEM}their names aren't kept{beside}"));
     }
     let unsaid = total.saturating_sub(said.len());
     let rest = if unsaid == 0 {
@@ -192,7 +221,7 @@ pub(super) fn listing(
     out.push_str(ITEM);
     out.push_str(&rest);
     out.push_str(beside);
-    out
+    items_ended(&out)
 }
 
 /// The records changed last, every one of them on a tie, in their order

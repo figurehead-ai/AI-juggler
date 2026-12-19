@@ -629,7 +629,7 @@ fn the_instructions_hold_six_rules_and_six_examples() {
     for example in [
         "asked about themselves \u{2192} summarise <user>: what they told you apart from what you noticed.",
         "asked how many of a kind \u{2192} that count from <counts>",
-        "Only when asked to act on something, say you can't yet and where the user does it",
+        "Asked to act on something, say where in AI Juggler the user does it",
         "records(action usage)",
         super::prompt::SHAPE_RULE,
     ] {
@@ -641,4 +641,7 @@ fn the_instructions_hold_six_rules_and_six_examples() {
         .count();
     let examples = text.lines().filter(|l| l.starts_with("- ")).count();
     assert_eq!((rules, examples), (6, 6), "{text}");
+    // The gate on 0.5.14: rule 6's "can't yet" was copied into answers
+    // with made-up reasons; the instructions never say it.
+    assert!(!text.contains("can't yet"), "{text}");
 }

@@ -201,8 +201,10 @@ pub(crate) fn flat(given: &str) -> String {
             continue;
         };
         let mut items: Vec<&str> = Vec::new();
+        // Each item ends with a full stop in the block; the line the
+        // checks parse holds none.
         while let Some(item) = lines.peek().and_then(|l| l.strip_prefix(ITEM)) {
-            items.push(item);
+            items.push(item.strip_suffix('.').unwrap_or(item));
             lines.next();
         }
         let first = items

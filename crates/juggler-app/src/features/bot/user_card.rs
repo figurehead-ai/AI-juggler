@@ -23,14 +23,24 @@ use super::world::World;
 pub const HEADING: &str = "<user>";
 /// The line that closes it.
 pub const CLOSING: &str = "</user>";
-/// A told thing's line starts with this.
-pub const TOLD_LEAD: &str = "- told (the user's own words): ";
+// Every line a plain third-person sentence, never `key=value` or a
+// "Label: value" line (the gate on slices 2-4: Apple's model copied such
+// lines into answers as they stood, and turned a subject-less "acted on
+// …" into "I acted on …").
+/// A told thing's line starts with this (the quote follows).
+pub const TOLD_LEAD: &str = "- The user told Bot, in their own words, ";
 /// A thing Bot noticed starts with this.
-pub const NOTICED_LEAD: &str = "- noticed (by Bot, from what happened): ";
+pub const NOTICED_LEAD: &str = "- Bot noticed from what happened that ";
 /// The name's line starts with this.
-pub const NAME_LEAD: &str = "- name=";
+pub const NAME_LEAD: &str = "- The user told Bot their name is ";
 /// The reply language's line starts with this.
-pub const LANG_LEAD: &str = "- language=";
+pub const LANG_LEAD: &str = "- The user asked for answers and reports in ";
+/// The Accounts' line starts with this.
+const ACCOUNTS_LEAD: &str = "- The user has ";
+/// This week's projects' line starts with this.
+const PROJECTS_LEAD: &str = "- This week the user worked in ";
+/// A notable event's line starts with this.
+const HAPPENED_LEAD: &str = "- Lately, ";
 
 /// The most told things the card quotes (the newest first).
 pub const TOLD_MAX: usize = 3;
@@ -276,38 +286,65 @@ pub fn noticed(
 pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
     let mut out = Vec::new();
     if let Some(name) = told.name.as_deref().filter(|n| !n.trim().is_empty()) {
-        out.push(format!("{NAME_LEAD}{} (the user told Bot)", name.trim()));
+        out.push(format!("{NAME_LEAD}{}.", name.trim()));
     }
     if let Some(tag) = told.lang.as_deref().filter(|t| !t.trim().is_empty()) {
         out.push(format!(
-            "{LANG_LEAD}{} (the user asked for answers and reports in it)",
+            "{LANG_LEAD}{}.",
             super::memory::lang_name(tag.trim())
         ));
     }
     for (fact, at) in told.facts.iter().take(TOLD_MAX) {
         out.push(format!(
-            "{TOLD_LEAD}{} ({})",
+            "{TOLD_LEAD}{} ({}).",
             short(fact),
             crate::features::ai::world::resolve::age_words(world.now_ms, *at)
         ));
     }
     for item in noticed.items.iter().take(NOTICED_MAX) {
-        out.push(format!("{NOTICED_LEAD}{item}"));
+        out.push(format!("{NOTICED_LEAD}{}.", clause(item)));
     }
     if let Some(tools) = by_tool(world) {
-        out.push(format!("- accounts={}: {tools}", world.accounts.len()));
+        let n = world.accounts.len();
+        let accounts = if n == 1 { "account" } else { "accounts" };
+        out.push(format!("{ACCOUNTS_LEAD}{n} {accounts}: {tools}."));
     }
     let projects = active_projects(world);
     if !projects.is_empty() {
         out.push(format!(
-            "- projects_this_week={}",
+            "{PROJECTS_LEAD}{}.",
             super::cost::joined(&projects)
         ));
     }
     for event in noticed.happened.iter().take(HAPPENED_MAX) {
-        out.push(format!("- happened: {event}"));
+        out.push(format!("{HAPPENED_LEAD}{}.", clause(event)));
     }
     out
+}
+
+/// A memory's sentence in the third person, no stop at its end: "You
+/// acted on …" (the user node's word) as "The user acted on …", "(you
+/// said, …)" as "(the user said, …)".
+pub(crate) fn third_person(sentence: &str) -> String {
+    let sentence = sentence.trim().trim_end_matches('.');
+    sentence
+        .strip_prefix("You ")
+        .map_or_else(|| sentence.to_owned(), |rest| format!("The user {rest}"))
+        .replace("(you said,", "(the user said,")
+}
+
+/// [`third_person`] as a clause after a lead: a capital lowered unless
+/// the next letter is one too ("Account “Work” hit …" as "account “Work”
+/// hit …").
+pub(crate) fn clause(sentence: &str) -> String {
+    let sentence = third_person(sentence);
+    let mut chars = sentence.chars();
+    match (chars.next(), chars.clone().next()) {
+        (Some(first), Some(second)) if first.is_uppercase() && !second.is_uppercase() => {
+            first.to_lowercase().chain(chars).collect()
+        }
+        _ => sentence,
+    }
 }
 
 /// [`block`] with nothing noticed (a test's card, or Bot's memory off).
@@ -328,9 +365,9 @@ pub fn fitted(card: &[String], share: u32) -> Vec<String> {
         |lines: &[String]| estimate(&format!("{HEADING}\n{}\n{CLOSING}", lines.join("\n")));
     let mut out = card.to_vec();
     let order = [
-        "- happened: ",
-        "- projects_this_week=",
-        "- accounts=",
+        HAPPENED_LEAD,
+        PROJECTS_LEAD,
+        ACCOUNTS_LEAD,
         NOTICED_LEAD,
         TOLD_LEAD,
     ];

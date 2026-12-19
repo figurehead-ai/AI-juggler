@@ -1480,7 +1480,7 @@ mod cited_tests {
         );
         assert!(
             line.starts_with(
-                "Every one of your notifications (read by code, complete: 4):\n  - 2 unread\n  - \u{201c}Pull request 8"
+                "Every one of your notifications (read by code, complete: 4):\n  - 2 unread.\n  - \u{201c}Pull request 8"
             ),
             "{line}"
         );
@@ -1509,7 +1509,7 @@ mod cited_tests {
         );
         assert_eq!(
             listing,
-            "Every one of your accounts (read by code, complete: 1):\n  - none is called \u{201c}web\u{201d}, a project's and a pool's name\n  - \u{201c}Work\u{201d}\n  - no other accounts"
+            "Every one of your accounts (read by code, complete: 1):\n  - none is called \u{201c}web\u{201d}, a project's and a pool's name.\n  - \u{201c}Work\u{201d}.\n  - no other accounts."
         );
         assert_eq!(
             crate::features::bot::agent::read_back::listing::flat(&listing),

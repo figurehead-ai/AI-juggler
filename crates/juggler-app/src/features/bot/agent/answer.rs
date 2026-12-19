@@ -1403,7 +1403,10 @@ pub(super) fn tidied_with(
         }
         // 0.5.7 ship bar (must 36): a sentence about what Bot was given,
         // before an answer, is the pipeline's talk; the answer stands.
-        if at < last && super::fields::speaks_of_inputs(&lower) {
+        // The gate on 0.5.14: nor is one only saying it is about to look.
+        if at < last
+            && (super::fields::speaks_of_inputs(&lower) || super::fields::announces_a_look(&lower))
+        {
             continue;
         }
         // Must 40 ("… resets at 7:04 AM today. I can't tell you when it

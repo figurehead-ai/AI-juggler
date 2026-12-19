@@ -206,7 +206,7 @@ fn notification_setting_facts(state: &Arc<AppState>, _now_ms: i64) -> Vec<String
         && let Some(line) = out.iter_mut().find(|l| l.starts_with("Quiet hours"))
     {
         *line = format!(
-            "Quiet hours: {} to {} (nothing interrupts you and no Bot report is written in them)",
+            "Quiet hours run from {} to {}, and in them nothing interrupts the user and no Bot report is written",
             clock(u8::try_from(n.quiet_start).unwrap_or(0), 0),
             clock(u8::try_from(n.quiet_end).unwrap_or(0), 0)
         );

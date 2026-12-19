@@ -423,13 +423,25 @@ fn class_f_the_memory_read_says_where_each_thing_came_from() {
         "{rosa}"
     );
     assert!(!rosa.contains("proj-"), "{rosa}");
-    assert!(rosa.contains("told=4"), "{rosa}");
+    assert!(
+        rosa.contains("Bot keeps 4 things the user told it"),
+        "{rosa}"
+    );
     let sam = memory_read("sam");
-    assert!(sam.contains("told=0 noticed=0"), "{sam}");
-    assert!(sam.contains("learning=on days_watched=0"), "{sam}");
+    assert!(
+        sam.contains("Bot keeps 0 things the user told it and 0 things it noticed"),
+        "{sam}"
+    );
+    assert!(
+        sam.contains("Learning from what the user does is on and has just started"),
+        "{sam}"
+    );
     assert!(!sam.to_lowercase().contains("memory is empty"), "{sam}");
     let devon = memory_read("devon");
-    assert!(devon.contains("learning=on days_watched="), "{devon}");
+    assert!(
+        devon.contains("Learning from what the user does is on and has"),
+        "{devon}"
+    );
 }
 
 /// The bank, rosa 2 and 3 ("I noticed you follow …" for what she told,
@@ -443,20 +455,23 @@ fn memory_lines_are_labelled_by_where_they_came_from() {
     let _ = asked(&fx, "Bot", "What do you remember about me?", &model);
     let told = model.requests.borrow()[0].prompt.clone();
     assert!(
-        told.contains("How Bot works (memory): told=4 noticed=2"),
+        told.contains(
+            "How Bot works (memory): Bot keeps 4 things the user told it, 2 things it noticed"
+        ),
         "{told}"
     );
     assert!(told.contains("You told Bot (memory): \u{201c}"), "{told}");
     assert!(told.contains("Bot noticed (memory): \u{201c}"), "{told}");
     assert!(!told.contains("About you, Bot"), "{told}");
-    assert!(!told.contains("(memory): map "), "{told}");
-    // The reports' lines are Bot's own topic, as fields (Bot v3: no "in
-    // your own words", nothing to recite).
+    assert!(!told.contains("(memory): Bot's map holds"), "{told}");
+    // The reports' lines are Bot's own topic, plain third-person facts
+    // (no "in your own words", nothing to recite, no field).
     let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
     let _ = asked(&fx, "Reports", "is it working or what?", &model);
     let told = model.requests.borrow()[0].prompt.clone();
     assert!(
-        told.contains("About you, Bot (reports): reports="),
+        told.contains("About you, Bot (reports): Reports are")
+            || told.contains("About you, Bot (reports): No report has been posted yet."),
         "{told}"
     );
     assert!(!told.contains("How Bot works (reports)"), "{told}");

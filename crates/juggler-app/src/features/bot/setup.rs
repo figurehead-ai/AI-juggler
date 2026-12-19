@@ -430,7 +430,7 @@ pub fn core_line(walk: Option<&Walk>, name_known: bool) -> Option<String> {
         .next(name_known)
         .map_or_else(|| "nothing left".to_owned(), place);
     Some(format!(
-        "{LINE_LEAD} next {next}; done: {}; skipped: {}. Offer one step a turn: draft what=setup, words=its id (next: start; skip one: skip <id>; stop: skip, or later).",
+        "{LINE_LEAD} next {next}; done: {}; skipped: {}. Offer one step a turn as a setup draft, its words the step's id (start for the next one, skip <id> to skip one, skip or later to stop).",
         titles(&walk.done),
         titles(&walk.skipped)
     ))
@@ -530,8 +530,17 @@ pub fn idle_line(walk: Option<&Walk>) -> Option<String> {
         BotSetupState::Skipped => "skipped",
         BotSetupState::Paused => "paused",
     };
+    // The gate on slices 2-4: "draft what=setup, words=start" on every
+    // call was copied into answers ("what=Short reports, words=…") and
+    // read as a reason ("I can't yet because the setup is not started");
+    // the draft tool's own words say how a setup step is drafted.
+    let goes = if matches!(state, BotSetupState::Paused | BotSetupState::Skipped) {
+        "goes on"
+    } else {
+        "starts"
+    };
     Some(format!(
-        "{IDLE_LEAD}{how}. Only if the user asks to set up or continue: draft what=setup, words=start."
+        "{IDLE_LEAD}{how}, and it {goes} only when the user asks for it."
     ))
 }
 

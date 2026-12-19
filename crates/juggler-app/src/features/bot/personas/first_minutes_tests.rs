@@ -21,14 +21,17 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
     // (its time is the run's clock's: `reports::next` holds it to the rows).
     (
         "67",
-        &["next_report=", "written_only_when=something new happened"],
+        &[
+            "The next report can come",
+            "One is written only when something new happened",
+        ],
         &["every hour"],
     ),
     // can you report less often: the times now, and how they change.
     (
         "68",
         &[
-            "3 a day, at 9:00 AM, 1:00 PM and 6:00 PM",
+            "3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM",
             // 0.5.10 (run 6: "I can't directly control how often Bot
             // reports"): in Bot's own voice, with what telling it does.
             "You change them by telling me",
@@ -41,15 +44,15 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
     (
         "69",
         &[
-            "3 a day, at 9:00 AM, 1:00 PM and 6:00 PM",
+            "3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM",
             "when something important happens",
             // 0.5.10 (run 6 invented a 7:40 report's cause from a refused
             // one): code says whether a report was written at the time
             // asked, and which ones were.
             // 0.5.10 (run 8 on the Reports page called 7:40 a set time):
             // the answer leads, with the set times and what else posts one;
-            // Bot v3: as fields, never Bot's sentences to recite.
-            "asked_time=7:40 is_a_set_time=no set_times=9:00 AM, 1:00 PM, 6:00 PM also_posts=when something important happens or enough progress adds up report_at_asked_time=none",
+            // Plain sentences, never Bot's own or a field.
+            "7:40 isn't one of the set report times (9:00 AM, 1:00 PM and 6:00 PM). A report also comes when something important happens or enough progress adds up. No report was written at 7:40.",
         ],
         &["7:40 AM,"],
     ),
@@ -91,7 +94,7 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
     (
         "88",
         &[
-            "3 a day, at 9:00 AM, 1:00 PM and 6:00 PM",
+            "3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM",
             "\n  - I show a card, and nothing changes until you press Save.",
             "Scheduled work",
         ],

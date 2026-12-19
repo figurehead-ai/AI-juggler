@@ -2,7 +2,7 @@
 //! request on the 4K Apple row, for persona fixtures asked from Home. The
 //! instructions at most 450 tokens and the tools 350; the `<user>` block
 //! always there, about 250, with what the user told Bot (marked as theirs)
-//! and what Bot noticed; `<screen>` about 120 and `<now>` about 40 (at most 50); the
+//! and what Bot noticed; `<screen>` about 120 and `<now>` about 50 (at most 60); the
 //! smart context (`<context>`) taking the room the others leave; no count
 //! of 0 the question didn't ask about; no fact line joined by "; ".
 //!
@@ -114,7 +114,10 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
             ("screen", estimate(screen), 120),
             // About 40 (§3.1): the time and zone, quiet hours and the
             // next report, as they are.
-            ("now", estimate(now), 50),
+            // 0.5.11: 60, its facts plain sentences, never "Label: value"
+            // lines (the gate on 0.5.14: copied as they stood); the
+            // instructions gave back as much.
+            ("now", estimate(now), 60),
         ];
         eprintln!(
             "{persona}, \u{201c}{question}\u{201d}: {} context {} (prompt {}, request {})",
