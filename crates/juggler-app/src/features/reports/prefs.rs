@@ -104,12 +104,7 @@ fn hhmm(value: &serde_json::Value) -> Option<ClockTime> {
 /// "9 AM", "5∶30 PM": a setting name holds no `:` (the ratio sign reads
 /// the same).
 fn said(at: ClockTime) -> String {
-    let (h, suffix) = match at.hour {
-        0 => (12, "AM"),
-        1..=11 => (at.hour, "AM"),
-        12 => (12, "PM"),
-        _ => (at.hour - 12, "PM"),
-    };
+    let (h, suffix) = twelve_hour(at);
     if at.minute == 0 {
         format!("{h} {suffix}")
     } else {
@@ -483,13 +478,18 @@ pub fn set_to(prefs: &ReportPrefs, slot: &str) -> Option<String> {
 
 /// "8:30 AM", "12:00 PM": a time as the reports' schedule says it.
 fn clock(at: ClockTime) -> String {
-    let (h, half) = match at.hour {
+    let (h, half) = twelve_hour(at);
+    format!("{h}:{:02} {half}", at.minute)
+}
+
+/// `at`'s hour on a 12-hour clock, and AM or PM.
+const fn twelve_hour(at: ClockTime) -> (u8, &'static str) {
+    match at.hour {
         0 => (12, "AM"),
         1..=11 => (at.hour, "AM"),
         12 => (12, "PM"),
         _ => (at.hour - 12, "PM"),
-    };
-    format!("{h}:{:02} {half}", at.minute)
+    }
 }
 
 /// Saves `changes` (each checked first, all or nothing) through the
