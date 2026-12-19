@@ -41,6 +41,16 @@ fn status_of(row: &ConversationInfo, stuck: bool, rested: bool) -> &'static str 
     }
 }
 
+/// Whether a console gets this row: not one a session of the app's own
+/// records runs (that session's row crosses), not a script's run, and not
+/// a run in the background while it runs. The link has no status for it,
+/// and "finished" would say it ended (0.5.11), so it crosses once it ends.
+fn crosses(row: &ConversationInfo) -> bool {
+    row.session_id.is_none()
+        && !row.app_unlisted
+        && !crate::features::sessions::shown::conversation_running_headless(row)
+}
+
 /// The durable rows of the sessions in the user's own apps, as
 /// `durable_delta` makes one for an AI Juggler session. Takes the storage
 /// lock for a moment; the caller holds none.
@@ -49,9 +59,7 @@ pub(super) fn durable(state: &Arc<AppState>, now_ms: i64) -> Vec<proto::SessionD
         crate::features::conversations::commands::working_impl(state, now_ms)
             .unwrap_or_default()
             .into_iter()
-            // One an AI Juggler session runs is that session's row; a
-            // headless run is never a session.
-            .filter(|row| row.session_id.is_none() && !row.app_unlisted)
+            .filter(crosses)
             .collect();
     rows.sort_by_key(|row| std::cmp::Reverse(row.last_activity_ms.or(row.started_ms).unwrap_or(0)));
     rows.truncate(MOST);
@@ -105,7 +113,7 @@ fn delta_of(row: &ConversationInfo, key: String, status: &str) -> proto::Session
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test (QUALITY.md §2)")]
-    use super::{delta_of, status_of};
+    use super::{crosses, delta_of, status_of};
     use crate::features::conversations::dto::ConversationInfo;
 
     fn row(live: bool, state: Option<&str>) -> ConversationInfo {
@@ -133,6 +141,13 @@ mod tests {
             for background in [false, true] {
                 let mut r = row(live, Some("working"));
                 r.background = background;
+                // A run in the background never crosses while it runs, so
+                // no console reads it as finished (0.5.11).
+                assert_eq!(
+                    crosses(&r),
+                    !(live && background),
+                    "live {live}, background {background}"
+                );
                 let bot = crate::features::bot::world::outside_row(
                     &r,
                     &std::collections::HashMap::new(),
