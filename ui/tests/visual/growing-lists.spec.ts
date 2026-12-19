@@ -27,7 +27,6 @@ const DIR = resolve(process.cwd(), "../docs/qa/evidence/0.5.5-J20");
 const T0 = 1_728_800_000_000;
 
 const session = {
-  open: true,
   id: "long-1",
   tool: "claude-code",
   account_id: "claude-work",

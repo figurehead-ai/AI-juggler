@@ -52,7 +52,7 @@ describe("open is what the backend serves", () => {
     expect(openNow(conversationItem(talk("served-open", TERMINAL, { live: false, open: true }), none, null))).toBe(true);
   });
 
-  it("the test rows' own open comes from the backend's one table (session-open.json)", () => {
+  it("the test rows' own open comes from the backend's one table (sessions-shown.json)", () => {
     expect(instance({ status: "quota_blocked", parked: "measured" }).open).toBe(false);
     expect(instance({ status: "finished" }).open).toBe(false);
     expect(instance({ status: "running", runtime: { kind: "terminal", label: null, beta: false, state: "ended", asks: [], can_steer: false, fell_back: null, error: null, limits: [], cut_off: null } }).open).toBe(false);

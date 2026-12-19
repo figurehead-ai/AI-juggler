@@ -21,9 +21,10 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import * as ipc from "../lib/ipc/conversations";
 import { served } from "../test/fixtures";
+import { setAppShown } from "../lib/desktop-apps";
 
 const NOW = new Date(2026, 9, 24, 15, 0, 0).getTime();
-type Seams = { __AIJ_FIXTURE__?: unknown };
+type Seams = { __AIJ_FIXTURE__?: unknown; __AIJ_APP_SETTINGS__?: Record<string, string> };
 const seams = () => window as unknown as Seams;
 
 beforeEach(() => {
@@ -36,6 +37,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   delete seams().__AIJ_FIXTURE__;
+  delete seams().__AIJ_APP_SETTINGS__;
   resetRailViewCache();
   resetRailOrderCache();
   vi.restoreAllMocks();
@@ -173,11 +175,29 @@ describe("the rail by place", () => {
     await waitFor(() => expect(view.getByTestId("place-board").querySelector("[data-conversation-id='outside-2']")).not.toBeNull());
   });
 
+  it("0.5.11: turning an app off in the preview's Settings takes its rows off the rail, and on again brings them back", async () => {
+    const view = board([]);
+    // Its two open sessions in Terminal (outside-6 and outside-9).
+    const terminal = () => ["outside-6", "outside-9"].filter((id) => view.getByTestId("place-board").querySelector(`[data-conversation-id='${id}']`) !== null);
+    await waitFor(() => expect(terminal()).toEqual(["outside-6", "outside-9"]));
+    await act(async () => {
+      await setAppShown("terminal", false);
+    });
+    await waitFor(() => expect(terminal()).toEqual([]));
+    expect(view.getByTestId("rail-also-hidden").textContent).toBe("2 in Terminal hidden · Settings");
+    await act(async () => {
+      await setAppShown("terminal", true);
+    });
+    await waitFor(() => expect(terminal()).toEqual(["outside-6", "outside-9"]));
+    expect(view.queryByTestId("rail-also-hidden")).toBeNull();
+  });
+
   it("an app turned off in Settings leaves its count on the Also line", async () => {
-    // 0.5.11: the backend serves why a row isn't listed (`unlisted`,
-    // `sessions::shown`); the rail reads it and works nothing out.
-    const off = "its app's sessions are turned off in Settings";
-    const view = board([], placesConversations(NOW).map((c) => (c.places[0]?.app_id === "terminal" ? { ...c, unlisted: off } : c)));
+    // 0.5.11: the preview serves each row's `unlisted` as the backend
+    // does (the one rule's table, with the preview's Settings); the rail
+    // reads it and works nothing out.
+    seams().__AIJ_APP_SETTINGS__ = { "show_sessions_from.terminal": "0" };
+    const view = board([]);
     const hidden = await view.findByTestId("rail-also-hidden");
     // Its open ones (served `open`): the headless nightly run isn't open,
     // so it never sat in Open now and isn't counted as hidden from it.

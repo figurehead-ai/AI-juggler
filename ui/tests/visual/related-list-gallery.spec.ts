@@ -42,7 +42,6 @@ function session(n: number, status: string, title: string, ago: number, project:
   const live = !["finished", "stopped", "failed", "handed_over"].includes(status);
   return {
     ...template,
-    open: live,
     id: `rel-${n}`,
     launch_recipe_id: "p-1",
     account_id: "claude-work",

@@ -45,7 +45,6 @@ const name = (index: number) => `Agent ${String(index + 1).padStart(2, "0")}`;
 const sid = (index: number) => `s-${String(index + 1).padStart(2, "0")}`;
 function session(id: string, label: string) {
   return {
-    open: true,
     id, adopted: false, launch_recipe_id: "p-1", provider: "claude-code", account_id: "claude-work", account_label: "Work Max", model: null, launch_model: null, running_model: null, model_source: "launch",
     status: "running", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null, subtask_count: null, git_branch: null, git_dirty_count: null, needs_attention: null, attention: null,
     started_at_ms: T0 - 3_600_000, last_activity_ms: T0 - 60_000, machine_id: "this-mac", cwd: "/Users/you/Dev/web-shop", kind: "terminal", isolation_label: null, project_id: "proj-web", conversation_id: null, label,
@@ -63,7 +62,6 @@ function seed(r: (typeof ROWS)[number]) {
       sessions: [...ids.map((id, index) => session(id, name(index))), session("s-free", "Not in the pool")],
       conversations: [
         {
-          open: true,
           id: "w-1", tool: "claude-code", account_id: "claude-work", account_label: "Work Max", project_id: "proj-web", cwd: "/Users/you/Dev/web-shop", title: "Watched in the Claude app", git_branch: "main",
           started_ms: T0 - 3_600_000, last_activity_ms: T0 - 60_000, tokens: null, live: true, session_id: null, pid: 77, state: "working", probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null,
           places: [{ app: "Claude", shown: "Claude app", app_id: "claude-app", profile: "Work", instance: "Work", pid: 77, kind: "desktop", app_pid: 78, label: "Claude · Work" }],

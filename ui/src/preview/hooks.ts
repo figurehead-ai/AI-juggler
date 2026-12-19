@@ -14,6 +14,7 @@ export * as names from "./names";
 export * as places from "./places";
 export * as providers from "./providers";
 export * as services from "./services";
+export * as shown from "./shown";
 export * as slots from "./slots";
 export * as subagents from "./subagents";
 export * as support from "./support";

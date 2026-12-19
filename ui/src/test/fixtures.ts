@@ -9,25 +9,13 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import type { SubscriptionInfo } from "../types/generated/SubscriptionInfo";
-import type { ConversationInfo } from "../types/generated/ConversationInfo";
-import table from "../lib/fixtures/session-open.json";
+import { servedOpen } from "../preview/shown-table";
 
 /** 0.5.11: the `open` the backend serves for a test's row, from the one
- * table the backend's rule is held to (`lib/fixtures/session-open.json`,
- * `sessions::shown`): a stored session by its status, whether it's
- * parked and whether its tool says it ended; a conversation-index session
- * by whether a process runs it, and headless. Test data only: the window
+ * table its rule is held to (`lib/fixtures/sessions-shown.json`, read by
+ * the preview's stand-in, `preview/shown-table`). Test data only: the window
  * reads `open` and never works it out. */
-export function servedOpen(row: Pick<InstanceInfo, "status" | "parked" | "runtime"> | Pick<ConversationInfo, "live" | "background">): boolean {
-  if ("live" in row) {
-    const found = table.conversations.find((c) => c.live === row.live && c.background === row.background);
-    return found?.open ?? false;
-  }
-  const parked = row.parked != null;
-  const ended = row.runtime?.state === "ended";
-  const found = table.sessions.find((c) => c.status === row.status && (c.parked === true) === parked && (c.runtime === "ended") === ended);
-  return found?.open ?? false;
-}
+export { servedOpen };
 
 /** `row` with the `open` the backend would serve for it (`servedOpen`),
  * unless the test named one. */

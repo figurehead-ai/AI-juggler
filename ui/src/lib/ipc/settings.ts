@@ -13,12 +13,16 @@ import { previewHooks } from "../preview-hooks";
 const appSettingSeams = () =>
   window as unknown as { __AIJ_APP_SETTINGS__?: Record<string, string> };
 
+/** The preview's own value of one app-level setting (null = never set):
+ * what `appSettingGet` answers without a backend, read at once. */
+export function previewAppSetting(key: string): string | null {
+  const stored = appSettingSeams().__AIJ_APP_SETTINGS__?.[key];
+  return stored === undefined || stored === "" ? null : stored;
+}
+
 /** Reads one app-level setting (schema v10 kv); null = never set. */
 export async function appSettingGet(key: string): Promise<string | null> {
-  if (!hasBackend) {
-    const stored = appSettingSeams().__AIJ_APP_SETTINGS__?.[key];
-    return stored === undefined || stored === "" ? null : stored;
-  }
+  if (!hasBackend) return previewAppSetting(key);
   return call("app_setting_get", { key });
 }
 

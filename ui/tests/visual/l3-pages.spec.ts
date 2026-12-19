@@ -67,7 +67,6 @@ const PROJECTS = [project("proj-web", "web-shop"), project("proj-docs", "docs-si
 type Talk = Record<string, unknown>;
 function talk(id: string, title: string, over: Partial<Talk>): Talk {
   return {
-    open: false,
     id, tool: "claude-code", account_id: "claude-work", account_label: "Work Max", project_id: "proj-web", cwd: "/Users/you/Dev/web-shop", title, git_branch: "main",
     started_ms: T0 - 3 * H, last_activity_ms: T0 - 40 * D, tokens: null, live: false, session_id: null, places: [], pid: null, state: null,
     probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null, ...over,

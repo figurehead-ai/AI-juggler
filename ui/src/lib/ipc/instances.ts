@@ -19,7 +19,10 @@ export async function instancesList(): Promise<InstanceInfo[]> {
     // Copies, as the backend answers: the preview's stand-ins change their
     // rows in place, and a list holding those same rows would compare equal
     // to the one shown (`keepIfSame`), hiding the change (0.5.8 walk).
-    return previewHooks().fixtures.MOCK_SESSIONS.map((row) => structuredClone(row));
+    // 0.5.11: each with the `open` and `unlisted` the backend serves (the
+    // one rule's table, with the preview's projects).
+    const { fixtures, shown } = previewHooks();
+    return shown.servedSessions(fixtures.MOCK_SESSIONS.map((row) => structuredClone(row)), fixtures.MOCK_PROJECTS);
   }
   return call("instances_list");
 }

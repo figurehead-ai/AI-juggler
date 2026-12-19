@@ -26,7 +26,6 @@ test.beforeAll(() => {
 });
 
 const conversation = (id: string, extra: Record<string, unknown>) => ({
-  open: false,
   id,
   tool: "claude-code",
   account_id: "claude-work",

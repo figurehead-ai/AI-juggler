@@ -238,39 +238,90 @@ mod tests {
         }
     }
 
-    /// The one table the window's tests fill their rows' `open` from
-    /// (`ui/src/lib/fixtures/session-open.json`) is this rule's.
+    /// The one table the window reads these rules from
+    /// (`ui/src/lib/fixtures/sessions-shown.json`: the design preview's
+    /// stand-in backend and the tests' rows) is these functions', case by
+    /// case over every combination of the facts they read.
     #[test]
     fn the_windows_table_is_this_rule() {
         let table: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../../ui/src/lib/fixtures/session-open.json"
+            "../../../../../ui/src/lib/fixtures/sessions-shown.json"
         ))
         .unwrap();
-        for case in table["sessions"].as_array().unwrap() {
+        let fact = |case: &serde_json::Value, key: &str| case[key].as_bool().unwrap();
+        let reason = |case: &serde_json::Value| {
+            case["unlisted"]
+                .as_str()
+                .map(|key| table["reasons"][key].as_str().unwrap())
+        };
+        assert_eq!(table["reasons"]["archived"], ARCHIVED);
+        assert_eq!(table["reasons"]["project_forgotten"], PROJECT_FORGOTTEN);
+        assert_eq!(table["reasons"]["app_turned_off"], APP_TURNED_OFF);
+        for case in table["open"]["sessions"].as_array().unwrap() {
             let mut r = row(case["status"].as_str().unwrap());
-            if case["parked"].as_bool() == Some(true) {
+            if fact(case, "parked") {
                 r.parked = Some("estimated".to_owned());
             }
-            if let Some(said) = case["runtime"].as_str() {
-                r.runtime = Some(crate::features::runtime::dto::RuntimeInfo {
-                    state: Some(said.to_owned()),
-                    ..crate::features::runtime::dto::RuntimeInfo::default()
-                });
-            }
-            assert_eq!(session_open(&r), case["open"].as_bool().unwrap(), "{case}");
+            r.runtime = Some(crate::features::runtime::dto::RuntimeInfo {
+                state: Some(
+                    if fact(case, "ended") {
+                        "ended"
+                    } else {
+                        "working"
+                    }
+                    .to_owned(),
+                ),
+                ..crate::features::runtime::dto::RuntimeInfo::default()
+            });
+            assert_eq!(session_open(&r), fact(case, "open"), "{case}");
         }
         let conversation = conversation();
-        for case in table["conversations"].as_array().unwrap() {
+        for case in table["open"]["conversations"].as_array().unwrap() {
             let c = ConversationInfo {
-                live: case["live"].as_bool().unwrap(),
-                background: case["background"].as_bool().unwrap(),
+                live: fact(case, "live"),
+                background: fact(case, "background"),
                 ..conversation.clone()
             };
-            assert_eq!(
-                conversation_open(&c),
-                case["open"].as_bool().unwrap(),
-                "{case}"
+            assert_eq!(conversation_open(&c), fact(case, "open"), "{case}");
+        }
+        let forgotten: HashSet<String> = ["p-gone".to_owned()].into();
+        for case in table["unlisted"]["sessions"].as_array().unwrap() {
+            let mut r = row("running");
+            if fact(case, "archived") {
+                r.lifecycle = Some("archived".to_owned());
+            }
+            r.project_id = Some(
+                if fact(case, "project_forgotten") {
+                    "p-gone"
+                } else {
+                    "p-kept"
+                }
+                .to_owned(),
             );
+            assert_eq!(session_unlisted(&r, &forgotten), reason(case), "{case}");
+        }
+        let hidden: HashSet<String> = ["terminal".to_owned()].into();
+        for case in table["unlisted"]["conversations"].as_array().unwrap() {
+            let app = if fact(case, "app_turned_off") {
+                "terminal"
+            } else {
+                "claude-app"
+            };
+            let c = ConversationInfo {
+                places: vec![crate::features::conversations::dto::PlaceInfo {
+                    app: app.to_owned(),
+                    shown: app.to_owned(),
+                    app_id: Some(app.to_owned()),
+                    profile: None,
+                    instance: None,
+                    pid: 7,
+                    kind: None,
+                    app_pid: None,
+                    label: app.to_owned(),
+                }],
+                ..conversation.clone()
+            };
+            assert_eq!(conversation_unlisted(&c, &hidden), reason(case), "{case}");
         }
     }
 
