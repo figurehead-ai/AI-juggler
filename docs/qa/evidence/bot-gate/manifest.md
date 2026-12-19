@@ -10,9 +10,11 @@ machine's verdict counts: a waiver names its row, its reason and the date
 the maintainer was told. `scripts/release_scope.py` refuses a release from
 0.5.11 on without a sealed PASS on its own commit.
 
-The 0.5.10 run is the baseline: the Bot code as it shipped in 0.5.10,
-before any of Bot v3's answer work. It fails, as expected; the gate binds
-from 0.5.11, and no later release may pass fewer rows.
+The 0.5.10 run was the first baseline: the Bot code as it shipped in
+0.5.10, before any of Bot v3's answer work. It fails, as expected; the
+gate binds from 0.5.11. Since D-201 (2026-12-19) the baseline is main's
+0.5.45, measured on the tight sheet with the clock pinned (below): a
+release passes more rows than it and every complaint row.
 
 | Fixture | Cases | Pass |
 |---|---|---|
@@ -66,9 +68,14 @@ reply on 250 of 253 cases (this branch) and 234 of 245 (main).
 This branch passes 31 cases main fails and fails 23 main passes. It drops
 a required fact main gives on 33 cases (rows 21, 26, 30, 37, 49, 51, 66, 79
 and 86 twice each), the next work. Both runs FAIL D-200, so neither is a
-Beta candidate; the gate's row floor stays 0.5.10's until the maintainer
-re-bases it on this sheet.
+Beta candidate. D-201 (the maintainer, "Re-base, still block") made main's
+0.5.45 the baseline: 6 of 87 rows, 0 of 15 complaint rows, kept with its
+rule in `baseline.json`. A release passes more rows than it and every
+complaint row, so Beta stays blocked until Bot passes all 15. Both reports
+were merged again against it: this branch's 10 rows clear the floor, and
+it fails on its complaint rows and false claims.
 
 | Claim | Result | Evidence | Walked |
 |---|---|---|---|
-| This branch beats main on rows, complaint rows, cases and false claims, same clock, fixtures and sheet | PASS (real runs, blind-scored, settled by Opus); D-200 FAIL for both | [bank-0.5.44.txt](docs/qa/evidence/bot-gate/bank-0.5.44.txt) (sealed 8541e84e), [bank-0.5.45.txt](docs/qa/evidence/bot-gate/bank-0.5.45.txt) (sealed f657b4fd), verdicts in each bank folder | 2026-12-19 |
+| This branch beats main on rows, complaint rows, cases and false claims, same clock, fixtures and sheet | PASS (real runs, blind-scored, settled by Opus); D-200 FAIL for both | [bank-0.5.44.txt](docs/qa/evidence/bot-gate/bank-0.5.44.txt) (sealed 15500b1c), [bank-0.5.45.txt](docs/qa/evidence/bot-gate/bank-0.5.45.txt) (sealed b3acd6b6), verdicts in each bank folder | 2026-12-19 |
+| D-201: the floor and the complaint rule come from `baseline.json`; a run at or below 0.5.45's 6 rows fails, one above it that misses a complaint row fails, one above it with every complaint row passes | PASS (offline) | `scripts/qa/bot_gate.py selftest`, [baseline.json](docs/qa/evidence/bot-gate/baseline.json) | 2026-12-19 |

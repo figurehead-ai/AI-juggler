@@ -36,7 +36,9 @@ its report ends "SCORING PENDING". Then:
       hand, fails.
 
   bot_gate.py baseline <version>
-      keeps a merged run's row verdicts as the gate's baseline.
+      keeps a merged run's row and complaint-row verdicts as the gate's
+      baseline, with the floor's rule (D-201: more rows, every complaint
+      row).
 
 The rubric (three parts, D-200): a case passes when
 1. every fact its row must say is there, in any wording (D-188);
@@ -52,7 +54,12 @@ it passes.
 The release verdict is PASS when every row was asked (no row scored
 nowhere), no complaint row fails, no answer states anything false, no
 answer says it has no memory while the fixture holds some, no turn takes
-over 60 s, and no fewer rows pass than in the baseline. A waiver
+over 60 s, and the run clears the baseline's floor (D-201): the baseline
+file (baseline.json, kept by `bot_gate.py baseline`) names the run it was
+measured on, the sheet and clock, its rows and complaint rows, and the
+rule: `rows_must` "more" (pass more rows than it) or "not_fewer", and
+`complaint_must` "all" (every complaint row passes) or "kept" (none that
+passed in it fails). A baseline without a rule holds the strictest. A waiver
 (waivers-<version>.json: [{"row": "42", "reason": "...", "told":
 "2026-12-18"}]) lets one row's failure stand only when it names the date
 the maintainer was told; the verdict lists every waiver it used.
@@ -72,6 +79,12 @@ MUST_PASS = ROOT / "docs/qa/bot-personas/must-pass.md"
 MEMORY_ROWS = ROOT / "docs/qa/bot-personas/must-pass-memory.md"
 CHECKLISTS = ROOT / "docs/qa/bot-personas/checklists.md"
 BASELINE = EVIDENCE / "baseline.json"
+# D-201 (2026-12-19, the maintainer: "Re-base, still block"): the floor a
+# baseline kept from now on carries. A candidate passes more rows than the
+# baseline run and every complaint row; the run was measured on the tight
+# sheet (checklists.md) with each fixture's clock pinned.
+FLOOR_RULE = {"decision": "D-201", "sheet": "docs/qa/bot-personas/checklists.md", "clock": "pinned",
+              "rows_must": "more", "complaint_must": "all"}
 # The lines the machine writes at the report's end; anything after the
 # run's own lines and before them is the run's record.
 MACHINE = ("SCORED ", "rows ", "complaint ", "PASS (D-200", "FAIL (D-200", "sealed ")
@@ -717,7 +730,12 @@ def score(verdicts: dict, wanted: list[str], baseline: dict, waivers: list) -> l
         else:
             waived[row] = f"row {row} waived ({reason}; told {told})"
     blocking = lambda rows: [r for r in rows if r not in waived]  # noqa: E731
-    complaint_failed = blocking([r for r in failed if r in complaint])
+    # D-201: what the complaint rows must do comes from the baseline file;
+    # without a rule there, the strictest (every one passes).
+    complaint_must = baseline.get("complaint_must", "all")
+    kept = {r for r, x in (baseline.get("complaint") or {}).items() if x == "PASS"}
+    lost = blocking([r for r in failed if r in kept])
+    complaint_failed = blocking([r for r in failed if r in complaint]) if complaint_must == "all" else []
     false = blocking(sorted({str(v["row"]) for v in verdicts.values() if v["false"]}, key=_order))
     no_memory = blocking(sorted({str(v["row"]) for v in verdicts.values()
                                  if any("says it has no memory" in s for s in v.get("structured") or [])}, key=_order))
@@ -729,6 +747,8 @@ def score(verdicts: dict, wanted: list[str], baseline: dict, waivers: list) -> l
         why.append(f"rows not asked: {', '.join(missing)}")
     if complaint_failed:
         why.append(f"complaint rows failed: {', '.join(complaint_failed)}")
+    if lost:
+        why.append(f"complaint rows that passed in {baseline.get('version', 'the baseline')} fail: {', '.join(lost)}")
     if false:
         why.append(f"false claims on rows {', '.join(false)}")
     if no_memory:
@@ -736,8 +756,11 @@ def score(verdicts: dict, wanted: list[str], baseline: dict, waivers: list) -> l
     if slow:
         why.append(f"a turn over 60 s on rows {', '.join(slow)}")
     base = baseline.get("passed")
-    if isinstance(base, int) and len(passed) < base:
-        why.append(f"{len(passed)} rows pass, fewer than {baseline.get('version', 'the baseline')}'s {base}")
+    more = baseline.get("rows_must", "more") == "more"
+    name = baseline.get("version", "the baseline")
+    if isinstance(base, int) and (len(passed) <= base if more else len(passed) < base):
+        why.append(f"{len(passed)} rows pass, " + (f"not more than {name}'s {base}" if more
+                                                   else f"fewer than {name}'s {base}"))
     lines = [
         f"SCORED {len(verdicts)} cases: {sum(v['verdict'] == 'PASS' for v in verdicts.values())} pass; "
         f"unsure {unsure}; false {sum(v['false'] for v in verdicts.values())}; "
@@ -747,7 +770,8 @@ def score(verdicts: dict, wanted: list[str], baseline: dict, waivers: list) -> l
         + (f"; failing: {', '.join(r for r in failed if r in complaint)}" if any(r in complaint for r in failed) else ""),
     ]
     used = [w for r, w in waived.items() if r in failed]
-    against = f"not fewer than {baseline.get('version')}'s {base}" if isinstance(base, int) else "no baseline yet"
+    against = ((f"more than {name}'s {base}" if more else f"not fewer than {name}'s {base}")
+               if isinstance(base, int) else "no baseline yet")
     if why:
         lines.append(f"FAIL (D-200: {' | '.join(why)})" + (f" [{'; '.join(used)}]" if used else ""))
     else:
@@ -836,8 +860,12 @@ def keep_baseline(version: str) -> str:
     by_row: dict[str, bool] = {}
     for v in verdicts.values():
         by_row[str(v["row"])] = by_row.get(str(v["row"]), True) and v["verdict"] == "PASS"
-    out = {"version": version, "passed": sum(by_row.values()), "of": len(by_row),
-           "rows": {r: ("PASS" if ok else "FAIL") for r, ok in sorted(by_row.items(), key=lambda kv: _order(kv[0]))}}
+    word = lambda ok: "PASS" if ok else "FAIL"  # noqa: E731
+    rows = sorted(by_row.items(), key=lambda kv: _order(kv[0]))
+    complaint = {str(v["row"]) for v in verdicts.values() if v.get("complaint")}
+    out = {"version": version, **FLOOR_RULE, "passed": sum(by_row.values()), "of": len(by_row),
+           "rows": {r: word(ok) for r, ok in rows},
+           "complaint": {r: word(ok) for r, ok in rows if r in complaint}}
     BASELINE.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     return f"baseline {version}: {out['passed']} of {out['of']} rows pass"
 
@@ -878,9 +906,33 @@ def selftest() -> None:
     k4 = {**key, "1": case("1", ms=61_000)}
     v = case_verdicts(k4, {n: ok for n in k4}, {n: ok for n in k4}, {})
     assert "over 60 s on rows 1" in score(v, ["1", "2"], {}, [])[-1]
-    # Not fewer rows than the baseline.
+    # Not fewer rows than an old baseline (no rule: "not_fewer" named).
     v = case_verdicts(key, {**{n: ok for n in key}, "2": miss}, {**{n: ok for n in key}, "2": miss}, {})
-    assert "fewer than 0.5.10's 2" in score(v, ["1", "2"], {"version": "0.5.10", "passed": 2}, [])[-1]
+    old = {"version": "0.5.10", "passed": 2, "rows_must": "not_fewer"}
+    assert "fewer than 0.5.10's 2" in score(v, ["1", "2"], old, [])[-1]
+    # D-201: the floor and the complaint rule come from the baseline file.
+    floor = {"version": "0.5.45", **FLOOR_RULE, "passed": 1, "of": 2, "complaint": {"2": "FAIL"}}
+    every = {n: ok for n in key}
+    # Below (or at) the floor fails, whatever else passes.
+    v = case_verdicts(key, {**every, "2": miss}, {**every, "2": miss}, {})
+    at = score(v, ["1", "2"], floor, [])[-1]
+    assert at.startswith("FAIL") and "1 rows pass, not more than 0.5.45's 1" in at, at
+    # Above the floor but a complaint row missed fails.
+    k5 = {**key, "5": case("3"), "6": case("3", "longrun")}
+    v = case_verdicts(k5, {**{n: ok for n in k5}, "4": miss}, {**{n: ok for n in k5}, "4": miss}, {})
+    above = score(v, ["1", "2", "3"], floor, [])[-1]
+    assert above.startswith("FAIL") and "complaint rows failed: 2" in above and "rows pass, not more" not in above, above
+    # Above the floor with every complaint row passing passes.
+    v = case_verdicts(k5, {n: ok for n in k5}, {n: ok for n in k5}, {})
+    clear = score(v, ["1", "2", "3"], floor, [])[-1]
+    assert clear.startswith("PASS") and "more than 0.5.45's 1" in clear, clear
+    # A complaint row the baseline passed may never fail, even under "kept".
+    kept_rule = {**floor, "complaint_must": "kept", "complaint": {"2": "PASS"}}
+    v = case_verdicts(k5, {**{n: ok for n in k5}, "4": miss}, {**{n: ok for n in k5}, "4": miss}, {})
+    assert "complaint rows that passed in 0.5.45 fail: 2" in score(v, ["1", "2", "3"], kept_rule, [])[-1]
+    # A baseline file without a rule holds the strictest: more rows, every complaint row.
+    v = case_verdicts(key, {**every, "2": miss}, {**every, "2": miss}, {})
+    assert "not more than 0.5.45's 1" in score(v, ["1", "2"], {"version": "0.5.45", "passed": 1}, [])[-1]
     # The rows to score skip report rows and take V rows.
     must = "| # | Q |\n|---|---|\n| 1 | a | M · Bot | x | y |\n| 56 | (no question) | R | x | y |\n"
     assert rows_to_score(must, "| V1 | q | M · Bot | x | y |\n") == ["1", "V1"]

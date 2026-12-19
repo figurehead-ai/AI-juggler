@@ -482,7 +482,11 @@ Then `scripts/qa/bot_gate.py blind <version>`; two blind scorers (Sonnet)
 each write their run from the sheet; Opus settles a split; `merge` writes
 the verdict and seals it. The verdict is the machine's only: a complaint
 row's failure, a false claim, "no memory" where the fixture holds some, a
-turn over 60 s or fewer rows than the baseline fails it. A waiver goes in
+turn over 60 s, or no more rows than the baseline fails it. The baseline
+(`docs/qa/evidence/bot-gate/baseline.json`, D-201) is main's own Bot
+measured on the tight sheet with each fixture's clock pinned; it names its
+rule, and `merge` reads the floor from it. Beta and Stable need every
+complaint row to pass. A waiver goes in
 `docs/qa/evidence/bot-gate/waivers-<version>.json`, naming the row, the
 reason and the day the maintainer was told, before the release. A line
 added to the report by hand fails `scripts/release_scope.py check`.

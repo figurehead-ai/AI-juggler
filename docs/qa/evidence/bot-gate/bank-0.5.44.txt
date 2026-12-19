@@ -8,5 +8,5 @@ SCORING PENDING: scripts/qa/bot_gate.py blind 0.5.44, two blind runs, then merge
 SCORED 253 cases: 62 pass; unsure 0; false 46; hard to read 67 rows
 rows 10 of 89 pass; failing: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 63, 64, 65, 66, 68, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, V1, V2, V3, V6, V7
 complaint rows 1 of 15 pass; failing: 1, 2, 3, 4, 5, 6, 7, 8, 42, 51, 65, 66, 74, 78
-FAIL (D-200: complaint rows failed: 1, 2, 3, 4, 5, 6, 7, 8, 42, 51, 65, 66, 74, 78 | false claims on rows 2, 3, 5, 13, 15, 16, 17, 18, 21, 25, 26, 28, 29, 32, 38, 41, 45, 46, 51, 55, 65, 66, 74, 78, 81, 84, 85, 87, 89 | 10 rows pass, fewer than 0.5.10's 16)
-sealed 8541e84e8b7e23de7404d665568b7af3051743abe23ab6d182f2af1068e031b9
+FAIL (D-200: complaint rows failed: 1, 2, 3, 4, 5, 6, 7, 8, 42, 51, 65, 66, 74, 78 | false claims on rows 2, 3, 5, 13, 15, 16, 17, 18, 21, 25, 26, 28, 29, 32, 38, 41, 45, 46, 51, 55, 65, 66, 74, 78, 81, 84, 85, 87, 89)
+sealed 15500b1c68bf5c7b0fef49a7191a2f2e16db3dcf74955b537dce4a9029888023
