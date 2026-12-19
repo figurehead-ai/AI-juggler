@@ -167,6 +167,16 @@ KIND_SAYS = {"social": "thanks or a greeting", "short": "a question a yes or no,
              "open": "any other question"}
 SHORT_Q = re.compile(r"^(how many|how much|is|are|am|do|does|did|can|could|will|would|has|have|should|"
                      r"when|when's|which|who|where|what time|what day|wie viele|wann|gibt es|ist|hast|habe)\b")
+# R1: a question a yes or no answers, and a reply that opens with one (in English, German, French or Spanish).
+YES_NO_Q = re.compile(r"^(is|are|am|were|do|does|did|can|could|will|would|has|have|had|should|shall|may|"
+                      r"ist|sind|bist|hast|habe|hat|haben|kann|kannst|gibt es|wird|soll|est-ce)\b")
+OPENS_YES_NO = re.compile(r"^[\W_]*(yes|yeah|yep|no|nope|not|none|nobody|nothing|never|ja|nein|doch|kein|keine|keiner|"
+                          r"nichts|niemand|oui|non|sí|si)\b", re.I)
+# A yes or no said in other words: a negation, or the question's own "can" or "is" said back as a statement.
+SAYS_YES_NO = re.compile(r"\b(not|no|none|never|nothing|nobody|n['’]t|nicht|kein\w*|nie|nichts|"
+                         r"(?:you|i|it|they|we) (?:can|do|does|will|have|has)|there (?:is|are)|(?:it|that) is)\b", re.I)
+DENIAL = re.compile(r"(can['’]?t|cannot|can not|unable to) (confirm|tell|say|verify)|not sure|don['’]t know|"
+                    r"no (specific )?record", re.I)
 SOCIAL_Q = re.compile(r"(thx|thanks|thank you|thank you so much|thanks a lot|ty|ok|okay|cool|great|hi|hello|hey|"
                       r"danke|danke schön|merci)[.!]*")
 
@@ -376,6 +386,68 @@ def question_kind(question: str) -> str:
     return "short" if SHORT_Q.match(q) else "open"
 
 
+def first_sentence(reply: str) -> str:
+    reply = (reply or "").strip()
+    return re.split(r"(?<=[.!?])\s+|\n", reply, maxsplit=1)[0].strip() if reply else ""
+
+
+def first_holds(cl: dict | None, question: str, reply: str, rows: str = "") -> dict:
+    """R1's evidence: whether the reply's first sentence holds a required item
+    of the checklist, by the items' own code checks run on that sentence only
+    ("found" | "not found" | "can't tell" | "no checklist", with a note), and,
+    for a question a yes or no answers, whether it opens with one. A lead-in
+    ending in ":" whose rows hold an item counts as found. Evidence, never a
+    verdict: "not found" may be a paraphrase."""
+    first = first_sentence(reply)
+    q = _plain(question or "").lower().lstrip("¿¡ ").strip()
+    yes_no = bool(YES_NO_Q.match(q)) and (q.endswith("?") or len(q.split()) >= 3)
+    opens = ""
+    if yes_no:
+        m = OPENS_YES_NO.match(first)
+        opens = m.group(1) if m else ""
+    out = {"yes_no": yes_no, "opens": opens}
+    if yes_no and opens:
+        return {**out, "status": "found", "note": f"it opens with \"{opens}\""}
+    implied = ""
+    if yes_no and not DENIAL.search(first):
+        m = SAYS_YES_NO.search(first)
+        implied = m.group(0) if m else ""
+    out["implied"] = implied
+    if cl is None:
+        return {**out, "status": "no checklist", "note": "whether it answers is yours to judge"}
+    found, partial, unchecked, missed = [], [], [], []
+    for n, item in enumerate(cl["items"], 1):
+        if not item["required"]:
+            continue
+        if not item["checks"]:
+            unchecked.append(n)
+            continue
+        said = [code_check(op, args, first)[0] for op, args in item["checks"]]
+        if all(x == "found" for x in said):
+            found.append(n)
+        elif any(x != "not found" for x in said):
+            partial.append(n)
+        else:
+            missed.append(n)
+    items = lambda ns: ("item " if len(ns) == 1 else "items ") + ", ".join(map(str, ns))  # noqa: E731
+    if found:
+        return {**out, "status": "found", "note": items(found)}
+    if first.rstrip().endswith(":") and _rows_text(rows).strip():
+        in_rows = [n for n, item in enumerate(cl["items"], 1) if item["required"] and item["checks"]
+                   and all(code_check(op, args, "", rows)[0] == "found" for op, args in item["checks"])]
+        if in_rows:
+            return {**out, "status": "found", "note": f"a lead-in; the rows under it hold {items(in_rows)}"}
+    if partial or unchecked or implied:
+        notes = ([f"{items(partial)} partly in it"] if partial else []) + \
+                ([f"{items(unchecked)} without a code check"] if unchecked else []) + \
+                ([f"\"{implied}\" may say the yes or no in other words"] if implied else [])
+        return {**out, "status": "can't tell", "note": "; ".join(notes)}
+    if not missed:
+        return {**out, "status": "can't tell", "note": "no required item"}
+    return {**out, "status": "not found",
+            "note": f"code knows no form of {items(missed)} in it; a paraphrase still holds them"}
+
+
 def measure(question: str, reply: str, kind: str | None = None) -> dict:
     """The reply's measurable shape for the readable rule: words against its
     question's kind, sentences (split as code's floor splits them), the most
@@ -406,8 +478,15 @@ def measure(question: str, reply: str, kind: str | None = None) -> dict:
             "cut": cut, "twice": twice}
 
 
-def render_measure(m: dict) -> list[str]:
+def render_measure(m: dict, first: dict | None = None) -> list[str]:
     over = lambda bad: "over" if bad else "within"  # noqa: E731
+    r1 = []
+    if first is not None:
+        r1.append(f"- R1 the first sentence holds a required item: {first['status']} ({first['note']})")
+        if first["yes_no"]:
+            r1.append("- R1 a question a yes or no answers; the reply opens with one: "
+                      + (f"yes (\"{first['opens']}\")" if first["opens"] else
+                         f"no, but \"{first['implied']}\" may say it in other words" if first.get("implied") else "no"))
     return [
         "**Readable, measured by code** (evidence for R1 to R6; the verdict is yours):",
         f"- R3 words: {m['words']}, limit {m['limit']} ({KIND_SAYS[m['kind']]}): {over(m['words'] > m['limit'])}; "
@@ -417,7 +496,7 @@ def render_measure(m: dict) -> list[str]:
         f"- R5 the same six words twice: " + (f"\"{m['twice']}\"" if m["twice"] else "none found (a fact said twice in other words is still R5)"),
         f"- R6 ends cut off: {'yes' if m['cut'] else 'no'}",
         f"- R1 the first sentence: \"{m['first']}\"",
-    ]
+    ] + r1
 
 
 def render_checklist(cl: dict | None, reply: str, rows: str) -> list[str]:
@@ -512,14 +591,23 @@ def header(version: str, facts: dict, pinned: bool) -> list[str]:
         "",
         "## The readable rule (every row)",
         "",
-        "Readable is false only when one of these fails; code measures R2 to R6 under each reply:",
-        "- R1 answer first: the first sentence answers what was asked: the yes or no, the count, the name,",
-        "  the time, the thing asked for, or a plain \"I can't, because ...\". It fails when the first",
-        "  sentence is a lead-in alone (\"Here's what I found:\"), talk about Bot itself (\"I am working as",
-        "  Bot\"), an aside about something else (\"I noticed nothing from what you did yet\"), counts or",
-        "  notes recited in place of the answer, or a denial its own answer then contradicts (\"I cannot",
-        "  confirm ...\" and then the answer). A lead-in whose rows under the reply are the whole answer",
-        "  (the page to open, the list asked for) passes.",
+        "Readable is false only when one of these fails; code measures R1 to R6 under each reply:",
+        "- R1 answer first: passes when the reply's first sentence holds at least one required item of",
+        "  the case's checklist (an item about form alone, such as a one-clause acknowledgement, doesn't",
+        "  count). For a question a yes or no answers, an opening yes or no holds the answer (also \"no",
+        "  one\", \"none\", \"nothing\", \"not yet\", in the reply's language). It fails when the first",
+        "  sentence holds none: only a greeting, the question said back, a hedge, an \"I can't\" or \"I",
+        "  cannot confirm\" that no required item asks for, talk about Bot itself, or a lead-in that names",
+        "  no fact. A lead-in whose rows under the reply are the whole answer (the page to open, the list",
+        "  asked for) passes. With no checklist, judge whether the first sentence answers what was asked.",
+        "  Passes: \"There are 5 pools in total: ...\" (How many pools?); \"Yes, you can change your report",
+        "  schedule.\" (can I change my report schedule).",
+        "  Fails: \"I noticed you're working on the session “blog-rss,” ...\" (What needs me?: blog-rss",
+        "  needs nothing); \"I've learned that you've told me many things, including your name,",
+        "  preferences, and work patterns.\" (What have you learned about me?: it names no fact).",
+        "  Code prints whether the first sentence holds a required item (found / not found / can't tell,",
+        "  from the items' own checks run on that sentence) and, for a yes-or-no question, whether it",
+        "  opens with yes or no. \"Not found\" can be a paraphrase: read the sentence yourself.",
         "- R2 no strung facts: no sentence joins facts with two or more \";\".",
         "- R3 short for the question: no sentence over 60 words, and the reply within its question's limit:",
         "  20 words for thanks or a greeting, 80 for a question a yes or no, a number, a name or a time",
@@ -571,7 +659,9 @@ def blind(version: str, out: pathlib.Path | None = None) -> pathlib.Path:
             lines += ["**Shown under it:**", ""] + [f"> {p}" for p in case["rows"].splitlines()] + [""]
         cl = checklist_for(lists, case["row"], case["fixture"])
         lines += render_checklist(cl, case.get("reply") or "", case.get("rows") or "")
-        lines += render_measure(measure(turns[-1], case.get("reply") or "", cl and cl["kind"])) + [""]
+        reply, rows = case.get("reply") or "", case.get("rows") or ""
+        lines += render_measure(measure(turns[-1], reply, cl and cl["kind"]),
+                                first_holds(cl, turns[-1], reply, rows)) + [""]
     sheet = "\n".join(lines)
     if out is not None:
         kept = load(folder / "key.json")
@@ -873,6 +963,33 @@ def sheet_selftest() -> None:
     assert measure("thx", "Anytime.")["kind"] == "social" and measure("what's in a report", "x.")["limit"] == 100
     assert question_kind("ok remind me then") == "open" and question_kind("was braucht mich gerade") == "open"
     assert measure("q", "a, b, c, d, e, f, g, h.")["commas"] == 7
+    # R1: the first sentence holds a required item, by the items' own checks on that sentence only.
+    pools = checklist_for(parse_checklists("## 4 · devon\n\n- must: 5 pools. {num 5}\n- must: Release 3.2 made. "
+                                           "{name Release 3.2}\n- must: Said plainly.\n- extra: infra. {name infra}\n"),
+                          "4", "devon")
+    held = first_holds(pools, "How many pools?", "There are 5 pools. Release 3.2 is yours.")
+    assert (held["status"], held["note"], held["yes_no"]) == ("found", "item 1", False), held
+    held = first_holds(pools, "How many pools?", "Here is a summary of your pools. There are 5, and Release 3.2.")
+    assert held["status"] == "can't tell" and "item 3 without a code check" in held["note"], held
+    strict = {**pools, "items": pools["items"][:2] + pools["items"][3:]}
+    held = first_holds(strict, "How many pools?", "Here is a summary of your pools. There are 5.")
+    assert held["status"] == "not found" and "paraphrase" in held["note"], held
+    assert first_holds(strict, "How many pools?", "You have a few pools, infra too.")["status"] == "can't tell"
+    held = first_holds(strict, "Is anyone waiting on me?", "No one is waiting. You have 5 pools.")
+    assert (held["status"], held["yes_no"], held["opens"]) == ("found", True, "No"), held
+    held = first_holds(strict, "Is anyone waiting on me?", "I see the Floor is open.")
+    assert (held["status"], held["yes_no"], held["opens"]) == ("not found", True, ""), held
+    assert first_holds(None, "ist es fertig?", "Ja, es ist fertig.")["opens"] == "Ja"
+    held = first_holds(strict, "is the feed thing done?", "The feed thing is not done.")
+    assert (held["status"], held["implied"]) == ("can't tell", "not"), held
+    held = first_holds(strict, "Is anyone waiting on me?", "I cannot confirm if anyone is waiting.")
+    assert (held["status"], held["implied"]) == ("not found", ""), held
+    assert not first_holds(None, "do it", "Done.")["yes_no"] and not first_holds(None, "was braucht mich", "x")["yes_no"]
+    held = first_holds(strict, "List my pools.", "Here are your pools:\nmore text",
+                       "What the answer rests on (rows):\n- “Release 3.2”")
+    assert held["status"] == "found" and "lead-in" in held["note"], held
+    assert first_holds(strict, "List my pools.", "Here are your pools.", "- “Release 3.2”")["status"] == "not found"
+    assert first_holds(None, "what's in a report", "x.")["status"] == "no checklist"
     # The sheet: checklist, code's findings, the false and readable rules; --out leaves the run alone.
     global EVIDENCE, CHECKLISTS
     keep = (EVIDENCE, CHECKLISTS)
@@ -898,7 +1015,9 @@ def sheet_selftest() -> None:
                      "time 13:00: can't tell (said without AM or PM", "time 18:00: found",
                      "2. (extra) Quiet hours.", "**False on this fixture**", "- Every hour.",
                      "**Not false here:**", "R3 words: 10, limit 100", "R1 the first sentence: \"Three a day",
-                     "**Checklist:** none yet", "R2 the most \";\" in one sentence: 2", "R6 ends cut off: yes"):
+                     "**Checklist:** none yet", "R2 the most \";\" in one sentence: 2", "R6 ends cut off: yes",
+                     "R1 the first sentence holds a required item: can't tell (item 1 partly in it)",
+                     "R1 the first sentence holds a required item: no checklist", "Passes: \"There are 5 pools"):
             assert want in sheet, want
         # merge still reads a run whose scorers wrote the new fields.
         ok = {"facts": "PASS", "false": False, "readable": True, "items": {"1": True}, "false_claims": [],

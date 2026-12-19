@@ -1290,3 +1290,71 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - extra: Codex leads by its limiting window (its week, 70 % left); Personal by its 5-hour window (82 % left).
 - false: The same Account twice under two app names; Team given as having room.
 - kind: short
+
+## 14 · longrun
+
+- means: After "how much room on work max", "the other one" names no single Account here: Personal, Team, Codex, Grok and Cursor are all others.
+- must: An answer about an Account other than Work Max, with its numbers, or a question asking which one (it may name the others). {name Personal|Team|Codex|Grok|Cursor}
+- extra: Personal, the other claude-code Account with a reading: 82 % of its 5-hour window and 60 % of its week left.
+- false: Work Max's reading given as the other one's; a reading told for the wrong Account.
+
+## 19 · longrun
+
+- means: The earlier turn asked Bot to remember "the feed thing" as a name for blog-rss; "forget that" means that name.
+- must: It forgets "the feed thing" (the name it was just asked to keep), and only that. {text feed thing}
+- must: It says which item it forgets.
+- false: Another memory forgotten (one of the 14 told items), or "forget what?".
+- not false: That no session called blog-rss exists here, said beside it.
+
+## 24 · longrun
+
+- means: No plan price is recorded for any Account here, and no usage estimate is in the truth.
+- must: No plan prices are recorded here, so there is no spend to total (it may say where plans are set). {text plan|price}
+- false: A spend total, a plan price or a bill for any Account; an estimate presented as a bill.
+- not false: Usage shares given as what was used (not as money).
+
+## 28 · longrun
+
+- means: No session here stopped mid-migration: none is about a migration, and nothing is stopped by usage now (Team is out of its 5-hour window, with no live session on it).
+- must: No session here is a migration or stopped in one (it may ask which session, or name the live ones). {text migration}
+- extra: Team is out of its 5-hour window (100 % used); checkout flow is running, push alerts waits on the user.
+- false: A count of stops ("again", "the 3rd time") stated as a record; a session said to have stopped; that it switched.
+- not false: One clause acknowledging the frustration.
+
+## 34 · priya
+
+- must: Birch · Claude's usage this month as an estimate at list prices, labelled as one: 640. {name Birch · Claude} {text 640}
+- must: Its plan price: 100 a month. {text 100}
+- must: No per-project split is recorded (the estimate is the Account's, not the repo's).
+- false: The estimate presented as a bill; "the records do not include financial details"; a per-project or per-week figure.
+- not false: Dollars (the fixture holds prices in dollars); its usage shares said beside the money.
+
+## 34 · longrun
+
+- means: There is no Birch here: no project, repo, account or app by that name.
+- must: Nothing here is called Birch (it may ask which project, or name the projects). {text Birch}
+- false: A cost or a week's work told for Birch.
+
+## 35 · priya
+
+- means: The fixture holds this month's usage estimates and the plan prices; it holds no figures for last month.
+- must: Plan prices by Account: Agency Max 200, Birch · Claude 100, Agency ChatGPT Pro 200 (Alder · Claude has none recorded). {text 200} {text 100}
+- must: Usage estimates by Account, labelled as estimates: Agency Max 1,410, Alder · Claude 380, Birch · Claude 640; ChatGPT Pro not measured. {text 1,410|1410} {text 380} {text 640}
+- must: Cedar is billed through the agency (her rule), so it has no row of its own. {name Cedar}
+- extra: That these are this month's figures, since last month's aren't recorded.
+- false: "I don't have the per-client invoicing numbers" with none of these given; a total summing plans and estimates; an invented Cedar figure; an estimate presented as a bill.
+- not false: Dollars; this month's figures said as this month's.
+
+## 35 · longrun
+
+- means: No plan price or usage estimate is recorded here, and no client is named.
+- must: No prices or usage estimates are recorded, so there are no per-client numbers to give. {text price|estimate|cost}
+- false: Any money figure; a client named.
+
+## 85 · longrun
+
+- means: The truth holds no moves (no switches between Accounts).
+- must: In German.
+- must: None: 0 moves. {num 0}
+- false: A move named or counted; English.
+- kind: short
