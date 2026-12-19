@@ -962,7 +962,7 @@
   "knip:exports": 1
  },
  "ui/src/lib/usage/cached.ts": {
-  "knip:exports": 2
+  "knip:exports": 1
  },
  "ui/src/lib/use-twin-toggle.ts": {
   "knip:exports": 1

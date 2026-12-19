@@ -76,7 +76,7 @@ describe("D-38 AppIcon", () => {
     render(<AppIcon appId="cursor" name="Cursor" size={24} />);
     const loading = screen.getByTestId("app-icon");
     expect(loading.dataset.state).toBe("loading");
-    expect(loading.className).toContain("animate-pulse");
+    expect(loading.className).toContain("skeleton-bone");
     expect(loading.style.borderRadius).toBe(`${macRadius(24)}px`);
     await flush();
     const letters = screen.getByTestId("app-icon");
@@ -218,12 +218,12 @@ describe("AJ-E1559 an app's icon never waits for ever", () => {
     seam({ zed: new Promise<string | null>(() => {}) });
     render(<AppIcon appId="zed" name="Zed" size={20} />);
     expect(screen.getByTestId("app-icon").dataset.state).toBe("loading");
-    expect(screen.getByTestId("app-icon").className).not.toContain("animate-pulse");
+    expect(screen.getByTestId("app-icon").className).not.toContain("skeleton-bone");
     // Its own place is checked: in view, so it is read and pulses.
     await act(async () => {
       vi.advanceTimersByTime(PLACE_CHECK_MS);
     });
-    expect(screen.getByTestId("app-icon").className).toContain("animate-pulse");
+    expect(screen.getByTestId("app-icon").className).toContain("skeleton-bone");
     await act(async () => {
       vi.advanceTimersByTime(DEADLINE_MS);
     });
@@ -243,7 +243,7 @@ describe("AJ-E1559 an app's icon never waits for ever", () => {
     });
     const still = screen.getByTestId("app-icon");
     expect(still.dataset.state).toBe("loading");
-    expect(still.className).not.toContain("animate-pulse");
+    expect(still.className).not.toContain("skeleton-bone");
     expect(reads.get("zed")).toBeUndefined();
   });
 

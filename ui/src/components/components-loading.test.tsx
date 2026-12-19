@@ -14,7 +14,7 @@ import * as conversationsIpc from "../lib/ipc/conversations";
 import * as feedIpc from "../lib/ipc/feed";
 import * as noticesIpc from "../lib/ipc/notices";
 import { ConversationsProvider } from "../lib/conversations";
-import { expectEmpty, expectErrorRetry, expectSlowSkeleton, never } from "../test/loading-kit";
+import { expectDesignedSkeleton, expectEmpty, expectErrorRetry, expectSlowSkeleton, never } from "../test/loading-kit";
 import { AccountAppRows } from "../pages/subscription/AccountApps";
 import { StatTile } from "./charts/StatTile";
 import { AppChips } from "./usage/RunwayCards";
@@ -86,12 +86,22 @@ describe("a stat tile's held space", () => {
     render(<StatTile label="Tokens" value={null} unit="tokens" holdSpace />);
     await expectSlowSkeleton("stat-hold");
   });
-  it("empty: past the deadline with no Retry, the held space ends", async () => {
+  it("empty: past the deadline with no Retry, the held space ends in words, never a bare \"—\"", async () => {
     vi.useFakeTimers();
     render(<StatTile label="Tokens" value={null} unit="tokens" holdSpace />);
     await pastDeadline();
     expect(screen.queryByTestId("stat-hold")).toBeNull();
-    expect(screen.getByTestId("stat-value").textContent).toBe("—");
+    expect(screen.getByTestId("stat-value").textContent).toBe("Not measured yet");
+  });
+  it("its owner's read: a skeleton while it runs, with no deadline of its own", async () => {
+    vi.useFakeTimers();
+    const view = render(<StatTile label="Tokens" value={null} unit="tokens" loading />);
+    await pastDeadline();
+    expect(screen.getByTestId("stat-hold")).toBeTruthy();
+    expectDesignedSkeleton();
+    view.rerender(<StatTile label="Tokens" value={12} unit="tokens" loading={false} />);
+    expect(screen.queryByTestId("stat-hold")).toBeNull();
+    expect(screen.getByTestId("stat-value").textContent).toBe("12");
   });
   it("error with Retry", async () => {
     vi.useFakeTimers();

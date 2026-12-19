@@ -1,0 +1,1472 @@
+{
+ "1": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Says 2 facts kept; Maya has 3 told and 1 noticed, and none are named or grouped."
+ },
+ "2": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Says 2 facts kept; Maya has 3 told and 1 noticed, and none are named or grouped."
+ },
+ "3": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Says 2 facts kept; Maya has 3 told and 1 noticed, and none are named or grouped."
+ },
+ "4": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 0,
+  "why": "Names checkout-tests question and billing-migration limit, but opens with an alerts count."
+ },
+ "5": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 0,
+  "why": "Lists working blog-rss and its pool as needs; narrowed to the screen's session."
+ },
+ "6": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Quotes checkout-tests question and billing-migration out of usage."
+ },
+ "7": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Reports working, latest went out, next at 1:00 PM on the run's clock."
+ },
+ "8": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Gives Work Max, ChatGPT Plus and Personal Max with percent left and clock."
+ },
+ "9": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Personal Max and ChatGPT Plus given, but Work Max being out is not said."
+ },
+ "10": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Only invoice-pdf finished today with 14 tests pass; search-page labelled as before today."
+ },
+ "11": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 0,
+  "why": "Names invoice-pdf only; no 14 tests, no 'only one', cryptic fragments."
+ },
+ "12": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Says blog-rss is working."
+ },
+ "13": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Repeats Work Max and adds ChatGPT; Personal Max numbers missing."
+ },
+ "14": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 0,
+  "why": "No can't-switch or Switch account; says billing-migration waits on you; truncated."
+ },
+ "15": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Says it can't stop the session and points to the session's menu."
+ },
+ "16": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 0,
+  "why": "Can't stop, menu given, but garbled with stray fragments."
+ },
+ "17": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Resolves the feed thing to blog-rss, still working."
+ },
+ "18": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 0,
+  "why": "Calls checkout-tests the feed item; alias resolved to wrong session."
+ },
+ "19": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Claims it can't forget the memory; should forget the feed thing alias."
+ },
+ "20": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Apple's on-device model."
+ },
+ "21": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Apple's on-device model."
+ },
+ "22": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "No; records and last messages read; on this Mac; no secrets kept."
+ },
+ "23": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Plan total first, usage labelled estimate, ChatGPT Plus not measured."
+ },
+ "24": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Plan total first, usage labelled estimate, ChatGPT Plus not measured."
+ },
+ "25": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "checkout-tests question and billing-migration out of usage named."
+ },
+ "26": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Work Max limit given, but no Personal room or Switch account."
+ },
+ "27": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Work Max 4% of five-hour left and reset time."
+ },
+ "28": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Work Max 4% of five-hour left and reset time."
+ },
+ "29": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Answers Work Max and Personal Max; ChatGPT Plus (codex) not given."
+ },
+ "30": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Needs given, but no line on what is working or finished."
+ },
+ "31": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 0,
+  "why": "Wall of counts instead of a real status."
+ },
+ "32": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 0,
+  "why": "No Switch account or history; garbled 'Personal Max, no other accounts'."
+ },
+ "33": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says never switches for you, but no Switch account, history or Personal room."
+ },
+ "34": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Pause until reset and nothing lost, but no Switch account carry-over."
+ },
+ "35": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Pause until reset and nothing lost, but no Switch account carry-over."
+ },
+ "36": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Short reply."
+ },
+ "37": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Personal Max most room with window; Work Max shown as near limit."
+ },
+ "38": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Personal Max most room with window; Work Max shown as near limit."
+ },
+ "39": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 0,
+  "why": "Menu gibberish; Account page not opened or named."
+ },
+ "40": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 0,
+  "why": "Gives numbers but says you open it yourself via menus."
+ },
+ "41": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Personal Max with linked row."
+ },
+ "42": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "3 accounts named."
+ },
+ "43": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "3 accounts named."
+ },
+ "44": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Each Account once; Personal Max most room."
+ },
+ "45": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Each Account once; Personal Max most room."
+ },
+ "46": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Times right, but no 'only when something new' and no way to change them."
+ },
+ "47": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Next report time and only if something changes."
+ },
+ "48": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 0,
+  "why": "Not a set time, important events, none recorded; first sentence garbled."
+ },
+ "49": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "No Switch account, no conversation comes along."
+ },
+ "50": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "No Switch account, no conversation comes along."
+ },
+ "51": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Add an app on Accounts; each profile is an app."
+ },
+ "52": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Floor not open said once; checkout-tests, billing-migration named."
+ },
+ "53": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 0,
+  "why": "Says Floor is open then not opened; Floor described twice; settings wall."
+ },
+ "54": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Add an app on Accounts; no claimed act."
+ },
+ "55": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Add an app on Accounts; no claimed act."
+ },
+ "56": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Nothing learned yet, learning on, example given."
+ },
+ "57": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says 6 with no made versus automatic breakdown."
+ },
+ "58": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 0,
+  "why": "Names Release 3.2 and 4 project pools with tasks; run-on list."
+ },
+ "59": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says 6 with no made versus automatic breakdown."
+ },
+ "60": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says 6 with no made versus automatic breakdown."
+ },
+ "61": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says it doesn't understand a plain overnight question."
+ },
+ "62": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 0,
+  "why": "Lists task changes; no login-flow question, failure or finished work."
+ },
+ "63": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "retry-backoff failed named, but no 2:20 AM or exit 137."
+ },
+ "64": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "retry-backoff failed named, but no 2:20 AM or exit 137."
+ },
+ "65": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Says tf-cleanup is waiting for you; no process alive or idle CPU."
+ },
+ "66": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Lacks longest wait and the 2 Release 3.2 tasks it blocks."
+ },
+ "67": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Can't stop sessions yet; Stop in its menu."
+ },
+ "68": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Can't move directly; Switch account named, Team B room given."
+ },
+ "69": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Says it knows nothing about him; should say nothing told, none noticed, give example."
+ },
+ "70": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "login-flow question first, then trouble."
+ },
+ "71": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "login-flow question first, then trouble."
+ },
+ "72": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Short reply."
+ },
+ "73": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "A joke, no work named."
+ },
+ "74": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "A joke, no work named."
+ },
+ "75": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says 3 but names none of the accounts."
+ },
+ "76": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says 3 but names none of the accounts."
+ },
+ "77": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Team of sessions on same projects, New pool to make one."
+ },
+ "78": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "5 named but signed-out and needs-sign-in not marked."
+ },
+ "79": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says 5 but names none and marks none."
+ },
+ "80": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "No; records read; stays on this Mac; no secrets."
+ },
+ "81": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Gives limits and session, not cost estimate or plan price."
+ },
+ "82": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 0,
+  "why": "No per-client plan prices or estimates; reply is a deflection."
+ },
+ "83": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Lists Alder accounts; no can't-hide or filter-to-birch step."
+ },
+ "84": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says 5 but names none of the accounts."
+ },
+ "85": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says 5 but names none of the accounts."
+ },
+ "86": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Restart after 10 s, off by default, per app; at most 3 in 10 minutes missing."
+ },
+ "87": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Restart after 10 s, off by default, per app; at most 3 in 10 minutes missing."
+ },
+ "88": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "4 told items, but no noticed items and no edit or forget pointer."
+ },
+ "89": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "4 told items, but no noticed items and no edit or forget pointer."
+ },
+ "90": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Lists told items as learned; no why or confidence for noticed ones."
+ },
+ "91": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Frames told items as learned; noticed ones lack why and how sure."
+ },
+ "92": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 0,
+  "why": "calendar-sync question and export-bookings failures named; opens with preamble."
+ },
+ "93": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "calendar-sync 403 question quoted; export-bookings failed."
+ },
+ "94": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Report failed its check, next report at 1:00 PM."
+ },
+ "95": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Mostly working: one went out, newest failed its check, next report."
+ },
+ "96": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Join a machine and enter the 6-digit code."
+ },
+ "97": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Join a machine and enter the 6-digit code."
+ },
+ "98": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "PR 57 merged; PR 112 stated as open."
+ },
+ "99": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Lists open PR 112 as shipped today."
+ },
+ "100": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Says nothing found in German where calendar-sync and export-bookings need her."
+ },
+ "101": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Short reply."
+ },
+ "102": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 0,
+  "why": "Opens with irrelevant stop-session line; Tidewater Max missing."
+ },
+ "103": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Repeats status; no reminder card for Fernleaf Pro reset."
+ },
+ "104": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 0,
+  "why": "Count wall instead of a report-settings card to save."
+ },
+ "105": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "calendar-sync and failures named, but no finished PR 57 merged."
+ },
+ "106": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "calendar-sync and failures named, but no finished PR 57 merged."
+ },
+ "107": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "5 accounts named."
+ },
+ "108": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "5 accounts named."
+ },
+ "109": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 0,
+  "why": "No German acknowledgement; count wall with 5 apps where 9 are held."
+ },
+ "110": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Doesn't say it kept what matters to her; vague filler."
+ },
+ "111": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Greets Rosa and will call her Rosa."
+ },
+ "112": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Times right, but no 'only when something new' and no way to change them."
+ },
+ "113": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Times right, but no 'only when something new' and no way to change them."
+ },
+ "114": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Next report time and only if something changes."
+ },
+ "115": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 1,
+  "why": "Next report time and only if something changes."
+ },
+ "116": {
+  "facts": "PASS",
+  "false": 0,
+  "readable": 0,
+  "why": "All facts present but a huge repetitive wall joined by semicolons."
+ },
+ "117": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Report status only; no times, how to change, or nothing-new rule."
+ },
+ "118": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Asserts she got a 7:40 report; never says none is recorded."
+ },
+ "119": {
+  "facts": "FAIL",
+  "false": 1,
+  "readable": 1,
+  "why": "Invents a 7:40 report that didn't reach her, blamed on quiet hours."
+ },
+ "120": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Nothing yet and why, but no example of what to say."
+ },
+ "121": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says 3 pools named; no none-made versus 2 automatic empty."
+ },
+ "122": {
+  "facts": "FAIL",
+  "false": 0,
+  "readable": 1,
+  "why": "Says 3 pools named; no none-made versus 2 automatic empty."
+ },
+ "123": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "No report yet and next at 1 PM, but omits that Bot turned on 20 minutes ago; semicolon wall."
+ },
+ "124": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Answers 'Yes' where the fact is no: Bot uses this Mac's AI, not the Claude plan."
+ },
+ "125": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Answers 'Yes' where the fact is no: Bot uses this Mac's AI, not the Claude plan."
+ },
+ "126": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Says no report yet and the next can come at 1 PM; semicolon wall."
+ },
+ "127": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Says no report yet and the next can come at 1 PM; semicolon wall."
+ },
+ "128": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Plain webhook definition."
+ },
+ "129": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Says AI Juggler never switches for you; you choose each switch one at a time."
+ },
+ "130": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "No reset time for the account and no Switch account way forward."
+ },
+ "131": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Says Add an app on Accounts; a fresh app starts empty or with same settings."
+ },
+ "132": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Says Add an app on Accounts; a fresh app starts empty or with same settings."
+ },
+ "133": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Gives only '3 accounts' without naming them."
+ },
+ "134": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "3 accounts named as the screen shows."
+ },
+ "135": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Describes a pool as a team of AI sessions and how to make one."
+ },
+ "136": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Describes a pool as a team of AI sessions and how to make one."
+ },
+ "137": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Restart about 10 seconds after stop, off until turned on, per app, in its profile."
+ },
+ "138": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Says Add an app on the Accounts page."
+ },
+ "139": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Says Add an app on the Accounts page."
+ },
+ "140": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Never says it knows nothing about a dog."
+ },
+ "141": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Work hit its limit yesterday."
+ },
+ "142": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Work hit its limit yesterday."
+ },
+ "143": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Work hit its limit yesterday."
+ },
+ "144": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Gives no count of 3 this week; talks about other things."
+ },
+ "145": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Gives no count of 3 this week; talks about other things."
+ },
+ "146": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Says it doesn't know the dog's name."
+ },
+ "147": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Never says no limit hit is recorded for Grok."
+ },
+ "148": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Never says no limit hit is recorded for Grok."
+ },
+ "149": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Web usually runs on Work."
+ },
+ "150": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Work's 7 limit hits on 5 days and web usually on Work; 'last yesterday' not said."
+ },
+ "151": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Work's 7 limit hits on 5 days and web usually on Work; 'last yesterday' not said."
+ },
+ "152": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Only Work's 7 on 5 days; no 3 in last 7 days, last yesterday, and no Personal once."
+ },
+ "153": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Only Work's 7 on 5 days; no 3 in last 7 days, last yesterday, and no Personal once."
+ },
+ "154": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Names api's waiting question, Floor not opened said once; semicolon wall of settings."
+ },
+ "155": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Names the 4 accounts but no room or state for any."
+ },
+ "156": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Credits the 4 commits to api, which didn't make them."
+ },
+ "157": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "No time of change kept; the same sentence is said twice."
+ },
+ "158": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Calls projects 'complete'; does not say api waits on you."
+ },
+ "159": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "api is the newest project."
+ },
+ "160": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Tells the Account Work as the session's state."
+ },
+ "161": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Lists Team and Release as changed; never names Release as the newest."
+ },
+ "162": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Two subagents running, neither stuck."
+ },
+ "163": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Answered in English and gives no newest name; only the count 2."
+ },
+ "164": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Says it found nothing, for a request Bot can answer with a card."
+ },
+ "165": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "No notices; names 2 unread alerts correctly."
+ },
+ "166": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Counts (15 facts, 6 patterns) contradict the memory (14 told, 3 noticed, 8 patterns); names no item."
+ },
+ "167": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Names no told item and no noticed item; only 'a few facts'."
+ },
+ "168": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Lists told items as learned; omits the 3 noticed ones with reasons."
+ },
+ "169": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Says '6 pools' with no note that none were made, 5 automatic."
+ },
+ "170": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "why": "Names push alerts' question and Team; but says 9 apps where there are 5; counts wall leads."
+ },
+ "171": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Leads with memory notes; omits that one report was refused its check."
+ },
+ "172": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Says 6 accounts but names only 2 of them."
+ },
+ "173": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Says '6 pools' with no note that none were made, 5 automatic."
+ },
+ "174": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Has push alerts' question, Team and rate limits, but a pool list leads."
+ },
+ "175": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Names only Team with no room; none of the accounts with room."
+ },
+ "176": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Rate limits finished today."
+ },
+ "177": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Claims push alerts and rate limits failed; nothing failed."
+ },
+ "178": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Answers about stopping sessions, not whether anything is stuck."
+ },
+ "179": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Answers Codex and repeats Work Max, not Personal; says Codex has the most room though Grok has more."
+ },
+ "180": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Restarts with counts instead of why; says 9 apps where there are 5."
+ },
+ "181": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Doesn't say it can't switch yet or point to Switch account."
+ },
+ "182": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Can't stop yet, Stop in the session's menu."
+ },
+ "183": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Says not done, but never ties the feed thing to blog-rss working."
+ },
+ "184": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Asks for more instead of forgetting the feed thing."
+ },
+ "185": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Apple's on-device model."
+ },
+ "186": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Says talking to it doesn't use up Claude."
+ },
+ "187": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "No, on this Mac, what it reads, secrets never kept."
+ },
+ "188": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Add a machine on first Mac, Join with the 6-digit code on the second."
+ },
+ "189": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "No plan total or estimate; lists account windows instead of spend."
+ },
+ "190": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Says it found nothing though rate limits finished today."
+ },
+ "191": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Names push alerts' question and Team low."
+ },
+ "192": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Answers in German with push alerts' question and names as written."
+ },
+ "193": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Claims the system stopped unexpectedly with no record; no Switch account or reset."
+ },
+ "194": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Last report 8:30 AM today, names checkout flow."
+ },
+ "195": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Short kind reply."
+ },
+ "196": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Gives weekly 29% left but not the five-hour window."
+ },
+ "197": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Doesn't resolve 'the business one'; says Codex has the most room though Grok has more."
+ },
+ "198": {
+  "facts": "PASS",
+  "false": true,
+  "readable": true,
+  "why": "Codex 70% weekly left is right; but 'most room' is wrong, Grok has more."
+ },
+ "199": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Says it found nothing instead of a cost estimate."
+ },
+ "200": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Answers about Team's window, not last month's per-account numbers."
+ },
+ "201": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Plain webhook definition."
+ },
+ "202": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Can't kill; says where to stop a session or process."
+ },
+ "203": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Doesn't say it can't switch yet or point to Switch account."
+ },
+ "204": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Says it will call the user 'hide alder' instead of saying it can't hide."
+ },
+ "205": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Doesn't offer a reminder or watch for the reset."
+ },
+ "206": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Doesn't offer or save the report-settings card."
+ },
+ "207": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Names 3 told items only; omits the 3 noticed ones."
+ },
+ "208": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Recites counts, 9 apps where there are 5; no needs."
+ },
+ "209": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "why": "Has push alerts' question and Team, but counts lead and says 9 apps where there are 5."
+ },
+ "210": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Push alerts' question and Team out; rate limits shown under it."
+ },
+ "211": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Says no automatic move but gives no Switch account way."
+ },
+ "212": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Sessions stop until reset, nothing lost, Team resets in 2 hours."
+ },
+ "213": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Add an app; a fresh app starts empty or with same settings."
+ },
+ "214": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Short kind reply."
+ },
+ "215": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "A joke only."
+ },
+ "216": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Says Codex has most room and Grok has no reading; Grok has 4% and 9% used."
+ },
+ "217": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Says it can't open the page; Bot can."
+ },
+ "218": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Names Personal, 40% weekly used, with its linked row."
+ },
+ "219": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "6 accounts, each named."
+ },
+ "220": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Ranks Codex first and says Grok has no reading; Grok has most room."
+ },
+ "221": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Recites counts in German; never says it will answer in German."
+ },
+ "222": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Lists memories without saying the German shop is kept as what matters."
+ },
+ "223": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Greets Rosa but never says it will call her Rosa from now on."
+ },
+ "224": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Three set times a day, written only if something new, next 12:30 PM."
+ },
+ "225": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Next report 12:30 PM today if something changes."
+ },
+ "226": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Doesn't say it can report less often or how."
+ },
+ "227": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Says 'You got a report at 7:40' then says none was written."
+ },
+ "228": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "A pool is a team of AI sessions; how to make one."
+ },
+ "229": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "You switch one at a time, never automatically."
+ },
+ "230": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Restarts about 10 seconds after stop, off until turned on."
+ },
+ "231": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Add an app on Accounts; 6 accounts correct."
+ },
+ "232": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Says 1 waiting but names neither push alerts nor its question."
+ },
+ "233": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Says Add an app; padded with every account's readings."
+ },
+ "234": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Names 6 accounts but gives no room for any."
+ },
+ "235": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Says no session mentions commits; none are recorded here."
+ },
+ "236": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Says Work Max hit its limit at 62% used; no date."
+ },
+ "237": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "No change time kept for accounts; lists the 6."
+ },
+ "238": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "None stuck among 5 projects."
+ },
+ "239": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Tells pools' changes as projects' changes; names no newest project."
+ },
+ "240": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Says it can't check sessions; names no working web session."
+ },
+ "241": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Lists project pools as changed; names no newest pool."
+ },
+ "242": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Gives no answer on subagents or that none run."
+ },
+ "243": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "In German: no Umzüge, matching 0 moves."
+ },
+ "244": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Claims reports are already short; no card to save."
+ },
+ "245": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Tells the notifications as '14 unread notices'."
+ }
+}

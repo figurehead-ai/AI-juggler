@@ -34,6 +34,7 @@ import { useProcessRows } from "./useProcessRows";
 import { LoadingState } from "../../components/LoadingState";
 import { useReadState } from "../../lib/loading";
 import { askRecount } from "../../lib/recount";
+import { TableSkeleton } from "../../components/skeleton";
 
 /** The Ports view reads the port inventory (the made-up one in the preview). */
 const PORTS: PortsBridge = { load: processesPorts };
@@ -257,7 +258,14 @@ export function ProcessesView({
           state={listRead.state}
           slow={listRead.slow}
           what="the processes"
-          skeleton={<output className="block h-64 animate-pulse rounded-card bg-skeleton" aria-label="Loading the processes" data-testid="processes-loading" />}
+          skeleton={
+            // The process table as it lands: name and command, then its
+            // memory, CPU and how long it has run, right-aligned.
+            <output className="block rounded-card bg-surface p-2" aria-label="Loading the processes" aria-busy="true" data-testid="processes-loading">
+              <span className="sr-only">Loading the processes</span>
+              <TableSkeleton columns={[{}, { width: "w-24", numeric: true }, { width: "w-20", numeric: true }, { width: "w-28", numeric: true }]} rows={6} />
+            </output>
+          }
           empty={null}
           onRetry={() => {
             setRound((n) => n + 1);

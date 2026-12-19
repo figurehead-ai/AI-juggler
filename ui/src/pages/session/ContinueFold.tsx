@@ -8,6 +8,7 @@ import { useOwnRoom } from "../../lib/own-room-notices";
 import type { SwitchTargetData } from "../../lib/ipc/switch-targets";
 import type { SessionModel } from "./model";
 import type { Target } from "./ContinueOn";
+import { Bone } from "../../components/skeleton";
 
 /** D-103.3 as amended by D-143: whether the card's list shows, and whether
  * it looks for room. Out of room, it opens by itself (its user can still
@@ -27,8 +28,16 @@ export function FoldedLines({ rows, targets, accountId }: { rows: SwitchTargetDa
   return (
     <>
       {rows !== undefined && (
-        <p className="text-meta leading-[1.5] text-ink-2" data-testid="continue-teaser">
-          {continueTeaser(rows, targets)}
+        <p className="text-meta leading-[1.5] text-ink-2" data-testid="continue-teaser" aria-busy={rows === null || undefined}>
+          {rows === null ? (
+            // What's possible, as it lands: one line's bone.
+            <>
+              <span className="sr-only">Looking for room</span>
+              <Bone className="inline-block h-2.5 w-56 rounded align-middle" />
+            </>
+          ) : (
+            continueTeaser(targets)
+          )}
         </p>
       )}
       <AccountRoomLine accountId={accountId} />
@@ -38,8 +47,7 @@ export function FoldedLines({ rows, targets, accountId }: { rows: SwitchTargetDa
 
 /** D-143: the folded card's line, what's possible: "2 apps can take it
  * over · Personal suggested". */
-function continueTeaser(rows: SwitchTargetData[] | null, targets: readonly Target[]): string {
-  if (rows === null) return "Looking for room…";
+function continueTeaser(targets: readonly Target[]): string {
   const open = targets.filter((target) => target.blocked === null);
   if (open.length === 0) return "No other app can take it now.";
   const count = open.length === 1 ? "1 app can take it over" : `${open.length} apps can take it over`;

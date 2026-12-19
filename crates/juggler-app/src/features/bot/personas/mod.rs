@@ -33,12 +33,14 @@ pub(crate) mod bank;
 mod devon;
 #[cfg(test)]
 mod first_minutes_tests;
+mod gate;
 #[cfg(test)]
 mod guide_cases;
 mod harness;
 /// What the window sends from a screen (AJ-E3888: the real-model memory
 /// rows ask from their screens too).
 pub(crate) use harness::here_of;
+pub(crate) mod longrun;
 pub(crate) mod maintainer;
 mod maya;
 pub(crate) mod memory_rows;
@@ -111,7 +113,7 @@ pub(crate) struct Fixture {
 }
 
 /// A fresh fixture for `persona` (`maya`, `devon`, `priya`, `rosa`,
-/// `sam`); `None` for any other name.
+/// `sam`, `maintainer`, `gate`, `longrun`); `None` for any other name.
 pub(crate) fn fixture(persona: &str) -> Option<Fixture> {
     Some(match persona {
         "maya" => maya::build(),
@@ -122,9 +124,27 @@ pub(crate) fn fixture(persona: &str) -> Option<Fixture> {
         // 0.5.10 (AJ-E3888): the maintainer-shaped fixture of Bot memory
         // v2's gates, beside the five personas (never one of them).
         "maintainer" => maintainer::build(),
+        // 0.5.11 (D-200): the gate's first fixture and the long-running
+        // one, beside the personas.
+        "gate" => gate::build(),
+        "longrun" => longrun::build(),
         _ => return None,
     })
 }
 
 /// The five personas, in the bank's order.
 pub(crate) const PERSONAS: [&str; 5] = ["maya", "devon", "priya", "rosa", "sam"];
+
+/// 0.5.11 (D-200): every fixture the bank asks on, in its order: the five
+/// personas, then the maintainer-shaped one, the gate's first fixture and
+/// the long-running one.
+pub(crate) const FIXTURES: [&str; 8] = [
+    "maya",
+    "devon",
+    "priya",
+    "rosa",
+    "sam",
+    "maintainer",
+    "gate",
+    "longrun",
+];

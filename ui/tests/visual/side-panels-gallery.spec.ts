@@ -8,6 +8,13 @@
  * inspector folded. Both themes, axe 0 critical/serious on each, and the
  * edge's name at 200 % zoom.
  *
+ * 0.5.10 (the maintainer, a repeat complaint: "You can't put an icon that
+ * will collapse the panel outside of it"): on Home, a session's page, a
+ * pool's page and the Bot page, the column's toggle is inside the column,
+ * at its top left, its icon's centre on its first heading's, overlapping
+ * nothing; hidden, the edge left in its place has it at its top. Shown
+ * and hidden, both themes.
+ *
  * Captures go to `AIJ_SIDE_OUT` when it names a folder; without it (the
  * a11y gate in CI) the states are walked and scanned, nothing written.
  */
@@ -15,8 +22,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { allStatuses } from "./fixtures";
+import { allStatuses, goTo } from "./fixtures";
 import { askingTurns, workingTurns } from "./fixtures/session-chat";
+import { canvasSeed } from "./fixtures/pool-canvas";
+import { BOT_NOW, STATES } from "../../src/preview/bot";
 
 const OUT = process.env.AIJ_SIDE_OUT ? resolve(process.env.AIJ_SIDE_OUT) : null;
 const T0 = 1_728_800_000_000;
@@ -236,6 +245,108 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByTestId("side-edge-toggle").click();
     await expect(page.getByTestId("side-float").getByTestId("home-side")).toBeVisible();
     await shoot(page, `home-narrow-floated-1120-${theme}`, "Home's column floated");
+  });
+}
+
+/** The column's toggle is inside the column (`data-side-panel`), the
+ * first thing at its top left, its icon centred on `heading` (within
+ * 2 px) and clear of it; hidden, the edge has it at its top. Captures
+ * both states. */
+async function insideTheColumn(page: Page, side: string, heading: string, name: string, theme: string, drawn?: string) {
+  const toggle = page.getByTestId("side-toggle");
+  await expect(toggle).toHaveCount(1);
+  await expect(toggle).toBeVisible();
+  const column = page.locator(`[data-side-panel='${side}']`);
+  await expect(column.getByTestId("side-toggle")).toHaveCount(1);
+  const icon = (await toggle.locator("svg").boundingBox())!;
+  const head = (await page.locator(heading).first().boundingBox())!;
+  // `drawn`: the box the column draws (a pool's slot is `display: contents`).
+  const box = (await (drawn ? page.locator(drawn) : column).first().boundingBox())!;
+  // Centred on the heading's line, never over it, inside the column.
+  expect(Math.abs(icon.y + icon.height / 2 - (head.y + head.height / 2)), `${name}: the icon's centre on its heading's`).toBeLessThanOrEqual(2);
+  expect(icon.x + icon.width, `${name}: clear of its heading`).toBeLessThanOrEqual(head.x);
+  expect(icon.x, `${name}: inside the column`).toBeGreaterThanOrEqual(box.x);
+  expect(icon.y, `${name}: inside the column`).toBeGreaterThanOrEqual(box.y);
+  await shoot(page, `${name}-shown-${theme}`, `${name}, the column shown`);
+  await toggle.click();
+  const edge = page.getByTestId("side-edge");
+  await expect(edge).toBeVisible();
+  await expect(page.getByTestId("side-toggle")).toHaveCount(0);
+  const back = edge.getByTestId("side-edge-toggle");
+  await expect(back).toBeFocused();
+  const top = (await edge.boundingBox())!;
+  const at = (await back.boundingBox())!;
+  expect(at.y - top.y, `${name}: the edge's toggle at its top`).toBeLessThanOrEqual(12);
+  await shoot(page, `${name}-hidden-${theme}`, `${name}, the column hidden`);
+  await back.click();
+  await expect(page.getByTestId("side-toggle")).toBeVisible();
+}
+
+for (const theme of ["dark", "light"] as const) {
+  test(`the toggle is inside the column: Home, a session — ${theme}`, async ({ page }) => {
+    await seed(page, theme, 1440, 900);
+    await expect(page.getByTestId("home")).toHaveAttribute("data-layout", "columns");
+    await expect(page.getByTestId("home-heading")).toHaveText(/need you/);
+    await expect(page.getByTestId("home-apps")).toBeVisible();
+    await insideTheColumn(page, "home", "#home-apps-h", "inside-home", theme);
+    await openAsking(page);
+    await expect(page.getByTestId("session-side")).toBeVisible();
+    await insideTheColumn(page, "session", "[data-testid='switch-account']", "inside-session", theme);
+  });
+
+  test(`the toggle is inside the column: a pool — ${theme}`, async ({ page }) => {
+    await page.addInitScript(
+      ({ theme, seed, t0 }) => {
+        Object.assign(window, seed);
+        localStorage.setItem("aij.theme", theme);
+        localStorage.setItem("aij.onboarding.dismissed", "1");
+        localStorage.setItem("aij.smoother.dismissed", JSON.stringify(["all"]));
+        sessionStorage.setItem("aij.ready.skipped", "1");
+        Date.now = () => t0;
+      },
+      { theme, seed: canvasSeed(T0), t0: T0 },
+    );
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await expect(page.getByTestId("rail")).toBeVisible();
+    await goTo(page, "Pools");
+    await page.getByTestId("pool-card-tile").filter({ hasText: "Checkout team" }).click();
+    await expect(page.getByTestId("pool-canvas")).toBeVisible();
+    await expect(page.getByTestId("pool-inspector")).toBeVisible();
+    const heading = (await page.locator("#pool-inspector-title").isVisible()) ? "#pool-inspector-title" : "#pool-checklist-title, #pool-ready-title";
+    await insideTheColumn(page, "pool", heading, "inside-pool", theme, "[data-testid='pool-inspector']");
+  });
+
+  test(`the toggle is inside the column: the Bot page — ${theme}`, async ({ page }) => {
+    const state = STATES.full!;
+    await page.addInitScript(
+      ({ fixture, theme, now, state }) => {
+        const w = window as unknown as Record<string, unknown>;
+        w.__AIJ_FIXTURE__ = fixture;
+        w.__AIJ_BOT__ = JSON.parse(JSON.stringify(state.bot));
+        w.__AIJ_AI_JOBS__ = state.jobs;
+        w.__AIJ_WATCH_VIEW__ = state.watches ?? {};
+        localStorage.setItem("aij.theme", theme);
+        localStorage.setItem("aij.onboarding.dismissed", "1");
+        sessionStorage.setItem("aij.ready.skipped", "1");
+        Date.now = () => now;
+      },
+      { fixture: allStatuses, theme, now: BOT_NOW, state },
+    );
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto("/");
+    await page.getByTestId("header-bot").click();
+    await page.getByTestId("bot-expand").click();
+    await expect(page.getByTestId("bot-page-side")).toBeVisible();
+    await insideTheColumn(page, "bot", "[data-testid='bot-page-side'] h3", "inside-bot", theme);
+    await page.getByRole("radio", { name: /What Bot remembers/ }).click();
+    await expect(page.getByTestId("bot-memory-side")).toBeVisible();
+    await insideTheColumn(page, "bot-memory", "[data-testid='bot-memory-side'] .section-label", "inside-bot-memory", theme);
+    await page.getByTestId("bot-memory-view").getByRole("radio", { name: "Map" }).click();
+    await expect(page.getByTestId("bot-map-side")).toBeVisible();
+    await insideTheColumn(page, "bot-map", "[data-testid='bot-map-side'] > div:first-child > :not(button)", "inside-bot-map", theme);
   });
 }
 

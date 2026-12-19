@@ -17,6 +17,7 @@ import { usageSession, type UsageSessionDetailInfo } from "../../lib/ipc/usageHi
 import { newTokens } from "../../lib/usage/tokens";
 import type { UsageWindowShareInfo } from "../../types/generated/UsageWindowShareInfo";
 import { NewTokensNote } from "../../components/usage/NewTokensNote";
+import { BusyLine, ChartSkeleton, DonutSkeleton, GaugeBones, LegendSkeleton } from "../../components/skeleton";
 
 /** At most this many bars: more turns are summed into even slices of time. */
 const BARS = 120;
@@ -124,6 +125,10 @@ export function SessionUsage({ profile, conversation, profileLabel }: { profile:
   const words = (start: number, end: number) => (bars?.perTurn ? `Turn at ${time(start)}` : `${time(start)} to ${time(end)}`);
   const empty = detail !== null && detail.totals.messages === 0;
   const busy = result.loading && detail !== null;
+  // The standing loading rule: until its turns are read, every tile and
+  // chart is its skeleton; a failed read says so.
+  const loading = detail === null && result.error === null;
+  const failed = detail === null && !loading;
   // The app's accent: the session's page shows its App's colour, and colour
   // is the Apps' (the windows are its Account's room, said in words).
   const color = "var(--color-accent)";
@@ -131,12 +136,13 @@ export function SessionUsage({ profile, conversation, profileLabel }: { profile:
   // as it was: the limits).
   const limited = detail === null || detail.windows.length === 0 || detail.windows.some((window) => window.no_limit === null);
   return (
-    <div className="@container flex flex-col gap-grid" data-testid="session-usage-visual">
+    <div className="@container flex flex-col gap-grid" data-testid="session-usage-visual" aria-busy={loading || undefined}>
+      {loading && <BusyLine label="Loading this session's usage" />}
       <div className="grid grid-cols-2 gap-grid @min-[860px]:grid-cols-4">
-        <StatTile label="New tokens" icon={<IconTokens width={15} height={15} />} value={io} unit="tokens" note={detail ? <NewTokensNote cacheRead={detail.totals.tokens.cache_read} /> : undefined} testId="session-tile-tokens" />
-        <StatTile label="Estimated cost" icon={<IconMoney width={15} height={15} />} value={detail?.totals.usd ?? null} words={detail && detail.totals.usd == null ? "No list price" : undefined} unit="usd" estimate atLeast={!!detail?.totals.unpriced && detail.totals.usd != null} note={detail?.totals.unpriced ? `${API_PRICE}. Some of it has no list price, so it isn't counted` : API_PRICE} testId="session-tile-cost" />
-        <StatTile label="Turns" icon={<IconList width={15} height={15} />} value={detail?.totals.messages ?? null} unit="count" note={detail?.truncated ? `the last ${detail.turns.length} drawn below` : undefined} testId="session-tile-turns" />
-        <StatTile label="Cache read" icon={<IconLayers width={15} height={15} />} value={detail?.totals.tokens.cache_read ?? null} unit="tokens" note="served from the prompt cache" testId="session-tile-cache" />
+        <StatTile label="New tokens" icon={<IconTokens width={15} height={15} />} value={io} unit="tokens" loading={loading} note={detail ? <NewTokensNote cacheRead={detail.totals.tokens.cache_read} /> : undefined} testId="session-tile-tokens" />
+        <StatTile label="Estimated cost" icon={<IconMoney width={15} height={15} />} value={detail?.totals.usd ?? null} words={detail && detail.totals.usd == null ? "No list price" : undefined} unit="usd" estimate atLeast={!!detail?.totals.unpriced && detail.totals.usd != null} note={detail?.totals.unpriced ? `${API_PRICE}. Some of it has no list price, so it isn't counted` : API_PRICE} loading={loading} testId="session-tile-cost" />
+        <StatTile label="Turns" icon={<IconList width={15} height={15} />} value={detail?.totals.messages ?? null} unit="count" loading={loading} note={detail?.truncated ? `the last ${detail.turns.length} drawn below` : undefined} testId="session-tile-turns" />
+        <StatTile label="Cache read" icon={<IconLayers width={15} height={15} />} value={detail?.totals.tokens.cache_read ?? null} unit="tokens" loading={loading} note="served from the prompt cache" testId="session-tile-cache" />
       </div>
       <div className="grid grid-cols-1 gap-grid @min-[900px]:grid-cols-3">
         <Section
@@ -145,28 +151,32 @@ export function SessionUsage({ profile, conversation, profileLabel }: { profile:
           sub={bars && !bars.perTurn ? `in ${BARS} slices of its time` : "each turn, oldest first"}
           className="@min-[900px]:col-span-2"
           busy={busy}
+          loading={loading}
           testId="session-usage-turns"
           actions={<TableToggle on={table} onToggle={() => setTable(!table)} />}
         >
+          {loading ? <LegendSkeleton items={2} /> : null}
           <Legend label="Kinds" items={series.map((entry) => ({ key: entry.key, label: entry.label, color: entry.color, value: short(entry.values.reduce((a, b) => a + b, 0), "tokens") }))} />
           <ChartBody
             empty={detail === null || empty}
-            emptyWords={detail === null ? "Reading its turns…" : "No measured turns yet: its tool keeps no token counts here, or it hasn't answered yet"}
+            emptyWords={failed ? "Couldn't read its turns." : "No measured turns yet: its tool keeps no token counts here, or it hasn't answered yet"}
             height={240}
             table={timeTable(bars?.edges ?? [0, 1], series, "tokens", words)}
             showTable={table}
             caption="Tokens per turn"
+            loading={loading}
+            skeleton={<ChartSkeleton height={240} buckets={24} seed={5} />}
           >
             <TimeChart edges={bars?.edges ?? [0, 1]} series={series} unit="tokens" height={240} label="Input and output tokens per turn" bucketWords={words} tickWords={(at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} mode="bars" />
           </ChartBody>
         </Section>
-        <Section title="By kind" icon={<IconDonut />} busy={busy} testId="session-usage-kinds">
-          <ChartBody empty={detail === null || empty} emptyWords={detail === null ? "Reading…" : "Nothing yet"} height={168} table={{ columns: [], rows: [] }} showTable={false} caption="">
+        <Section title="By kind" icon={<IconDonut />} busy={busy} loading={loading} testId="session-usage-kinds">
+          <ChartBody empty={detail === null || empty} emptyWords={failed ? "Couldn't read its turns." : "Nothing yet"} height={168} table={{ columns: [], rows: [] }} showTable={false} caption="" loading={loading} skeleton={<DonutSkeleton rows={4} />}>
             <Donut items={kinds} unit="tokens" label="Tokens by kind" centre={{ value: short(kinds.reduce((sum, kind) => sum + kind.value, 0), "tokens"), words: "in all" }} />
           </ChartBody>
         </Section>
-        <Section title="Models" icon={<IconDonut />} busy={busy} testId="session-usage-models">
-          <ChartBody empty={detail === null || models.length === 0} emptyWords={detail === null ? "Reading…" : "No model recorded"} height={168} table={{ columns: [], rows: [] }} showTable={false} caption="">
+        <Section title="Models" icon={<IconDonut />} busy={busy} loading={loading} testId="session-usage-models">
+          <ChartBody empty={detail === null || models.length === 0} emptyWords={failed ? "Couldn't read its turns." : "No model recorded"} height={168} table={{ columns: [], rows: [] }} showTable={false} caption="" loading={loading} skeleton={<DonutSkeleton rows={2} />}>
             <Donut items={models} unit="tokens" label="New tokens by model" centre={{ value: String(models.length), words: models.length === 1 ? "model" : "models" }} />
           </ChartBody>
         </Section>
@@ -176,10 +186,16 @@ export function SessionUsage({ profile, conversation, profileLabel }: { profile:
           sub={limited ? `of ${profileLabel ?? "its app"}'s use` : profileLabel}
           className="@min-[900px]:col-span-2"
           busy={busy}
+          loading={loading}
           testId="session-usage-share"
         >
-          {(detail?.windows ?? []).length === 0 ? (
-            <p className="text-meta text-ink-2">{detail === null ? "Reading…" : "Nothing measured in its windows."}</p>
+          {loading ? (
+            <div className="grid grid-cols-1 gap-3 @min-[500px]:grid-cols-2" data-testid="session-usage-share-skeleton">
+              <GaugeBones />
+              <GaugeBones />
+            </div>
+          ) : (detail?.windows ?? []).length === 0 ? (
+            <p className="text-meta text-ink-2">{failed ? "Couldn't read its windows." : "Nothing measured in its windows."}</p>
           ) : (
             <ShareOfLimits windows={detail!.windows} color={color} />
           )}

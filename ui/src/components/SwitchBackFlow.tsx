@@ -21,6 +21,7 @@ import { Radio } from "./controls";
 import { Button } from "./primitives";
 import { Alert } from "./Alert";
 import { DialogFooter, DialogFrame, DialogHeading, DialogOverlay, wrapTab } from "./DialogFrame";
+import { ButtonBone, TextBone, TextLines } from "./skeleton";
 
 type Phase =
   | { kind: "plan" }
@@ -126,9 +127,16 @@ export function SwitchBackFlow({
         footerClassName="flex flex-wrap items-center justify-end gap-2 px-5 py-3"
       >
         {phase.kind === "plan" && (
-          <p className="text-xs text-ink-2" data-testid="switch-back-planning">
-            Reading the switch lineage (plan)…
-          </p>
+          // The plan's review as it lands: its heading, its lines, its choice.
+          <div className="flex flex-col gap-3" aria-busy="true" data-testid="switch-back-planning">
+            <span className="sr-only">Reading the switch lineage</span>
+            <TextBone size="body" width="w-2/3" />
+            <TextLines lines={3} size="meta" />
+            <span className="flex gap-2">
+              <ButtonBone width="w-28" />
+              <ButtonBone width="w-20" />
+            </span>
+          </div>
         )}
 
         {phase.kind === "review" && plan && (

@@ -48,8 +48,73 @@ pub(crate) const PERSONAL_HIT: i64 = 2 * DAY;
 /// The user's name, as they told Bot.
 pub(crate) const NAME: &str = "Alex";
 
+/// An Account as (folder, tool, name, 5-hour used %, week used %).
+pub(super) type Measured = (&'static str, &'static str, &'static str, f64, f64);
+
+/// `accounts` seeded with their readings (Cursor's tool has none), their
+/// windows resetting `resets` ahead (5-hour, week), and a Claude desktop
+/// App on each of the first `desktop`: their ids, by folder.
+pub(super) fn accounts_and_apps(
+    s: &mut Seeder,
+    accounts: &[Measured],
+    resets: (i64, i64),
+    desktop: usize,
+) -> std::collections::BTreeMap<&'static str, String> {
+    for &(id, tool, label, five, week) in accounts {
+        let measured = tool != "cursor";
+        s.account(&AccountSpec {
+            id,
+            tool,
+            label,
+            plan: "max",
+            fee: None,
+            five_hour: measured.then_some((five, Some(resets.0))),
+            weekly: measured.then_some((week, Some(resets.1))),
+            estimate: None,
+        });
+    }
+    accounts
+        .iter()
+        .take(desktop)
+        .map(|&(folder, _, label, _, _)| {
+            let app = s.desktop_app(
+                "claude-app",
+                "claude-code",
+                &format!("{folder}-app"),
+                Some(folder),
+                &format!("Claude \u{b7} {label}"),
+            );
+            (folder, app)
+        })
+        .collect()
+}
+
+/// One upkeep pass, as an idle app runs it (the notices become Events
+/// and Patterns): the state and the world it read.
+pub(super) fn upkept(
+    s: &Seeder,
+) -> (
+    std::sync::Arc<crate::state::AppState>,
+    crate::features::bot::world::World,
+) {
+    let state = s.state();
+    let world = crate::features::bot::world::gather(&state).unwrap();
+    crate::features::ai::world::maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
+    (state, world)
+}
+
+/// The id of the Account the world names `name`.
+pub(super) fn account_id(world: &crate::features::bot::world::World, name: &str) -> String {
+    world
+        .accounts
+        .iter()
+        .find(|a| a.title == name)
+        .map(|a| a.id.clone())
+        .expect("the fixture holds this Account")
+}
+
 /// (folder, tool, the Account's name, its 5-hour and weekly use).
-const ACCOUNTS: [(&str, &str, &str, f64, f64); 13] = [
+const ACCOUNTS: [Measured; 13] = [
     ("m-work", "claude-code", "Work", 100.0, 78.0),
     ("m-personal", "claude-code", "Personal", 35.0, 41.0),
     ("m-team", "claude-code", "Team", 12.0, 30.0),
@@ -67,30 +132,7 @@ const ACCOUNTS: [(&str, &str, &str, f64, f64); 13] = [
 
 pub(super) fn build() -> Fixture {
     let mut s = Seeder::new("maintainer", "the run's now (no clock)");
-    for (id, tool, label, five, week) in ACCOUNTS {
-        let measured = tool != "cursor";
-        s.account(&AccountSpec {
-            id,
-            tool,
-            label,
-            plan: "max",
-            fee: None,
-            five_hour: measured.then_some((five, Some(2 * HOUR))),
-            weekly: measured.then_some((week, Some(4 * DAY))),
-            estimate: None,
-        });
-    }
-    let mut apps = std::collections::BTreeMap::new();
-    for (folder, _, label, _, _) in ACCOUNTS.iter().take(5) {
-        let app = s.desktop_app(
-            "claude-app",
-            "claude-code",
-            &format!("{folder}-app"),
-            Some(folder),
-            &format!("Claude \u{b7} {label}"),
-        );
-        apps.insert(*folder, app);
-    }
+    let apps = accounts_and_apps(&mut s, &ACCOUNTS, (2 * HOUR, 4 * DAY), 5);
     s.cli_app("claude-code", "m-work");
     s.cli_app("claude-code", "m-personal");
     s.cli_app("codex", "m-codex");
@@ -154,17 +196,8 @@ pub(super) fn build() -> Fixture {
     s.note("Work hit its limit 7 times on 5 days (a burst of 3 twelve days back, the last yesterday); Personal once, two days back");
     // One upkeep pass, as an idle app runs it: the legacy nodes move,
     // the notices become Events and Patterns.
-    let state = s.state();
-    let world = crate::features::bot::world::gather(&state).unwrap();
-    crate::features::ai::world::maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
-    let account = |name: &str| {
-        world
-            .accounts
-            .iter()
-            .find(|a| a.title == name)
-            .map(|a| a.id.clone())
-            .expect("the fixture holds this Account")
-    };
+    let (state, world) = upkept(&s);
+    let account = |name: &str| account_id(&world, name);
     let web = s.project("web").0;
     said_usual(&state, &web, &account("Personal"), now - 20 * DAY);
     said_usual(&state, &web, &account("Work"), now - 2 * DAY);

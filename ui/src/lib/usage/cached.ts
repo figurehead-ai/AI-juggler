@@ -42,35 +42,50 @@ export type Cached<T> = {
 };
 
 /** Reads `load()` for `key` (null: nothing to read), keeping and showing
- * the last answers. A fresh answer younger than `freshMs` isn't read again. */
-export function useCached<T>(key: string | null, load: () => Promise<T>, freshMs = 15_000): Cached<T> {
+ * the last answers. A fresh answer younger than `freshMs` isn't read again.
+ * With `kept`, an answer this window hasn't seen yet shows the backend's
+ * kept one at once (after a start, a reload, another day) while `load()`
+ * reads the fresh one; the fresh one replaces it, never the other way. */
+export function useCached<T>(key: string | null, load: () => Promise<T>, freshMs = 15_000, kept?: () => Promise<T | null>): Cached<T> {
   const [state, setState] = useState<{ key: string | null; data: T | null; loading: boolean; error: string | null }>(() => ({
     key,
     data: key ? cachedValue<T>(key) : null,
     loading: key !== null,
     error: null,
   }));
-  const loader = useRef(load);
-  loader.current = load;
+  const loader = useRef({ load, kept });
+  loader.current = { load, kept };
   const [nonce, setNonce] = useState(0);
   const forced = useRef(false);
 
   useEffect(() => {
     if (key === null) return;
     let alive = true;
-    const kept = memory.get(key);
-    setState((prev) => ({ key, data: (kept?.data as T | undefined) ?? prev.data, loading: true, error: null }));
-    if (kept && !forced.current && Date.now() - kept.at < freshMs) {
-      setState({ key, data: kept.data as T, loading: false, error: null });
+    let fresh = false;
+    const known = memory.get(key);
+    setState((prev) => ({ key, data: (known?.data as T | undefined) ?? prev.data, loading: true, error: null }));
+    if (known && !forced.current && Date.now() - known.at < freshMs) {
+      setState({ key, data: known.data as T, loading: false, error: null });
       return;
     }
     forced.current = false;
-    loader.current().then(
+    const keptRead = loader.current.kept;
+    if (!known && keptRead) {
+      keptRead().then(
+        (data) => {
+          if (alive && !fresh && data !== null) setState((prev) => (prev.key === key && prev.loading ? { ...prev, data } : prev));
+        },
+        () => undefined,
+      );
+    }
+    loader.current.load().then(
       (data) => {
+        fresh = true;
         remember(key, data);
         if (alive) setState({ key, data, loading: false, error: null });
       },
       (error: unknown) => {
+        fresh = true;
         if (alive) setState((prev) => ({ ...prev, loading: false, error: error instanceof Error ? error.message : String(error) }));
       },
     );

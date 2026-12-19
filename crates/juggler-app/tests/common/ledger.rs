@@ -12,8 +12,27 @@ use juggler_supervisor::tree::{IdentityProbe as _, LedgerStore as _, OsIdentityP
 /// executable; `None` when it is not readable.
 #[must_use]
 pub fn live_identity(pid: u32) -> Option<(i64, String)> {
-    let probed = OsIdentityProbe.probe(pid)?;
-    Some((probed.start_time, probed.exe.to_string_lossy().into_owned()))
+    // 0.5.10 (CI's macOS runner: "This PID now belongs to a different
+    // program"): macOS's /bin/sh is a launcher that execs the selected
+    // shell (/bin/bash), so a read just after the spawn can name
+    // /bin/sh and every later one /bin/bash. The identity once two reads
+    // a beat apart agree, as the supervisor's own settle re-read does.
+    let read = || {
+        OsIdentityProbe
+            .probe(pid)
+            .map(|p| (p.start_time, p.exe.to_string_lossy().into_owned()))
+    };
+    let mut last = read()?;
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let now = read()?;
+        if now == last {
+            return Some(now);
+        }
+        last = now;
+    }
+    Some(last)
 }
 
 /// Records `pid` as a helper of `session` on this Mac, in `row_state`

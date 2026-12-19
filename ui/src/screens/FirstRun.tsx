@@ -44,7 +44,7 @@ import { FoundPreviewSlots, MoreWays } from "./FirstRunFoundPreview";
 import { FirstRunFrame } from "./FirstRunFrame";
 import { funnelEvent, funnelStep } from "../lib/funnel";
 import { foundWords, useSetupScan } from "./firstRunScan";
-import { DesktopRow, FoundRow } from "./FirstRunFoundRow";
+import { DesktopRow, FoundRow, ScanningHint } from "./FirstRunFoundRow";
 import { outcomeWords, plainImportError } from "./firstRunScan";
 import { usePlaceOffers } from "../components/PlaceOffers";
 import { FolderStep } from "./FirstRunFolderStep";
@@ -362,11 +362,11 @@ function FoundStep({
   // both (never a flash of "copies" before the choice appears).
   if (report === null || inPlace === null) {
     return (
-      <div className="flex flex-col gap-3" role="status" data-testid="first-run-scanning">
-        <h1 className="text-stat font-semibold tracking-tight">
+      <div className="flex flex-col gap-3" role="status" aria-busy="true" data-testid="first-run-scanning">
+        <h1 className="text-stat font-semibold tracking-tight" data-progress="">
           {tools.length > 1 ? "Looking for your apps on this computer…" : `Looking for ${toolName} on this computer…`}
         </h1>
-        <p className="text-sm text-ink-2">{toolSpec(provider).scan_hint}</p>
+        <ScanningHint hint={toolSpec(provider).scan_hint} />
       </div>
     );
   }

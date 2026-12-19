@@ -111,7 +111,18 @@ def push(old: str, new: str, terms: list[str]) -> int:
     return report("the commits to push", found)
 
 
+def scratch_git_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """`base` (the environment) without git's repo-local variables, so git in a scratch folder never acts on the repo a hook runs for."""
+    local = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True).stdout.split()
+    drop = {*local, "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"}
+    return {k: v for k, v in (os.environ if base is None else base).items() if k not in drop}
+
+
 def selftest() -> int:
+    # Every git call below works on the scratch repo only.
+    clean = scratch_git_env()
+    os.environ.clear()
+    os.environ.update(clean)
     with tempfile.TemporaryDirectory() as d:
         repo = Path(d)
         terms_file = repo.parent / (repo.name + "-terms")

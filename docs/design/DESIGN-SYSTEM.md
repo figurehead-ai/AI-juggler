@@ -130,7 +130,8 @@ All values below are the real tokens in `styles.css` (`@theme` and `:root`), unl
 | `--color-hover` | ink 5 % | ink 5 % | The hover fill step of a row, tab, segment or menu line. |
 | `--color-selected` | `#292f3c` | `#dfe3ea` | What is selected, chosen or current: a fill a clear step off what is around it (1.26–1.44:1), never an outline (AJ-E1550; was `#242935` / `#e6e9ef` with a ring). |
 | `--color-selected-strong` / `-ink` | `#8e97a6` / `#0b0e14` | `#5f6777` / `#ffffff` | A chosen segment (`SELECTED_STRONG`): its fill is the control's state, so it stands 3:1 off the track (3.93–5.54:1 dark, 4.06–5.03:1 light; WCAG 1.4.11), its words AA (6.56:1, 5.69:1). Neutral, never the accent (0.5.1 F53: the soft fill was 1.02:1 off light's track). |
-| `--color-skeleton` | `#242935` | `#ced3dd` | Loading placeholders. |
+| `--color-skeleton` | `#242935` | `#ced3dd` | Loading placeholders: the skeleton kit's bones (§4.13). |
+| `--color-skeleton-shine` | `#f3f5f912` | `#ffffff8c` | The soft light that sweeps across the bones (§4.13 LOAD-3). |
 
 **Text (four levels plus the section label):**
 
@@ -526,7 +527,7 @@ Each component lists its anatomy, when to use it, do's and don'ts, accessibility
 
 ### 4.13 Empty, loading, error and unknown states
 
-**Code today:** `Placeholder` (skeletons shaped like rows), and per-screen empties (`RelatedEmpty`, `WatchesEmpty`, `BotEmpty`, `FleetPeersEmpty`…); a feature that needs setup shows its guided setup instead of an empty (`components/ai/EngineSetup.tsx`, "Set up Bot", D-144). **Gap:** no shared `EmptyState` (DEEP §2.3 asked for one).
+**Code today:** the skeleton kit (`components/skeleton`, below), `LoadingState` (a read's states), `Placeholder` and `ListSkeleton` (rows built from the kit), and per-screen empties (`RelatedEmpty`, `WatchesEmpty`, `BotEmpty`, `FleetPeersEmpty`…); a feature that needs setup shows its guided setup instead of an empty (`components/ai/EngineSetup.tsx`, "Set up Bot", D-144). **Gap:** no shared `EmptyState` (DEEP §2.3 asked for one).
 
 **Anatomy (inviting empty, rich):** icon (40–48) or a small line illustration · heading ("No watches yet") · one sentence on what fills it · one action · optional "Learn more". **Calm empty:** one line of text in the area, with a link.
 
@@ -536,6 +537,20 @@ Each component lists its anatomy, when to use it, do's and don'ts, accessibility
 - **EMP-4.** No filter bar, legend or column heads on an empty list. (M:ux-progressive-disclosure, Primer)
 - **EMP-5.** Plain words: never an internal state name (`waiting_user`), never a code. (M:ux-progressive-disclosure, Carbon)
 - **EMP-6.** Unknown is never drawn as 0, "—" or an empty ring in a big gauge; it is one line ("Not measured yet · Measure its limits"). (PRIN §14, DEEP §0)
+
+#### The standing loading rule (maintainer, 2026-12-18)
+
+"Current loader is very poor … very amateurish and poorly designed. This should be a standing rule on every single panel that can take time to load." Usage had shown "—" in its tiles and "Reading usage…" in its empty charts for about 15 s.
+
+- **LOAD-1. A skeleton shaped like what lands.** Every panel, card, chart, list or tile that can wait on data shows a designed skeleton of its real content while it waits: a tile its real label over a figure bone, a change chip and a ghost trend; a time chart its faint axes and ghost bars; a donut its ring and legend rows; a list or table its rows at their real height. Never a bare "—", never a lone "Loading…" or "Reading…" line, never one grey block. Chrome that is already known (titles, labels, controls) is drawn for real.
+- **LOAD-2. Built from the kit.** `components/skeleton`: bones (`Bone`, `TextBone` and `TextLines` at each type style's line height, `NumberBone`, `Pill`, `ButtonBone`, `Dot`, `IconBone`), blocks (`TableSkeleton`, `RowBones`, `FieldRowsSkeleton`), chart shapes (`ChartSkeleton`, `DonutSkeleton`, `HeatmapSkeleton`, `LanesSkeleton`, `GaugeBones`, `SparkSkeleton`, `LegendSkeleton`) and the region (`SkeletonRegion`, `BusyLine`, `SlowNote`). `ListSkeleton`, `RowPlaceholders` and `NeedsPlaceholder` are built from it. A screen never paints `bg-skeleton` or `animate-pulse` by hand.
+- **LOAD-3. One calm light.** Each bone is the skeleton tone with one soft light sweeping left to right (1.8 s, eased, a pause between sweeps). The light is fixed to the window and every bone starts in step with the window's clock, so all bones on screen sweep as one. Eight sweeps (about 14 s, past a read's 12 s deadline), then still: nothing loops for ever. Reduced motion: still bones, no light.
+- **LOAD-4. Said once to assistive tech.** The loading area is `aria-busy`, with one visually hidden status line saying what loads ("Loading usage"); the bones are `aria-hidden`. A dashboard whose frame is real says it once (`BusyLine`), not per card.
+- **LOAD-5. No layout shift.** A skeleton takes the height its content will (text bones sit in a `1lh` box of their type; charts use the chart's own height and padding), so nothing moves when the data lands.
+- **LOAD-6. A slow read says what it does.** After 3 s (`lib/loading`'s `SLOW_MS`) one quiet line fades in inside the skeleton, laid over its foot so nothing moves: the read's real context where there is some ("Reading 13 apps' session files…"), else "Still loading <what>…". Once per area, never a spinner. Past the read's deadline it is an error in plain words with Retry (AJ-E1552).
+- **LOAD-7. Where words stay.** A control's own busy label while its list stays shown (Load more → "Loading…"), a disabled control's reason, a tooltip, and the progress line of an action the user just started (marked `data-progress`, beside its skeleton). Nothing else.
+
+**Guards:** `ui/tests/bundle/loading-looks.test.ts` (the tone and motion only in the kit; no lone loading line outside a listed place, each with its reason, a list that only shrinks), `expectDesignedSkeleton` in `ui/src/test/loading-kit.tsx` (run by every skeleton site's loading test: busy, kit bones, no bare "—" or lone loading line on screen), and `ui/src/components/usage/usage-loading.test.tsx` (Usage card by card). Gallery: `ui/tests/visual/loading-gallery.spec.ts`.
 
 ### 4.14 Toast
 
@@ -566,6 +581,7 @@ Each component lists its anatomy, when to use it, do's and don'ts, accessibility
 - **Disclosure** (`controls/Disclosure.tsx`): a button with a chevron, never `<details>`; its closed label summarises what is inside. (D-57, AJ-E3011)
 - **WhyTip / WhyButton** (`WhyTip.tsx`): a greyed control stays focusable, says `aria-disabled`, and shows its reason on hover and focus. (rc19/rc21 walks)
 - **Tip** (`TipLayer`, `useTip` in `WhyTip.tsx`; `TipButton` in `NameTip.tsx`): the one tooltip. Drawn over the page (portalled, the popover layer, so no column clips it and nothing in a panel is drawn over it), `TIP_LOOK`'s overlay tone, its words wrapping to its width, a long word broken, never ellipsised or clamped, and kept 8 px inside the window once drawn. A chart's tip (`charts/ChartCard` `Tooltip`) wraps its names the same way. `tests/visual/tooltip-overflow.spec.ts` (the accessibility gate) opens every tip in the gallery states and fails on cut words, words past its edge or anything over it. (AJ-E1556: Bot's New topic tip read "Nothing is do…" with a count over it)
+- **Side column toggle** (`SidePanelToggle.tsx`): a page's side column hides and shows with one shared control, ⌥⌘B and a slim edge (`SideEdge`), one state per page type (`lib/side-panel`). The control that hides a column is always inside it, never in the page's header: the first thing in the column's top header row, at the corner nearest the main content (left, for a right-hand column), its icon centred on that row's first heading, inside the column's edge and padding, adding no band of its own. Collapsed, the edge left in its place carries it at its top; floated over a narrow page, the float's × closes it, inside the float. Its words ("Hide the side panel (⌥⌘B)") are its name and a tip on hover and keyboard focus, never a `title`. (AJ-E2114; 0.5.10, the maintainer's repeat complaint: "You can't put an icon that will collapse the panel outside of it")
 - **ToolLogo** (`ToolLogo.tsx`): the app's own icon read at run time; a neutral letter tile only when no icon exists and the owner allows none. (D-38, KIT)
 - **ScrollEdge / MoreBelow**: the top shadow and bottom fade of any scroller under a fixed head. (0.4.1)
 - **StatTile, ChartCard, charts** (`components/charts/`): hand-built SVG, table fallback, colour per Account. (ADR-0021, M:readability-and-visuals)

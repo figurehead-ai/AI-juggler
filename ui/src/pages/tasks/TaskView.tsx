@@ -40,6 +40,7 @@ import { TaskHistory } from "./TaskHistory";
 import { TaskLinks } from "./TaskLinks";
 import { PriorityWords, TaskRow, TaskStatus } from "./TaskRow";
 import { HOW_WORDS, KIND_WORDS, STATUS_WORDS, waitsOnWords } from "./words";
+import { Bone } from "../../components/skeleton";
 
 /** Tasks are worked by the sessions AI Juggler runs: its own place. */
 const OWN = markPlace(undefined, true);
@@ -169,8 +170,8 @@ export function TaskView({
         what="this task"
         skeleton={
           <output className="flex flex-col gap-3 p-1" aria-label="Loading the task" data-testid="task-view-skeleton">
-            <span className="h-6 w-2/3 rounded-lg bg-skeleton motion-safe:animate-pulse" />
-            <span className="h-16 rounded-lg bg-skeleton motion-safe:animate-pulse" />
+            <Bone className="h-6 w-2/3 rounded-lg" />
+            <Bone className="h-16 rounded-lg" />
           </output>
         }
         empty={null}

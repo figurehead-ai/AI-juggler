@@ -12,13 +12,14 @@ import { ProfileBadge } from "../../components/ProfileBadge";
 import { openApp } from "../../lib/apps";
 import type { AccountApp } from "../../lib/account-items";
 import { agoWords } from "../../lib/time-words";
+import { Bone } from "../../components/skeleton";
 
 /** "Instant and paged": an App row's shape while the Apps are read. */
 export function AppRowPending(): JSX.Element {
   return (
     <div className="flex items-center gap-3 px-2 py-1.5" aria-busy="true" aria-label="Reading its apps" data-testid="account-apps-pending">
-      <span className="size-5 shrink-0 animate-pulse rounded-md bg-skeleton" />
-      <span className="h-3 w-40 animate-pulse rounded bg-skeleton" />
+      <Bone className="size-5 shrink-0 rounded-md" />
+      <Bone className="h-3 w-40 rounded" />
     </div>
   );
 }

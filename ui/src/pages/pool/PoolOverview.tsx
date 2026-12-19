@@ -41,6 +41,8 @@ import type { SetupPhase, SetupProgress } from "./setup-progress";
 import { SETUP } from "./setup-words";
 import { edgeKey, type MemberNode } from "./useCanvas";
 import type { HeldMember } from "./pool-count";
+import { Bone } from "../../components/skeleton";
+import { ListSkeleton } from "../../components/ListSkeleton";
 
 type Step = (typeof SETUP_STEPS)[number];
 
@@ -143,7 +145,12 @@ function useTaskWords(poolId: string): FactRead {
 function FactValue({ fact, testId }: { fact: FactRead; testId: string }): JSX.Element {
   const read = useReadState(fact.value, fact.what, { error: fact.failed, round: fact.round, isEmpty: () => false });
   return (
-    <LoadingState state={read.state} slow={read.slow} what={fact.what} skeleton={<span className="inline-block h-3.5 w-24 rounded bg-skeleton motion-safe:animate-pulse" aria-label="Reading" data-testid={testId} />} empty={null} onRetry={fact.retry}>
+    <LoadingState state={read.state} slow={read.slow} what={fact.what} skeleton={
+        <span className="inline-flex align-middle" data-testid={testId}>
+          <span className="sr-only">Reading {fact.what}</span>
+          <Bone className="inline-block h-3.5 w-24 rounded" />
+        </span>
+      } empty={null} onRetry={fact.retry}>
       {fact.value}
     </LoadingState>
   );
@@ -222,7 +229,7 @@ function Live({ pool, canvas, canvasRead, now, onSelect, quietWhenEmpty = false 
             state={read.state}
             slow={read.slow}
             what="the pool's activity"
-            skeleton={<output className="h-16 rounded-lg bg-skeleton motion-safe:animate-pulse" aria-label="Reading the pool's activity" data-testid="inspect-stream-skeleton" />}
+            skeleton={<ListSkeleton label="Reading the pool's activity" rows={2} height="h-11" flat lines={1} testId="inspect-stream-skeleton" />}
             empty={
               <p className="text-label text-muted" data-testid="inspect-stream-empty">
                 Nothing yet. Messages and task changes between its agents show here as they happen.

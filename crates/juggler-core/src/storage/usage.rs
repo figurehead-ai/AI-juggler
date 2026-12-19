@@ -1247,6 +1247,17 @@ BEGIN
 END;
 ";
 
+/// Makes the usage store's derived set ([`DERIVED`]) and the limit hits'
+/// indexes ([`hits::HITS_DERIVED`]), on every open.
+///
+/// # Errors
+///
+/// SQLite failures.
+pub(crate) fn make_derived(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(DERIVED)?;
+    conn.execute_batch(hits::HITS_DERIVED)
+}
+
 /// V62 (0.5.7): the cost table's session days in order
 /// ([`UsageRepo::cost_days_page`]), each event's UTC day (negated: newest
 /// first), its session and its account. Without it every page, and the

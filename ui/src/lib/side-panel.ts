@@ -2,11 +2,11 @@
  * AJ-E2114 — a page's side column, hidden or shown, remembered per page
  * type (one choice for every session page, another for Home, another for
  * pools). A page too narrow for the column beside its content (its own
- * width, never the window's) folds it to a slim edge; pressing the edge,
- * the header's toggle or ⌥⌘B then floats it over the content until
+ * width, never the window's) folds it to a slim edge; pressing the edge
+ * or ⌥⌘B then floats it over the content until
  * dismissed (never remembered: the room decides again next time).
  *
- * One state per page type, read by the header's toggle, the edge and the
+ * One state per page type, read by the column's toggle, the edge and the
  * shortcut alike, so all three say and do the same (aria-expanded).
  */
 import { useSyncExternalStore } from "react";
@@ -89,7 +89,7 @@ export function setSideNarrow(page: SidePage, narrow: boolean): void {
   if (now(page).narrow !== narrow) update(page, { narrow, open: false });
 }
 
-/** The header's toggle, the edge and ⌥⌘B: on a narrow page it floats the
+/** The column's toggle, the edge and ⌥⌘B: on a narrow page it floats the
  * column or dismisses it; otherwise it hides or shows it for this page
  * type, remembered. */
 export function toggleSide(page: SidePage): void {

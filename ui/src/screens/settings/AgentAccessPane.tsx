@@ -25,6 +25,7 @@ import { useActionHost } from "../../components/ItemMenu";
 import { Pane, PaneSection } from "./parts";
 import { FoldChevron, RowChip } from "../../components/controls";
 import { IconPool } from "../../components/icons-actions";
+import { ListSkeleton } from "../../components/ListSkeleton";
 
 export function AgentAccessPane({ anchor }: { anchor?: string }): JSX.Element {
   return (
@@ -75,7 +76,8 @@ export function AgentAccessCard(): JSX.Element {
     <Card className="flex flex-col gap-3 p-5" data-testid="settings-agent-access">
       <CardTitle>Agent access</CardTitle>
       {pools === null ? (
-        <p className="text-meta text-ink-2">Loading…</p>
+        // Its pool rows as they land: name over level, the level's chip.
+        <ListSkeleton label="Loading the pools" rows={3} height="h-12" flat testId="agent-access-loading" />
       ) : (
         <>
           {/* Plain rows, your pools then the projects' own under their
@@ -175,7 +177,8 @@ function AgentRules({ now = Date.now() }: { now?: number }): JSX.Element {
     <Card className="flex flex-col gap-2 p-5" data-testid="settings-agent-rules">
       <CardTitle>Rules you made</CardTitle>
       {pools === null ? (
-        <p className="text-xs text-ink-2">Loading…</p>
+        // A rule's row as it lands: what it allows, its pool, when.
+        <ListSkeleton label="Loading the rules" rows={2} height="h-8" flat icon={false} lines={1} testId="agent-rules-loading" />
       ) : rules.length === 0 ? (
         <p className="text-xs text-ink-2">None yet. From the second time you allow the same request, Needs you offers Always allow in this pool; those rules show here.</p>
       ) : (

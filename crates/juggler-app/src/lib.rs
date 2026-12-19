@@ -407,6 +407,7 @@ macro_rules! app_commands {
             Write features::trust::commands::trust_open,
             Read  features::budgets::commands::budgets_list,
             Read  features::usage_history::commands::usage_history_summary,
+            Read  features::usage_history::commands::usage_history_kept,
             Read  features::usage_history::commands::usage_history_sessions,
             Read  features::usage_history::commands::usage_history_cuts,
             Read  features::quality::commands::quality_rollup,

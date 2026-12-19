@@ -115,6 +115,7 @@ Bot can explain itself in chat: its memory, what it has learned, how reports are
 
 ## Where it lives
 
+- [Bot v3](bot-v3.md) (D-200): how this is built now, from the five-angle review of 2026-12-18, in three phases.
 - ADR-0037: memory and context.
 - ADR-0038: the world model engine (gyrus).
 - ADR-0040: the agent harness.

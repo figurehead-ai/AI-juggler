@@ -18,6 +18,7 @@ import { RadioCard, RadioCards } from "../components/controls";
 import { RecommendedTag } from "../components/Pill";
 import { Alert } from "../components/Alert";
 import { MACHINE_WORD, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
+import { Bar, Dot } from "../components/skeleton";
 
 /** Which side of pairing this Mac is on. */
 export type PairingMode = "host" | "join";
@@ -463,7 +464,22 @@ function JoinFind({
     >
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-xs font-medium">1. Choose the machine</legend>
-        {!byAddress && machines === null && <p className="text-xs text-ink-2">Looking on this network…</p>}
+        {!byAddress && machines === null && (
+          // A search the user started: its progress said at once
+          // (data-progress), over the machine rows as they land.
+          <div aria-busy="true" className="flex flex-col gap-1" data-testid="pairing-looking">
+            <output className="text-xs text-ink-2" data-progress="">
+              Looking on this network…
+            </output>
+            {[0, 1].map((row) => (
+              <span key={row} aria-hidden="true" className="flex h-[38px] items-center gap-2 rounded-lg border border-hairline px-3">
+                <Dot size="size-4" />
+                <Bar className={`h-3 ${row === 0 ? "w-32" : "w-24"}`} />
+                <Bar className="ml-auto h-2 w-10" />
+              </span>
+            ))}
+          </div>
+        )}
         {!byAddress && machines !== null && machines.length === 0 && (
           <p className="rounded-lg border border-hairline px-3 py-2 text-xs leading-relaxed" data-testid="pairing-none-found">
             No machines found. Check both machines are on the same network with Link on.

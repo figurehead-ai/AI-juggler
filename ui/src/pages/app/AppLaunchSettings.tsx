@@ -17,15 +17,32 @@ import { useActionHost } from "../../components/ItemMenu";
 import type { AccountInfo } from "../../types/generated/AccountInfo";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 import type { LaunchRecipeInfo } from "../../types/generated/LaunchRecipeInfo";
+import { ButtonBone, IconBone, TextBone } from "../../components/skeleton";
 
 export function AppLaunchSettings({ folder, sessions, recipes, reload }: { folder: AccountInfo; sessions: InstanceInfo[]; recipes: LaunchRecipeInfo[] | null; reload: () => void }): JSX.Element {
   const host = useActionHost();
   const [adding, setAdding] = useState(false);
   if (recipes === null) {
     return (
-      <p className="p-4 text-meta text-ink-2" data-testid="app-launch-settings-loading">
-        Reading its launch settings…
-      </p>
+      // The launch settings' card as it lands: its heading, then a set
+      // per row (its mark, its name over its folder, its Launch).
+      <div className="flex flex-col gap-1 rounded-xl bg-surface-2/40 p-1.5" aria-busy="true" data-testid="app-launch-settings-loading">
+        <span className="sr-only">Loading its launch settings</span>
+        <span className="flex items-center gap-2.5 px-3 pb-1 pt-2">
+          <TextBone size="body" width="w-32" />
+          <TextBone size="meta" width="w-40" />
+        </span>
+        {[0, 1].map((index) => (
+          <span key={index} className="flex items-center gap-3 px-3 py-[9px]">
+            <IconBone size="size-7" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <TextBone size="body" width={index === 0 ? "w-1/3" : "w-1/4"} />
+              <TextBone size="meta" width={index === 0 ? "w-1/2" : "w-2/5"} />
+            </span>
+            <ButtonBone width="w-20" />
+          </span>
+        ))}
+      </div>
     );
   }
   return (

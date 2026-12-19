@@ -49,6 +49,7 @@ import { RANGE_SEGMENTS } from "../../lib/usage/range";
 import { useSeen } from "../../lib/seen";
 import { useShownConversations } from "../../lib/shown-apps";
 import { accountDisplay, accountLine, accountName, staleSubscriptions, useSubscriptions, type SubscriptionInfo } from "../../lib/subscriptions";
+import { PageSkeleton } from "../PageSkeleton";
 
 /** Apps the Overview lists before "All apps". */
 const APPS_SHOWN = 5;
@@ -69,9 +70,7 @@ export function SubscriptionPage(props: PageProps): JSX.Element {
   const sub = all?.find((row) => row.account_id === props.id) ?? null;
   if (all === null) {
     return (
-      <p className="p-6 text-meta text-ink-2" data-testid="account-page-loading">
-        Reading its sign-ins…
-      </p>
+      <PageSkeleton label="Loading this account" testId="account-page-loading" />
     );
   }
   if (!sub) {

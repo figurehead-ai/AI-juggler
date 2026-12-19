@@ -194,10 +194,11 @@ describe("AJ-E1533 one page model: each type's header and its own tabs", () => {
     );
     fireEvent.click(container.querySelector("#page-tab-usage")!);
     const dashboard = getByTestId("project-usage-dashboard");
-    // The frame draws at once: four figures, the charts' cards.
-    expect(within(dashboard).getAllByTestId("stat-value").length).toBe(4);
+    // The frame draws at once: four figures' tiles (their skeletons until
+    // the figures come), the charts' cards.
+    for (const tile of ["tile-tokens", "tile-cost", "tile-sessions", "tile-hours"]) expect(within(dashboard).getByTestId(tile)).toBeTruthy();
     expect(within(dashboard).getByTestId("usage-over-time")).toBeTruthy();
-    await waitFor(() => expect(within(dashboard).getByTestId("tile-tokens").textContent).not.toContain("—"));
+    await waitFor(() => expect(within(within(dashboard).getByTestId("tile-tokens")).getByTestId("stat-value").textContent).not.toContain("—"));
   });
 
   it("a project's header reads its root's git state: branch, ahead/behind, not committed", async () => {

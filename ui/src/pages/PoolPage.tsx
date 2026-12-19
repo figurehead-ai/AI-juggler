@@ -58,6 +58,7 @@ import { useSetupPhase, useSetupProgress } from "./pool/setup-progress";
 export { poolCountWords } from "./pool/pool-count";
 import { canvasHintWords, heldByWords, heldCountWords, heldOf, heldOnly, poolCount, poolCountWords } from "./pool/pool-count";
 import { sessionNames } from "../lib/session-titles";
+import { PoolPageSkeleton } from "./PageSkeleton";
 
 /** Where a link in asked the page to open (read once, on arrival). */
 function arrival(): { panel: Panel; settings: boolean } {
@@ -77,7 +78,7 @@ export function PoolPage({ poolId, sessions, projects, accounts, now }: { poolId
     );
   }
   if (!pool) {
-    return <div className="h-full rounded-card bg-surface-2 motion-safe:animate-pulse" role="status" aria-label="Reading the pool" data-testid="pool-page-loading" />;
+    return <PoolPageSkeleton />;
   }
   return <PoolGate key={pool.id} poolId={pool.id} sessions={sessions} projects={projects} accounts={accounts} now={now} />;
 }

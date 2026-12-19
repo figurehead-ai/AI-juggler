@@ -6,6 +6,7 @@
 import { openAccount } from "../../lib/accounts-page";
 import { useMemo, useState, type JSX } from "react";
 import { LoadingState } from "../LoadingState";
+import { Bone } from "../skeleton";
 import { useReadState } from "../../lib/loading";
 import { useActionHost } from "../ItemMenu";
 import type { AccountInfo } from "../../types/generated/AccountInfo";
@@ -54,7 +55,7 @@ export function runwayChips(apps: readonly AppModel[] | null, sub: AccountOfApps
 }
 
 export function RunwayCards({ accounts, className = "" }: { accounts: AccountInfo[]; className?: string }): JSX.Element {
-  const displays = useDisplays();
+  const { displays, known } = useQuotaDisplays();
   const subscriptions = useSubscriptions();
   const now = useMinute();
   const host = useActionHost();
@@ -101,7 +102,7 @@ export function RunwayCards({ accounts, className = "" }: { accounts: AccountInf
                   <span className="truncate text-meta text-muted">{(sub && accountLine(sub)) ?? names.join(", ")}</span>
                 </span>
               </div>
-              <RunwayPanel display={display} limitsProfile={measuredProfile} usage={week.values(group.profiles)} usageTotal={week.total(group.profiles)} color={group.color} name={group.label} now={now} />
+              <RunwayPanel display={display} limitsProfile={measuredProfile} usage={week.values(group.profiles)} usageTotal={week.total(group.profiles)} color={group.color} name={group.label} now={now} loading={!known} />
               {/* AJ-E1512: each window's sessions left and its burn-down. */}
               <BurnDowns display={display} />
               <AppChips chips={chips} label={group.label} />
@@ -124,7 +125,13 @@ export function AppChips({ chips, label }: { chips: ReturnType<typeof runwayChip
       state={read.state}
       slow={read.slow}
       what="its apps"
-      skeleton={<span aria-hidden="true" className="h-5 w-40 animate-pulse rounded-md bg-skeleton" data-testid="usage-account-apps-pending" />}
+      slowPlace="below"
+      skeleton={
+        <span aria-hidden="true" className="flex flex-wrap gap-1.5" data-testid="usage-account-apps-pending">
+          <Bone className="h-[21px] w-28 rounded-md" />
+          <Bone className="h-[21px] w-20 rounded-md" />
+        </span>
+      }
       empty={
         <p className="text-meta text-muted" data-testid="usage-account-apps-empty">
           No app uses this account yet. Add its app from its card on Accounts.

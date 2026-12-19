@@ -1,8 +1,9 @@
 /**
  * 0.5.8 — the Bot page's side column hides and shows like every page's
  * (the maintainer: "any side panel anywhere should be made collapsable"):
- * the header's toggle after ⋯, ⌥⌘B, its slim edge, remembered for the Bot
- * page; a tab with no column has no toggle.
+ * its own toggle (0.5.10: inside the column, at its first card's head),
+ * ⌥⌘B, its slim edge, remembered for the Bot page; a tab with no column
+ * has no toggle.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,13 +40,15 @@ afterEach(() => {
 });
 
 describe("the Bot page's side column", () => {
-  it("0.5.8: the side column hides and shows like every page's: the header's toggle after ⋯, its edge, remembered", async () => {
+  it("0.5.8: the side column hides and shows like every page's: its own toggle inside it, its edge, remembered", async () => {
     seed("full");
     render(<BotPage onBack={() => undefined} />);
     await screen.findAllByTestId("bot-turn");
     const toggle = await screen.findByTestId("side-toggle");
     expect(toggle.getAttribute("aria-label")).toBe("Hide the side panel (⌥⌘B)");
     expect(document.getElementById(toggle.getAttribute("aria-controls")!)).toBe(screen.getByTestId("bot-page-side"));
+    // Inside the column, never in the page's header.
+    expect(toggle.closest("[data-side-panel='bot']")).toBe(screen.getByTestId("bot-page-side"));
     fireEvent.click(toggle);
     expect(screen.queryByTestId("bot-page-side")).toBeNull();
     expect(screen.getByTestId("bot-page-columns").dataset.side).toBe("collapsed");
@@ -59,5 +62,6 @@ describe("the Bot page's side column", () => {
     fireEvent.click(screen.getByRole("radio", { name: /What Bot remembers/ }));
     await screen.findByTestId("bot-memories");
     await waitFor(() => expect(screen.getAllByTestId("side-toggle").map((t) => t.getAttribute("aria-controls"))).toEqual(["side-panel-bot-memory"]));
+    expect(screen.getByTestId("side-toggle").closest("[data-side-panel='bot-memory']")).toBe(screen.getByTestId("bot-memory-side"));
   });
 });

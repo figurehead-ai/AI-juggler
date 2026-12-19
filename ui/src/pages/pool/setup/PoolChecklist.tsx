@@ -25,6 +25,7 @@ import { openAgentAccess } from "../../../lib/team-tools";
 import { STEP_WORDS, type SETUP_STEPS } from "../../../lib/pool-words";
 import { OPEN_ACTION, TOOLS_ITEM, leftWords } from "../setup-words";
 import { SetupRing } from "../SetupRing";
+import { SidePanelToggle } from "../../../components/SidePanelToggle";
 import { ToolsItemBody } from "./ToolsItem";
 import { revealInList } from "../../../lib/reveal";
 
@@ -181,6 +182,12 @@ function CompactLine({ words, onOpen }: { words: string; onOpen: () => void }): 
 function ChecklistHead({ title, done, total, blocked, toolsOpen }: { title: string; done: number; total: number; blocked: boolean; toolsOpen: boolean }): JSX.Element {
   return (
     <div className="flex items-center gap-3">
+      {/* In the inspector, setting up, its head is the column's: the
+          column's toggle starts it (none elsewhere), centred on the
+          title's line. */}
+      <span className="type-section flex h-[1lh] shrink-0 items-center self-start empty:hidden">
+        <SidePanelToggle />
+      </span>
       <SetupRing done={done} total={total} blocked={blocked} decorative testId="pool-checklist-ring" />
       <div className="flex min-w-0 flex-col">
         <h4 id="pool-checklist-title" className="type-section">
@@ -298,6 +305,7 @@ function Ready({ next, compact, prompt, done, total, steps }: { next: string | n
   return (
     <section aria-labelledby="pool-ready-title" className="mx-4 mb-3 flex flex-col gap-2.5" data-testid="pool-ready">
       <div className="flex items-center gap-3">
+        <SidePanelToggle />
         <SetupRing done={done} total={total} decorative />
         <h4 id="pool-ready-title" className="type-section flex items-center gap-1.5">
           This pool is ready

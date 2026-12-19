@@ -48,6 +48,7 @@ import type { NewSessionData } from "./useNewSessionData";
 import { AppPicker, FolderPicker } from "./ChoicePickers";
 import { LINK, Notes, reasonOf, Told } from "./ChoiceNotes";
 import type { AppPick } from "./useAppPick";
+import { Bone } from "../../components/skeleton";
 
 /** The folder's name as said: its project's, else its last part. */
 export function folderName(folder: FolderChoice): string {
@@ -344,7 +345,14 @@ function AccountWords({ app, data }: { app: AppChoice; data: NewSessionData }): 
 }
 
 function NoApp({ loading, onAddApp }: { loading: boolean; onAddApp?: () => void }): JSX.Element {
-  if (loading) return <span className="text-muted">Reading your apps…</span>;
+  // The app's place in the sentence as it lands (the standing loading rule).
+  if (loading)
+    return (
+      <span className="inline-flex items-center align-middle" aria-busy="true">
+        <span className="sr-only">Reading your apps</span>
+        <Bone className="inline-block h-3 w-28 rounded" />
+      </span>
+    );
   return (
     <span className="text-ink-2">
       No app to start it with yet.{" "}

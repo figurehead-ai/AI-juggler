@@ -89,7 +89,8 @@ fn cases() -> Vec<(Case, &'static [&'static str])> {
         .iter()
         .flat_map(|(id, facts)| {
             all.iter()
-                .filter(move |c| c.set == "must" && c.id == *id)
+                // The long-running fixture's copy of each row is the gate's (D-200).
+                .filter(move |c| c.set == "must" && c.id == *id && c.persona != "longrun")
                 .map(move |c| (c.clone(), *facts))
         })
         .collect();

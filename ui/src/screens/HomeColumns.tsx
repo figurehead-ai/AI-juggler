@@ -3,9 +3,9 @@
  * that scroll on their own: the feed on the left, read at 720 px at most,
  * and the right column (Your apps, each App with its Account's runway).
  *
- * Narrow (under 860 px of main area), or with the column hidden by the
- * header's toggle or ⌥⌘B, the feed keeps its own scroll beside the
- * column's slim edge. The edge keeps Your apps' icons (one click to each)
+ * Narrow (under 860 px of main area), or with the column hidden by its
+ * own toggle (beside Your apps' heading, inside the column) or ⌥⌘B, the
+ * feed keeps its own scroll beside the column's slim edge. The edge keeps Your apps' icons (one click to each)
  * and the runway's loudest mark, and it floats the column over the feed
  * when asked. Never stacked under it (H17).
  *
@@ -23,7 +23,7 @@
  * home-scrolled).
  */
 import { useEffect, type JSX, type ReactNode, type UIEvent } from "react";
-import { SIDE_PANEL_ID, SideEdge, SideFloat, type SideMark } from "../components/SidePanelToggle";
+import { SIDE_PANEL_ID, SideEdge, SideFloat, SidePanelScope, type SideMark } from "../components/SidePanelToggle";
 import { COLUMNS, type HomeLayout } from "../lib/home-layout";
 import { setSideNarrow, sidePresent, useSide } from "../lib/side-panel";
 
@@ -62,8 +62,9 @@ export function HomeColumns({ layout, head, feed, side, edge, mark, feedRef }: {
   useEffect(() => setSideNarrow("home", layout === "narrow"), [layout]);
   const panel = useSide("home");
   const aside = (
-    <aside aria-label={SIDE_LABEL} id={panel.collapsed ? "home-side" : SIDE_PANEL_ID("home")} className="flex min-w-0 flex-col gap-5 pt-5" data-testid="home-side" data-layout={layout}>
-      {side}
+    <aside aria-label={SIDE_LABEL} id={panel.collapsed ? "home-side" : SIDE_PANEL_ID("home")} className="flex min-w-0 flex-col gap-5 pt-5" data-testid="home-side" data-side-panel={panel.collapsed ? undefined : "home"} data-layout={layout}>
+      {/* Its toggle sits in its first heading's row (Your apps). */}
+      <SidePanelScope page="home">{side}</SidePanelScope>
     </aside>
   );
   // 0.5.5 (D-169, COL-12): the feed's column is the reading surface (its
@@ -83,7 +84,8 @@ export function HomeColumns({ layout, head, feed, side, edge, mark, feedRef }: {
     return (
       <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto]" data-testid="home-columns" data-side="collapsed">
         {feedColumn}
-        <div className="flex min-h-0 px-2 py-5">
+        {/* Its toggle's icon where the column's was, on Your apps' heading line. */}
+        <div className="flex min-h-0 px-2 pt-3 pb-5">
           <SideEdge page="home" label={SIDE_LABEL} mark={mark}>
             {edge}
           </SideEdge>

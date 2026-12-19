@@ -1092,7 +1092,7 @@ impl Storage {
             watch.step(OpenStep::Updating);
         }
         storage.migrated = storage.migrate(current)?;
-        storage.conn.execute_batch(usage::DERIVED)?;
+        usage::make_derived(&storage.conn)?;
         storage.conn.execute_batch(accounts::IMPORT_NAMES)?;
         storage.conn.execute_batch(entities::LINKED_ADDED_ONCE)?;
         storage.conn.execute_batch(usage_history::HISTORY_DERIVED)?;

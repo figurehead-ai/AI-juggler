@@ -24,6 +24,9 @@ pub struct Fake {
     script: Vec<ScriptStep>,
     /// The window it reports, in tokens.
     pub window: u32,
+    /// 0.5.11: why its route can't serve (no window reported); `None`:
+    /// it serves.
+    pub unrouted: Option<crate::features::ai::run::AiFailure>,
     /// Generations asked for.
     pub calls: Cell<u32>,
     /// The requests, in order.
@@ -77,6 +80,7 @@ impl Fake {
             rule,
             script: Vec::new(),
             window: 4096,
+            unrouted: None,
             calls: Cell::new(0),
             requests: RefCell::new(Vec::new()),
             lanes: RefCell::new(Vec::new()),
@@ -170,6 +174,16 @@ impl Fake {
     pub fn with_window(self, window: u32) -> Self {
         Self { window, ..self }
     }
+
+    /// The same fake with a route that can't serve, for `failure`: its
+    /// status says why and gives no window.
+    #[must_use]
+    pub fn unrouted(self, failure: crate::features::ai::run::AiFailure) -> Self {
+        Self {
+            unrouted: Some(failure),
+            ..self
+        }
+    }
 }
 
 impl Default for Fake {
@@ -180,6 +194,13 @@ impl Default for Fake {
 
 impl BotModel for Fake {
     fn status(&self) -> AiEngineStatusInfo {
+        if let Some(failure) = self.unrouted {
+            return AiEngineStatusInfo {
+                state: AiEngineState::Failed,
+                failure: Some(failure),
+                ..AiEngineStatusInfo::default()
+            };
+        }
         AiEngineStatusInfo {
             state: AiEngineState::Running,
             model_id: Some("apple-on-device".to_owned()),

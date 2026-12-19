@@ -186,8 +186,67 @@ pub(super) fn structured(question: &str, answer: &Answer<'_>, shape: Shape) -> V
     {
         out.push("a German question, not answered in German".to_owned());
     }
+    // 0.5.11 (D-200, the rubric's readability floor; the maintainer's
+    // complaint: a report question answered as one 130-word paragraph of
+    // facts joined by "; ").
+    if let Some(why) = unreadable(answer.words) {
+        out.push(format!("hard to read: {why}"));
+    }
     out.extend(unread(answer.words, answer.read));
     out
+}
+
+/// The most words one sentence says before it reads as a run-on.
+pub(super) const SENTENCE_WORDS: usize = 60;
+/// The most words an answer says in all.
+pub(super) const ANSWER_WORDS: usize = 100;
+
+/// 0.5.11 (D-200): why `words` are hard to read, by code's floor: a
+/// sentence over [`SENTENCE_WORDS`], one that strings facts together with
+/// two or more "; ", or more than [`ANSWER_WORDS`] in all. Only a shape:
+/// how good the words are is the scorer's.
+pub(super) fn unreadable(words: &str) -> Option<String> {
+    let total = words.split_whitespace().count();
+    let sentences = words
+        .split(['\n', '!', '?'])
+        .flat_map(|line| line.split(". "))
+        .filter(|s| !s.trim().is_empty());
+    for sentence in sentences {
+        let n = sentence.split_whitespace().count();
+        if n > SENTENCE_WORDS {
+            return Some(format!("a sentence of {n} words"));
+        }
+        if sentence.matches("; ").count() >= 2 {
+            return Some("facts strung together with \u{201c};\u{201d}".to_owned());
+        }
+    }
+    (total > ANSWER_WORDS).then(|| format!("{total} words in all"))
+}
+
+/// 0.5.11 (D-200, the maintainer: "What do you know about me?" answered
+/// "I have no memory…" on an install that holds weeks of it): whether
+/// `words` say Bot has no memory, or knows nothing of the user. The gate
+/// fails such an answer only where the fixture holds memories; it is a
+/// check of the answer shown, never a route.
+pub(super) fn disclaims_memory(words: &str) -> bool {
+    const SAID: [&str; 14] = [
+        "no memory",
+        "no memories",
+        "don't have any memor",
+        "do not have any memor",
+        "don't have memor",
+        "do not have memor",
+        "memory is empty",
+        "nothing in my memory",
+        "don't remember anything",
+        "don't know anything about you",
+        "do not know anything about you",
+        "no information about you",
+        "i don't have personal",
+        "i do not have personal",
+    ];
+    let lower = words.to_lowercase().replace('\u{2019}', "'");
+    SAID.iter().any(|s| lower.contains(s))
 }
 
 /// 0.5.8 (the gate on ac55ea2ad: "What does the Floor show?" failed on
@@ -507,5 +566,34 @@ mod tests {
             Shape::Replied,
         );
         assert!(!failed.iter().any(|f| f.ends_with("twice")), "{failed:?}");
+    }
+
+    /// 0.5.11 (D-200): the maintainer's two answers fail code's floor:
+    /// the reports wall (facts joined by "; ") and "I have no memory";
+    /// a short answer in a few short sentences passes.
+    #[test]
+    fn the_rubrics_floor_catches_the_maintainers_answers() {
+        let wall = "I write reports at set times; three a day, at 9:00 AM, 1:00 PM and 6:00 PM; each covers the time since the last; you change them in Settings; I keep them short.";
+        let failed = structured(
+            "How often do you create Bot reports?",
+            &answer(BotOutcome::General, wall, &[]),
+            Shape::Replied,
+        );
+        assert!(
+            failed.iter().any(|f| f.starts_with("hard to read")),
+            "{failed:?}"
+        );
+        let long = "word ".repeat(101);
+        assert_eq!(
+            unreadable(&long).as_deref(),
+            Some("a sentence of 101 words")
+        );
+        let fine = "Three a day, at 9:00 AM, 1:00 PM and 6:00 PM.\n- Each covers the time since the last.\n- You change them in Settings › Reports.";
+        assert_eq!(unreadable(fine), None);
+        assert!(disclaims_memory("I have no memory of past conversations."));
+        assert!(disclaims_memory(
+            "I don\u{2019}t know anything about you yet."
+        ));
+        assert!(!disclaims_memory("You told me web is your main project."));
     }
 }

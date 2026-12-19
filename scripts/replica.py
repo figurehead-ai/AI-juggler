@@ -156,8 +156,15 @@ def refuse_real(home: Path) -> None:
 # ---------------------------------------------------------------- build
 
 
+def scratch_git_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """`base` (the environment) without git's repo-local variables, so git in a scratch folder never acts on the repo a hook runs for."""
+    local = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True).stdout.split()
+    drop = {*local, "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"}
+    return {k: v for k, v in (os.environ if base is None else base).items() if k not in drop}
+
+
 def git(repo: Path, *args: str) -> None:
-    env = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+    env = {**scratch_git_env(), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
            "HOME": str(repo), "GIT_AUTHOR_DATE": "2026-06-01T09:00:00Z",
            "GIT_COMMITTER_DATE": "2026-06-01T09:00:00Z"}
     subprocess.run(["git", "-C", str(repo), "-c", "user.name=Replica", "-c", f"user.email=replica@{DOMAIN}",

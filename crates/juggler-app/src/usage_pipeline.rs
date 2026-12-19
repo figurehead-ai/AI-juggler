@@ -1095,6 +1095,19 @@ fn ingest_store(
 /// with the conversation list: AJ-E805): its events go to the store, the
 /// offset and health are recorded; the rest (samples, credits) is returned
 /// for the caller.
+/// Transcripts and rollouts the reading opened and parsed since the start,
+/// in every app this process runs (a test seam, as [`files_parsed`] says).
+static FILES_PARSED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many transcripts and rollouts the usage reading has opened and
+/// parsed since this process started: one read to its end, unchanged
+/// since, is skipped by its size alone, so a pass over unchanged files
+/// parses none (the tests hold it to that).
+#[must_use]
+pub fn files_parsed() -> u64 {
+    FILES_PARSED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 fn tail_one(
     source: Option<Source<'_>>,
     account: &str,
@@ -1115,6 +1128,7 @@ fn tail_one(
         return juggler_adapter::transcript_read::UsageRead::default();
     }
     let Some((read_to, mut outcome)) = source.and_then(|source| {
+        FILES_PARSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         source
             .readers
             .take_usage(source.adapter, account, path, offset)

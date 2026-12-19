@@ -108,7 +108,7 @@ describe("the running summary's facts and Live", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SLOW_MS);
     });
-    expect(screen.getAllByTestId("loading-slow").map((node) => node.textContent)).toEqual(["Still loading…", "Still loading…", "Still loading…"]);
+    expect(screen.getAllByTestId("loading-slow").map((node) => node.textContent)).toEqual(["Still loading its tasks…", "Still loading its messages…", "Still loading the pool's activity…"]);
   });
   it("empty", async () => {
     vi.spyOn(tasks, "tasksCounts").mockResolvedValue({ ready: 0, in_progress: 0, in_review: 0, blocked: 0, todo: 0, done: 0, cancelled: 0 });

@@ -4,6 +4,7 @@ import { IconClose } from "./icons-controls";
 import { IconPlus } from "./icons-actions";
 import { errorText } from "../lib/bridge";
 import { launchRecipeEnvGet, launchRecipeEnvSet } from "../lib/ipc/expert";
+import { FieldRowsSkeleton } from "./skeleton";
 
 /**
  * AJ-E309 Req.5: the environment-override editor for one Launch
@@ -83,7 +84,10 @@ export function EnvOverlayEditor({
   }, [recipeId]);
 
   if (rows === null) {
-    return <p className="text-label text-muted">Loading environment overrides…</p>;
+    // Its rows as they land: a name and a value field each.
+    return (
+      <FieldRowsSkeleton label="Loading environment overrides" testId="env-overlay-loading" />
+    );
   }
 
   const problems = rows.map((row) => envRowProblem(row.key, row.value, protectedKeys));

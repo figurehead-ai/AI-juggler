@@ -15,6 +15,7 @@ import { clock, whenWords } from "../../lib/time-words";
 import { openWatches } from "../../lib/watches-open";
 import { PaneSection, SettingRow } from "./parts";
 import { MACHINE_WORD } from "../../lib/machine-words";
+import { Bone } from "../../components/skeleton";
 
 const SCHEDULED = {
   title: "Scheduled work",
@@ -87,7 +88,7 @@ export function ScheduledWorkSection(): JSX.Element {
             state={state}
             slow={slow}
             what={SCHEDULED.what}
-            skeleton={<div className="h-[52px] rounded-[10px] bg-skeleton/60 motion-safe:animate-pulse" aria-hidden="true" />}
+            skeleton={<Bone className="h-[52px] rounded-[10px]" />}
             empty={<p className="px-3 py-3 text-meta text-muted">{SCHEDULED.none}</p>}
             onRetry={retry}
           >
