@@ -412,3 +412,49 @@ fn no_reasoning_question_lists_states() {
     let prompt = told(&state, "which project is api in?", None, "api.");
     assert!(!prompt.contains("stuck or done"), "{prompt}");
 }
+
+/// The control run's dog case: "my dog is called Biscuit" was in what the
+/// user told, and the `world` lookup for "dog's name" didn't return it.
+/// With the words' sentence embedding (the run's engine; here a fake one
+/// where "dog" and "pet" texts are near), the note the user told comes
+/// back by meaning for words it doesn't share, said as theirs.
+#[test]
+fn a_told_note_is_found_by_meaning() {
+    use crate::features::ai::engine::Embedding;
+    use crate::features::ai::tools::reads::Reads as _;
+    let (_dir, state) = super::real_model_tests::count_state();
+    // A turn first: it builds the world graph the `world` tool reads.
+    let _ = told(&state, "which project is api in?", None, "api.");
+    let world = super::world::gather(&state).unwrap();
+    super::memory::remember(&state, &world, "my dog is called Biscuit", "t-dog")
+        .unwrap()
+        .unwrap();
+    let near = |text: &str| Embedding {
+        sentence: if ["dog", "pet"]
+            .iter()
+            .any(|w| text.to_lowercase().contains(w))
+        {
+            vec![1.0, 0.0]
+        } else {
+            vec![0.0, 1.0]
+        },
+        words: None,
+    };
+    let model = Fake::new().with_embedder(Box::new(near));
+    assert!(super::graph_meaning::fill(&state, &model, 256) > 0);
+    let reads = super::tools::app_reads::AppReads::new(&state, crate::commands::now_millis());
+    // "pet's name" shares no word with the note: only its meaning finds it.
+    let words = reads.world_meant("pet's name", &[], None).unwrap();
+    assert!(
+        !words.iter().any(|(l, _)| l.contains("Biscuit")),
+        "{words:?}"
+    );
+    let meant = reads
+        .world_meant("pet's name", &[], Some(&[1.0, 0.0]))
+        .unwrap();
+    let biscuit = meant
+        .iter()
+        .find(|(l, _)| l.contains("Biscuit"))
+        .unwrap_or_else(|| panic!("{meant:?}"));
+    assert!(!biscuit.0.to_lowercase().contains("noticed"), "{biscuit:?}");
+}

@@ -134,6 +134,53 @@ fn what_bot_noticed_is_on_the_card_and_it_shortens_from_the_end() {
     assert_eq!(fitted(&card, 1000), card);
 }
 
+/// The control run ("The user acted on …" said back as "they acted on
+/// …"): the user's own acts are said to "you", under a lead that names
+/// them theirs, never as "the user", "they" or "I" acting; anything else
+/// Bot noticed keeps its lead, with how sure Bot is as the line says it.
+#[test]
+fn the_users_own_acts_are_said_to_them() {
+    use super::user_card::{ACTS_LEAD, NOTICED_LEAD};
+    let noticed = Noticed {
+        items: vec![
+            "You acted on project \u{201c}web\u{201d} 18 times in 4 weeks (Bot is sure)".to_owned(),
+            "Account \u{201c}Team\u{201d} hit its limit 9 times in 5 weeks (Bot is sure)"
+                .to_owned(),
+        ],
+        happened: vec!["You opened the feed today".to_owned()],
+    };
+    let card = block(&Told::default(), &noticed, &World::default());
+    assert_eq!(
+        card,
+        [
+            format!(
+                "{ACTS_LEAD}You acted on project \u{201c}web\u{201d} 18 times in 4 weeks (Bot is sure)."
+            ),
+            format!(
+                "{NOTICED_LEAD}account \u{201c}Team\u{201d} hit its limit 9 times in 5 weeks (Bot is sure)."
+            ),
+            format!("{ACTS_LEAD}You opened the feed today."),
+        ]
+    );
+    for line in &card {
+        let lower = line.to_lowercase();
+        for wrong in ["the user acted", "they acted", "i acted", "the user opened"] {
+            assert!(!lower.contains(wrong), "{line}");
+        }
+    }
+}
+
+/// How sure Bot is of what it noticed, a plain word from the confidence
+/// the memory has: a clear pattern is sure, one on probation fairly sure.
+#[test]
+fn how_sure_is_a_plain_word() {
+    use crate::features::ai::world::memories::sure_words;
+    assert_eq!(sure_words(1.0), "sure");
+    assert_eq!(sure_words(0.8), "sure");
+    assert_eq!(sure_words(0.5), "fairly sure");
+    assert_eq!(sure_words(0.3), "not sure yet");
+}
+
 /// An empty world and nothing told: no card at all, not a line of zeros.
 #[test]
 fn nothing_known_is_no_card() {

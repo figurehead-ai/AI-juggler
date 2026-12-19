@@ -177,7 +177,16 @@ impl TypedTool for WorldTool {
         // 0.5.9 (AJ-E3872, the misses audit 214 and 221): each node's facts
         // as its kind resolves them, every record a line names issued (in
         // the rows) and cited by the handle the loop gives it.
-        let lines = cx.reads.world_cited(&args.query, &about)?;
+        // Bot v3 (the control run's dog case): the words by meaning too,
+        // so a note the user told ("my dog is called Biscuit") answers
+        // "dog's name".
+        let vector = cx
+            .embed
+            .filter(|_| !args.query.trim().is_empty())
+            .and_then(|embed| embed(&args.query));
+        let lines = cx
+            .reads
+            .world_meant(&args.query, &about, vector.as_deref())?;
         let mut rows = about;
         for (_, named) in lines.iter().take(WORLD_LINES) {
             for row in named {

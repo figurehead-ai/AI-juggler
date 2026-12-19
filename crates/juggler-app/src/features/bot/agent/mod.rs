@@ -72,7 +72,7 @@ use crate::features::ai::engine::{Decoding, Request, Stop, ToolCallDraft, ToolPr
 use crate::features::ai::run::{AiFailure, estimate};
 use crate::features::ai::tools::reads::Reads;
 use crate::features::ai::tools::registry::ToolRegistry;
-use crate::features::ai::tools::{ConfirmDraft, Issued, RefTable, StepLine, ToolCx, ToolError};
+use crate::features::ai::tools::{ConfirmDraft, Issued, RefTable, StepLine, ToolError};
 use crate::features::bot::dto::BotLang;
 use crate::features::bot::environment::Environment;
 use crate::features::bot::model::BotModel;
@@ -1173,46 +1173,7 @@ impl Run<'_, '_> {
         };
         let spec = *tool.spec();
         let started = Instant::now();
-        let result = {
-            let tcx = ToolCx {
-                reads: self.cx.reads,
-                refs: &self.refs,
-                on_device: self.cx.on_device,
-                last_messages: self.cx.last_messages,
-                stop: self.cx.stop,
-                now_ms: self.cx.now_ms,
-                lang: self.goal.lang,
-                user_words: self.cx.user_words,
-                model: self.engine_name.as_deref(),
-            };
-            let result = handed::call(tool, call, &tcx, &self.world);
-            // D-160: a usage read's verdict is kept for the answer's check
-            // (`records`' usage actions read it too, 0.5.6).
-            let usage = if call.name == "account_usage" {
-                Some(call.arguments.clone())
-            } else if call.name == "records" {
-                crate::features::bot::tools::fixed::usage_args(&call.arguments)
-            } else {
-                None
-            };
-            if result.is_ok()
-                && let Some(usage) = usage
-            {
-                self.usage = serde_json::from_value(usage)
-                    .ok()
-                    .and_then(|args| crate::features::bot::tools::facts::verdict(&args, &tcx).ok());
-            }
-            // 0.5.5 J16: a count the answer's check reads back.
-            if result.is_ok()
-                && call.name == "count"
-                && let Some(counted) = serde_json::from_value(call.arguments.clone())
-                    .ok()
-                    .and_then(|args| crate::features::bot::tools::count::verdict(&args, &tcx).ok())
-            {
-                self.counts.push(counted);
-            }
-            result
-        };
+        let result = self.handed(tool, call);
         let ms = elapsed_ms(started);
         self.used.tools = self.used.tools.saturating_add(spec.cost.weight());
         self.used.ms = self.used.ms.saturating_add(ms);

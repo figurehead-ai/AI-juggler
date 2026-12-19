@@ -252,6 +252,7 @@ fn each_read_tools_cost_in_rows_read_on_the_5000_event_fixture() {
             lang: BotLang::En,
             user_words: &[],
             model: None,
+            embed: None,
         };
         let tool = registry.get(name).unwrap();
         let out = tool.call(&args, &cx);

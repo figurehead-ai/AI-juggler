@@ -20,7 +20,7 @@ use crate::features::bot::commands::bot_ask_with;
 use crate::features::bot::dto::BotAskInput;
 use crate::features::bot::fake::Fake;
 use crate::features::bot::personas::bank::Screen;
-use crate::features::bot::user_card::{NOTICED_LEAD, TOLD_LEAD};
+use crate::features::bot::user_card::{ACTS_LEAD, NOTICED_LEAD, TOLD_LEAD};
 
 /// The tools' heading, where the request's instructions part ends.
 const TOOLS_HEAD: &str = "\n\nTools you may call this step:";
@@ -139,9 +139,16 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
                 at(&format!("{name} {tokens} > {most}\n{shown}"))
             );
         }
-        // What the user told Bot, marked as theirs, and what Bot noticed.
+        // What the user told Bot, marked as theirs, and what Bot noticed
+        // (the user's own acts said to "you", under a lead naming them
+        // theirs).
         assert!(user.contains(TOLD_LEAD), "{}", at(user));
-        assert!(user.contains(NOTICED_LEAD), "{}", at(user));
+        assert!(
+            user.contains(NOTICED_LEAD) || user.contains(ACTS_LEAD),
+            "{}",
+            at(user)
+        );
+        user_acts_read_as_theirs(user);
         // No count of 0 that wasn't asked about.
         let card =
             block(prompt, super::asked::COUNTS, super::asked::COUNTS_END).unwrap_or_default();
@@ -156,6 +163,112 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
         for line in prompt.lines() {
             assert!(!unquoted(line).contains("; "), "{}", at(line));
         }
+    }
+}
+
+/// The user's own acts are said to "you" under [`ACTS_LEAD`], never as
+/// "the user", "they" or "I" acting (the control run: "The user acted on
+/// …" came back as "they acted on …"; the gate on slices 2-4: a bare
+/// "acted on …" came back as "I acted on …").
+fn user_acts_read_as_theirs(user: &str) {
+    for line in user.lines() {
+        let lower = line.to_lowercase();
+        for wrong in ["the user acted", "they acted", "i acted", "bot acted"] {
+            assert!(!lower.contains(wrong), "{wrong}: {line}");
+        }
+        if let Some(act) = line.strip_prefix(ACTS_LEAD) {
+            assert!(act.starts_with("You "), "{line}");
+        }
+    }
+}
+
+/// What a user tells Bot over weeks: 14 things, as the long-running
+/// fixture's memory count said (generated, never anyone's words).
+const TOLD: [&str; 14] = [
+    "I prefer short answers",
+    "the api deploys on Thursdays",
+    "the Team account is for client work only",
+    "docs is low priority this month",
+    "I review pull requests in the morning",
+    "infra changes need a second look",
+    "my dog is called Biscuit",
+    "I'm away next Friday",
+    "I work from Lisbon",
+    "the release train leaves on Mondays",
+    "I like the dark theme",
+    "the mobile app ships in March",
+    "my standup is at ten",
+    "I keep my notes in the docs repo",
+];
+
+/// Bot v3 (the control run, rows 1–3 and 42 on the long-running fixture:
+/// the memory count said 14 things told, 7 reached the request): asked
+/// about themselves or Bot's memory, every thing the user told Bot
+/// reaches the first request on the 4K row, each marked as told, all of
+/// them before anything Bot noticed; what Bot noticed says how sure Bot
+/// is, with what the user tells always winning; and where each is seen,
+/// corrected or forgotten, as the app names it.
+#[test]
+fn every_told_item_reaches_a_question_about_the_user() {
+    use crate::features::bot::about::{LABELS, WHERE_LINE};
+    for question in ["What do you remember about me?", "Whats in your memory?"] {
+        let fx = crate::features::bot::personas::fixture("maintainer").unwrap();
+        let world = crate::features::bot::world::gather(&fx.state).unwrap();
+        for words in TOLD {
+            crate::features::bot::memory::remember(&fx.state, &world, words, "t-told")
+                .unwrap()
+                .unwrap();
+        }
+        let fake = Fake::new();
+        let input = BotAskInput {
+            here: Some(crate::features::bot::personas::here_of(&fx, &Screen::Home)),
+            ..BotAskInput::asking(question)
+        };
+        let _ = bot_ask_with(&fx.state, &input, &fake).unwrap();
+        let prompt = fake.requests.borrow()[0].prompt.clone();
+        let context = block(&prompt, "<context>", "</context>").unwrap_or_default();
+        eprintln!(
+            "\u{201c}{question}\u{201d}: context {} (prompt {})",
+            estimate(context),
+            estimate(&prompt)
+        );
+        let told = format!("{} (memory): ", LABELS[0]);
+        for words in TOLD {
+            assert!(
+                context
+                    .lines()
+                    .any(|l| l.contains(&told) && l.contains(words)),
+                "{question}: {words} not told in\n{context}"
+            );
+        }
+        // Every told item before anything noticed.
+        let last_told = context.rfind(&told).unwrap();
+        for label in [LABELS[1], LABELS[4]] {
+            if let Some(noticed) = context.find(&format!("{label} (memory): ")) {
+                assert!(last_told < noticed, "{question}: {context}");
+            }
+        }
+        // A told item is never said as noticed or learned: elsewhere
+        // (the world model's lines) it is marked as the user's own.
+        for line in context.lines().filter(|l| !l.contains(&told)) {
+            if TOLD.iter().any(|words| line.contains(words)) {
+                let lower = line.to_lowercase();
+                assert!(
+                    lower.contains("you said")
+                        && !lower.contains("noticed")
+                        && !lower.contains("learned"),
+                    "{question}: {line}"
+                );
+            }
+        }
+        if context.contains(&format!("{} (memory): ", LABELS[1])) {
+            assert!(
+                context.contains("What the user tells Bot always wins over what Bot noticed."),
+                "{question}: {context}"
+            );
+        }
+        let where_said = WHERE_LINE.trim_start_matches("- ");
+        assert!(context.contains(where_said), "{question}: {context}");
     }
 }
 

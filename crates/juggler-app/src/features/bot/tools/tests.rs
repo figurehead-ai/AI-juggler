@@ -195,6 +195,7 @@ pub(crate) fn cx<'a>(
         lang: BotLang::En,
         user_words: &[],
         model: None,
+        embed: None,
     }
 }
 

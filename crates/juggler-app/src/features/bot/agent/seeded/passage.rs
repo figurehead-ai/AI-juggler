@@ -51,6 +51,23 @@ fn named_up(world: &mut Vec<String>) {
     *world = first;
 }
 
+/// Bot v3 (the control run, rows 1–3 and 42 on the long-running fixture:
+/// the memory said 14 things told, 7 reached the request): when Bot's
+/// memory topic came in (the question is about the user or Bot's
+/// memory), its lines go first, in their own order (every thing told,
+/// then what Bot noticed), so the elastic `<context>` cuts other lines
+/// for room before any of them.
+fn memory_up(world: &mut Vec<String>) {
+    let memory = |line: &String| {
+        crate::features::bot::about::LABELS
+            .iter()
+            .any(|label| line.starts_with(&format!("{label} (memory):")))
+    };
+    let (mut first, rest): (Vec<String>, Vec<String>) = world.drain(..).partition(memory);
+    first.extend(rest);
+    *world = first;
+}
+
 /// Whether a context line is about a record the user pointed at (on the
 /// screen, named, talked about), or what Bot remembers about one.
 pub(crate) fn pointed_at(line: &str) -> bool {
@@ -73,6 +90,7 @@ impl super::super::Run<'_, '_> {
         use crate::features::bot::tools::guide::clear_answer;
         use crate::features::bot::tools::guide::faq;
         named_up(&mut self.world);
+        memory_up(&mut self.world);
         // 0.5.10 (AJ-E3872 req. 1): a question that says an FAQ question
         // whole is the guide's clearly too.
         let phrase = faq::found(&self.goal.question, self.meaning.as_ref())
@@ -116,6 +134,25 @@ impl super::super::Run<'_, '_> {
 
 #[cfg(test)]
 mod passage_tests {
+    /// Bot's memory topic goes first, in its own order; nothing moves
+    /// without it.
+    #[test]
+    fn the_memory_topic_goes_first() {
+        let mut world = vec![
+            "session \u{201c}web\u{201d}, running (why: close in meaning)".to_owned(),
+            "You told Bot (memory): \u{201c}web is my main project\u{201d}".to_owned(),
+            "Bot noticed (memory): Account \u{201c}Team\u{201d} hit its limit".to_owned(),
+            "About you, Bot (reports): reports come at 9:00 AM".to_owned(),
+        ];
+        super::memory_up(&mut world);
+        assert!(world[0].starts_with("You told Bot (memory):"), "{world:?}");
+        assert!(world[1].starts_with("Bot noticed (memory):"), "{world:?}");
+        assert!(world[2].starts_with("session"), "{world:?}");
+        let mut plain = vec!["a".to_owned(), "b".to_owned()];
+        super::memory_up(&mut plain);
+        assert_eq!(plain, ["a", "b"]);
+    }
+
     /// 0.5.9 (AJ-E3872): the passage goes to the top, the rest keep their
     /// order; nothing moves without one.
     #[test]

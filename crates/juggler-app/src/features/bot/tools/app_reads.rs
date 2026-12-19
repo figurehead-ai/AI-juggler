@@ -560,7 +560,7 @@ impl Reads for AppReads {
             crate::features::bot::about::retrieved(
                 &self.state,
                 question,
-                on_device,
+                (on_device, ask.about_user),
                 self.now_ms,
                 &self.totals(),
                 meaning,
@@ -673,8 +673,20 @@ impl Reads for AppReads {
         query: &str,
         about: &[crate::features::ai::tools::Row],
     ) -> Result<Vec<(String, Vec<crate::features::ai::tools::Row>)>, ToolError> {
+        self.world_meant(query, about, None)
+    }
+
+    /// [`Self::world_cited`] with the words' sentence embedding: the
+    /// graph's kept vectors (what the user told among them) seed by
+    /// meaning beside the words.
+    fn world_meant(
+        &self,
+        query: &str,
+        about: &[crate::features::ai::tools::Row],
+        vector: Option<&[f32]>,
+    ) -> Result<Vec<(String, Vec<crate::features::ai::tools::Row>)>, ToolError> {
         let facets = crate::features::bot::features::facet_scores(query, None);
-        let context = self.assembled(query, (about, None), None, (false, false, 0), &facets)?;
+        let context = self.assembled(query, (about, None), vector, (false, false, 0), &facets)?;
         let mut out: Vec<(String, Vec<crate::features::ai::tools::Row>)> = context
             .lines
             .into_iter()

@@ -494,4 +494,23 @@ pub trait Reads: Send + Sync {
             .map(|line| (line, Vec::new()))
             .collect())
     }
+
+    /// Bot v3 (the control run's dog case: "my dog is called Biscuit" was
+    /// kept, and the lookup for "dog's name" didn't return it):
+    /// [`Self::world_cited`] with the words' sentence embedding too, so
+    /// what the user told is found by meaning beside the words. `None`:
+    /// the words alone.
+    ///
+    /// # Errors
+    ///
+    /// The index can't be read.
+    fn world_meant(
+        &self,
+        query: &str,
+        about: &[Row],
+        vector: Option<&[f32]>,
+    ) -> Result<Vec<(String, Vec<Row>)>, ToolError> {
+        let _ = vector;
+        self.world_cited(query, about)
+    }
 }

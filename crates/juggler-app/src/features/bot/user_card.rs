@@ -14,8 +14,10 @@
 //! user told Bot is quoted and marked as theirs (2026-12-18: "how are
 //! things" opened with "I'm away next Friday, my dog is called Biscuit",
 //! the user's own words said as Bot's), what Bot noticed is named with
-//! its counts and dates, then the Accounts by tool, this week's projects
-//! and the last notable events.
+//! its counts and dates and how sure Bot is, then the Accounts by tool,
+//! this week's projects and the last notable events. The user's own acts
+//! are said to "you" under a lead that names them theirs (the control
+//! run: "The user acted on …" came back as "they acted on …").
 
 use super::world::World;
 
@@ -23,14 +25,18 @@ use super::world::World;
 pub const HEADING: &str = "<user>";
 /// The line that closes it.
 pub const CLOSING: &str = "</user>";
-// Every line a plain third-person sentence, never `key=value` or a
-// "Label: value" line (the gate on slices 2-4: Apple's model copied such
-// lines into answers as they stood, and turned a subject-less "acted on
-// …" into "I acted on …").
+// Every line a plain sentence, never `key=value` or a "Label: value"
+// line (the gate on slices 2-4: Apple's model copied such lines into
+// answers as they stood, and turned a subject-less "acted on …" into "I
+// acted on …"); the user's own acts said to "you" ("You acted on …"),
+// as Bot speaks to them, under [`ACTS_LEAD`].
 /// A told thing's line starts with this (the quote follows).
 pub const TOLD_LEAD: &str = "- The user told Bot, in their own words, ";
 /// A thing Bot noticed starts with this.
 pub const NOTICED_LEAD: &str = "- Bot noticed from what happened that ";
+/// A thing Bot noticed of the user's own acts starts with this, the act
+/// said to "you" ("You acted on project “web” 18 times …").
+pub const ACTS_LEAD: &str = "- Your own acts, as Bot noticed them: ";
 /// The name's line starts with this.
 pub const NAME_LEAD: &str = "- The user told Bot their name is ";
 /// The reply language's line starts with this.
@@ -84,6 +90,31 @@ pub struct Noticed {
 /// The most memories about the user read for the card.
 const ABOUT_READ: usize = 20;
 
+/// The most things told read at once (the store is read, never loaded
+/// whole; far more than anyone tells Bot).
+pub const TOLD_READ: u32 = 200;
+
+/// Every thing the user told Bot to keep (notes and preferences, their
+/// name and language among them), newest first, the setup walk's own
+/// record left out: the one read the card and Bot's memory topic both
+/// say told items from. At most `most`.
+#[must_use]
+pub fn told_records(
+    storage: &juggler_core::storage::Storage,
+    most: u32,
+) -> Vec<juggler_core::storage::memory::Record> {
+    use juggler_core::storage::memory::Kind;
+    let store = storage.memory();
+    let mut records: Vec<juggler_core::storage::memory::Record> = [Kind::Note, Kind::Preference]
+        .into_iter()
+        .flat_map(|kind| store.current_of_kind(kind, None, most).unwrap_or_default())
+        .filter(|record| record.subject_key != super::setup::KEY)
+        .collect();
+    records.sort_by_key(|record| std::cmp::Reverse(record.created_ms));
+    records.truncate(usize::try_from(most).unwrap_or(usize::MAX));
+    records
+}
+
 /// 0.5.10 (Bot memory v2 §10a): what the user told Bot, for the card:
 /// their name and language from the States on their own node (functional
 /// predicates: the current one), the record as it was kept before 0.5.10
@@ -93,7 +124,6 @@ const ABOUT_READ: usize = 20;
 pub fn told(storage: &juggler_core::storage::Storage, facts_max: usize) -> Told {
     use super::memory::{LANG_KEY, LANGUAGE_IS, NAME_IS, NAME_KEY, lang_of_state};
     use crate::features::ai::world::{link::USER_KEY, memories, pack::Sort};
-    use juggler_core::storage::memory::Kind;
     let mut out = Told::default();
     if storage.world().installed() {
         let state_kind = Sort::State.node_kind().unwrap_or_default();
@@ -115,9 +145,7 @@ pub fn told(storage: &juggler_core::storage::Storage, facts_max: usize) -> Told 
             }
         }
     }
-    let Ok(records) = storage.memory().current_of_kind(Kind::Note, None, 12) else {
-        return out;
-    };
+    let records = told_records(storage, TOLD_READ);
     let value = |record: &juggler_core::storage::memory::Record| {
         record
             .payload
@@ -130,8 +158,6 @@ pub fn told(storage: &juggler_core::storage::Storage, facts_max: usize) -> Told 
             out.name = out.name.take().or_else(|| value(record));
         } else if record.subject_key == LANG_KEY {
             out.lang = out.lang.take().or_else(|| value(record));
-        } else if record.subject_key == super::setup::KEY {
-            // AJ-E3871: the setup walk's own line, never a told thing.
         } else if out.facts.len() < facts_max {
             out.facts
                 .push((super::about::told_words(record), record.as_of_ms));
@@ -208,10 +234,60 @@ fn short(fact: &str) -> String {
     out
 }
 
+/// A noticed thing's line with how sure Bot is of it, in a plain word
+/// ([`crate::features::ai::world::memories::sure_words`]), inside its
+/// closing parenthesis when it has one.
+fn with_sure(line: &str, confidence: f32) -> String {
+    let sure = crate::features::ai::world::memories::sure_words(confidence);
+    match line.strip_suffix(')') {
+        Some(open) => format!("{open}, Bot is {sure})"),
+        None => format!("{line} (Bot is {sure})"),
+    }
+}
+
+/// One thing Bot learned from what the user does (an `observed` record),
+/// in its words, why (its counts, in plain numbers), how long ago and how
+/// sure Bot is: "“You skip usage posts”, because you dismissed 6 in the
+/// last 2 weeks (3 days ago, Bot is fairly sure)". The card and Bot's
+/// memory topic both say it so.
+#[must_use]
+pub fn learned_line(record: &juggler_core::storage::memory::Record, now_ms: i64) -> String {
+    let mut line = format!("\u{201c}{}\u{201d}", super::written::neutral(&record.text));
+    if let Some(why) = record
+        .payload
+        .get("why")
+        .and_then(serde_json::Value::as_str)
+        .map(|why| why.trim().trim_end_matches('.'))
+        .filter(|why| !why.is_empty())
+    {
+        let why = why
+            .strip_prefix("You ")
+            .map_or_else(|| why.to_owned(), |rest| format!("you {rest}"));
+        line = format!("{line}, because {}", super::written::neutral(&why));
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a confidence of 0..=1: f32 holds it"
+    )]
+    let confidence = record
+        .payload
+        .get("confidence")
+        .and_then(serde_json::Value::as_f64)
+        .unwrap_or(0.0) as f32;
+    with_sure(
+        &format!(
+            "{line} ({})",
+            crate::features::ai::world::resolve::age_words(now_ms, record.as_of_ms)
+        ),
+        confidence,
+    )
+}
+
 /// What Bot noticed (Bot memory v2 §9): the things learned from what the
 /// user does (`on_device` only), then the strongest Patterns, each said
-/// with how often and since when; the latest Events. Counted and named by
-/// code.
+/// with how often and since when and how sure Bot is; the latest Events.
+/// Counted and named by code. What the user told (a memory of their own
+/// authority) is never said as noticed.
 #[must_use]
 pub fn noticed(
     storage: &juggler_core::storage::Storage,
@@ -235,13 +311,7 @@ pub fn noticed(
             .memory()
             .current_of_kind(Kind::Observed, None, OBSERVED_READ)
     {
-        learned.extend(records.into_iter().map(|r| {
-            format!(
-                "\u{201c}{}\u{201d} ({})",
-                super::written::neutral(&r.text),
-                crate::features::ai::world::resolve::age_words(now, r.as_of_ms)
-            )
-        }));
+        learned.extend(records.iter().map(|r| learned_line(r, now)));
     }
     // The newest thing learned leads, the strongest Patterns follow, the
     // rest of what was learned after them.
@@ -255,7 +325,9 @@ pub fn noticed(
     let zone = crate::features::schedule::zone::local();
     let name_of = |key: &str| memories::name_of(storage, world, key);
     let said = |row: &gyrus::NodeRow| {
-        memories::said(row, &name_of, now, &zone).map(|said| memories::line(&said, now))
+        memories::said(row, &name_of, now, &zone)
+            .filter(|said| said.source != memories::Source::User)
+            .map(|said| memories::line(&said, now))
     };
     if let Some(kind) = Sort::Pattern.node_kind() {
         let mut rows = reader
@@ -266,7 +338,8 @@ pub fn noticed(
             if out.items.len() >= NOTICED_MAX {
                 break;
             }
-            out.items.extend(said(row));
+            out.items
+                .extend(said(row).map(|line| with_sure(&line, row.confidence)));
         }
     }
     out.items.extend(learned);
@@ -302,7 +375,7 @@ pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
         ));
     }
     for item in noticed.items.iter().take(NOTICED_MAX) {
-        out.push(format!("{NOTICED_LEAD}{}.", clause(item)));
+        out.push(noticed_said(item, NOTICED_LEAD));
     }
     if let Some(tools) = by_tool(world) {
         let n = world.accounts.len();
@@ -317,27 +390,38 @@ pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
         ));
     }
     for event in noticed.happened.iter().take(HAPPENED_MAX) {
-        out.push(format!("{HAPPENED_LEAD}{}.", clause(event)));
+        out.push(noticed_said(event, HAPPENED_LEAD));
     }
     out
 }
 
-/// A memory's sentence in the third person, no stop at its end: "You
-/// acted on …" (the user node's word) as "The user acted on …", "(you
-/// said, …)" as "(the user said, …)".
-pub(crate) fn third_person(sentence: &str) -> String {
-    let sentence = sentence.trim().trim_end_matches('.');
-    sentence
-        .strip_prefix("You ")
-        .map_or_else(|| sentence.to_owned(), |rest| format!("The user {rest}"))
-        .replace("(you said,", "(the user said,")
+/// Whether a memory's sentence is the user's own act: its subject is the
+/// user, said "You" (the user node's word: "You acted on …").
+#[must_use]
+pub fn own_act(sentence: &str) -> bool {
+    sentence.trim_start().starts_with("You ")
 }
 
-/// [`third_person`] as a clause after a lead: a capital lowered unless
-/// the next letter is one too ("Account “Work” hit …" as "account “Work”
-/// hit …").
+/// A noticed thing's card line: the user's own act said to "you" under
+/// [`ACTS_LEAD`] ("- Your own acts, as Bot noticed them: You acted on
+/// …."), anything else under `lead` as a clause ("- Bot noticed from
+/// what happened that account “Work” hit …."). Never "The user acted"
+/// (the control run: Apple's model said it back as "they acted"), never
+/// a bare "acted on" (said back as "I acted on").
+fn noticed_said(sentence: &str, lead: &str) -> String {
+    let sentence = sentence.trim().trim_end_matches('.');
+    if own_act(sentence) {
+        format!("{ACTS_LEAD}{sentence}.")
+    } else {
+        format!("{lead}{}.", clause(sentence))
+    }
+}
+
+/// A memory's sentence as a clause after a lead, no stop at its end: a
+/// capital lowered unless the next letter is one too ("Account “Work” hit
+/// …" as "account “Work” hit …").
 pub(crate) fn clause(sentence: &str) -> String {
-    let sentence = third_person(sentence);
+    let sentence = sentence.trim().trim_end_matches('.').to_owned();
     let mut chars = sentence.chars();
     match (chars.next(), chars.clone().next()) {
         (Some(first), Some(second)) if first.is_uppercase() && !second.is_uppercase() => {
@@ -355,9 +439,9 @@ pub fn lines(told: &Told, world: &World) -> Vec<String> {
 
 /// The card's lines within `share` tokens with its heading and closing
 /// line: never stripped, only shortened. The lines give way from the
-/// least needed (the events, then the projects, Accounts, what Bot
-/// noticed and what was told, each from its last), never the name, the
-/// language or the setup walk's line.
+/// least needed (the events, then the projects, Accounts, the user's own
+/// acts, what else Bot noticed and what was told, each from its last),
+/// never the name, the language or the setup walk's line.
 #[must_use]
 pub fn fitted(card: &[String], share: u32) -> Vec<String> {
     use crate::features::ai::run::estimate;
@@ -368,6 +452,7 @@ pub fn fitted(card: &[String], share: u32) -> Vec<String> {
         HAPPENED_LEAD,
         PROJECTS_LEAD,
         ACCOUNTS_LEAD,
+        ACTS_LEAD,
         NOTICED_LEAD,
         TOLD_LEAD,
     ];

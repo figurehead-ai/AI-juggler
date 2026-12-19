@@ -16,9 +16,6 @@ use std::sync::Arc;
 
 use crate::state::AppState;
 
-/// The newest stated memories quoted.
-const NEWEST: u32 = 5;
-
 /// What the user has of each kind now, by the world model's kind word
 /// (`account`, `session`, …): what Bot's map of their work is said
 /// against ("8 of your 13 accounts"). Empty: no totals known.
@@ -109,6 +106,9 @@ pub enum Source {
     Told,
     /// What Bot noticed from what the user does.
     Noticed,
+    /// The user's own acts, as Bot noticed them (said to "you": "You
+    /// acted on …").
+    Acts,
     /// How Bot works and what it keeps besides.
     Bot,
     /// Bot's map of the user's work.
@@ -119,13 +119,15 @@ pub enum Source {
     Topic,
 }
 
-/// The label each source's lines carry: the memory's in the third person,
-/// so told and noticed stay apart; the other topics to Bot as "you".
-pub const LABELS: [&str; 4] = [
+/// The label each source's lines carry, so told and noticed stay apart
+/// (and the user's own acts read as theirs); the other topics to Bot as
+/// "you".
+pub const LABELS: [&str; 5] = [
     "You told Bot",
     "Bot noticed",
     "How Bot works",
     "About you, Bot",
+    "Your own acts, as Bot noticed them",
 ];
 
 /// How a line of Bot's own `topic` starts ("About you, Bot (reports):").
@@ -145,6 +147,7 @@ impl Source {
             Self::Noticed => LABELS[1],
             Self::Bot | Self::Map => LABELS[2],
             Self::Topic => LABELS[3],
+            Self::Acts => LABELS[4],
         }
     }
 }
@@ -152,22 +155,61 @@ impl Source {
 /// Bot v3 §3.4 (the five-angle review: the memory topic said only
 /// counts, "patterns=26", while "what do you know about me" needed what
 /// they are): the strongest things Bot noticed and the latest that
-/// happened, each named, with how often and when. What it learned from
-/// what the user does is said apart (`memory_lines`).
+/// happened, each named, with how often, when and how sure Bot is; the
+/// user's own acts said to "you" under their own label. What it learned
+/// from what the user does is said apart (`memory_lines`).
 fn noticed_lines(storage: &juggler_core::storage::Storage, out: &mut Vec<(Source, String)>) {
+    use super::user_card::{clause, own_act};
     let world = super::world::World {
         now_ms: crate::commands::now_millis(),
         ..super::world::World::default()
     };
     let noticed = super::user_card::noticed(storage, &world, false);
-    out.extend(noticed.items.iter().map(|item| {
-        let said = super::user_card::third_person(item);
-        (Source::Noticed, format!("- {said}."))
+    let said = |sentence: &str, lately: bool| {
+        let sentence = sentence.trim().trim_end_matches('.');
+        if own_act(sentence) {
+            (Source::Acts, format!("- {sentence}."))
+        } else if lately {
+            (Source::Noticed, format!("- Lately, {}.", clause(sentence)))
+        } else {
+            (Source::Noticed, format!("- {sentence}."))
+        }
+    };
+    out.extend(noticed.items.iter().map(|item| said(item, false)));
+    out.extend(noticed.happened.iter().map(|event| said(event, true)));
+}
+
+/// Each thing told, newest first, a line of its own, every one; then how
+/// long it is kept or, with nothing told, how to have Bot keep something.
+fn told_lines(
+    told: &[juggler_core::storage::memory::Record],
+    now: i64,
+    out: &mut Vec<(Source, String)>,
+) {
+    out.extend(told.iter().map(|record| {
+        (
+            Source::Told,
+            format!(
+                "- {} ({})",
+                told_words(record),
+                crate::features::ai::world::resolve::age_words(now, record.created_ms)
+            ),
+        )
     }));
-    out.extend(noticed.happened.iter().map(|event| {
-        let said = super::user_card::clause(event);
-        (Source::Noticed, format!("- Lately, {said}."))
-    }));
+    if told.is_empty() {
+        // 0.5.9 (complaints audit, 42): how to have Bot keep something,
+        // a line of its own.
+        out.push((
+            Source::Bot,
+            "- The user hasn't told Bot anything to keep yet.".to_owned(),
+        ));
+        out.push((Source::Bot, TRY_SAYING.to_owned()));
+    } else {
+        out.push((
+            Source::Bot,
+            "- What the user told is kept until they change or forget it.".to_owned(),
+        ));
+    }
 }
 
 /// 0.5.7 (the maintainer: "Whats in your memory?" got a generic line):
@@ -177,13 +219,19 @@ fn noticed_lines(storage: &juggler_core::storage::Storage, out: &mut Vec<(Source
 /// told, while the graph held patterns and events): every count is said,
 /// the zeros too, in one plain third-person sentence, each thing told or
 /// noticed a line of its own under its source's label, and no line says
-/// the memory is empty.
+/// the memory is empty. Bot v3 (the control run, rows 1–3 and 42 on the
+/// long-running fixture: the count said 14 things told, 7 reached the
+/// request): **every** thing told, newest first, before anything noticed;
+/// what Bot noticed with how sure it is, and that what the user tells
+/// wins; where each item is seen, corrected or forgotten; and, with
+/// nothing kept, that nothing is, why, and what the user can tell Bot.
 fn memory_lines(
     state: &Arc<AppState>,
     on_device: bool,
     totals: &Totals,
     out: &mut Vec<(Source, String)>,
 ) {
+    use super::user_card::{TOLD_READ, learned_line, told_records};
     use juggler_core::storage::memory::Kind;
     let Ok(storage) = state.storage.lock() else {
         out.push((
@@ -193,73 +241,68 @@ fn memory_lines(
         return;
     };
     let store = storage.memory();
-    // 0.5.10 (AJ-E3886, Bot memory v2 §13.9): counted, never loaded.
+    let now = crate::commands::now_millis();
+    // 0.5.10 (AJ-E3886, Bot memory v2 §13.9): counted, never loaded; every
+    // thing told read once, up to far more than anyone tells Bot.
     let count = |kind: Kind| store.count_current(kind).unwrap_or(0);
-    let told = count(Kind::Note) + count(Kind::Preference);
-    let mut newest: Vec<(i64, String)> = Vec::new();
-    for kind in [Kind::Note, Kind::Preference] {
-        if let Ok(records) = store.current_of_kind(kind, None, NEWEST) {
-            newest.extend(records.iter().map(|r| (r.created_ms, told_words(r))));
-        }
-    }
-    newest.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    let told_items = told_records(&storage, TOLD_READ);
+    let told = if told_items.len() < usize::try_from(TOLD_READ).unwrap_or(usize::MAX) {
+        u64::try_from(told_items.len()).unwrap_or(u64::MAX)
+    } else {
+        count(Kind::Note) + count(Kind::Preference)
+    };
     let learning = crate::features::learning::enabled(&storage);
     let observed = if learning { count(Kind::Observed) } else { 0 };
     let installed = storage.world().installed();
     let standing = count(Kind::StandingRequest);
+    let sorts = if installed {
+        sorts_counts(&storage.world())
+    } else {
+        Vec::new()
+    };
     out.push((
         Source::Bot,
-        kept_line(&storage, (told, observed, standing), installed),
+        kept_line(&storage, (told, observed, standing), &sorts),
     ));
-    if installed {
-        noticed_lines(&storage, out);
+    let first_act = learning_since(&storage);
+    if told == 0 && observed == 0 && sorts.is_empty() {
+        out.push((Source::Bot, nothing_kept_line(learning, first_act)));
     }
-    // Each thing told, newest first, a line of its own.
-    out.extend(
-        newest
-            .into_iter()
-            .take(NEWEST as usize)
-            .map(|(_, text)| (Source::Told, format!("- {text}"))),
-    );
-    if told > 0 {
-        out.push((
-            Source::Bot,
-            "- What the user told is kept until they change or forget it.".to_owned(),
-        ));
-    }
-    // 0.5.9 (complaints audit, 42): how to have Bot keep something, a
-    // line of its own.
-    if told == 0 && observed == 0 {
-        out.push((Source::Bot, TRY_SAYING.to_owned()));
-    }
+    told_lines(&told_items, now, out);
     // 0.5.7 (class F, must 1 and 3): how long learning has run.
     out.push((
         Source::Noticed,
         if learning {
-            learning_line(&storage, crate::commands::now_millis())
+            learning_line(first_act, now)
         } else {
             "- Learning from what the user does is off.".to_owned()
         },
     ));
-    if learning && observed > 0 {
-        if on_device && let Ok(records) = store.current_of_kind(Kind::Observed, None, 3) {
-            out.extend(
-                records
-                    .into_iter()
-                    .map(|r| (Source::Noticed, format!("- \u{201c}{}\u{201d}", r.text))),
-            );
-        }
+    let before = out.len();
+    if installed {
+        noticed_lines(&storage, out);
+    }
+    if learning
+        && observed > 0
+        && on_device
+        && let Ok(records) = store.current_of_kind(Kind::Observed, None, 3)
+    {
+        out.extend(
+            records
+                .iter()
+                .map(|r| (Source::Noticed, format!("- {}.", learned_line(r, now)))),
+        );
+    }
+    if out.len() > before || observed > 0 {
         out.push((
             Source::Bot,
-            "- What the user told wins over what Bot noticed.".to_owned(),
+            "- What the user tells Bot always wins over what Bot noticed.".to_owned(),
         ));
     }
     // The final bank, must 1: the pointer follows what was told and
-    // noticed.
-    out.push((
-        Source::Bot,
-        "- All of it can be seen, changed or forgotten on What Bot remembers.".to_owned(),
-    ));
+    // noticed. Where it is, as the app names it (Bot's ⋯ menu and the Bot
+    // page's tab, "What Bot remembers"; each item's Correct and Forget).
+    out.push((Source::Bot, WHERE_LINE.to_owned()));
     let held = if installed {
         let entities: Vec<&str> = crate::features::ai::world::pack::entity_kinds().collect();
         storage
@@ -276,6 +319,25 @@ fn memory_lines(
     ));
 }
 
+/// Where the user sees, corrects and forgets what Bot keeps, as the app
+/// names it: "What Bot remembers", in Bot's More menu (⋯) and as a tab of
+/// the Bot page, each item there with Correct and Forget
+/// (`ui/src/components/bot/BotHead.tsx`, `BotPage.tsx`,
+/// `memory/MemoryList.tsx`).
+pub const WHERE_LINE: &str = "- Each item can be seen, corrected or forgotten on What Bot remembers, in Bot's More menu (\u{22ef}) or as a tab of the Bot page, with Correct and Forget on each.";
+
+/// With nothing kept at all, that nothing is, and why: nothing told yet,
+/// and learning from what the user does just started, found nothing yet,
+/// or is turned off.
+fn nothing_kept_line(learning: bool, first_act: Option<i64>) -> String {
+    let why = match (learning, first_act) {
+        (false, _) => "learning from what they do is turned off",
+        (true, None) => "learning from what they do has just started",
+        (true, Some(_)) => "learning from what they do has found nothing to keep yet",
+    };
+    format!("- Bot keeps nothing about the user yet: they haven't told it anything, and {why}.")
+}
+
 /// What Bot keeps, every sort counted, in one plain sentence (0.5.7,
 /// class F: grouped by where it came from; v3: the zeros too, under Bot's
 /// own label: run 8, case 227 read a line under "You told Bot" as
@@ -283,7 +345,7 @@ fn memory_lines(
 fn kept_line(
     storage: &juggler_core::storage::Storage,
     (told, observed, standing): (u64, u64, u64),
-    installed: bool,
+    sorts: &[(String, u64)],
 ) -> String {
     let things = |n: u64| if n == 1 { "thing" } else { "things" };
     let mut kept = vec![
@@ -293,14 +355,12 @@ fn kept_line(
             things(observed)
         ),
     ];
-    if installed {
-        kept.extend(
-            sorts_counts(&storage.world())
-                .into_iter()
-                .map(|(sort, n)| format!("{n} {}", sort.replace('_', " "))),
-        );
-    }
-    let (asked, facts) = if installed {
+    kept.extend(
+        sorts
+            .iter()
+            .map(|(sort, n)| format!("{n} {}", sort.replace('_', " "))),
+    );
+    let (asked, facts) = if storage.world().installed() {
         super::memory_screen::kept_counts(storage)
     } else {
         (0, 0)
@@ -334,15 +394,20 @@ fn sorts_counts(
         .collect()
 }
 
-/// How long learning from what the user does has run, a plain sentence:
-/// since the first act it kept, in days (none kept yet: just started).
-fn learning_line(storage: &juggler_core::storage::Storage, now_ms: i64) -> String {
-    const DAY_MS: i64 = 86_400_000;
-    let first = storage
+/// When learning kept its first act of the user's (none yet: `None`).
+fn learning_since(storage: &juggler_core::storage::Storage) -> Option<i64> {
+    storage
         .observations()
         .since(0, 1)
         .ok()
-        .and_then(|seen| seen.first().map(|o| o.at_ms));
+        .and_then(|seen| seen.first().map(|o| o.at_ms))
+}
+
+/// How long learning from what the user does has run, a plain sentence:
+/// since the first act it kept (`first`), in days (none kept yet: just
+/// started).
+fn learning_line(first: Option<i64>, now_ms: i64) -> String {
+    const DAY_MS: i64 = 86_400_000;
     let days = first.map_or(0, |at| {
         u64::try_from((now_ms - at).max(0) / DAY_MS + 1).unwrap_or(1)
     });
@@ -479,18 +544,24 @@ pub fn topics_meant(
 }
 
 /// The `about_bot` lines a question's words bring into the step's
-/// context, each with why it came in.
+/// context, each with why it came in. Bot v3 §3.4: a question whose
+/// meaning is about the user (`about_user`, by embeddings, never a word
+/// list) brings Bot's memory topic in too, first: what they told Bot and
+/// what it noticed.
 #[must_use]
 pub fn retrieved(
     state: &Arc<AppState>,
     question: &str,
-    on_device: bool,
+    (on_device, about_user): (bool, bool),
     now_ms: i64,
     totals: &Totals,
     meaning: Option<&super::meaning::Meaning>,
 ) -> Vec<String> {
     let mut out = Vec::new();
-    let topics = topics_meant(question, meaning);
+    let mut topics = topics_meant(question, meaning);
+    if about_user && !topics.contains(&"memory") {
+        topics.insert(0, "memory");
+    }
     // The map of the user's work comes in only when the question is about
     // what Bot keeps (privacy's meaning, "what it reads and keeps"), not
     // for "what do you remember about me" (the bank, rosa 2: "I keep a
@@ -586,13 +657,21 @@ mod tests {
         let (_dir, state) = crate::features::bot::tests::state();
         let totals = [("account", 3), ("session", 2)];
         let said = super::lines(&state, "memory", true, 0, &totals);
-        // Nothing told or noticed: the counts say so, with how to have
-        // Bot keep something, and where all of it is.
+        // Nothing told or noticed: the counts say so, that nothing is kept
+        // yet and why, with how to have Bot keep something, and where all
+        // of it is.
         assert!(
             said[0].starts_with("- Bot keeps 0 things the user told it and 0 things it noticed"),
             "{said:?}"
         );
-        assert_eq!(said.get(1).map(String::as_str), Some(super::TRY_SAYING));
+        assert_eq!(
+            said.get(1).map(String::as_str),
+            Some(
+                "- Bot keeps nothing about the user yet: they haven't told it anything, and learning from what they do has just started."
+            )
+        );
+        assert!(said.contains(&super::TRY_SAYING.to_owned()), "{said:?}");
+        assert!(said.contains(&super::WHERE_LINE.to_owned()), "{said:?}");
         assert!(
             said.iter()
                 .any(|l| l
@@ -633,6 +712,24 @@ mod tests {
             ),
             "{said:?}"
         );
+    }
+
+    /// With nothing kept, why: learning turned off, just started, or
+    /// nothing found yet; never a line saying the memory is empty.
+    #[test]
+    fn nothing_kept_says_why() {
+        let off = super::nothing_kept_line(false, None);
+        assert!(
+            off.ends_with("learning from what they do is turned off."),
+            "{off}"
+        );
+        let new = super::nothing_kept_line(true, None);
+        assert!(new.ends_with("has just started."), "{new}");
+        let none = super::nothing_kept_line(true, Some(1));
+        assert!(none.ends_with("has found nothing to keep yet."), "{none}");
+        for line in [off, new, none] {
+            assert!(!line.to_lowercase().contains("empty"), "{line}");
+        }
     }
 
     /// The user tells Bot one thing to keep.

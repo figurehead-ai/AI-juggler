@@ -358,6 +358,10 @@ impl ToolError {
     }
 }
 
+/// A text's sentence embedding from the engine a run is on (`None` when
+/// it gives none for that text).
+pub type Embedder<'a> = &'a dyn Fn(&str) -> Option<Vec<f32>>;
+
 /// What a call may reach (ADR-0040 §3.1): read-only services, the run's
 /// ref table, the engine's reach, the Last messages setting, the stop and
 /// the clock. Never the app's state, the command layer or the storage
@@ -383,6 +387,12 @@ pub struct ToolCx<'a> {
     /// 0.5.6: the model this run is on, as its engine names it (none in a
     /// test): `about_bot` says it ahead of the settings.
     pub model: Option<&'a str>,
+    /// Bot v3 (the control run's dog case: "my dog is called Biscuit" was
+    /// kept, and `world` asked for "dog's name" didn't find it): a text's
+    /// sentence embedding from the engine this run is on, for a lookup by
+    /// meaning; `None` without one (no embeddings, another language, a
+    /// test), where the words look alone.
+    pub embed: Option<Embedder<'a>>,
 }
 
 impl ToolCx<'_> {
