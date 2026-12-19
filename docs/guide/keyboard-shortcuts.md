@@ -42,13 +42,14 @@ Home, a session's page, a pool's page, the Bot page and Bot's memory map
 each have a side panel beside the main view. Hide it to give the main view
 the whole width:
 
-- the side panel button at the right end of the page's header (it reads
-  **Hide the side panel (⌥⌘B)** when you point at it or tab to it);
+- the side panel button inside the panel, at its top left beside its
+  first heading (it reads **Hide the side panel (⌥⌘B)** when you point at
+  it or tab to it);
 - or press **⌥⌘B**. It acts on the page in front only.
 
-A hidden side panel leaves a slim edge on the right with its name. Point at
-the edge or tab to it and it shows **Show**: click it, or press ⌥⌘B again,
-to bring the panel back. Each page remembers its own choice, so hiding
+A hidden side panel leaves a slim edge on the right with its name and the
+same button at its top. Point at the edge or tab to it and it shows
+**Show**: click it, or press ⌥⌘B again, to bring the panel back. Each page remembers its own choice, so hiding
 Home's panel leaves your session pages as they were. On a window too
 narrow for the panel, it folds to the edge by itself and opens over the
 page when you ask, until you press Esc or click outside it.

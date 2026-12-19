@@ -21,8 +21,9 @@ isn't. The pin (**Keep Bot beside the page**) keeps it docked; **Float Bot
 over the page** undoes that. **Expand to the Bot page** gives it the whole
 window, with **What Bot remembers** as a second tab. Beside the
 conversation, the Bot page shows a few things Bot remembers and the watches
-it set; its side panel button (at the right end of the header) or **⌥⌘B**
-hides them, and the slim edge on the right brings them back. The memory
+it set; the side panel button at their top left (beside **What Bot
+remembers**) or **⌥⌘B** hides them, and the slim edge on the right brings
+them back. The memory
 map's details about the chosen node hide and come back the same way.
 
 **Ask Bot** on a Home post or a page opens Bot about that one thing: the

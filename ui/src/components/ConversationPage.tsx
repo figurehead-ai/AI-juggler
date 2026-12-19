@@ -218,7 +218,6 @@ function ConversationView({
           <PageHeader
             kind="conversation"
             layout="session"
-            side="session"
             mark={<SessionMark model={model} />}
             name={title}
             crumbs={crumbs}

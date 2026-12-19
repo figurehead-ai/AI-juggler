@@ -100,10 +100,10 @@ describe("a conversation's page (the maintainer's report: Claude app · personal
     const button = await screen.findByTestId("switch-account");
     const where = await screen.findByTestId("where-it-runs");
     expect(button.compareDocumentPosition(where) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Its own slot, the columns' first (above the main area when narrow,
-    // atop the side column when wide), outside the column's scroll.
-    const grid = screen.getByTestId("session-side").parentElement!.parentElement!;
-    expect(grid.firstElementChild!.contains(button)).toBe(true);
+    // Its own slot, the column's top row (after the column's own toggle),
+    // outside the column's scroll.
+    const column = screen.getByTestId("session-column");
+    expect(column.firstElementChild!.contains(button)).toBe(true);
     expect(screen.getByTestId("session-side").contains(button)).toBe(false);
   });
 

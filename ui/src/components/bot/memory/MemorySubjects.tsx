@@ -3,8 +3,9 @@
  * memories are about (an Account, a project, a session, You), most
  * memories first, each with how many it has under the list's other
  * filters; a page at a time ("Show more"). Picking one filters the list
- * to it; Everything clears it. Collapsible as every side column (the
- * header's toggle, ⌥⌘B, the slim edge; floated over a narrow page).
+ * to it; Everything clears it. Collapsible as every side column (its own
+ * toggle, at its heading's left, ⌥⌘B, the slim edge; floated over a
+ * narrow page).
  */
 import { useCallback, type JSX } from "react";
 import { useWindowedPages, type PageRequest } from "../../../lib/paged";
@@ -14,6 +15,7 @@ import { memorySubjects, type BotMemorySubjectInfo, type MemoryFilter } from "..
 import { LoadingState } from "../../LoadingState";
 import { ListSkeleton } from "../../ListSkeleton";
 import { MEMORY } from "./memory-words";
+import { SidePanelToggle } from "../../SidePanelToggle";
 
 const SUBJECTS_PAGE = 12;
 
@@ -26,7 +28,11 @@ export function MemorySubjects({ filter, onPick }: { filter: MemoryFilter; onPic
   const shown = usePagedState(list, "what Bot's memories are about");
   return (
     <nav className="flex flex-col gap-1" aria-label={MEMORY.subjects} data-testid="bot-memory-subjects">
-      <span className="section-label px-2">{MEMORY.subjects}</span>
+      {/* In the side column, its toggle starts the heading's row. */}
+      <span className="flex min-w-0 items-center gap-2 px-2">
+        <SidePanelToggle />
+        <span className="section-label">{MEMORY.subjects}</span>
+      </span>
       <span className="px-2 pb-1 text-label text-muted">{MEMORY.subjectsHelp}</span>
       <button type="button" className={ROW + (filter.subject === null ? " bg-selected font-medium text-ink" : " text-ink-2")} aria-pressed={filter.subject === null} onClick={() => onPick(null)}>
         {MEMORY.allSubjects}

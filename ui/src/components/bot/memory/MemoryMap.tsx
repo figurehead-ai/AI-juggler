@@ -9,8 +9,8 @@
  * the same items as text. Loaded only when the Map is chosen.
  *
  * 0.5.8: the chosen node's column beside the map hides and shows like
- * every page's side column (the Bot page header's toggle, ⌥⌘B, its slim
- * edge; remembered for the map). Too narrow for it beside the map, it
+ * every page's side column (its own toggle, inside it at its first row's
+ * left, ⌥⌘B, its slim edge; remembered for the map). Too narrow for it beside the map, it
  * folds to the edge, and choosing a node floats it over the map.
  */
 import { useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
@@ -23,7 +23,7 @@ import { BOX_H, BOX_W, FAMILY_HUE, familyFill, familyOf, fitMap, fitName, placeN
 import { MemoryDetail } from "./MemoryDetail";
 import { kindWord, MEMORY } from "./memory-words";
 import { IconSearch } from "../bot-icons";
-import { SIDE_PANEL_ID, SideEdge, SideFloat, useSideColumn } from "../../SidePanelToggle";
+import { SIDE_PANEL_ID, SideEdge, SideFloat, SidePanelToggle, useSideColumn } from "../../SidePanelToggle";
 import { revealSide } from "../../../lib/side-panel";
 import { Bone } from "../../skeleton";
 
@@ -88,9 +88,12 @@ function Find({ onPick }: { onPick: (key: string) => void }): JSX.Element {
 
 /** What the chosen node's column holds, beside the map or floated over it. */
 function ChosenNode({ chosen, focus, now, onFocus }: { chosen: BotMapNodeInfo | null; focus: string | undefined; now: number; onFocus: (key: string) => void }): JSX.Element {
+  // In the side column, its toggle starts the first row (0.5.10: inside
+  // the column, never in the page's header).
   return chosen ? (
     <>
       <div className="flex items-center gap-2">
+        <SidePanelToggle page="bot-map" />
         <span className="size-2 rounded-full" style={{ background: FAMILY_HUE[familyOf(chosen.kind)] }} aria-hidden="true" />
         <span className="text-label text-muted">{kindWord(chosen.kind)}</span>
         <span className="grow" />
@@ -104,7 +107,10 @@ function ChosenNode({ chosen, focus, now, onFocus }: { chosen: BotMapNodeInfo | 
       {chosen.item ? <MemoryDetail key={chosen.key} itemKey={chosen.key} now={now} onMap={onFocus} narrow /> : <p className="text-meta text-muted">One of your records, read fresh each time. {chosen.more > 0 ? `${chosen.more} more links: Centre here to see them.` : ""}</p>}
     </>
   ) : (
-    <p className="text-meta text-muted">Choose a node to see what it is.</p>
+    <div className="flex items-center gap-2">
+      <SidePanelToggle page="bot-map" />
+      <p className="text-meta text-muted">Choose a node to see what it is.</p>
+    </div>
   );
 }
 
@@ -282,7 +288,7 @@ export default function MemoryMap({ start, now }: { start: string; now: number }
             <SideEdge page="bot-map" label={SIDE_LABEL} />
           </div>
         ) : (
-          <aside id={SIDE_PANEL_ID("bot-map")} className="flex min-h-0 flex-col gap-2.5 rounded-[14px] bg-surface p-3.5 inset-ring-1 inset-ring-hairline/75" aria-label={SIDE_LABEL} data-testid="bot-map-side">
+          <aside id={SIDE_PANEL_ID("bot-map")} className="flex min-h-0 flex-col gap-2.5 rounded-[14px] bg-surface p-3.5 inset-ring-1 inset-ring-hairline/75" aria-label={SIDE_LABEL} data-side-panel="bot-map" data-testid="bot-map-side">
             {chosenNode}
           </aside>
         )}

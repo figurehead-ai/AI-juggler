@@ -25,6 +25,7 @@
 import { useId, useState, type JSX } from "react";
 import { AppIcon } from "./AppIcon";
 import { HomeSection } from "./HomeSection";
+import { SidePanelToggle } from "./SidePanelToggle";
 import { bringForward, NoApps, start, Strip } from "./HomeAppsParts";
 import { AppRunway, appRunway, type AppRunwayReads, type AppRunwayView } from "./HomeAppRunway";
 import { appTone, brokenOf, brokenParts, counted, highest, itemLevel, type AttentionLevel } from "../lib/attention";
@@ -347,7 +348,7 @@ export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false, runway 
   if (strip === "column") return <Strip places={places} runningKept={runningKept} down={down} cli={idleCli} pageOf={pageOf} column />;
   if (strip) {
     return (
-      <HomeSection id="home-apps" label="Your apps" count={total} className="min-w-0">
+      <HomeSection id="home-apps" label="Your apps" count={total} lead={<SidePanelToggle />} className="min-w-0">
         <Strip places={places} runningKept={runningKept} down={down} cli={idleCli} pageOf={pageOf} />
       </HomeSection>
     );
@@ -358,7 +359,7 @@ export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false, runway 
   const closed = [...down.map((place) => ({ place })), ...idleCli.map((app) => ({ app }))].slice(0, Math.max(0, room - running.length));
   const reads: AppRunwayReads | undefined = runway ? { ...runway, accounts } : undefined;
   return (
-    <HomeSection id="home-apps" label="Your apps" count={total} className="min-w-0">
+    <HomeSection id="home-apps" label="Your apps" count={total} lead={<SidePanelToggle />} className="min-w-0">
       <div ref={box} data-testid="home-apps" className="flex flex-col gap-1 rounded-xl bg-surface p-2" style={held && held.height > 0 ? { minHeight: held.height } : undefined}>
         <ul className="flex flex-col">
           {running.map((row) =>

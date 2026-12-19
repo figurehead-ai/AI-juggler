@@ -25,7 +25,7 @@ import { MemoryTiles } from "./memory/MemoryTiles";
 import { MemoryList } from "./memory/MemoryList";
 import { MemoryFoot } from "./memory/MemoryFoot";
 import { MemorySubjects } from "./memory/MemorySubjects";
-import { SIDE_PANEL_ID, SideEdge, SideFloat, useSideColumn } from "../SidePanelToggle";
+import { SIDE_PANEL_ID, SideEdge, SideFloat, SidePanelScope, useSideColumn } from "../SidePanelToggle";
 import { DREAMS, MEMORY } from "./memory/memory-words";
 
 const MemoryMap = lazyNamed(() => import("./memory/MemoryMap"), "default", false, () => <ListSkeleton label={MEMORY.viewMap} rows={6} />);
@@ -39,8 +39,8 @@ const changed = () => window.dispatchEvent(new Event(MEMORY_CHANGED));
 const SUBJECTS_FROM = 900;
 
 /** The list with what its memories are about beside it (the side column:
- * hidden or shown by the header's toggle, ⌥⌘B or the edge; a narrow page
- * floats it over the list). */
+ * hidden or shown by its own toggle, at its heading's left, ⌥⌘B or the
+ * edge; a narrow page floats it over the list). */
 function ListWithSubjects({ filter, setFilter, children }: { filter: MemoryFilter; setFilter: (next: MemoryFilter) => void; children: ReactNode }): JSX.Element {
   const [own, side] = useSideColumn("bot-memory", SUBJECTS_FROM);
   const subjects = <MemorySubjects filter={filter} onPick={(subject) => setFilter({ ...filter, subject })} />;
@@ -52,8 +52,8 @@ function ListWithSubjects({ filter, setFilter, children }: { filter: MemoryFilte
           <SideEdge page="bot-memory" label={MEMORY.subjects} />
         </div>
       ) : (
-        <aside id={SIDE_PANEL_ID("bot-memory")} className="sticky top-0 rounded-[14px] bg-surface p-2 inset-ring-1 inset-ring-hairline/75" aria-label={MEMORY.subjects} data-testid="bot-memory-side">
-          {subjects}
+        <aside id={SIDE_PANEL_ID("bot-memory")} className="sticky top-0 rounded-[14px] bg-surface p-2 inset-ring-1 inset-ring-hairline/75" aria-label={MEMORY.subjects} data-side-panel="bot-memory" data-testid="bot-memory-side">
+          <SidePanelScope page="bot-memory">{subjects}</SidePanelScope>
         </aside>
       )}
       {side.collapsed && side.narrow && side.open && (

@@ -244,6 +244,24 @@ describe("Home, desktop first", () => {
     expect(view.queryByTestId("home-recent")).toBeNull();
   });
 
+  it("0.5.10: the right column's toggle is inside it, starting Your apps' heading row; hidden, its edge carries it at its top; never in Home's header", async () => {
+    const view = home([own("f1", { status: "failed" })], []);
+    const side = await view.findByTestId("home-side");
+    const toggle = await within(side).findByTestId("side-toggle");
+    expect(toggle.closest("[data-side-panel='home']")).toBe(side);
+    // The first thing in the heading row of the column's first section.
+    const row = view.getByTestId("home-apps-section").firstElementChild!;
+    expect(row.firstElementChild).toBe(toggle);
+    expect(view.getAllByTestId("side-toggle")).toHaveLength(1);
+    expect(view.getByTestId("home-head").querySelector("[data-side-toggle]")).toBeNull();
+    fireEvent.click(toggle);
+    const edge = await view.findByTestId("side-edge");
+    expect(edge.firstElementChild).toBe(within(edge).getByTestId("side-edge-toggle"));
+    expect(view.queryByTestId("side-toggle")).toBeNull();
+    fireEvent.click(within(edge).getByTestId("side-edge-toggle"));
+    expect(await within(await view.findByTestId("home-side")).findByTestId("side-toggle")).toBeTruthy();
+  });
+
   it("lays the two columns out as AJ-E3701 R1 sizes them: the feed minmax(480px, 1fr) read at 720 px at most, the right clamp(320px, 30%, 400px), each its own scroller with the scroll-edge line; the title inside the edge-to-edge reading column (J33)", async () => {
     const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 1016, height: 800, top: 0, left: 0, right: 1016, bottom: 800, x: 0, y: 0, toJSON: () => ({}) });
     const view = home([], placesConversations(NOW));
@@ -288,6 +306,9 @@ describe("Home, desktop first", () => {
     const float = await view.findByTestId("side-float");
     expect(await within(float).findByTestId("home-apps")).toBeTruthy();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    // Floated, its own × closes it, inside it; no second toggle anywhere.
+    expect(float.contains(within(float).getByTestId("side-float-close"))).toBe(true);
+    expect(view.queryByTestId("side-toggle")).toBeNull();
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(view.queryByTestId("side-float")).toBeNull());
     spy.mockRestore();

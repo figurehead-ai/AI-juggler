@@ -6,7 +6,7 @@
  * scrolls within itself. One layout for every kind of session.
  */
 import { useContext, useEffect, useState, type JSX, type ReactNode, type RefObject } from "react";
-import { SIDE_PANEL_ID, SideEdge, SideFloat, useSideColumn, type SideMark } from "../../components/SidePanelToggle";
+import { SIDE_PANEL_ID, SideEdge, SideFloat, SidePanelToggle, useSideColumn, type SideMark } from "../../components/SidePanelToggle";
 import { MoreBelow, useMoreBelow } from "../../components/MoreBelow";
 import { PageFolded } from "../page-folded";
 
@@ -107,33 +107,37 @@ export function SessionColumns({ main, side, lead, mark = null, testId = "sessio
     // (under the conversation switcher's own container) asks this one
     // whether the page has two columns (`@4xl/session:`).
     <div ref={own} className="@container/session flex min-h-0 flex-1 flex-col" data-testid={testId}>
-      {/* D-143 (PAT-SW): `lead`, the side column's first thing, never scrolls
-          away: above the column (outside its scroll) when wide, above the
-          main area when narrow (at 1024 wide the column stacks below it). */}
-      <div className={"mx-auto grid w-full max-w-[1440px] min-h-0 flex-1 grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,1fr)_340px] " + (lead ? "@4xl:grid-rows-[auto_minmax(0,1fr)]" : "@4xl:grid-rows-[minmax(0,1fr)]")}>
-        {lead && (
-          <div className="min-w-0 @4xl:col-start-2 @4xl:row-start-1" style={gutter > 0 ? { paddingRight: gutter } : undefined} data-testid="session-lead">
-            {lead}
+      <div className="mx-auto grid w-full max-w-[1440px] min-h-0 flex-1 grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,1fr)_340px] @4xl:grid-rows-[minmax(0,1fr)]">
+        <div className="flex min-h-[28rem] min-w-0 flex-col @4xl:col-start-1 @4xl:row-start-1 @4xl:min-h-0">{main}</div>
+        {/* The column: its top row (its toggle, then `lead`), then its cards. */}
+        <div className="flex min-w-0 flex-col gap-4 @4xl:col-start-2 @4xl:row-start-1 @4xl:min-h-0" data-side-panel="session" data-testid="session-column">
+          {/* D-143 (PAT-SW): `lead`, the column's first thing, never
+              scrolls away: above the cards, outside their scroll. 0.5.10:
+              the column's own toggle starts the row, inside the column at
+              the corner nearest the conversation, centred on Switch
+              account…; with no `lead` the row holds the toggle alone. */}
+          <div className="flex min-w-0 shrink-0 items-center gap-2" style={gutter > 0 ? { paddingRight: gutter } : undefined} data-testid="session-lead">
+            <SidePanelToggle page="session" />
+            {lead && <div className="min-w-0 flex-1">{lead}</div>}
           </div>
-        )}
-        <div className={"flex min-h-[28rem] min-w-0 flex-col @4xl:min-h-0 " + (lead ? "@4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1" : "")}>{main}</div>
-        <div className={"flex min-w-0 flex-col gap-2 @4xl:min-h-0 " + (lead ? "@4xl:col-start-2 @4xl:row-start-2" : "")}>
-          <div
-            ref={box}
-            onScroll={onSideScroll}
-            className="flex min-w-0 flex-col gap-4 rounded-card outline-none focus-visible:ring-1 focus-visible:ring-accent/60 @4xl:min-h-0 @4xl:flex-1 @4xl:overflow-y-auto"
-            id={SIDE_PANEL_ID("session")}
-            data-testid="session-side"
-            data-more-below={moreBelow ? "true" : undefined}
-            tabIndex={0}
-            role="region"
-            aria-label={SIDE_LABEL}
-          >
-            {side}
+          <div className="flex min-w-0 flex-col gap-2 @4xl:min-h-0 @4xl:flex-1">
+            <div
+              ref={box}
+              onScroll={onSideScroll}
+              className="flex min-w-0 flex-col gap-4 rounded-card outline-none focus-visible:ring-1 focus-visible:ring-accent/60 @4xl:min-h-0 @4xl:flex-1 @4xl:overflow-y-auto"
+              id={SIDE_PANEL_ID("session")}
+              data-testid="session-side"
+              data-more-below={moreBelow ? "true" : undefined}
+              tabIndex={0}
+              role="region"
+              aria-label={SIDE_LABEL}
+            >
+              {side}
+            </div>
+            {/* Under the column, never over a card: the cards stay whole and
+                bright, and this says there's more (a click scrolls to it). */}
+            {moreBelow && <MoreBelow box={box} className="hidden @4xl:inline-flex" testId="session-side-more" />}
           </div>
-          {/* Under the column, never over a card: the cards stay whole and
-              bright, and this says there's more (a click scrolls to it). */}
-          {moreBelow && <MoreBelow box={box} className="hidden @4xl:inline-flex" testId="session-side-more" />}
         </div>
       </div>
     </div>
