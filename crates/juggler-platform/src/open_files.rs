@@ -215,7 +215,10 @@ mod tests {
         let mut found = Vec::new();
         while std::time::Instant::now() < until {
             found = writers(&[tmp.path().to_path_buf()]).unwrap();
-            if !found.is_empty() {
+            // 0.5.10 (CI's macOS runner read "bash"): the shell opens the
+            // file before it execs sleep, so a quick read can find the
+            // writer still named as the shell; wait for the exec.
+            if found.iter().any(|f| f.name == "sleep") {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(100));

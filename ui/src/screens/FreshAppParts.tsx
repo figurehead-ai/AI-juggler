@@ -22,6 +22,7 @@ import { ownSignIn } from "../lib/providers";
 import { THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 import type { ProviderInstallData } from "../lib/ipc/providers";
 import type { SettingsChoice } from "../components/StartWithSettings";
+import { Bone } from "../components/skeleton";
 
 /** The steps of adding a fresh App, as its header marks them. */
 export const FRESH_STEPS = ["Name it", "Sign in"] as const;
@@ -64,9 +65,20 @@ interface PreviewFacts {
   editingSettings: boolean;
 }
 
-const settingsLine = (settings: SettingsChoice): { words: string; pending: boolean } => {
+const settingsLine = (settings: SettingsChoice): { words: ReactNode; pending: boolean } => {
   if (!settings) return { words: "Starts with its own settings", pending: false };
-  if (settings.pending) return { words: `Reading what ${settings.name} has…`, pending: true };
+  // While its settings are read, the line as it lands: the source named,
+  // its count a bone (the standing loading rule).
+  if (settings.pending)
+    return {
+      words: (
+        <span className="inline-flex items-center gap-1.5" aria-busy="true">
+          Settings from {settings.name}:<span className="sr-only">reading what it has</span>
+          <Bone className="inline-block h-2.5 w-14 rounded align-middle" />
+        </span>
+      ),
+      pending: true,
+    };
   return { words: `Settings from ${settings.name}: ${settings.kinds === 1 ? "1 kind" : `${settings.kinds} kinds`}`, pending: false };
 };
 

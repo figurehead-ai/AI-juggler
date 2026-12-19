@@ -38,7 +38,7 @@ import { SaveHandover } from "../../components/HandoverView";
 import { ContinueDialog } from "../../components/ContinueDialog";
 import { ContinueFold } from "../../components/ContinueSummary";
 import { FoldedLines, useFold } from "./ContinueFold";
-
+import { ContinueRowsSkeleton } from "../PageSkeleton";
 /** A target App (D-62: a tool on one of its folders), as the page shows it; AJ-E2317: `placeId`, the desktop App it is. */
 export type Target = {
   profileId: string;
@@ -253,7 +253,7 @@ export function ContinueOn({
       </p>
     )}
     {rows === null ? (
-      <p className="text-meta text-ink-2" role="status">Looking for room…</p>
+      <ContinueRowsSkeleton />
     ) : others.length === 0 ? (
       <p className="text-meta text-ink-2" data-testid="continue-none">No other app to continue in.</p>
     ) : (

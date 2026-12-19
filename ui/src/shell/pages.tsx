@@ -22,6 +22,7 @@ import { ConversationPage, PoolPage, SessionPanel } from "../lazyParts";
 import type { Selection } from "./selection";
 import type { Shell } from "./use-shell";
 import { CLEAN_UP_VIEW } from "../lib/landing";
+import { RowBones, SkeletonRegion, TextBone } from "../components/skeleton";
 
 /** Home's scroll position, kept between visits (lib/scroll-memory). */
 type Extra = { homeScroll: (element: HTMLDivElement | null) => (() => void) | undefined };
@@ -158,10 +159,27 @@ function workAreaPage(shell: Shell, extra: Extra): JSX.Element {
 function remotePage(shell: Shell, selection: Extract<Selection, { kind: "remote" }>): JSX.Element {
   const { remoteMachines } = shell;
   const machine = remoteMachines?.find((entry) => entry.machine_id === selection.machineId) ?? null;
+  if (!machine && remoteMachines === null) {
+    // The paired Mac's page as it lands: its name and line, its sessions'
+    // rows (the standing loading rule).
+    return (
+      <SkeletonRegion label="Loading the paired machine" className="flex flex-col gap-4 p-1" testId="remote-loading">
+        <span className="flex flex-col gap-1">
+          <TextBone size="title" width="w-48" />
+          <TextBone size="meta" width="w-72" />
+        </span>
+        <span className="flex flex-col gap-0.5 rounded-card bg-surface p-2">
+          {[0, 1, 2].map((row) => (
+            <RowBones key={row} index={row} />
+          ))}
+        </span>
+      </SkeletonRegion>
+    );
+  }
   if (!machine) {
     return (
       <Card className="flex flex-col items-start gap-2 p-5 text-xs" data-testid="remote-missing">
-        <p>{remoteMachines === null ? "Loading…" : "That machine is no longer paired with this Mac."}</p>
+        <p>That machine is no longer paired with this Mac.</p>
         <Button size="sm" variant="secondary" onClick={() => shell.setGlobal("fleet")}>
           Back to Fleet
         </Button>

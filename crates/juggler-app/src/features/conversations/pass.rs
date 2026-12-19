@@ -11,6 +11,23 @@ use super::{Reporter, gate, list_build, store};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
+/// Conversation files read since the start, in every app this process
+/// runs: a file whose size and time are unchanged is never read again (a
+/// test seam, as [`files_read`] says).
+static FILES_READ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many conversation files the passes have read (opened and parsed)
+/// since this process started: the tests hold a pass over unchanged files
+/// to none.
+#[must_use]
+pub fn files_read() -> u64 {
+    FILES_READ.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+fn file_read() {
+    FILES_READ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// AJ-E805: what the app's background pass reads ([`gate`]); every file
 /// for any other caller, and until the list was read whole once.
 pub(super) fn plan(state: &Arc<AppState>, accounts: &[juggler_core::model::Account]) -> gate::Plan {
@@ -142,6 +159,7 @@ pub(super) fn refresh_files(
         };
         store(state, account, path, *len, *modified, summary, complete)?;
         changed_any = true;
+        file_read();
         report.read();
     }
     // The list is whole now (the long round only counts tokens).
@@ -155,6 +173,7 @@ pub(super) fn refresh_files(
         let summary = read(state, adapter, account.id.as_str(), path);
         store(state, account, path, *len, *modified, summary, true)?;
         changed_any = true;
+        file_read();
         report.read();
     }
     let dirs: Vec<&std::path::Path> = listed.iter().map(|a| a.state_dir.as_path()).collect();

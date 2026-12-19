@@ -55,6 +55,7 @@ import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { SELECTED_FILL } from "./controls/selected";
 import { TipButton } from "./NameTip";
 import { besideTop, keyboardFocus, useTip } from "./WhyTip";
+import { Bone } from "./skeleton";
 
 /** "4 things need you", as the bell says it. */
 export function needsYouWords(count: number): string {
@@ -154,9 +155,10 @@ export function FoldedRail({
         <FoldedRow key={item.key} item={item} selected={selectedId === (item.session?.id ?? item.conversation?.id)} onSelect={onSelect} />
       ))}
       {loading && sessions.length === 0 ? (
-        <div role="status" aria-label="Loading sessions" aria-busy="true" data-testid="placeholder-rail-folded" className="flex flex-col items-center gap-1 motion-safe:animate-pulse">
+        <div role="status" aria-label="Loading sessions" aria-busy="true" data-testid="placeholder-rail-folded" className="flex flex-col items-center gap-1">
+          <span className="sr-only">Loading sessions</span>
           {[0, 1, 2, 3].map((index) => (
-            <span key={index} aria-hidden="true" className="size-9 rounded-lg bg-surface-3" />
+            <Bone key={index} className="size-9 rounded-lg" />
           ))}
         </div>
       ) : (

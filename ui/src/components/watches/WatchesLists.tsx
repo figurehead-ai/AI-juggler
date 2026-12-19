@@ -18,6 +18,7 @@ import { WatchesToolbar, type ToolbarState } from "./WatchesHead";
 import { FIRST_ROWS, MANY_AT, MORE_ROWS, optionOf, shownWatches, type ListFilter, type TargetOption } from "./watches-view";
 import { MANY, PAGE } from "./watches-words";
 import { IconCross } from "./watch-icons";
+import { ListSkeleton } from "../ListSkeleton";
 
 /** Ended watches read at a time. */
 const ENDED_PAGE = 10;
@@ -103,7 +104,7 @@ export function EndedSection({ count, open, onToggle, book, now, appOf, actions 
             state={endedState}
             slow={slow}
             what="the ended watches"
-            skeleton={<div aria-hidden="true" className="m-2 h-14 animate-pulse rounded-lg bg-skeleton/60" data-testid="watches-ended-skeleton" />}
+            skeleton={<ListSkeleton label="Loading the ended watches" rows={2} height="h-14" flat testId="watches-ended-skeleton" />}
             empty={
               <p className="px-3 py-2.5 text-meta text-ink-2" data-testid="watches-ended-empty">
                 {PAGE.endedNone}

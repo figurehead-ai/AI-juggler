@@ -316,7 +316,8 @@ describe("AJ-E1503 loading placeholders", () => {
     render(<RowPlaceholders shape="rail" rows={4} label="Loading sessions" />);
     const status = screen.getByRole("status", { name: "Loading sessions" });
     expect(status.getAttribute("aria-busy")).toBe("true");
-    expect(status.querySelectorAll("[aria-hidden='true']").length).toBe(4);
+    expect(status.querySelectorAll(":scope > [aria-hidden='true']").length).toBe(4);
+    expect(status.querySelector(".sr-only")?.textContent).toBe("Loading sessions");
   });
 
   it("the rail shows placeholders while loading, not \"No sessions yet\"", () => {

@@ -10,6 +10,7 @@ import { errorText } from "../lib/bridge";
 import { expertSetupInfo } from "../lib/ipc/expert";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import { sessionsRestartChoiceSet } from "../lib/ipc/sessions";
+import { FieldRowsSkeleton } from "./skeleton";
 
 type Choice = "settings" | "restart" | "stay";
 
@@ -77,7 +78,9 @@ function RecipeEnvEditor({ provider, accountId, recipeId }: { provider: string; 
     };
   }, [provider, accountId]);
   if (protectedKeys === null) {
-    return <p className="text-label text-muted">Loading…</p>;
+    return (
+      <FieldRowsSkeleton label="Loading environment overrides" testId="recipe-env-loading" />
+    );
   }
   return <EnvOverlayEditor recipeId={recipeId} protectedKeys={protectedKeys} />;
 }

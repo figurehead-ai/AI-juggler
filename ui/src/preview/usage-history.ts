@@ -6,6 +6,7 @@
  * deterministic for a given clock, so captures don't move.
  */
 import { accountsList } from "../lib/ipc/accounts";
+import { usageHang } from "./support";
 import { projectsList } from "../lib/ipc/project-folders";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
@@ -112,6 +113,8 @@ function scoped(w: World, input: Pick<UsageQueryInput, "profile" | "profiles" | 
 }
 
 export async function previewHistory(input: UsageQueryInput): Promise<UsageHistoryInfo> {
+  const hang = usageHang();
+  if (hang) return hang;
   const w = await load();
   const rows = scoped(w, input);
   const edges = input.edges_ms;

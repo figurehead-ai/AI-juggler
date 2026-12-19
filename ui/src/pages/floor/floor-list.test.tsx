@@ -83,7 +83,7 @@ describe("AJ-E3512 the Floor list", () => {
   it("shows each state as a glyph and a word, and says a new wait once", async () => {
     w().__AIJ_FLOOR_PLACES__ = PLACES;
     const view = render(<FloorList />);
-    await waitFor(() => expect(view.getByTestId("floor-list-summary").textContent).not.toBe("Reading the office…"));
+    await waitFor(() => expect(view.getByTestId("floor-list-summary").querySelector("[data-bone]")).toBeNull());
     act(() => void window.dispatchEvent(new CustomEvent("aij:floor-changed", { detail: SNAPSHOT })));
     await waitFor(() => expect(view.getAllByTestId("floor-list-floor")).toHaveLength(2));
     const asks = view.getAllByTestId("floor-list-row").find((row) => row.dataset.state === "asks")!;
@@ -102,7 +102,7 @@ describe("AJ-E3512 the Floor list", () => {
 async function shown(snapshot: FloorSnapshot) {
   w().__AIJ_FLOOR_PLACES__ = PLACES;
   const view = render(<FloorList />);
-  await waitFor(() => expect(view.getByTestId("floor-list-summary").textContent).not.toBe("Reading the office…"));
+  await waitFor(() => expect(view.getByTestId("floor-list-summary").querySelector("[data-bone]")).toBeNull());
   act(() => void window.dispatchEvent(new CustomEvent("aij:floor-changed", { detail: snapshot })));
   await waitFor(() => expect(view.getAllByTestId("floor-list-floor")).toHaveLength(2));
   return view;
@@ -167,7 +167,7 @@ describe("AJ-E3517 the list carries the card's words", () => {
     w().__AIJ_FLOOR_PLACES__ = PLACES;
     w().__AIJ_FLOOR_SAID__ = { s1: { asks: "Should I also update the snapshot test?", step: null }, s2: { asks: null, step: "ran \"pnpm test\"" } };
     const view = render(<FloorList />);
-    await waitFor(() => expect(view.getByTestId("floor-list-summary").textContent).not.toBe("Reading the office…"));
+    await waitFor(() => expect(view.getByTestId("floor-list-summary").querySelector("[data-bone]")).toBeNull());
     act(() => void window.dispatchEvent(new CustomEvent("aij:floor-changed", { detail: SNAPSHOT })));
     const rowOf = (title: string) => view.getAllByTestId("floor-list-row").find((r) => r.textContent?.includes(title))!;
     await waitFor(() => expect(rowOf("Checkout copy")).toBeTruthy());

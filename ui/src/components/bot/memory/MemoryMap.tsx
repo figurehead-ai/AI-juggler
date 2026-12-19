@@ -25,6 +25,7 @@ import { kindWord, MEMORY } from "./memory-words";
 import { IconSearch } from "../bot-icons";
 import { SIDE_PANEL_ID, SideEdge, SideFloat, SidePanelToggle, useSideColumn } from "../../SidePanelToggle";
 import { revealSide } from "../../../lib/side-panel";
+import { Bone } from "../../skeleton";
 
 const HEIGHT = 520;
 /** Under this width of its own the map draws no column beside it. */
@@ -112,6 +113,17 @@ function ChosenNode({ chosen, focus, now, onFocus }: { chosen: BotMapNodeInfo | 
     </div>
   );
 }
+
+/** The map's ghost while it's drawn: its centre and a ring of nodes
+ * (x %, y %, width px). */
+const MAP_GHOST: [number, number, number][] = [
+  [50, 50, 120],
+  [26, 28, 88],
+  [74, 26, 96],
+  [80, 62, 80],
+  [50, 80, 104],
+  [20, 66, 92],
+];
 
 export default function MemoryMap({ start, now }: { start: string; now: number }): JSX.Element {
   // The middle: where the screen asked to start, until the map moves it
@@ -205,8 +217,12 @@ export default function MemoryMap({ start, now }: { start: string; now: number }
           onPointerUp={() => (drag.current = null)}
         >
           {map === null ? (
-            <output className="absolute inset-0 grid place-items-center text-meta text-muted motion-safe:animate-pulse" aria-label="Drawing the map">
-              Drawing the map…
+            // The map as it lands: a few nodes round the centre, joined.
+            <output className="absolute inset-0" aria-label="Drawing the map" aria-busy="true" data-testid="memory-map-skeleton">
+              <span className="sr-only">Drawing the map</span>
+              {MAP_GHOST.map(([x, y, w], at) => (
+                <Bone key={at} className="absolute h-7 rounded-full" style={{ left: `${x}%`, top: `${y}%`, width: w, transform: "translate(-50%, -50%)" }} />
+              ))}
             </output>
           ) : !map.ready ? (
             <p className="p-5 text-meta text-muted">Bot is still building its map after start. The list shows everything meanwhile.</p>

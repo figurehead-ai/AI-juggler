@@ -6,8 +6,8 @@ travels **nightly → beta → stable**:
 
 | Channel | Who it's for | How a build gets there |
 |---|---|---|
-| **Nightly** | People who want the newest code and accept rough edges. Installed as its own app, **AI Juggler Nightly** | `nightly.yml` builds `main` every day something that ships has changed. No approval |
-| **Beta** | Newer features, a little less tested | `promote.yml`, the tested nightly, with no rebuild, once **no `blocker` issue is open** (D-24 as D-99 amends it: the days of real use happen on beta), with the maintainer's approval (the `beta` environment) |
+| **Nightly** | People who want the newest code and accept rough edges. Installed as its own app, **AI Juggler Nightly** | `nightly.yml` cuts the next version from `main` at 03:00 every day something that ships has changed and main's CI is green (D-199), or at once when run by hand. No approval |
+| **Beta** | Newer features, a little less tested | `promote.yml`, the newest nightly that has had **3+ days of use** on nightly (D-199), with no rebuild, once **no `blocker` issue is open**, with the maintainer's approval (the `beta` environment) |
 | **Stable** | Well-tested releases for everyday work | `promote.yml`, a deliberate release: only a version that has been on beta **7+ days** (D-114; a blocker fix on a soaked base: **3+ days** on its own tag) with **no open `blocker`**, once the minor's whole roadmap scope is done or deferred (D-99), with the maintainer's approval (the `stable` environment), which is the release's sign-off and is recorded (D-109) |
 
 **What counts as a blocker** (label the issue `blocker`): data loss, an
@@ -258,19 +258,23 @@ sensitive-path ones; that was offered and declined for now. Until then
 CODEOWNERS asks for the maintainer's review on those paths, and the
 review happens in the release pull request.
 
-## From a change to a release (ADR-0025)
+## From a change to a release (ADR-0025, D-199)
 
-GitHub runs every gate; this Mac, shared with other projects, runs a fast,
-low-load check before a push. A release goes like this:
+Each feature or fix is its own branch and merges into `main` as soon as
+it is done, and Nightly cuts the version from `main` (D-199, the
+maintainer's release model, 2026-12-18). No `release/X.Y.Z` branch holds
+finished work back. GitHub runs every gate on the pull request and again
+on `main`; this Mac, shared with other projects, runs only the static
+checks before a push. A change goes like this:
 
-1. **Work on `release/X.Y`**, one branch per release, committed to directly.
-2. **Each push checks only what a push needs** (2026-12-14; once: `just
-   hooks`): a push to `release/X.Y` or any other branch saves work, so the
-   pre-push hook runs `scripts/preflight.sh --static` on the commit (notes,
-   fmt, lints, copied code; minutes, never skipped) unless a preflight
-   already passed it; a push to `main` and the merge
-   (`scripts/release_merge.sh <PR>`) need `just preflight-full` on that
-   exact commit, as its stamp records. **`just preflight`**, below, is the
+1. **One branch per feature or fix**, from `main` (`feat/…`, `fix/…`,
+   `ci/…`), merged as soon as it is done. Bring `main` in by merging it
+   (no force-push; a rebased branch is pushed under a new name).
+2. **Each push runs the static checks** (once: `just hooks`): the pre-push
+   hook runs `scripts/preflight.sh --static` on the commit (notes, fmt,
+   lints, copied code; minutes, never skipped) unless a preflight already
+   passed it. Its stamp is the local half of the merge's gate.
+   **`just preflight`**, below, is the
    fuller check to run when you want the tests before a push. It checks a
    snapshot of `HEAD`, so you can keep editing while it runs, at low
    priority (`nice`, 4 build jobs, 4 test threads), one at a time. In order:
@@ -284,11 +288,13 @@ low-load check before a push. A release goes like this:
 
    It writes each step's log and `summary.txt` under
    `target/preflight/<commit>/` and stamps the commit; the pre-push hook lets
-   a stamped commit through to `main` and `release/*`. The visual and a11y
+   a stamped commit through to any branch, and `just merge` accepts any
+   mode's stamp. The visual and a11y
    containers don't run here, and Linux clippy runs only with `--linux` (or
    `just linux-clippy`): Linux checks are advisory until Linux's first
    release (D-52). `just preflight-full` is the old
-   whole-of-CI run, for when GitHub can't be used.
+   whole-of-CI run (hours), opt-in, for when GitHub can't be used; no
+   merge needs it (D-199).
 
    **`just preflight-light`** (2026-11-11: CI is the heavy gate) is lighter
    still, for a Mac short of disk or memory: `just verify-static`, the tests
@@ -298,45 +304,48 @@ low-load check before a push. A release goes like this:
    UI build, no dependents' tests, no doctests: CI runs them. Its base is the
    branch's upstream (what the push adds) unless `--base` names one. It
    stamps the commit like the other modes, so the pre-push hook accepts it.
-3. **Push freely; the release PR stays a draft.** CI runs after a merge to
-   `main` only, never on a pull request (the maintainer, 2026-12-14). The
-   release branch takes pushes while its work lands, each after the
-   pre-push hook's preflight and its own targeted tests. The release PR to
-   `main` is opened as a draft and stays one until step 5. Main's ruleset
-   asks for a pull request, and blocks force-pushes and deletion; it
-   requires no status check, since no CI runs on the PR. No workflow runs
-   on a pull request at all: Release rehearsal and supply-chain (zizmor,
-   Scorecard) run on a push to `main`, and the remote configuration's check
-   on a push to `main` and as the first job `publish` waits for in
-   publish-config.yml. Before a push, `preflight.sh` runs actionlint and
-   zizmor when `.github/` changed and the configuration's dry run
-   (`scripts/remote_config_dry_run.sh`) when `config/remote/` changed.
-4. **Before the merge: the full preflight on a still tree.** No session
-   edits the branch while `just preflight-full` runs on its head. That run
-   is the gate a merge passes.
-5. **Mark the PR ready and merge it**, as a merge commit pinned to the
-   commit the full preflight passed:
-
-   ```sh
-   gh pr ready <PR>
-   gh pr merge <PR> --merge --match-head-commit <the SHA the full preflight passed>
-   ```
-
-   `main` then contains the release branch's own history, so there is no
-   back-merge of `main` into `release/X.Y`.
-6. **Main's CI runs on the merge.** Every gate below runs on GitHub's
-   standard runners (free for this public repository; larger runners are
-   billed and never used). What only they prove (Linux, Windows, the
-   release candidate's build) is proven here. If anything is red, fix it on
-   `release/X.Y`, run the full preflight again on a still tree, and merge
-   again (step 5), until main's CI is green:
+3. **Open a pull request into `main`; GitHub's CI runs on it.** Every
+   push to it runs `ci.yml` with the jobs its change needs (`plan`,
+   `scripts/ci_scope.py`, D-99 point 2) on GitHub's standard runners (free
+   for this public repository; larger runners are billed and never used):
+   the build and the tests on macOS, what ships; the visual and a11y gates
+   in the pinned container; Happo's visual report (`happo.yml`). A newer
+   push cancels the older run. Windows and Linux run and report but are
+   advisory until each one's first release (D-52). A pull request from a
+   fork runs with a read-only token and no secret. Before a push,
+   `preflight.sh` runs actionlint and zizmor when `.github/` changed and
+   the remote configuration's dry run (`scripts/remote_config_dry_run.sh`)
+   when `config/remote/` changed; Release rehearsal and supply-chain
+   (zizmor, Scorecard) run on a push to `main`.
+4. **Merge with `just merge <PR>`** (`scripts/merge_pr.sh`) once the pull
+   request is green. It merges only when GitHub's CI passed the PR's head
+   (`scripts/ci_green.py verdict --pr`: `verify`, and Happo's job when it
+   ran; Happo's own review status, when it posted one, approved) and a
+   local preflight passed that head (`--static` at least; any mode's
+   stamp counts, every mode runs the static checks). It marks the PR ready
+   and merges it as a merge commit pinned to that head. It never waits: a
+   check still running says so and stops. A failed job reruns alone:
+   `just merge <PR> --rerun-failed` re-runs only the failed jobs
+   (`gh run rerun --failed`), then run it again once they pass. The full
+   preflight (`just preflight-full`, hours) is opt-in and never asked for.
+   GitHub enforces the CI half itself: main's ruleset ("main protection")
+   requires the `verify` check, from GitHub Actions, to pass before any
+   pull request merges (it doesn't require the branch to be up to date
+   with `main`). `just merge` adds what the ruleset can't see: the local
+   static stamp and Happo's review.
+5. **Main's CI runs again on the merge, in full.** A push to `main` runs
+   every gate (a full run), so Nightly builds only a commit every gate
+   passed; a merge whose tree is exactly a full run's pull-request head
+   runs nothing again (`plan`'s `tested`). If anything is red, fix it on a
+   new branch and merge that:
 
    | Check | What runs |
    |---|---|
    | `plan` | which UI gates apply; on a push to main, whether its tree was already tested |
    | `static` | release notes, the project lints, fmt, clippy ×3, rustdoc, cargo-deny |
-   | `tests (build)`, `tests (1/6)`…`(6/6)` | the test binaries built once (nextest archive); every test in six partitions, no retries |
-   | `doctests, dev-bridge`, `coverage` | the doctests, the read-only test bridge's tests and its never-ships check; the coverage artifact (never gating) |
+   | `tests (build)`, `tests (1/4)`…`(4/4)` | on macOS, what ships: the test binaries built once (nextest archive); every test in four partitions, no retries |
+   | `doctests, dev-bridge`, `coverage` | on macOS: the doctests, the read-only test bridge's tests and its never-ships check; the coverage artifact (Linux, never gating) |
+   | `tests (build, Linux)`, `tests (1/6, Linux)`…, `doctests, dev-bridge (Linux)` | the same on Linux, run and reported but advisory until Linux's first release (D-52): they never fail `verify` or hold a Nightly or Beta |
    | **`verify`** | passes only when all of the above passed |
    | **`ui`** | vitest and the UI build |
    | `visual (1/4)`…`(4/4)`, **`visual`** | the visual gate in the pinned x64 container, split by test; `visual` checks the baseline notes and merges the reports |
@@ -346,14 +355,29 @@ low-load check before a push. A release goes like this:
 
    `verify` is the aggregate: it passes only when every gate it needs
    passed.
-7. **Happo, then Nightly.** The coordinator reviews Happo's report of the
-   merge commit (below). Nightly builds only a commit CI passed (its `CI
-   passed` job, `scripts/ci_green.py`: `verify` and a full run green on
-   that exact commit); a scheduled run on a commit CI hasn't passed builds
-   nothing and says why, and a run started by hand fails. Then Promote, as
-   below. The nightly compiles each architecture on its own runner at the
-   same time; a beta promotion reuses CI's accessibility scan of the same
-   tree.
+6. **Nightly cuts the version.** At 03:00, when something that ships
+   changed on `main` since the newest release tag
+   (`scripts/release_ships.py`) and main's CI passed that commit (its `CI
+   passed` job, `scripts/ci_green.py`: `verify` and a full run), the
+   nightly works out the next patch version (Semantic Versioning, strictly;
+   a new minor only when the maintainer asks for one and `Cargo.toml`'s
+   `MAJOR.MINOR` is raised), stamps it into the build in CI
+   (`scripts/release_version.py stamp`, never committed: nothing is pushed
+   to `main`), publishes it as a pre-release and tags it `vX.Y.Z` with the
+   release. A scheduled run on a commit CI hasn't passed builds nothing
+   and says why; a day with nothing that ships changed takes no number.
+   For an urgent fix, run Nightly by hand (`gh workflow run nightly.yml`;
+   `force` rebuilds the very commit of the last nightly). The coordinator
+   reviews Happo's report of main's commits (below). The nightly compiles
+   each architecture on its own runner at the same time.
+7. **Beta after a few days of use; Stable by hand.** Run Promote with
+   channel `beta` and no version: it takes the newest nightly that has had
+   3+ days of use on nightly and is newer than what Beta serves
+   (`scripts/promotion_rules.py pick`, D-199), checks it as below (no open
+   `blocker`, its notes, the roadmap scope, usage statistics, the
+   accessibility scan, reusing CI's scan of the same tree) and waits for
+   the maintainer's approval. Stable is promoted by hand only, after 7+
+   days on beta (below).
 
 Measured (2026-11-02):
 
@@ -565,14 +589,16 @@ measured; first written for 0.5.4 from D-157's gaps):
 
 **Promoting a version to beta:**
 
-1. **Pick the build.** Any `vX.Y.Z` pre-release on GitHub that nightly
-   testing has been happy with.
+1. **Pick the build.** Promote with no version takes the newest `vX.Y.Z`
+   nightly with 3+ days of use that is newer than Beta's (D-199); a version
+   named must have had those days too (an override with a written reason
+   for an urgent fix).
 2. **Usage-statistics schema.** Run
    `FH_SITE=<website clone> scripts/stats_schema_diff.sh` at that commit. It
    must report identical, because the server rejects anything its copy
    doesn't list.
-3. **Tool runtimes (D-40, ADR-0022).** Two checks, each a line in the
-   release PR:
+3. **Tool runtimes (D-40, ADR-0022).** Two checks, each a line in a
+   pull request to `main` before the promotion:
    - **Codex's protocol.** Generate the installed Codex's app-server
      schema offline and record its surface (the commands are at the top
      of `scripts/codex_app_server_surface.py`). A new Codex version gets
@@ -658,14 +684,15 @@ also needs:
   **Promote** with `blocker_fix` (the blocker issues it fixes, each
   closed and labelled `blocker`) and `candidate` (the version it fixes);
 - a `## [X.Y.Z]` section in `CHANGELOG.md` for contributors;
-- the minor's whole roadmap scope (`docs/plan/ROADMAP.md`, every patch
-  sub-section included) done and proven, or deferred by a decision:
-  `python3 scripts/release_scope.py check X.Y.Z --channel stable` exits 1
-  otherwise (D-85). The Beta promotion is gated the same way (D-155,
-  amending D-99): `--channel beta` needs the whole minor too, since a line
-  goes to Beta only with its planned scope complete. Everywhere else the
-  scope is reported, never enforced: the release pull request, the
-  nightly of a new minor and preflight print what is still open
+- for a minor's first Stable, its whole roadmap scope
+  (`docs/plan/ROADMAP.md`, every patch sub-section included) done and
+  proven, or deferred by a decision: `python3 scripts/release_scope.py
+  check X.Y.Z --channel stable` exits 1 otherwise (D-85, D-199). Beta and a
+  later Stable on a minor that already has one are never held by the
+  scope (D-199, amending D-155: Beta's bar is real use, 3+ days on
+  nightly, and the quality checks, which still fail it). Everywhere else
+  the scope is reported, never enforced: Beta, every nightly and preflight
+  (when the roadmap or tasks change) print what is still open
   (`release_scope.py report X.Y.Z`) and carry on, so patch releases keep
   shipping to nightly for bugs and design changes.
 
@@ -682,7 +709,7 @@ previous Stable, the measured performance table, the unresolved items).
 It is attached to the release as `signoff-X.Y.Z.md` and shown in the
 run's summary. The repository doesn't let Actions open pull requests (and
 one opened with the workflow's token would start no CI), so the record
-reaches the repository through the release branch:
+reaches the repository through a pull request to `main`:
 `python3 scripts/signoff_record.py pull X.Y.Z` copies it into
 `docs/qa/signoffs/X.Y.Z.md` to commit there. The dry run, which reads a
 past Promote run and promotes, uploads and commits nothing:

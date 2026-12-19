@@ -9,18 +9,37 @@ use crate::error::AppResult;
 use crate::paging::{Page, PageRequest};
 use crate::state::AppState;
 
-/// A range's usage, summarised for the charts.
+/// A range's usage, summarised for the charts, read afresh; kept as its
+/// question's last answer ([`super::kept`]).
 ///
 /// # Errors
 ///
-/// As [`super::history_impl`].
+/// As [`super::summary_impl`].
 #[tauri::command]
 pub async fn usage_history_summary(
     state: tauri::State<'_, Arc<AppState>>,
     input: UsageQueryInput,
 ) -> AppResult<UsageHistoryInfo> {
     crate::ipc::blocking(state.inner(), "the usage history", move |state| {
-        super::history_impl(state, &input)
+        super::summary_impl(state, &input)
+    })
+    .await
+}
+
+/// The last summary read for the same question (its `read_ms` says
+/// when), at once: from disk, never under the storage lock. The screen
+/// shows it while [`usage_history_summary`] reads the fresh one.
+///
+/// # Errors
+///
+/// Only when the task can't run.
+#[tauri::command]
+pub async fn usage_history_kept(
+    state: tauri::State<'_, Arc<AppState>>,
+    input: UsageQueryInput,
+) -> AppResult<Option<UsageHistoryInfo>> {
+    crate::ipc::blocking(state.inner(), "the kept usage history", move |state| {
+        Ok(super::kept::last(state, &input))
     })
     .await
 }

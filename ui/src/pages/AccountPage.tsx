@@ -18,6 +18,7 @@ import { RANGE_SEGMENTS } from "../lib/usage/range";
 import { quotaDisplay, type QuotaDisplayData } from "../lib/ipc/quota";
 import { MeasureLimits } from "../components/MeasureLimits";
 import type { AccountInfo } from "../types/generated/AccountInfo";
+import { GaugeBones, SparkSkeleton, TextBone } from "../components/skeleton";
 
 /** 0.1.5: the profile's limits first: a gauge per window with its reset
  * and the reading's age, the last week's windows, and its tokens. */
@@ -46,9 +47,23 @@ export function AccountLimits({ account, now, tone = "neutral", measure = false 
     <Section title="Limits" icon={<IconGauge />} sub={display?.unavailable_reason ? undefined : "what's left in each window, and the last 7 days"} className="@container" testId="account-limits">
       <div data-testid="account-rings">
         {display === null ? (
-          <p className="text-meta text-ink-2" data-testid="account-rings-loading">
-            Reading its limits…
-          </p>
+          // Its two windows' gauges as they land, and the week's line.
+          <div className="flex flex-col gap-3.5" aria-busy="true" data-testid="account-rings-loading">
+            <span className="sr-only">Loading its limits</span>
+            <div className="grid grid-cols-1 gap-3 @min-[500px]:grid-cols-2">
+              <GaugeBones />
+              <GaugeBones />
+            </div>
+            <span className="flex items-end gap-3">
+              <span className="flex shrink-0 flex-col">
+                <TextBone size="label" width="w-32" />
+                <TextBone size="section" width="w-24" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <SparkSkeleton height={34} />
+              </span>
+            </span>
+          </div>
         ) : display.unavailable_reason ? (
           <p className="text-meta text-ink-2" data-testid="quota-unavailable">
             {display.unavailable_reason}

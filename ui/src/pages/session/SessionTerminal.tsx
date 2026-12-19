@@ -33,6 +33,7 @@ import { LoadingState } from "../../components/LoadingState";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 import { LastMessages } from "./LastMessages";
 import { fromInstance } from "./model";
+import { Bone } from "../../components/skeleton";
 
 /** What each ended session's terminal kept, by `id@last activity`: an
  * ended one's kept output only changes when it runs again (its last
@@ -87,9 +88,9 @@ function Asking({ error, round, onRetry }: { error: unknown; round: number; onRe
         what="what its terminal kept"
         skeleton={
           <output aria-label="Reading what its terminal kept" className="flex flex-col gap-3" data-testid="ended-terminal-skeleton">
-            <span className="h-3 w-1/3 rounded bg-skeleton motion-safe:animate-pulse" />
-            <span className="h-3 w-2/3 rounded bg-skeleton motion-safe:animate-pulse" />
-            <span className="h-3 w-1/2 rounded bg-skeleton motion-safe:animate-pulse" />
+            <Bone className="h-3 w-1/3 rounded" />
+            <Bone className="h-3 w-2/3 rounded" />
+            <Bone className="h-3 w-1/2 rounded" />
           </output>
         }
         empty={null}

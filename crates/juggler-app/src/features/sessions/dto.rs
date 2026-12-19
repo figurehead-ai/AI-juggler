@@ -228,7 +228,7 @@ pub struct QuotaSnapshotInfo {
 
 /// I-06: token counters (SPEC §6). `null` until usage has actually been
 /// observed — a never-sampled Instance reports no numbers, not zeros.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct TokenCountsInfo {
     /// Prompt tokens consumed.

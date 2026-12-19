@@ -33,6 +33,7 @@ import { Compose, type Member } from "./Compose";
 import { ThreadView } from "./ThreadView";
 import { THREAD_WORDS } from "./words";
 import { SELECTED } from "../../components/controls/selected";
+import { Bone } from "../../components/skeleton";
 
 function ThreadRow({ thread, selected, now, onOpen }: { thread: ThreadInfo; selected: boolean; now: number; onOpen: () => void }): JSX.Element {
   return (
@@ -197,7 +198,7 @@ function ScopedMessages({ poolId, sessionId, members, now, composeTo }: ViewProp
             skeleton={
               <output className="flex flex-col gap-2" aria-label="Loading the threads" data-testid="threads-skeleton">
                 {[0, 1, 2].map((n) => (
-                  <span key={n} className="h-14 rounded-lg bg-skeleton motion-safe:animate-pulse" />
+                  <Bone key={n} className="h-14 rounded-lg" />
                 ))}
               </output>
             }

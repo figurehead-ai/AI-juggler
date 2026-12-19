@@ -19,6 +19,7 @@ import { resetsLead, resetsWords } from "../lib/time-words";
 import { LOW_LEFT, rankByRoom } from "../lib/room";
 import { usingCredits, usingCreditsWords, type CreditsCover } from "../lib/credits";
 import { RUNWAY_FILL, runwayState, runwayTrack, runwayWidth } from "../lib/runway-look";
+import { Bone } from "./skeleton";
 
 export type RunwayLine = {
   label: string;
@@ -346,8 +347,16 @@ export function RunwayWords({ display, sessions = [], loading = false }: { displ
   // reading when the account has none, else "Not measured yet" (AJ-E1535);
   // never "Not measured yet" before the readings have answered.
   return (
-    <span className="text-label text-muted" data-testid="launch-runway">
-      {loading ? "Checking its room…" : runwayOf(display, sessions).words}
+    <span className="text-label text-muted" data-testid="launch-runway" aria-busy={loading || undefined}>
+      {loading ? (
+        // Its room's line as it lands (the standing loading rule).
+        <>
+          <span className="sr-only">Checking its room</span>
+          <Bone className="inline-block h-2 w-40 rounded align-middle" />
+        </>
+      ) : (
+        runwayOf(display, sessions).words
+      )}
     </span>
   );
 }

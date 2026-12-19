@@ -10,6 +10,7 @@ import { useEffect, useMemo, type JSX } from "react";
 import type { Line, LineHeights } from "../lib/rail-lines";
 import { RAIL_NEEDS_PLACE, keepShape, keptShape } from "../lib/needs-place";
 import { LoadingState } from "./LoadingState";
+import { Bone } from "./skeleton";
 
 export function RailNeedsHeld({ lines, heights, known }: { lines: readonly Line[]; heights: LineHeights; known: boolean }): JSX.Element | null {
   const shape = useMemo(() => {
@@ -28,7 +29,7 @@ export function RailNeedsHeld({ lines, heights, known }: { lines: readonly Line[
   const held = !known && shape.rows === 0 ? keptShape(RAIL_NEEDS_PLACE) : null;
   if (!held || held.rows === 0 || held.height === 0) return null;
   return (
-    <LoadingState state="loading" what="what needs you" skeleton={<span className="block rounded-lg bg-skeleton motion-safe:animate-pulse" style={{ height: held.height }} />} empty={null} onRetry={() => undefined}>
+    <LoadingState state="loading" what="what needs you" skeleton={<Bone className="rounded-lg" style={{ height: held.height }} />} empty={null} onRetry={() => undefined}>
       {null}
     </LoadingState>
   );

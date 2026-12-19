@@ -77,7 +77,7 @@ describe("an ended terminal session's main pane (P2)", () => {
     const view = render(<SessionTerminal session={ended()} live={false} terminal={terminal} now={NOW} />);
     const asking = view.getByTestId("ended-terminal-asking");
     expect(view.getByRole("status", { name: "Reading what its terminal kept" })).toBeTruthy();
-    expect(asking.querySelectorAll(".bg-skeleton").length).toBeGreaterThan(0);
+    expect(asking.querySelectorAll("[data-bone]").length).toBeGreaterThan(0);
     expect(view.queryByTestId("instance-terminal")).toBeNull();
     expect(view.container.textContent).toBe("");
   });

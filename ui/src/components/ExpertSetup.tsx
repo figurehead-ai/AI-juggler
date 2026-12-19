@@ -12,6 +12,7 @@ import { funnelEvent } from "../lib/funnel";
 import { launchSettingsName } from "../lib/account-words";
 import { IconChevronDown, IconChevronRight } from "./icons-controls";
 import { useSuggested } from "../lib/suggested";
+import { Bone, ButtonBone, TextBone, TextLines } from "./skeleton";
 
 /**
  * AJ-E309 Req.5: the [Expert setup…] hatch every flow exposes, labelled
@@ -170,7 +171,18 @@ export function ExpertSetup({
               />
             </div>
           )}
-          {info === null && error === null && <p className="text-ink-2">Loading…</p>}
+          {info === null && error === null && (
+            // The state folder's field, its note and its button as they land.
+            <div className="flex flex-col gap-1.5" aria-busy="true" data-testid="expert-loading">
+              <span className="sr-only">Loading the state folder</span>
+              <span aria-hidden="true" className="flex flex-col gap-1">
+                <TextBone size="body" width="w-36" />
+                <Bone className="h-7 w-full rounded-lg" />
+              </span>
+              <TextLines lines={2} size="meta" />
+              <ButtonBone width="w-32" />
+            </div>
+          )}
           {info !== null && (
             <>
               <div className="flex flex-col gap-1.5">

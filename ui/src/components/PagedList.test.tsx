@@ -46,7 +46,7 @@ describe("PagedList's states", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SLOW_MS);
     });
-    expect(screen.getByTestId("loading-slow").textContent).toBe("Still loading…");
+    expect(screen.getByTestId("loading-slow").textContent).toBe("Still loading the sessions…");
   });
 
   it("empty: the list's own empty state, never a skeleton", () => {

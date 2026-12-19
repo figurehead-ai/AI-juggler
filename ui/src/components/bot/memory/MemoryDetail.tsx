@@ -15,6 +15,7 @@ import { kindWord, MEMORY } from "./memory-words";
 import { chipRow } from "../../../lib/bot-memory-items";
 import { opens, useBotNav } from "../bot-nav";
 import type { BotMemoryChipInfo } from "../../../types/generated/BotMemoryChipInfo";
+import { Bone } from "../../skeleton";
 
 const LABEL = "section-label mt-2.5 first:mt-0";
 const LINK = "rounded text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60";
@@ -193,8 +194,8 @@ export function MemoryDetail({ itemKey, now, onMap, narrow = false }: { itemKey:
       what="this memory"
       skeleton={
         <output className={"grid gap-5 " + (narrow ? "grid-cols-1" : "grid-cols-2")} aria-label="Opening">
-          <span className="h-28 rounded-lg bg-skeleton motion-safe:animate-pulse" />
-          <span className="h-28 rounded-lg bg-skeleton motion-safe:animate-pulse" />
+          <Bone className="h-28 rounded-lg" />
+          <Bone className="h-28 rounded-lg" />
         </output>
       }
       empty={null}

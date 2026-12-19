@@ -14,6 +14,7 @@ import { RadioCard, RadioCards } from "../components/controls";
 import { DialogFrame, DialogOverlay, wrapTab } from "../components/DialogFrame";
 import { AddProviderMore, MoreFoot, MoreToolsCard } from "./AddProviderMore";
 import { THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
+import { IconBone, TextBone } from "../components/skeleton";
 
 const ServiceAccountSheet = lazyNamed(() => import("./accounts/ServiceAccountSheet"), "ServiceAccountSheet");
 
@@ -167,7 +168,22 @@ export function AddProviderSheet({
           </>
         }
       >
-        {installs === null && <p className="text-meta text-ink-2">Checking {THIS_MACHINE_IN_TEXT}…</p>}
+        {installs === null && (
+          // The tool cards as they land, two to a row: each its logo, its
+          // name and its line (the standing loading rule).
+          <output aria-label="Checking which tools this computer has" aria-busy="true" className="grid grid-cols-2 gap-2.5" data-testid="add-provider-loading">
+            <span className="sr-only">Checking which tools this computer has</span>
+            {[0, 1, 2, 3].map((card) => (
+              <span key={card} aria-hidden="true" className="flex items-center gap-3 rounded-card bg-surface-2 p-3.5">
+                <IconBone size="size-10" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <TextBone size="body" width={card % 2 === 0 ? "w-1/2" : "w-2/5"} />
+                  <TextBone size="meta" width="w-3/4" />
+                </span>
+              </span>
+            ))}
+          </output>
+        )}
         {installs !== null && more && <AddProviderMore notHere={notHere} services={offered} chosen={service?.service.id ?? null} onChoose={setServiceChosen} />}
         {installs !== null && !more && (
           <div className="flex flex-col gap-3">

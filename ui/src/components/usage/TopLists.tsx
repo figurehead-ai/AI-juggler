@@ -25,6 +25,69 @@ import { ProfileBadge } from "../ProfileBadge";
 import { newTokens } from "../../lib/usage/tokens";
 import { useFolderAppName } from "../../lib/apps";
 import { untitledName } from "../../lib/session-titles";
+import { Bar, Dot, IconBone, TextBone } from "../skeleton";
+
+/** The rows a top list's skeleton shows (the standing loading rule:
+ * shaped like the rows that land, at their height). */
+const SKELETON_ROWS = 5;
+const NAME_W = ["w-2/5", "w-1/2", "w-1/3", "w-3/5", "w-2/5"];
+const LINE_W = ["w-3/5", "w-2/3", "w-1/2", "w-3/4", "w-1/2"];
+
+/** Top projects' rows while the range is read: a name over its line,
+ * tokens and cost right-aligned, and the share bar shrinking down. */
+function ProjectRowsSkeleton(): JSX.Element {
+  return (
+    <>
+      {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+        <tr key={i} aria-hidden="true" className="border-t border-hairline/60" data-testid="top-project-skeleton">
+          <td className="px-2.5 py-2">
+            <TextBone size="body" width={NAME_W[i]} />
+            <TextBone size="meta" width={LINE_W[i]} />
+          </td>
+          <td className="px-2.5 py-2">
+            <TextBone size="body" width="w-10" className="justify-end" />
+          </td>
+          <td className="px-2.5 py-2">
+            <TextBone size="body" width="w-9" className="justify-end" />
+          </td>
+          <td className="px-2.5 py-2">
+            <span className="flex items-center gap-2">
+              <span className="flex flex-1">
+                <Bar className="h-2.5 rounded-full" style={{ width: `${92 - i * 16}%` }} />
+              </span>
+              <Bar className="h-2.5 w-8" />
+            </span>
+          </td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
+/** Top sessions' rows while the range is read (SessionRow's grid). */
+export function SessionRowsSkeleton(): JSX.Element {
+  return (
+    <ul aria-hidden="true">
+      {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+        <li key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,11.5rem)_5rem_4.5rem] items-center gap-3 px-2.5 py-2" data-testid="top-session-skeleton">
+          <span className="flex min-w-0 items-center gap-2.5">
+            <IconBone />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <TextBone size="body" width={NAME_W[i]} />
+              <TextBone size="meta" width={LINE_W[i]} />
+            </span>
+          </span>
+          <span className="flex min-w-0 items-center gap-2">
+            <Dot size="size-2" />
+            <TextBone size="meta" width="w-20" />
+          </span>
+          <TextBone size="body" width="w-10" className="justify-end" />
+          <TextBone size="body" width="w-9" className="justify-end" />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 const TOP = 10;
 
@@ -60,7 +123,7 @@ function profileParts(share: UsageShareInfo, labels: Map<string, string>) {
   return share.profiles.map((part) => ({ key: part.profile, label: labels.get(part.profile) ?? "An app", value: part.io, color: appColor(cliAppId(part.profile)) }));
 }
 
-export function TopProjects({ data, busy, className = "" }: { data: UsageHistoryInfo | null; busy: boolean; className?: string }): JSX.Element {
+export function TopProjects({ data, busy, loading = false, className = "" }: { data: UsageHistoryInfo | null; busy: boolean; loading?: boolean; className?: string }): JSX.Element {
   const folderAppName = useFolderAppName();
   const host = useActionHost();
   const [all, setAll] = useState(false);
@@ -93,7 +156,7 @@ export function TopProjects({ data, busy, className = "" }: { data: UsageHistory
       </td>
     </tr>
   );
-  const table = (shown: UsageShareInfo[]) => (
+  const table = (shown: UsageShareInfo[], skeleton = false) => (
     <table className="w-full table-fixed border-collapse">
       <colgroup>
         <col />
@@ -109,12 +172,18 @@ export function TopProjects({ data, busy, className = "" }: { data: UsageHistory
           <th scope="col" className={TH + " text-left"}>Share</th>
         </tr>
       </thead>
-      <tbody>{shown.map(row)}</tbody>
+      <tbody>{skeleton ? <ProjectRowsSkeleton /> : shown.map(row)}</tbody>
     </table>
   );
   return (
-    <Section title="Top projects" icon={<IconFolder />} sub="by new tokens" className={className} busy={busy} testId="top-projects" actions={<SeeAll count={rows.length} noun="projects" onOpen={() => setAll(true)} />}>
-      {rows.length === 0 ? <p className="py-6 text-center text-meta text-ink-2">{data ? "No project used anything in this range." : "Reading usage…"}</p> : <div className="overflow-x-auto">{table(rows.slice(0, TOP))}</div>}
+    <Section title="Top projects" icon={<IconFolder />} sub="by new tokens" className={className} busy={busy} loading={loading} testId="top-projects" actions={<SeeAll count={rows.length} noun="projects" onOpen={() => setAll(true)} />}>
+      {loading ? (
+        <div className="overflow-x-auto">{table([], true)}</div>
+      ) : rows.length === 0 ? (
+        <p className="py-6 text-center text-meta text-ink-2">{data ? "No project used anything in this range." : "Couldn't read usage."}</p>
+      ) : (
+        <div className="overflow-x-auto">{table(rows.slice(0, TOP))}</div>
+      )}
       {all && (
         <Modal title="Every project, by usage" subtitle={`${rows.length} projects`} wide onClose={() => setAll(false)} testId="all-projects">
           <div className="max-h-[60vh] overflow-y-auto">{table(rows)}</div>
@@ -189,7 +258,7 @@ export function SessionsHeader(): JSX.Element {
   );
 }
 
-export function TopSessions({ data, busy, range, scope, className = "" }: { data: UsageHistoryInfo | null; busy: boolean; range: RangeId; scope: Scope; className?: string }): JSX.Element {
+export function TopSessions({ data, busy, loading = false, range, scope, className = "" }: { data: UsageHistoryInfo | null; busy: boolean; loading?: boolean; range: RangeId; scope: Scope; className?: string }): JSX.Element {
   const folderAppName = useFolderAppName();
   const [all, setAll] = useState(false);
   const projects = new Map((data?.by_project ?? []).map((share) => [share.key, share.label]));
@@ -203,11 +272,17 @@ export function TopSessions({ data, busy, range, scope, className = "" }: { data
       sub="by new tokens"
       className={className}
       busy={busy}
+      loading={loading}
       testId="top-sessions"
       actions={<SeeAll count={data?.session_count ?? 0} noun="sessions" onOpen={() => setAll(true)} />}
     >
-      {rows.length === 0 ? (
-        <p className="py-6 text-center text-meta text-ink-2">{data ? "No session used anything in this range." : "Reading usage…"}</p>
+      {loading ? (
+        <div>
+          <SessionsHeader />
+          <SessionRowsSkeleton />
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="py-6 text-center text-meta text-ink-2">{data ? "No session used anything in this range." : "Couldn't read usage."}</p>
       ) : (
         <div>
           <SessionsHeader />

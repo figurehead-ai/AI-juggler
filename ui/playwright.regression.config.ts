@@ -43,6 +43,9 @@ const GALLERY_SPECS = [
   // 0.5.9's briefings step 4: a report's groups, one a project, on Home
   // and in Bot's Reports topic, after a night away.
   "briefings-gallery",
+  // 0.5.10's standing loading rule (2026-12-18): Usage, a project's
+  // Overview, Home and Accounts while their data is read.
+  "loading-gallery",
   // Not here: a11y-glyph-names (scripts/a11y_gate.sh runs it) and
   // attention-budget (an assertion spec, no gate state).
 ];

@@ -303,9 +303,14 @@ pub fn escaping_http_server(port: u16) -> String {
     server_command(port, "os.setsid(); ")
 }
 
+/// The server never asks DNS for its own name: `HTTPServer.server_bind`
+/// binds, then reverse-resolves the address (`socket.getfqdn`) before it
+/// listens, and on CI's macOS runner that lookup hung, leaving the port
+/// bound but never listening (0.5.10, the ports test).
 fn server_command(port: u16, first: &str) -> String {
     format!(
-        "python3 -c 'import http.server as h, os, threading; {first}\
+        "python3 -c 'import http.server as h, os, socket, threading; {first}\
+         socket.getfqdn = lambda name=\"\": name; \
          threading.Timer({FIXTURE_LIFETIME_SECS}, os._exit, [0]).start(); \
          h.ThreadingHTTPServer((\"127.0.0.1\", {port}), h.SimpleHTTPRequestHandler).serve_forever()'"
     )

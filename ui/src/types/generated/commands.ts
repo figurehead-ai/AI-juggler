@@ -1496,6 +1496,8 @@ export interface Commands {
   usage_history_cuts: { args: { input: UsageQueryInput }; result: UsageCostCutsInfo };
   /** Read features::usage_history::commands::usage_history_first */
   usage_history_first: { args: { profile?: string | null }; result: number | null };
+  /** Read features::usage_history::commands::usage_history_kept */
+  usage_history_kept: { args: { input: UsageQueryInput }; result: UsageHistoryInfo | null };
   /** Read features::usage_history::commands::usage_history_limits */
   usage_history_limits: { args: { profile: string; startMs: number; endMs: number }; result: UsageLimitsInfo };
   /** Read features::usage_history::commands::usage_history_session */

@@ -43,6 +43,7 @@ import { OpenInPlace } from "./OpenInPlace";
 import { WhyButton } from "./WhyTip";
 import { useOwnRoom } from "../lib/own-room-notices";
 import { ownRoomWantsSwitch } from "./SwitchAccountButton";
+import { Bone } from "./skeleton";
 
 const SessionOverview = lazyNamed(() => import("../pages/session/SessionOverview"), "SessionOverview");
 const UsagePanel = lazyNamed(() => import("../pages/session/UsagePanel"), "UsagePanel");
@@ -110,8 +111,8 @@ export function ConversationPage({
         what="this session"
         skeleton={
           <output className="m-6 flex flex-col gap-3" aria-label="Loading the session" data-testid="conversation-loading">
-            <span className="h-12 w-2/3 rounded-xl bg-skeleton motion-safe:animate-pulse" />
-            <span className="h-64 rounded-xl bg-skeleton motion-safe:animate-pulse" />
+            <Bone className="h-12 w-2/3 rounded-xl" />
+            <Bone className="h-64 rounded-xl" />
           </output>
         }
         empty={

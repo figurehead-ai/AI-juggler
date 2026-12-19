@@ -16,6 +16,7 @@ import { useSessionPoolsRead } from "./useSessionPools";
 import { useReadState } from "../../lib/loading";
 import { LoadingState } from "../../components/LoadingState";
 import { MACHINE_WORD } from "../../lib/machine-words";
+import { Bone } from "../../components/skeleton";
 
 /** How it got into a pool, in words. */
 export function viaWords(via: string): string {
@@ -58,8 +59,8 @@ export function SessionPools({ session }: { session: InstanceInfo }): JSX.Elemen
         what="its pools"
         skeleton={
           <output className="flex flex-col gap-2" aria-label="Reading its pools" data-testid="session-pools-loading">
-            <span className="h-14 rounded-lg bg-skeleton motion-safe:animate-pulse" />
-            <span className="h-14 rounded-lg bg-skeleton motion-safe:animate-pulse" />
+            <Bone className="h-14 rounded-lg" />
+            <Bone className="h-14 rounded-lg" />
           </output>
         }
         empty={<NoPool />}

@@ -18,6 +18,7 @@ export const SETUP = {
   title: "Set up Bot",
   lead: `Bot is your AI assistant for everything AI Juggler sees. It needs a small AI that writes its answers, here on ${THIS_MACHINE_IN_TEXT}.`,
   checking: `Checking what ${THIS_MACHINE_IN_TEXT} can do…`,
+  checkFailed: `Couldn't check what ${THIS_MACHINE_IN_TEXT} can do.`,
   choose: `Choose the AI that runs on ${THIS_MACHINE_IN_TEXT}`,
   recommended: "Recommended",
   inUse: "In use",

@@ -31,6 +31,13 @@ export async function usageHistory(input: UsageQueryInput): Promise<UsageHistory
   return call("usage_history_summary", { input });
 }
 
+/** The last summary read for the same question (its `read_ms` says when),
+ * at once: what the page shows while the fresh one is read. */
+export async function usageHistoryKept(input: UsageQueryInput): Promise<UsageHistoryInfo | null> {
+  if (!hasLiveBackend()) return null;
+  return call("usage_history_kept", { input });
+}
+
 /** A page of the range's sessions, the biggest first (the shared paging). */
 export async function usageHistorySessions(input: UsageQueryInput, page: PageRequest): Promise<Page<UsageSessionInfo>> {
   if (!hasLiveBackend()) return (await preview()).previewSessionsPage(input, page);

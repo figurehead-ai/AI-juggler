@@ -12,11 +12,12 @@
  * answering" banner, with its Retry, takes over, so this skeleton never
  * stays. With no account, the welcome is Home's empty state.
  */
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import { LoadingState } from "../components/LoadingState";
 import { Bar, Line } from "../components/Placeholder";
 import { useLoadDeadline } from "../lib/loading";
 import { COLUMNS, useHomeLayout } from "../lib/home-layout";
+import { Bone, TextBone } from "../components/skeleton";
 
 /** A section's head (HomeSection's `min-h-7` row, its label's width).
  * `toggle`: the side column's first head, its toggle's icon first (the
@@ -37,7 +38,7 @@ function Left(): JSX.Element {
       <div className="flex flex-col gap-2">
         <Head width="w-28" />
         <div className="flex gap-3 rounded-xl bg-surface px-3.5 py-3" data-testid="home-loading-need">
-          <span className="size-6 shrink-0 rounded-md bg-skeleton" />
+          <Bone className="size-6 shrink-0 rounded-md" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <Line text="text-meta" className="h-2.5 w-2/5" />
             <Line text="text-body" className="h-3 w-3/5" />
@@ -53,7 +54,7 @@ function Left(): JSX.Element {
         <div className="flex flex-col gap-1">
           {[0, 1, 2, 3].map((index) => (
             <div key={index} className="flex gap-3 px-3 py-2.5">
-              <span className="size-5 shrink-0 rounded-md bg-skeleton" />
+              <Bone className="size-5 shrink-0 rounded-md" />
               <span className="flex flex-1 flex-col gap-1.5">
                 <Bar className="h-3 w-40" />
                 <Bar className={`h-3.5 ${index % 2 === 0 ? "w-4/5" : "w-3/5"}`} />
@@ -77,7 +78,7 @@ function Right(): JSX.Element {
         <div className="flex flex-col gap-1 rounded-xl bg-surface p-2" data-testid="home-loading-apps">
           {[0, 1, 2].map((index) => (
             <span key={index} className="flex items-start gap-3 px-2 py-1.5">
-              <span className="size-5 shrink-0 rounded bg-skeleton" />
+              <Bone className="size-5 shrink-0 rounded" />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <Line text="text-body" className={`h-3 ${index % 2 === 0 ? "w-2/5" : "w-1/2"}`} />
                 <Line text="text-label" className="h-2 w-1/3" />
@@ -122,13 +123,16 @@ export function HomeLoading() {
       state="loading"
       slow={slow}
       what="Home"
+      // The loaded Home fills the window: its reading column runs to the
+      // bottom, so the skeleton's does too (no shift when Home lands).
+      className="h-full min-h-0"
       skeleton={
         <output
           ref={measure}
           aria-label="Loading Home"
           aria-busy="true"
           // J33: Home's edge-to-edge shape, the heading inside the reading column.
-          className="flex h-full min-h-0 w-full flex-col motion-safe:animate-pulse"
+          className="flex h-full min-h-0 w-full flex-col"
           data-testid="home-loading"
           data-layout={layout}
         >
@@ -158,3 +162,24 @@ export function HomeLoading() {
     </LoadingState>
   );
 }
+
+/** Home's heading (D-117: the title in ink; the pinned zone's count
+ * carries the colour). Until the needs are known it is its bone (the
+ * standing loading rule; never "All clear" before, D-103.6), its words
+ * said to readers. */
+export function HomeHeadline({ words, checking, children }: { words: string; checking: boolean; children?: ReactNode }): JSX.Element {
+  return (
+    <h1 className="text-title text-ink" data-testid="home-heading" aria-busy={checking || undefined}>
+      {checking ? (
+        <>
+          <span className="sr-only">{words}</span>
+          <TextBone size="title" width="w-56" />
+        </>
+      ) : (
+        words
+      )}
+      {children}
+    </h1>
+  );
+}
+

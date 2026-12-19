@@ -28,6 +28,7 @@ import { useListWindow } from "../lib/use-list-window";
 import { useEdgeReads } from "../lib/use-edge-reads";
 import { LoadingState } from "./LoadingState";
 import { useFocusKey, useWindowedKeys } from "./windowed-keys";
+import { Bone } from "./skeleton";
 
 
 export type WindowedListProps<T> = {
@@ -213,13 +214,13 @@ function ListStates<T>({ list, label, empty, pinned, skeletonRows, rowHeight, fr
         <ul aria-label={label} aria-busy="true" className={`${frame} ${className}`} data-testid={`${testId}-skeleton`}>
           {Array.from({ length: skeletonRows }, (_, i) => (
             <li key={i} aria-hidden="true" className={`flex items-center gap-3 px-4 ${rule}`} style={{ height: rowHeight }}>
-              <span className="size-2 shrink-0 animate-pulse rounded-full bg-skeleton" />
-              <span className="h-3 flex-1 animate-pulse rounded bg-skeleton" style={{ maxWidth: `${60 + ((i * 17) % 30)}%` }} />
-              <span className="h-3 w-14 shrink-0 animate-pulse rounded bg-skeleton" />
+              <Bone className="size-2 shrink-0 rounded-full" />
+              <Bone className="h-3 flex-1 rounded" style={{ maxWidth: `${60 + ((i * 17) % 30)}%` }} />
+              <Bone className="h-3 w-14 shrink-0 rounded" />
             </li>
           ))}
           <li className="sr-only">
-            <output>Loading…</output>
+            <output>Loading {label}</output>
           </li>
         </ul>
       }
