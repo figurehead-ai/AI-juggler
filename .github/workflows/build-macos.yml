@@ -384,6 +384,11 @@ jobs:
             label: Nightly
     env:
       VERSION: ${{ inputs.version }}
+      # bundle_check holds the .app to the version this build ships as.
+      # This checkout has no tags (shallow), so without this it would work
+      # the version out from none and expect x.y.0 (0.5.11's first
+      # Nightly failed on exactly that: "shows 0.5.11, ships as 0.5.0").
+      AIJ_EXPECT_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
