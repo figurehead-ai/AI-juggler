@@ -1092,18 +1092,7 @@ impl Storage {
             watch.step(OpenStep::Updating);
         }
         storage.migrated = storage.migrate(current)?;
-        usage::make_derived(&storage.conn)?;
-        storage.conn.execute_batch(accounts::IMPORT_NAMES)?;
-        storage.conn.execute_batch(entities::LINKED_ADDED_ONCE)?;
-        storage.conn.execute_batch(usage_history::HISTORY_DERIVED)?;
-        storage.conn.execute_batch(usage_history::ROLLUP_DERIVED)?;
-        storage.conn.execute_batch(feed::FEED_DERIVED)?;
-        // 0.5.11 (D-200): on a test's pinned clock, SQLite's own clock
-        // never stamps a row the app reads back.
-        #[cfg(any(test, feature = "pinned-clock"))]
-        if crate::clock::is_pinned() {
-            storage.conn.execute_batch(pools::PINNED_DEFAULT_POOL)?;
-        }
+        open_steps::derive(&storage.conn)?;
         if path.is_some() {
             open_steps::tidy(&storage.conn, room, watch);
         }
