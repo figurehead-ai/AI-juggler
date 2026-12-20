@@ -599,7 +599,15 @@ impl Run<'_, '_> {
             }
             handles.extend(finished_handles);
             if !direct {
-                let line = format!("{said} (why: {why})");
+                // 0.5.11 (no keyword routing): how many finished in the
+                // last day, a data line beside the needs, so a question
+                // about what finished is answered by the model, not
+                // routed by its words.
+                let line = format!(
+                    "{said} (why: {why}){}finished in the last day: {}",
+                    crate::features::bot::abilities::ITEM,
+                    finished.len()
+                );
                 self.world.insert(0, line);
             }
             self.record(

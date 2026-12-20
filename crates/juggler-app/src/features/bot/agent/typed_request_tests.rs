@@ -4,7 +4,13 @@
 //! choice, a watch's condition fields, a report time, a memory's kind) and
 //! the facts the smart context holds as data lines.
 
-#![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::string_slice,
+    reason = "a test: a failed step fails the test"
+)]
 
 use crate::features::bot::fake::Fake;
 use crate::features::bot::personas::bank::Screen;
@@ -52,4 +58,40 @@ fn the_typed_arguments_reach_the_request() {
     for value in ["\"alias\"", "\"focus\"", "\"note\""] {
         assert!(remember.contains(value), "{value} in {remember}");
     }
+}
+
+/// The world line in `request`'s prompt or instructions that holds
+/// `needle`, with its indented items.
+fn line_with(request: &crate::features::ai::engine::Request, needle: &str) -> String {
+    let all = format!("{}\n{}", request.instructions, request.prompt);
+    let at = all.find(needle).unwrap_or_else(|| {
+        panic!("no {needle} in\n{all}");
+    });
+    let start = all[..at].rfind("\n- ").map_or(0, |i| i + 1);
+    let rest = &all[start..];
+    let end = rest[1..].find("\n- ").map_or(rest.len(), |i| i + 1);
+    rest[..end].to_owned()
+}
+
+/// Step 2: the facts the words once supplied are in the context as data
+/// lines: what finished beside the needs, what AI Juggler doesn't
+/// record, the reports' set times, what an action is done on and makes.
+#[test]
+fn the_facts_the_words_supplied_are_data_lines() {
+    let needs = first_request("maya", "anything for me to look at?");
+    let line = line_with(&needs, "finished in the last day: ");
+    assert!(line.contains("(why: "), "{line}");
+    let tests = first_request("maya", "how long did the tests take in the web session?");
+    let line = line_with(&tests, "Not recorded: how long tests take.");
+    assert!(
+        line.contains("Not recorded: who wrote which code."),
+        "{line}"
+    );
+    assert!(!line.contains(" is changed "), "{line}");
+    let at = first_request("maya", "why did I get a report at 7:40?");
+    let line = line_with(&at, "Set report times: ");
+    assert!(line.contains("Report days: "), "{line}");
+    let pool = first_request("maya", "how do I add a pool?");
+    let line = line_with(&pool, crate::features::bot::abilities::LINE_HEAD);
+    assert!(line.contains("on=none, makes=pools"), "{line}");
 }

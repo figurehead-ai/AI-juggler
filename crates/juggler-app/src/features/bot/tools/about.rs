@@ -155,25 +155,17 @@ pub fn report_at(
         format!("{h}:{m:02}")
     };
     let mut facts = vec![format!("asked time: {said}")];
+    let set = crate::features::bot::features::schedule_lines(schedule);
     let Some(schedule) = schedule else {
-        facts.push("set report times: none (reports off, or no time set)".to_owned());
+        facts.extend(set);
         return facts;
     };
     let yes_no = |b: bool| if b { "yes" } else { "no" };
-    let times: Vec<String> = schedule.times.iter().map(|(h, m)| clock(*h, *m)).collect();
     facts.push(format!(
         "a set report time: {}",
         yes_no(schedule.times.iter().any(|t| asked.is(*t)))
     ));
-    facts.push(format!("set report times: {}", times.join(", ")));
-    facts.push(format!(
-        "report days: {}",
-        if schedule.every_day {
-            "every day"
-        } else {
-            "weekdays"
-        }
-    ));
+    facts.extend(set);
     let went = |r: &crate::features::ai::tools::reads::WrittenReport| {
         format!(
             "{} {}",

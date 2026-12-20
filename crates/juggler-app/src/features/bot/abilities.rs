@@ -904,6 +904,36 @@ pub fn makes(ability: &Ability) -> Option<&'static str> {
         .map(|(_, _, said)| *said)
 }
 
+/// 0.5.11 (no keyword routing): the kind of record `ability` is done
+/// on, by its menu (its key's item kind, the registry's): `none` for a
+/// control of a screen or Bot's own act.
+#[must_use]
+pub fn target(ability: &Ability) -> &'static str {
+    let menu = ability.key.split_once('.').map_or("", |(menu, _)| menu);
+    match menu {
+        "session" | "conversation" | "history" => "session",
+        // The registry's `account` menu is an App's; its `subscription`
+        // card is an Account's (the entity model's names).
+        "account" => "app",
+        "subscription" => "account",
+        "this-mac" => "process",
+        "project" | "pool" | "tool" => menu,
+        _ => "none",
+    }
+}
+
+/// 0.5.11: the kinds `ability` makes ([`MAKES`]), by their count keys
+/// (`pools`, `moves`), none for an action that makes none.
+#[must_use]
+pub fn made_kinds(ability: &Ability) -> Vec<&'static str> {
+    MAKES
+        .iter()
+        .filter(|(key, _, _)| *key == ability.key)
+        .flat_map(|(_, kinds, _)| kinds.iter())
+        .map(|kind| crate::features::ai::kinds::spec(*kind).key)
+        .collect()
+}
+
 /// Whether `ability` makes one of `asked`'s kinds.
 #[must_use]
 pub fn makes_asked(ability: &Ability, asked: &[crate::features::ai::kinds::Kind]) -> bool {
@@ -993,6 +1023,10 @@ fn a_move_is_made_with_switch_account_never_move_to_pool() {
     assert_eq!(labels, ["Switch account\u{2026}"]);
     let said = line(&kept).unwrap_or_default();
     assert!(said.contains("this is how a move is made"), "{said}");
+    // 0.5.11: what it is done on and what it makes, as fields.
+    assert!(said.contains("on=session, makes=moves"), "{said}");
+    let pool = line(&[both[1].clone()]).unwrap_or_default();
+    assert!(pool.contains("on=session, why:"), "{pool}");
     // Not asked about moves, or no maker ranked: untouched.
     assert_eq!(making(both.clone(), &[Kind::Pool]).len(), 2);
     assert_eq!(making(vec![both[1].clone()], &[Kind::Move]).len(), 1);
@@ -1074,8 +1108,15 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
         };
         // 0.5.10 (run 12, fix 6): what it makes, said beside it.
         let made = makes(a).map(|m| format!(", {m}")).unwrap_or_default();
+        // 0.5.11 (no keyword routing): what it is done on and the kinds
+        // it makes, as fields the model weighs against the question.
+        let mut fields = format!("on={}", target(a));
+        for kind in made_kinds(a) {
+            fields.push_str(", makes=");
+            fields.push_str(kind);
+        }
         let item = format!(
-            "\u{201c}{}\u{201d} {} ({who}{made}, why: {})",
+            "\u{201c}{}\u{201d} {} ({who}, {fields}{made}, why: {})",
             a.label,
             a.place
                 .replace("{computer}", juggler_platform::system::computer_noun().0),
@@ -1229,7 +1270,7 @@ mod tests {
         assert_eq!(
             line(&found).as_deref(),
             Some(
-                "What the user can do for this in AI Juggler (I only read so far):\n  - \u{201c}Showing:\u{201d} above Home's feed (choose one, or \u{201c}Every app\u{201d} for all) (the user does it, why: the question says \u{201c}hide\u{201d})"
+                "What the user can do for this in AI Juggler (I only read so far):\n  - \u{201c}Showing:\u{201d} above Home's feed (choose one, or \u{201c}Every app\u{201d} for all) (the user does it, on=none, why: the question says \u{201c}hide\u{201d})"
             )
         );
         assert_eq!(line(&[]), None);

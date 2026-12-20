@@ -204,9 +204,11 @@ ALLOWED = (
     # record's quoted name, the names none of a kind has, how many are
     # named), pure text shared by the smart context and the record tools.
     "crate::features::bot::names",
-    # 0.5.11: a clock time in words ("9:00 AM"), pure text, for the
-    # reports read's `at` fields.
+    # 0.5.11: a clock time in words ("9:00 AM") and the reports' set times
+    # and days as data lines (pure text over a read schedule), for the
+    # reports read's `at` lines.
     "crate::features::bot::features::clock",
+    "crate::features::bot::features::schedule_lines",
     # 0.5.11: the Watches' closed set of conditions and its pure check, for
     # `draft_watch`'s structured condition (it only drafts; the user's
     # click adds the watch).
