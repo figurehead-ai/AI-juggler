@@ -402,7 +402,6 @@ fn a_stated_act_stands_only_with_its_call_in_the_log() {
                     tone: true,
                     fallback: false,
                     act_asked: true,
-                    aside: false,
                 },
                 accounts: &[],
                 account_total: None,

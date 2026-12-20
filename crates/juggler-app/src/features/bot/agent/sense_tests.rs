@@ -57,7 +57,6 @@ const TODAY: Judge = Judge {
     tone: true,
     fallback: false,
     act_asked: false,
-    aside: false,
 };
 
 fn tidied(

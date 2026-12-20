@@ -161,8 +161,8 @@ pub enum Refusal {
     HasReading,
     /// 0.5.9 (AJ-E3873, the maintainer's "My name is …" answered with a
     /// count of sessions): a count of records said to a turn that wasn't
-    /// about them (aside by its meaning, or one that kept a memory), with
-    /// nothing read.
+    /// about them (one that kept a memory: what the run did, never its
+    /// words), with nothing read.
     Unasked,
     /// 0.5.10 (run 9, 227: "You asked to remember something" over an
     /// empty memory): it said the user asked or told Bot to keep
@@ -364,8 +364,8 @@ pub struct CheckCx<'a> {
     /// 0.5.7 (class D): every Account now, that a room claim and the
     /// Account the question names are held to.
     pub accounts: &'a [Row],
-    /// 0.5.8: the Accounts' count the step's card gave (none on an aside
-    /// turn): a bare account total is read back only against it.
+    /// 0.5.8: the Accounts' count the step's card gave: a bare account
+    /// total is read back only against it.
     pub account_total: Option<usize>,
     /// v2.1 (D-186): the reasoning questions the step was sent; a
     /// sentence saying one back is left out.
@@ -1036,7 +1036,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // what it is. The model decides whether to read; with nothing read, a
     // count of records said to it goes back once (a tone check).
     if cx.judge.tone
-        && (cx.judge.aside || cx.memory_drafted)
+        && cx.memory_drafted
         && cx.nothing_read
         && parts.iter().any(|p| states_a_count(&p.text))
     {
@@ -1281,9 +1281,6 @@ pub struct Judge {
     /// something (not how to) and the context gave what they can do for
     /// it (the read-back of that line).
     pub act_asked: bool,
-    /// 0.5.9 (AJ-E3873): the turn isn't about the user's work by its
-    /// meaning (`Run::card_aside`).
-    pub aside: bool,
 }
 
 /// Sentences citing nothing, as a draft's tidied parts are kept (the
@@ -1576,7 +1573,6 @@ mod tests {
         tone: true,
         fallback: false,
         act_asked: false,
-        aside: false,
     };
 
     /// 0.5.9 (AJ-E3866, the 0.5.8 gate's #133): a seeded “Work” [r1] for

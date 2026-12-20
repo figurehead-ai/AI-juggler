@@ -91,71 +91,19 @@ impl Run<'_, '_> {
     }
 
     /// 0.5.8 (the gate: "what is 3+5" was drafted "You have 4 accounts."
-    /// off the card): a turn whose meaning is aside (general knowledge,
-    /// small talk: [`super::sense::about_work`]) that names no kind and follows
-    /// no talk keeps only the card's model line. Its counts stay the
-    /// run's, so an answer that says one is still checked; the turn runs
-    /// the model's loop as every turn does, and can still read.
-    ///
-    /// 0.5.9 (the misses audit 214, 228, 229; the complaints audit 66):
-    /// never a turn that names one of the user's records ("what branch is
-    /// web on"), one that asks Bot to keep something ("Remember: web
-    /// matters most"), or one a feature node or Bot's own topic ranks for
-    /// ("How often do you create Bot reports?"): those are about the
-    /// user's world, and stripping the context left nothing to answer from.
-    pub(super) fn card_aside(&mut self) {
+    /// off the card): the counts only for a turn asking how many, by its
+    /// meaning (embeddings, never a word list); they stay the run's, so an
+    /// answer that says one is still checked. 0.5.11 (no keyword routing):
+    /// no aside path: the turn's context, card heading and reply paths are
+    /// the same for small talk as for work (the instructions keep a thanks
+    /// or a joke short), and no word exempts a turn from anything.
+    pub(super) fn card_counts(&mut self) {
         self.join_meaning();
-        // The gate on slices 2-4: the counts only for a turn asking how
-        // many, by its meaning (they stay the run's, for the checks).
         if super::sense::about_counts(self.model, &self.goal.question, self.goal.lang)
             == Some(false)
         {
             self.card.retain(|line| line.starts_with("Bot runs on"));
         }
-        if self.cx.kind == RunKind::Sub
-            || !super::asked::kinds_of(&self.goal.question).is_empty()
-            || !self.goal.thread.talked.is_empty()
-            || crate::features::bot::memory::asks_to_keep(&self.goal.question)
-            || self.names_a_record()
-            || self.asks_of_the_app()
-        {
-            return;
-        }
-        if super::sense::about_work(self.model, &self.goal.question, self.goal.lang)
-            .is_some_and(|(work, _)| !work)
-        {
-            self.card.retain(|line| line.starts_with("Bot runs on"));
-            self.aside = true;
-            if let Some(meaning) = self.meaning.as_mut() {
-                meaning.set_aside();
-            }
-        }
-    }
-
-    /// Whether the question names one of the user's records whole (the
-    /// world model's own match, [`crate::features::ai::world::assemble::named_in`]).
-    fn names_a_record(&self) -> bool {
-        self.cx.reads.world().is_ok_and(|world| {
-            !crate::features::ai::world::assemble::named_in(&world, &self.goal.question).is_empty()
-        })
-    }
-
-    /// Whether a feature node or Bot's own topic ranks for the question
-    /// (by its meaning and words, like every section).
-    fn asks_of_the_app(&self) -> bool {
-        crate::features::bot::features::FEATURES
-            .iter()
-            .map(|f| &f.section)
-            .chain(crate::features::bot::about::TOPICS.iter())
-            .any(|section| {
-                crate::features::bot::seed::seeded_by(
-                    section,
-                    &self.goal.question,
-                    crate::features::bot::seed::Here::default(),
-                    self.meaning.as_ref(),
-                )
-                .is_some()
-            })
     }
 
     /// 0.5.9 (AJ-E3872): the question's meaning against the world model's

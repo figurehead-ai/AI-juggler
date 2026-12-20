@@ -293,10 +293,11 @@ fn a_refused_draft_never_ships() {
 }
 
 /// 0.5.9 (the real model: "tell me a joke" read a blocked task the smart
-/// context put beside it): an aside turn's context holds no records; a
-/// work turn's keeps them.
+/// context put beside it). 0.5.11 (no keyword routing): no turn is set
+/// aside, so a turn read as small talk keeps the records its caller gave,
+/// as a work turn does; the instructions keep a joke short.
 #[test]
-fn an_aside_turn_holds_no_records() {
+fn no_turn_drops_its_records_by_meaning() {
     let line =
         "task \u{201c}Write the release notes\u{201d} [r1], blocked now (why: close in meaning)";
     let told = |question: &str| {
@@ -307,7 +308,7 @@ fn an_aside_turn_holds_no_records() {
         ask(&asked, &fake, RunKind::Turn);
         fake.requests.borrow()[0].prompt.clone()
     };
-    assert!(!told(ASIDES[0]).contains("release notes"));
+    assert!(told(ASIDES[0]).contains("release notes"));
     assert!(told(STUFF).contains("release notes"));
 }
 

@@ -397,8 +397,6 @@ struct Run<'a, 'm> {
     /// start (counts after them are reads).
     card_counts: usize,
     card: Vec<String>,
-    /// 0.5.8: an aside turn ([`Run::card_aside`]).
-    aside: bool,
     /// 0.5.7: the thread's lines, the first section of every step.
     thread: given::ThreadLines,
     /// The handles the needs line was given before any step: context,
@@ -524,7 +522,6 @@ pub fn run_from(
         counts: Vec::new(),
         card_counts: 0,
         card: Vec::new(),
-        aside: false,
         thread: given::ThreadLines::default(),
         pre_issued: Vec::new(),
         crowded: std::cell::Cell::new(false),
@@ -640,7 +637,7 @@ impl Run<'_, '_> {
         if self.given_only() {
             return;
         }
-        self.card_aside();
+        self.card_counts();
         self.give_you(sink);
         if cx.kind != RunKind::Sub {
             self.now_facts = cx.reads.now_facts();
@@ -661,9 +658,6 @@ impl Run<'_, '_> {
         } else {
             goal.context.clone()
         };
-        // 0.5.9 ("tell me a joke" read a blocked task): asides hold no records.
-        self.world
-            .retain(|l| !self.aside || crate::features::bot::tools::guide::kept_on_aside(l));
         self.give_thread();
         self.give_needs(sink);
         let before = self.world.len();
@@ -903,7 +897,7 @@ impl Run<'_, '_> {
                 items: goal,
                 ..Piece::default()
             },
-            asked::card_piece(&self.card, self.aside),
+            asked::card_piece(&self.card),
             Piece {
                 section: "scratchpad",
                 heading: (!notes.is_empty())

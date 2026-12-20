@@ -21,11 +21,10 @@ pub const COUNTS_END: &str = "</counts>";
 /// The capability card's section of a step: the counts as a `<counts>`
 /// block of data, then the model line. 0.5.8 (the gate: "what is 3+5",
 /// its card cut to the model line, still under "say these numbers as
-/// they are", drafted "You have 8 accounts."): a card with no counts (an
-/// `aside` turn's, or one not about amounts) gets a heading that asks for
-/// none.
+/// they are", drafted "You have 8 accounts."): a card with no counts (one
+/// not about amounts, by its meaning) gets no heading.
 #[must_use]
-pub fn card_piece(card: &[String], aside: bool) -> Piece {
+pub fn card_piece(card: &[String]) -> Piece {
     // 0.5.9: a run given its facts holds no card, and no heading for one.
     if card.is_empty() {
         return Piece {
@@ -34,10 +33,9 @@ pub fn card_piece(card: &[String], aside: bool) -> Piece {
         };
     }
     let model = |line: &String| line.starts_with("Bot runs on");
-    if aside || card.iter().all(model) {
+    if card.iter().all(model) {
         return Piece {
             section: "card",
-            heading: aside.then(|| "About Bot itself:".to_owned()),
             items: card.to_vec(),
             ..Piece::default()
         };

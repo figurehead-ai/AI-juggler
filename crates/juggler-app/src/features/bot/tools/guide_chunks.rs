@@ -650,15 +650,3 @@ pub(super) fn said(chunk: &Chunk, room: usize) -> String {
 pub fn is_guide_line(line: &str) -> bool {
     line.starts_with(PASSAGE_LEAD) || line.starts_with(super::faq::FAQ_LEAD)
 }
-
-/// 0.5.9: what an aside turn's smart context keeps (it holds no records):
-/// the guide's passage and Bot's own facts (the audit, row 66: "How often
-/// do you create Bot reports?" reads as an aside and lost its "About you,
-/// Bot (reports)" lines).
-#[must_use]
-pub fn kept_on_aside(line: &str) -> bool {
-    is_guide_line(line)
-        || crate::features::bot::about::LABELS
-            .iter()
-            .any(|label| line.starts_with(label))
-}

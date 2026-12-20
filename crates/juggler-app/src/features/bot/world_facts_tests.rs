@@ -309,12 +309,13 @@ fn everything_aside(text: &str) -> crate::features::ai::engine::Embedding {
     super::fake_embeddings::aside_or_work(text, &READ_ASIDE, &[])
 }
 
-/// 228 and 229 (the told turns) and 214 (a named record): never set
-/// aside, though their meaning reads as one, so their context stays; a
-/// joke still is, and its card keeps only who the user is (the
-/// complaints audit, 30 and 65).
+/// 228 and 229 (the told turns) and 214 (a named record). 0.5.11 (no
+/// keyword routing): no turn is set aside, by its words or its meaning: a
+/// told turn, a named record and a joke all keep their context and the
+/// card's heading (the instructions keep a joke short); only the counts
+/// go, for a turn not asking how many, by its meaning.
 #[test]
-fn a_told_turn_or_a_named_record_is_never_aside() {
+fn no_turn_is_set_aside() {
     let (_dir, state) = super::real_model_tests::count_state();
     let ask = |state: &Arc<AppState>, question: &str| {
         let fake = Fake::steps(vec![ScriptStep::answer(&[("Noted.", &[])], true)])
@@ -322,22 +323,14 @@ fn a_told_turn_or_a_named_record_is_never_aside() {
         let _ = super::commands::bot_ask_with(state, &BotAskInput::asking(question), &fake);
         fake.requests.borrow()[0].prompt.clone()
     };
-    for question in &READ_ASIDE[..2] {
+    for question in READ_ASIDE {
         let prompt = ask(&state, question);
         assert!(
             !prompt.contains("About Bot itself:"),
             "{question}: {prompt}"
         );
+        assert!(prompt.contains("<user>"), "{question}: {prompt}");
     }
-    // 0.5.11: a follow-up ranks with the last exchange (its records'
-    // words), so the joke is asked first, in a conversation of its own.
-    let (_fresh_dir, fresh) = super::real_model_tests::count_state();
-    let joke = ask(&fresh, READ_ASIDE[2]);
-    assert!(joke.contains("About Bot itself:"), "{joke}");
-    assert!(
-        !joke.contains("- You use "),
-        "no counts beside a joke: {joke}"
-    );
 }
 
 /// The counting fixture with the capability matrix's records (run 8's

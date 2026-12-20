@@ -9,8 +9,8 @@
 //! like talking to a human assistant"), and **the model writes every
 //! answer** (Bot v3, principle 1). When a question's last draft still
 //! fails, the user sees, in this order: the sentences of the last draft,
-//! then of the first, that pass on their own (the failing ones dropped;
-//! never on an aside turn); else the records the run found as linked rows
+//! then of the first, that pass on their own (the failing ones dropped);
+//! else the records the run found as linked rows
 //! under one neutral lead line ([`super::resort`]); else the model's own
 //! last draft if it passes the hard checks; else one short line that Bot
 //! couldn't answer. Code writes no sentence about the records, makes no
@@ -156,10 +156,7 @@ impl Run<'_, '_> {
         });
         // 0.5.10 (run 11, the coordinator's ruling): a repeat loses only
         // the sentences refused; what checks stays, on every run.
-        if repeated
-            && !self.aside
-            && let Some(kept) = self.checked_left(sink, last, &refused)
-        {
+        if repeated && let Some(kept) = self.checked_left(sink, last, &refused) {
             return Outcome::Answered(kept);
         }
         let kept = match last {
@@ -176,9 +173,9 @@ impl Run<'_, '_> {
         }
         let drafts: Vec<serde_json::Value> =
             last.into_iter().chain(&self.first_draft).cloned().collect();
-        // Never on an aside turn: a refused small-talk draft's pieces
-        // ("I run on Apple's model.") answer nothing they said.
-        for draft in drafts.iter().filter(|_| !self.aside && !repeated) {
+        // 0.5.11 (no keyword routing): every turn alike; no turn is set
+        // aside by its words or meaning.
+        for draft in drafts.iter().filter(|_| !repeated) {
             // 0.5.9 (the coordinator's ruling): in the fallback only a
             // provable fault drops a sentence (the relevance send-backs
             // are off), and whole sentences are kept or dropped; 0.5.10:
@@ -201,8 +198,7 @@ impl Run<'_, '_> {
             return Outcome::Answered(setup);
         }
         // Bot v3 §3.6: the last resort. The records found, as linked rows
-        // under one neutral line (never on an aside turn: records answer
-        // nothing in small talk).
+        // under one neutral line.
         let handles = self.resort_handles(&drafts);
         if !handles.is_empty() {
             let found = self.with_rows(&handles);
@@ -242,11 +238,8 @@ impl Run<'_, '_> {
 
     /// The last resort's records: those the run found; else, for a draft
     /// that counted a kind, the records code counted (never code's
-    /// sentence for the count). None on an aside turn.
+    /// sentence for the count).
     fn resort_handles(&self, drafts: &[serde_json::Value]) -> Vec<String> {
-        if self.aside {
-            return Vec::new();
-        }
         let handles = self.found_handles();
         if !handles.is_empty() {
             return handles;
@@ -562,10 +555,16 @@ impl Run<'_, '_> {
                     && self
                         .sent()
                         .contains(crate::features::bot::abilities::LINE_HEAD),
-                aside: self.aside,
             },
             accounts: &accounts,
-            account_total: (!self.aside).then_some(accounts.len()),
+            // 0.5.11 (no keyword routing): read back only against a card
+            // that gave the step its counts (what the run was given,
+            // never what its words or meaning were judged to be).
+            account_total: self
+                .card
+                .iter()
+                .any(|line| !line.starts_with("Bot runs on"))
+                .then_some(accounts.len()),
             asked: &crate::features::ai::world::questions::asked_questions(&self.world),
             sense: &super::sense::Sense::new(self.model, self.goal.lang, &self.sensed),
             follow_up: !self.goal.thread.talked.is_empty(),

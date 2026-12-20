@@ -23,14 +23,12 @@ const TONE: Judge = Judge {
     tone: true,
     fallback: false,
     act_asked: false,
-    aside: false,
 };
 
 const FALLBACK: Judge = Judge {
     tone: false,
     fallback: true,
     act_asked: false,
-    aside: false,
 };
 
 struct Turn {

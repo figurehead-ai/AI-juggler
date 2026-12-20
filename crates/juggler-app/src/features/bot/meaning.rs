@@ -59,8 +59,6 @@ pub struct Meaning {
     /// question (`guide::faq::entries`), best first (`guide::faq::found`
     /// reads them).
     faq: Vec<(usize, f32)>,
-    /// An aside turn's ([`Meaning::set_aside`]).
-    aside: bool,
 }
 
 impl Meaning {
@@ -94,20 +92,6 @@ impl Meaning {
         self
     }
 
-    /// 0.5.9 (AJ-E3872): an aside turn (a how-to about AI Juggler reads as
-    /// no question about the user's work, so a passage past the floor
-    /// still comes: "How do I add another Claude profile?" did, on the
-    /// real model).
-    pub fn set_aside(&mut self) {
-        self.aside = true;
-    }
-
-    /// Whether this is an aside turn's meaning ([`Meaning::set_aside`]).
-    #[must_use]
-    pub const fn aside(&self) -> bool {
-        self.aside
-    }
-
     /// A meaning with guide chunk `chunk` scored `score` (tests, and a
     /// fake engine's).
     #[must_use]
@@ -136,7 +120,6 @@ impl Meaning {
             asked_words: None,
             guide: Vec::new(),
             faq: Vec::new(),
-            aside: false,
         }
     }
 }
@@ -230,7 +213,6 @@ pub fn of(
         asked: asked.sentence,
         guide,
         faq,
-        aside: false,
     })
 }
 

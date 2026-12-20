@@ -97,3 +97,31 @@ fn the_words_never_cut_or_switch_the_context() {
     let prompt = &pool.prompt;
     assert!(prompt.contains("makes=pools"), "{prompt}");
 }
+
+/// Step 6: no aside path. Two turns read as asides by their meaning, one
+/// with the keeping words and one without, get the same context sections:
+/// no "About Bot itself:" card, the records kept; no word exempts a turn
+/// and no meaning strips one.
+#[test]
+fn no_word_or_meaning_sets_a_turn_aside() {
+    use super::budget::RunKind;
+    use super::tests::{ask, goal, web_asks};
+    const TURNS: [&str; 2] = ["remember that web matters most", "web matters most"];
+    let sections = |question: &str| {
+        let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(|text: &str| {
+            crate::features::bot::fake_embeddings::aside_or_work(text, &TURNS, &[])
+        }));
+        let _ = ask(&goal(question), &fake, RunKind::Turn);
+        let prompt = fake.requests.borrow()[0].prompt.clone();
+        assert!(
+            !prompt.contains("About Bot itself:"),
+            "{question}: {prompt}"
+        );
+        prompt
+            .lines()
+            .filter(|l| l.starts_with('<') && l.ends_with('>'))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(sections(TURNS[0]), sections(TURNS[1]));
+}
