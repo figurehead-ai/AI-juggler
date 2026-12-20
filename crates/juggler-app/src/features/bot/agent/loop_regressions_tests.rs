@@ -87,13 +87,22 @@ fn which_sessions_are_open_keeps_the_listed_answer() {
     let second = format!(
         "You have two sessions open right now: \"{api}\" [r1], asks you, \"{web}\" [r2], working. None of these sessions is stuck; the newest: \"{api}\" [r1]."
     );
-    let fake = Fake::steps(vec![ScriptStep::Text(first), ScriptStep::Text(second)]);
+    // 0.5.11 (no keyword routing): the open sessions are the model's
+    // find, never a listing the words bring in.
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            serde_json::json!({"action": "find", "kind": "sessions", "state": "open"}),
+        ),
+        ScriptStep::Text(first),
+        ScriptStep::Text(second),
+    ]);
     let turn = asked(&state, "which sessions are open right now", &fake);
     let said = words(&turn);
     assert_eq!(turn.outcome, BotOutcome::Answered, "{said} {turn:?}");
     assert!(said.contains("api") && said.contains("web"), "{said}");
     assert!(!said.trim_end().ends_with("the newest."), "{said}");
-    assert_eq!(fake.calls.get(), 1, "the first draft stood: {said}");
+    assert_eq!(fake.calls.get(), 2, "the first draft stood: {said}");
     let cited: Vec<&str> = turn.rows.iter().map(|r| r.title.as_str()).collect();
     assert!(
         cited.contains(&api.as_str()) && cited.contains(&web.as_str()),

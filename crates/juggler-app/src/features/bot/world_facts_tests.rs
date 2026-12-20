@@ -56,6 +56,29 @@ fn line_with(prompt: &str, needle: &str) -> String {
         .unwrap_or_else(|| panic!("no line with {needle:?} in:\n{prompt}"))
 }
 
+/// 0.5.11 (no keyword routing): `question` asked with the model calling
+/// `tool` with `args` first: every later request's prompt, joined (the
+/// call's result as the model read it).
+fn told_after(
+    state: &Arc<AppState>,
+    question: &str,
+    tool: &str,
+    args: serde_json::Value,
+) -> String {
+    let fake = Fake::steps(vec![
+        ScriptStep::call(tool, args),
+        ScriptStep::answer(&[("Done.", &[])], true),
+        ScriptStep::answer(&[("Done.", &[])], true),
+    ])
+    .with_window(16384);
+    super::commands::bot_ask_with(state, &BotAskInput::asking(question), &fake).unwrap();
+    let prompts: Vec<String> = fake.requests.borrow()[1..]
+        .iter()
+        .map(|r| r.prompt.clone())
+        .collect();
+    prompts.join("\n")
+}
+
 /// 214: "what branch is web on" names the session and the project "web";
 /// the world model's session line says its branch, first among its facts,
 /// with its handle, and the turn isn't set aside (its context kept).
@@ -131,55 +154,44 @@ fn a_named_pools_tasks_reach_the_model() {
     }
 }
 
-/// 213, 220, 212: the listings say which started first and the start
-/// order, each task's pool and each pool's task count, and never "the
-/// newest: X".
+/// 213, 220, 212. 0.5.11 (no keyword routing): no listing by the kind's
+/// word; the model calls `records(find)` for the kind, and each task found
+/// says its pool and each session its state and when.
 #[test]
-fn the_listings_say_start_order_pools_and_task_counts() {
+fn a_find_says_each_records_pool_and_state() {
     let (_dir, state) = super::real_model_tests::count_state();
-    let prompt = told(
+    let first = told(&state, "list my tasks", None, "Three tasks.");
+    assert!(!first.contains("Every one of your"), "{first}");
+    let (_dir, state) = super::real_model_tests::count_state();
+    let found = told_after(
+        &state,
+        "list my tasks",
+        "records",
+        serde_json::json!({"action": "find", "kind": "tasks", "state": "any"}),
+    );
+    for task in [
+        "Write the release notes",
+        "Sign the build",
+        "Tag the release",
+    ] {
+        let line = found
+            .lines()
+            .find(|l| l.contains(&format!("task \u{201c}{task}\u{201d}")))
+            .unwrap_or_else(|| panic!("{task}: {found}"));
+        assert!(line.contains("pool \u{201c}Release\u{201d}"), "{line}");
+    }
+    let (_dir, state) = super::real_model_tests::count_state();
+    let found = told_after(
         &state,
         "which session started first",
-        None,
-        "web started first.",
+        "records",
+        serde_json::json!({"action": "find", "kind": "sessions", "state": "any"}),
     );
-    let line = line_with(&prompt, "Every one of your sessions");
-    let first = line
-        .split("; ")
-        .find(|part| part.ends_with("started first"))
-        .unwrap_or_else(|| panic!("{line}"));
-    assert!(
-        first.starts_with("\u{201c}web"),
-        "web started 20 minutes ago, api 12: {line}"
-    );
-    assert!(
-        line.contains("in the order they started: \u{201c}web"),
-        "{line}"
-    );
-    assert!(!line.contains("the newest: "), "{line}");
-    // Each question on its own (0.5.10, run 12: the first one's answer,
-    // now code's sentences rather than a bare lead-in, and its sessions
-    // talked about would ride along as a follow-up's context).
-    let (_dir, state) = super::real_model_tests::count_state();
-    let prompt = told(
-        &state,
-        "which pool has the most tasks",
-        None,
-        "Release has the most.",
-    );
-    let pools = line_with(&prompt, "Every one of your pools");
-    assert!(
-        pools.contains("\u{201c}Release\u{201d} [r") && pools.contains(", 3 tasks"),
-        "{pools}"
-    );
-    assert!(
-        pools.contains("\u{201c}Team\u{201d} [r") && pools.contains(", 0 tasks"),
-        "{pools}"
-    );
-    let (_dir, state) = super::real_model_tests::count_state();
-    let prompt = told(&state, "list my tasks", None, "Three tasks.");
-    let tasks = line_with(&prompt, "Every one of your tasks");
-    assert!(tasks.contains("in pool \u{201c}Release\u{201d}"), "{tasks}");
+    let web = found
+        .lines()
+        .find(|l| l.contains("session \u{201c}web"))
+        .unwrap_or_else(|| panic!("{found}"));
+    assert!(web.contains(", since "), "{web}");
 }
 
 /// 223: "what changed most recently" names no kind; what changed lately
@@ -304,20 +316,23 @@ fn everything_aside(text: &str) -> crate::features::ai::engine::Embedding {
 #[test]
 fn a_told_turn_or_a_named_record_is_never_aside() {
     let (_dir, state) = super::real_model_tests::count_state();
-    let ask = |question: &str| {
+    let ask = |state: &Arc<AppState>, question: &str| {
         let fake = Fake::steps(vec![ScriptStep::answer(&[("Noted.", &[])], true)])
             .with_embedder(Box::new(everything_aside));
-        let _ = super::commands::bot_ask_with(&state, &BotAskInput::asking(question), &fake);
+        let _ = super::commands::bot_ask_with(state, &BotAskInput::asking(question), &fake);
         fake.requests.borrow()[0].prompt.clone()
     };
     for question in &READ_ASIDE[..2] {
-        let prompt = ask(question);
+        let prompt = ask(&state, question);
         assert!(
             !prompt.contains("About Bot itself:"),
             "{question}: {prompt}"
         );
     }
-    let joke = ask(READ_ASIDE[2]);
+    // 0.5.11: a follow-up ranks with the last exchange (its records'
+    // words), so the joke is asked first, in a conversation of its own.
+    let (_fresh_dir, fresh) = super::real_model_tests::count_state();
+    let joke = ask(&fresh, READ_ASIDE[2]);
     assert!(joke.contains("About Bot itself:"), "{joke}");
     assert!(
         !joke.contains("- You use "),
@@ -335,48 +350,35 @@ fn matrix_state() -> (tempfile::TempDir, Arc<AppState>) {
 }
 
 /// Run 8, cases 7, 14 and 55 ("Find the account called web.", "Find
-/// the app called web.", "Find the reminder called web." each claimed a
-/// match): the kind's complete list says none is called "web", and whose
-/// name it is.
+/// the app called web." each claimed a match). 0.5.11 (no keyword
+/// routing): the model's find of the kind by those words says no record
+/// of the kind is called "web", naming whose name it is; a find that has
+/// its record says nothing of it.
 #[test]
 fn a_find_by_a_name_no_record_of_the_kind_has_says_so() {
     let (_dir, state) = matrix_state();
-    for (question, lead) in [
-        ("Find the account called web.", "Every one of your accounts"),
-        ("Find the app called web.", "Every one of your Apps"),
-        (
-            "Find the reminder called web.",
-            "Every one of your reminders",
-        ),
+    for (question, kind) in [
+        ("Find the account called web.", "accounts"),
+        ("Find the task called web.", "tasks"),
     ] {
-        let prompt = told(&state, question, None, "None is called web.");
-        let line = line_with(&prompt, lead);
+        let found = told_after(
+            &state,
+            question,
+            "records",
+            serde_json::json!({"action": "find", "kind": kind, "words": "web"}),
+        );
         assert!(
-            line.contains("none is called \u{201c}web\u{201d}, a project's and a pool's name): "),
-            "{question}: {line}"
+            found.contains("none is called 'web', a project's"),
+            "{question}: {found}"
         );
     }
-    // A find that has its record says nothing of the kind.
-    let prompt = told(&state, "Find the pool called web.", None, "It is there.");
-    assert!(!prompt.contains("none is called"), "{prompt}");
-}
-
-/// Run 8, cases 10 and 12 ("Which app changed most recently?" named a
-/// pool and an Account): the Apps' list says no time of change is kept.
-#[test]
-fn the_apps_list_says_no_time_of_change_is_kept() {
-    let (_dir, state) = matrix_state();
-    let prompt = told(
+    let found = told_after(
         &state,
-        "Which app changed most recently?",
-        None,
-        "None is kept.",
+        "Find the pool called web.",
+        "records",
+        serde_json::json!({"action": "find", "kind": "pools", "words": "web"}),
     );
-    let line = line_with(&prompt, "Every one of your Apps");
-    assert!(
-        line.contains("AI Juggler keeps no time of change for Apps"),
-        "{line}"
-    );
+    assert!(!found.contains("is called \u{201c}web"), "{found}");
 }
 
 /// Run 8, case 130 ("What are the latest messages in the Team pool?"

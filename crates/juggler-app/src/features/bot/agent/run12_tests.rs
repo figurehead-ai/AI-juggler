@@ -4,8 +4,8 @@
 //! - "List my tasks." and "When did my last pool change?" posted only
 //!   "Here's what I found:" over some of the records, and "Find the mac
 //!   called web." over none: Bot v3 §3.6's last resort is the neutral lead
-//!   line over every record found of the asked kind (its complete listing
-//!   too), linked, and never a lead line over no rows.
+//!   line over every record found of the asked kind, linked, and never a
+//!   lead line over no rows.
 //! - "Find the app called web." pasted context lines about a project and a
 //!   pool: code pastes no line and writes no sentence of its own.
 //! - "How do I add a move?" was told "Move to pool…": the context for it
@@ -110,9 +110,9 @@ fn posted_plain(turn: &BotTurnInfo) -> Vec<String> {
     parts
 }
 
-/// Run 12: "List my tasks." refused, said again, then a read of two
-/// tasks: every task is linked under the last resort's lead line, never
-/// the refused claim.
+/// Run 12: "List my tasks." refused, said again, then the model's find
+/// of every task: every task is linked under the last resort's lead
+/// line, never the refused claim.
 #[test]
 fn run_12_a_refused_listing_ends_on_every_task() {
     let (_dir, state) = world();
@@ -120,7 +120,7 @@ fn run_12_a_refused_listing_ends_on_every_task() {
         ScriptStep::Text("I stopped \u{201c}Tag the release\u{201d} for you.".to_owned()),
         ScriptStep::call(
             "records",
-            json!({"action": "find", "kind": "tasks", "state": "needs_you", "words": "tasks"}),
+            json!({"action": "find", "kind": "tasks", "state": "any"}),
         ),
         ScriptStep::Text("I stopped \u{201c}Tag the release\u{201d} for you.".to_owned()),
     ])
@@ -141,7 +141,15 @@ fn run_12_a_refused_listing_ends_on_every_task() {
 fn run_12_a_listing_with_each_tasks_own_state_posts() {
     let (_dir, state) = world();
     let draft = "Your tasks: \u{201c}Tag the release\u{201d} [r1], ready, in pool \u{201c}Release\u{201d}, \u{201c}Sign the build\u{201d} [r2], blocked, in pool \u{201c}Release\u{201d}, \u{201c}Write the release notes\u{201d} [r3], blocked, in pool \u{201c}Release\u{201d}.";
-    let fake = Fake::steps(vec![ScriptStep::Text(draft.to_owned())]).with_window(16384);
+    // 0.5.11 (no keyword routing): the model's find is the listing.
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            json!({"action": "find", "kind": "tasks", "state": "any"}),
+        ),
+        ScriptStep::Text(draft.to_owned()),
+    ])
+    .with_window(16384);
     let turn = asked(&state, "List my tasks.", &fake);
     posted_plain(&turn);
     let said = words(&turn);
@@ -180,9 +188,14 @@ fn run_12_the_newest_messages_writer_is_our_lines() {
 #[test]
 fn run_12_a_refused_pool_change_ends_on_the_pools_facts() {
     let (_dir, state) = world();
-    let fake = Fake::steps(vec![ScriptStep::Text(
-        "I stopped \u{201c}Team\u{201d} for you.".to_owned(),
-    )])
+    // 0.5.11 (no keyword routing): the pools are the model's find.
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            json!({"action": "find", "kind": "pools", "state": "any"}),
+        ),
+        ScriptStep::Text("I stopped \u{201c}Team\u{201d} for you.".to_owned()),
+    ])
     .with_window(16384);
     let turn = asked(&state, "When did my last pool change?", &fake);
     posted_plain(&turn);

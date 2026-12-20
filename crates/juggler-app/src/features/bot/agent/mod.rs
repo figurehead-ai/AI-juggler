@@ -50,6 +50,8 @@ pub use seeded::Place;
 #[cfg(test)]
 mod memory_request_tests;
 #[cfg(test)]
+mod no_routing_tests;
+#[cfg(test)]
 mod request_shape_tests;
 #[cfg(test)]
 pub(crate) mod run12_tests;
@@ -564,11 +566,7 @@ pub fn run_from(
     };
     // 0.5.5 J22 §2.2: the capability card, counted once by code at the
     // start; its counts are checked as `count`'s are.
-    let (card, counted) = crate::features::bot::tools::count::card(
-        cx.reads,
-        goal.lang,
-        &asked::kinds_of(&goal.question),
-    );
+    let (card, counted) = crate::features::bot::tools::count::card(cx.reads, goal.lang);
     run.card = card;
     run.counts.extend(counted);
     run.card_counts = run.counts.len();
@@ -602,6 +600,17 @@ pub fn run_from(
     }
 }
 
+/// 0.5.11 (no keyword routing): what the smart context's meaning ranks
+/// against: the question, and on a follow-up the last exchange before it
+/// (its question and what Bot said), so a follow-up is ranked by what the
+/// conversation is about, never kept to a subject by its words.
+fn ranked_text(goal: &Goal) -> String {
+    match goal.thread.recent.last() {
+        Some((asked, said)) => format!("{}\n{asked}\n{said}", goal.question),
+        None => goal.question.clone(),
+    }
+}
+
 /// What a step's calls came to.
 enum Next {
     /// Go on to another step.
@@ -624,7 +633,7 @@ impl Run<'_, '_> {
             self.meaning = crate::features::bot::meaning::of(
                 self.model,
                 &crate::features::bot::seed::sections(),
-                &goal.question,
+                &ranked_text(goal),
                 goal.lang,
             );
         }
@@ -820,7 +829,6 @@ impl Run<'_, '_> {
     fn request(&self, offered: &[Offered]) -> Result<Request, context::CoreOverflow> {
         let sub = self.cx.kind == RunKind::Sub;
         let mut goal = prompt::goal(&self.goal.question, &self.refs, sub, &self.goal.here);
-        goal.extend(asked::line(&self.goal.question));
         // Bot v3 §3.1: `<now>` (time, quiet hours, next report) is its own
         // block beside every question; a word list would miss "is it Friday?".
         let this = self.this_computer_line();

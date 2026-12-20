@@ -127,17 +127,25 @@ fn run_11_an_english_redraft_after_the_language_send_back_never_posts() {
 }
 
 /// Run 11, 131: "Who wrote the last message in my pool?" had the pools'
-/// names and no writer, so Bot couldn't say whose. The pools' line now
-/// carries the newest message's writer from our own store.
+/// names and no writer, so Bot couldn't say whose. 0.5.11 (no keyword
+/// routing): no pools' listing by the word "pool"; the model calls
+/// `records(messages)` on the pool, and its result says who wrote, from
+/// our own store.
 #[test]
-fn run_11_131_the_pools_line_carries_the_newest_messages_writer() {
+fn run_11_131_the_pools_messages_carry_the_newest_messages_writer() {
     let (dir, state) = crate::features::bot::real_model_tests::count_state();
     crate::features::bot::capability_fixture::seed(&state, dir.path());
-    let fake = Fake::steps(vec![ScriptStep::Text(
-        "The newest message in \u{201c}Team\u{201d} is from \u{201c}api\u{201d}.".to_owned(),
-    )])
-    // The fixture's Bot-report lines fill a 4K window first; the line is
-    // read on a larger one.
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            serde_json::json!({"action": "messages", "ref": "Team"}),
+        ),
+        ScriptStep::Text(
+            "The newest message in \u{201c}Team\u{201d} is from \u{201c}api\u{201d}.".to_owned(),
+        ),
+    ])
+    // The fixture's Bot-report lines fill a 4K window first; the result
+    // is read on a larger one.
     .with_window(16384);
     let turn = asked(&state, "Who wrote the last message in my pool?", &fake);
     let prompts: Vec<String> = fake
@@ -146,16 +154,13 @@ fn run_11_131_the_pools_line_carries_the_newest_messages_writer() {
         .iter()
         .map(|r| r.prompt.clone())
         .collect();
-    let listing = prompts
-        .iter()
-        .map(|p| crate::features::bot::agent::read_back::listing::flat(p))
-        .flat_map(|p| p.lines().map(str::to_owned).collect::<Vec<_>>())
-        .find(|l| l.contains("Every one of your pools"))
-        .unwrap_or_default();
     assert!(
-        listing.contains("\u{201c}Team\u{201d}: newest message from \u{201c}"),
-        "{listing}"
+        !prompts[0].contains("Every one of your pools"),
+        "{}",
+        prompts[0]
     );
+    let read = prompts[1..].join("\n");
+    assert!(read.contains("api"), "{read}");
     let said = words(&turn);
     assert!(said.contains("api"), "{said}");
 }

@@ -1442,7 +1442,8 @@ fn saying_nothing_was_spent_without_a_spend_read_goes_back_unread() {
 }
 
 /// P4 (Sam: "How many pools?"): a total nothing gave goes back; the retry
-/// saying code's count and the pools' names stands whole, never cut.
+/// after the model's find, saying the pools it found and their names,
+/// stands whole, never cut.
 #[test]
 fn a_retry_said_as_code_counted_it_stands_whole() {
     use crate::features::bot::world::empty_row;
@@ -1461,16 +1462,19 @@ fn a_retry_said_as_code_counted_it_stands_whole() {
         }),
         ..Fixture::new()
     };
+    // 0.5.11 (no keyword routing): the pools are the model's find, never
+    // a listing the word "pools" brings in.
     let fake = Fake::steps(vec![
         ScriptStep::Text("You have 4321 pools.".to_owned()),
+        ScriptStep::call(
+            "records",
+            serde_json::json!({"action": "find", "kind": "pools", "state": "any"}),
+        ),
         ScriptStep::answer(
-            &[
-                (
-                    "AI Juggler made 2 project pools automatically, on Pools: \u{201c}plant-swap \u{b7} all sessions\u{201d} and \u{201c}wedding-site \u{b7} all sessions\u{201d}.",
-                    &["pools"],
-                ),
-                ("You haven't made any pools.", &["pools"]),
-            ],
+            &[(
+                "AI Juggler made 2 project pools automatically, on Pools: \u{201c}plant-swap \u{b7} all sessions\u{201d} and \u{201c}wedding-site \u{b7} all sessions\u{201d}.",
+                &["r2", "r3"],
+            )],
             true,
         ),
     ]);
@@ -1488,5 +1492,5 @@ fn a_retry_said_as_code_counted_it_stands_whole() {
         "{said} {:#?}",
         end.steps
     );
-    assert!(said.contains("You haven't made any pools."), "{said}");
+    assert!(said.contains("wedding-site \u{b7} all sessions"), "{said}");
 }

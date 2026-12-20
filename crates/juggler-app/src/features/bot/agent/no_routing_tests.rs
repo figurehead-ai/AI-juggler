@@ -1,0 +1,75 @@
+//! 0.5.11 (no keyword routing, `docs/design/bot-north-star.md` §4,
+//! removal steps 4 to 9): the question's words never choose a context
+//! section, a cut, a path or a reply. Each test asks with and without the
+//! word that used to choose, and finds the same context, apart from what
+//! retrieval ranks.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a test: a failed step fails the test"
+)]
+
+use crate::features::ai::engine::Request;
+use crate::features::bot::fake::Fake;
+use crate::features::bot::personas::bank::Screen;
+
+/// The first request for `question` on `persona`'s fixture, from Home.
+fn first_request(persona: &str, question: &str) -> Request {
+    let fx = crate::features::bot::personas::fixture(persona).unwrap();
+    Fake::new().first_request_on(&fx, &Screen::Home, question)
+}
+
+/// The `<counts>` block's lines of `request`.
+fn counts(request: &Request) -> String {
+    let all = format!("{}\n{}", request.instructions, request.prompt);
+    super::request_shape_tests::block(&all, super::asked::COUNTS, super::asked::COUNTS_END)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// Step 4: a kind's word brings in no listing of it, no "Asked about"
+/// line, and no zero count on the card: "list my pools" and "list my
+/// things" get the same card, and neither a kind's complete listing
+/// (the model's own `records(find)` result is the listing).
+#[test]
+fn a_kind_word_chooses_no_section() {
+    let pools = first_request("maya", "list my pools");
+    let things = first_request("maya", "list my things");
+    for request in [&pools, &things] {
+        let all = format!("{}\n{}", request.instructions, request.prompt);
+        assert!(!all.contains("Asked about:"), "{all}");
+        assert!(!all.contains("Every one of your "), "{all}");
+    }
+    assert_eq!(counts(&pools), counts(&things));
+    // A kind with none is never on the card, said or not.
+    let watches = first_request("maya", "how many watches do I have");
+    let card = counts(&watches);
+    assert!(
+        !card.split(" \u{b7} ").any(|part| part.ends_with(" 0")),
+        "{card}"
+    );
+}
+
+/// Step 4: a follow-up is ranked by the meaning of the question and the
+/// exchange before it, never kept to a subject by its words.
+#[test]
+fn a_follow_up_ranks_with_the_last_exchange() {
+    let mut goal = super::Goal {
+        question: "how often this week?".to_owned(),
+        ..super::Goal::default()
+    };
+    assert_eq!(super::ranked_text(&goal), "how often this week?");
+    goal.thread.recent = vec![
+        ("older".to_owned(), "older answer".to_owned()),
+        (
+            "did Work hit its limit?".to_owned(),
+            "Work hit its limit at 3:10 PM.".to_owned(),
+        ),
+    ];
+    assert_eq!(
+        super::ranked_text(&goal),
+        "how often this week?\ndid Work hit its limit?\nWork hit its limit at 3:10 PM."
+    );
+}

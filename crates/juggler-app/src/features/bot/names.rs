@@ -56,3 +56,22 @@ pub(crate) fn not_called(resolved: &[(&'static str, String)], names: &[String]) 
 /// The most names a kind's listing, or a find past its rows, says (the
 /// rest counted).
 pub const LISTED_MAX: usize = 12;
+
+#[cfg(test)]
+mod tests {
+    /// Run 8, cases 7, 14 and 55 ("Find the account called web." named
+    /// an Account): a name the question resolved to other kinds' records
+    /// is said with whose name it is; none for one the kind holds.
+    #[test]
+    fn a_name_no_record_of_the_kind_has_is_said() {
+        let named = [("project", "web".to_owned()), ("pool", "web".to_owned())];
+        let accounts = ["Work".to_owned(), "work".to_owned()];
+        assert_eq!(
+            super::not_called(&named, &accounts).as_deref(),
+            Some("none is called \u{201c}web\u{201d}, a project's and a pool's name")
+        );
+        let pools = ["web \u{b7} all sessions".to_owned()];
+        assert_eq!(super::not_called(&named, &pools), None);
+        assert_eq!(super::not_called(&[], &accounts), None);
+    }
+}

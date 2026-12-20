@@ -32,12 +32,7 @@ fn bot_count(fx: &Fixture, of: Of, said: Said) -> u32 {
 /// The number the counts card says for `key` ("pools 5 (…)" → 5).
 fn card_says(fx: &Fixture, key: &str) -> u32 {
     let reads = AppReads::new(&fx.state, fx.now);
-    let kind = crate::features::ai::kinds::KINDS
-        .iter()
-        .find(|spec| spec.key == key)
-        .unwrap()
-        .kind;
-    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En, &[kind]);
+    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En);
     let lead = format!("{key} ");
     lines
         .iter()
@@ -311,7 +306,7 @@ fn bots_sessions_are_the_rails() {
     assert_eq!(card_says(&fx, "sessions"), screen);
     // The card's "(N open)" beside it.
     let reads = AppReads::new(&fx.state, fx.now);
-    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En, &[]);
+    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En);
     let said = format!("sessions {screen} ({open} open)");
     assert!(
         lines.iter().any(|l| l.contains(&said)),
@@ -519,7 +514,7 @@ fn home_the_rail_and_bot_say_one_open_count_with_a_parked_session() {
     );
     // The counts card's "(N open)" says the same.
     let reads = AppReads::new(&fx.state, fx.now);
-    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En, &[]);
+    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En);
     let said = format!("({rail} open)");
     assert!(
         lines.iter().any(|l| l.contains(&said)),

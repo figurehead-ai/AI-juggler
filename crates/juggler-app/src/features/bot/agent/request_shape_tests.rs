@@ -25,7 +25,7 @@ use crate::features::bot::user_card::{ACTS_LEAD, IN_CONTEXT, NOTICED_LEAD, TOLD_
 const TOOLS_HEAD: &str = "\n\nTools you may call this step:";
 
 /// The text between `open` and `close` in `prompt` (tags left out).
-fn block<'p>(prompt: &'p str, open: &str, close: &str) -> Option<&'p str> {
+pub(super) fn block<'p>(prompt: &'p str, open: &str, close: &str) -> Option<&'p str> {
     let start = prompt.find(open)? + open.len();
     let end = prompt[start..].find(close)? + start;
     Some(&prompt[start..end])
