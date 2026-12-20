@@ -1245,14 +1245,9 @@ use super::sense::CLARIFY;
 
 /// What the Check step judges a reply's words by.
 #[derive(Clone, Copy, Debug)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each switch is its own fact the check reads"
-)]
 pub struct Judge {
     /// Whether the relevance send-backs run (a question back before any
-    /// read, the answer's language, a count said to small talk, other
-    /// kinds than asked): once, on a first draft; off on the forced last
+    /// read, the answer's language, a count said to small talk): once, on a first draft; off on the forced last
     /// step and in the fallback, where only a provable fault drops a
     /// sentence (0.5.9, the coordinator's ruling).
     pub tone: bool,
@@ -1675,7 +1670,6 @@ mod tests {
         let fallback = Judge {
             tone: false,
             fallback: true,
-            ..TODAY
         };
         let shown: Vec<String> = tidied(
             said(&split.iter().map(String::as_str).collect::<Vec<_>>()),

@@ -118,7 +118,7 @@ fn watched_folder(row: &BotRowInfo) -> String {
 
 /// The form the loop's draft opens (0.5.6): a watch on the record the model
 /// chose, with the condition it chose (0.5.11: the `draft_watch` fields,
-/// [`of_fields`], never the question read again); a reminder about the
+/// `of_fields`, never the question read again); a reminder about the
 /// record, its time read by code from the user's `question`. None when the draft is another
 /// kind's, or the Watches job (a watch) or the schedules (a reminder)
 /// aren't on.
