@@ -20,10 +20,11 @@ use rustls::{CertificateError, DigitallySignedStruct, DistinguishedName, Error, 
 use crate::cert::ed25519_key_of;
 
 /// The crypto provider every link connection uses (ring).
-// rustls 0.23.48 deprecates ring's provider for lacking post-quantum key
-// exchange; it stays the same provider (aws-lc-rs would add a C build and
-// its own supply chain), and the pinned-key checks below are unchanged.
-#[allow(deprecated)]
+#[allow(
+    deprecated,
+    reason = "rustls 0.23.48 deprecates ring's provider for lacking post-quantum key exchange; \
+              the same provider stays (aws-lc-rs would add a C build and its own supply chain)"
+)]
 #[must_use]
 pub fn provider() -> Arc<CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
