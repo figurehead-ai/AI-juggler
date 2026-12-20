@@ -1027,7 +1027,7 @@ version = "0.28.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.nix]]
-version = "0.31.3"
+version = "0.32.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.notify]]
