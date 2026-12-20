@@ -195,7 +195,12 @@ fn row_facts(row: &BotRowInfo, now_ms: i64) -> Vec<(Option<Facet>, String)> {
             format!("started {}", age_words(now_ms, at)),
         ));
     }
+    // 0.5.11 (the gate, must 17: "last active 35 minutes ago" of a
+    // session active 2 minutes ago): a working session's time is when it
+    // began working (`world::session_row`), never its last activity, so
+    // none is said for it.
     if row.kind != BotRowKind::Account
+        && row.state != Some(crate::features::bot::dto::BotState::Working)
         && let Some(at) = row.at_ms.filter(|_| now_ms > 0)
     {
         facts.push((
@@ -314,6 +319,30 @@ fn row_line(row: &BotRowInfo, now_ms: i64, scores: FacetScores<'_>) -> String {
         row_facts(row, now_ms),
         scores,
     )
+}
+
+/// 0.5.11 (the gate, must 17): a working session's line says when it
+/// started, never a "last active" that is its start; an idle one keeps
+/// its last activity.
+#[test]
+fn a_working_session_says_no_last_activity_from_its_start() {
+    use crate::features::bot::dto::BotState;
+    let now = 1_800_000_000_000;
+    let mut working = crate::features::bot::world::tests_support::row(
+        BotRowKind::Session,
+        "blog-rss",
+        Some(BotState::Working),
+    );
+    working.started_ms = Some(now - 35 * 60_000);
+    working.at_ms = working.started_ms;
+    let line = row_line(&working, now, &[]);
+    assert!(line.contains("started 35 minutes ago"), "{line}");
+    assert!(!line.contains("last active"), "{line}");
+    let idle = BotRowInfo {
+        state: Some(BotState::Idle),
+        ..working
+    };
+    assert!(row_line(&idle, now, &[]).contains("last active"));
 }
 
 /// A record's own node, its line ranked by `scores`.
