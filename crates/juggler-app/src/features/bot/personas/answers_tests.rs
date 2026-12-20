@@ -294,15 +294,16 @@ fn class_e_refusals_are_sent_back_with_the_read_that_answers_them() {
     // Account named that the step wasn't given goes back for that first.
     // (Bot v3 §3.1: the smart context now has the room for every
     // Account's line when the question is about room, so it is asked of
-    // what failed, which none of them is in.)
+    // what failed; 0.5.11: the user's card names each of her Accounts, so
+    // it is asked of a session the step wasn't given.)
     let told = told_after(
         "maya",
         "Home",
         "what failed today",
-        "I don't have exact failure numbers for \u{201c}ChatGPT Plus\u{201d}.",
+        "I don't have exact failure numbers for \u{201c}blog-rss\u{201d}.",
     );
     assert!(
-        told.contains("\u{201c}chatgpt plus\u{201d} is in nothing you were given or read"),
+        told.contains("\u{201c}blog rss\u{201d} is in nothing you were given or read"),
         "{told}"
     );
 }
@@ -661,4 +662,19 @@ fn must_68_saying_bot_cant_change_its_reports_never_shows() {
         "Yes: I post reports at 9:00 AM, 1:00 PM and 6:00 PM. Tell me which to drop, for example \u{201c}only at 6 PM\u{201d}: you confirm it on a card, and nothing changes until you press Save. A time with nothing new posts nothing.",
     );
     assert!(said.contains("Tell me which to drop"), "{said} {steps:?}");
+}
+
+/// 0.5.11 (the gate's 0.5.46 run, must 78 and V1: the model said "Work
+/// hit its usage limit 7 times on 5 days since 27 Nov, with the last time
+/// being yesterday at 2:30 PM", every fact as the context's memory line
+/// says it, and both drafts went back as a fact not held, so the turn
+/// ended on the last resort): a fact quoted from the context stands.
+#[test]
+fn must_78_a_limit_hit_quoted_from_the_context_stands() {
+    let fx = super::fixture("maintainer").unwrap();
+    let said = "Work hit its usage limit 7 times on 5 days since 27 Nov, with the last time being yesterday at 2:30 PM.";
+    let model = Fake::steps(vec![ScriptStep::Text(said.to_owned())]);
+    let turn = asked(&fx, "Bot", "when did Work last hit its limit?", &model);
+    assert_eq!(shown(&turn), said, "{:?}", steps(&fx, &turn));
+    assert_eq!(model.requests.borrow().len(), 1, "{:?}", steps(&fx, &turn));
 }

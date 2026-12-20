@@ -429,6 +429,24 @@ fn row_handle(refs: &RefTable, cited: &str) -> Option<String> {
     refs.row(cited).map(|_| cited.to_owned())
 }
 
+/// The lines of `read` that name every record `handles` cite, by its
+/// quoted name: what was read of those records themselves (a time on
+/// another record's line is no fact of theirs).
+fn lines_naming(read: &str, handles: &[String], refs: &RefTable) -> String {
+    let names: Vec<String> = handles
+        .iter()
+        .filter_map(|h| refs.row(h))
+        .map(|row| format!("\u{201c}{}\u{201d}", row.title))
+        .collect();
+    if names.is_empty() {
+        return String::new();
+    }
+    read.lines()
+        .filter(|line| names.iter().all(|name| line.contains(name.as_str())))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Each sentence's citations as record numbers, and the cited handles in
 /// first-cited order. A facts tool named as a citation (`clock_env`,
 /// `machine_status`, when it ran) cites no record.
@@ -809,13 +827,21 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         return Err(Refusal::Ungrounded);
     }
     // 0.5.10 (run 8, 10): when a record changed, said of records that
-    // keep no time of change.
+    // keep no time of change. 0.5.11 (the gate's 0.5.46 run, must 78 and
+    // V1: "…7 times since 27 Nov, the last time yesterday at 2:30 PM",
+    // the memory line's own time, went back twice): a clock time the
+    // context or a tool's result says is theirs, never a change time made
+    // up, so a time a line naming the cited record says is left out.
     if sentences.iter().any(|(t, cites)| {
         let handles: Vec<String> = cites
             .iter()
             .filter_map(|h| row_handle(cx.refs, h))
             .collect();
-        said_states::untimed_change(t, &handles, cx.refs)
+        said_states::untimed_change(
+            &environment::without_read_times(t, &lines_naming(cx.read, &handles, cx.refs)),
+            &handles,
+            cx.refs,
+        )
     }) {
         return Err(Refusal::Fact);
     }

@@ -40,9 +40,9 @@ fn world() -> World {
     World {
         now_ms: NOW,
         accounts: vec![
-            account("a1", "Claude"),
-            account("a2", "Claude"),
-            account("a3", "Codex"),
+            account("Work Max", "claude-code"),
+            account("Personal Max", "claude-code"),
+            account("ChatGPT Plus", "codex"),
         ],
         sessions: vec![
             session("s1", "shop-api", 0),
@@ -56,17 +56,45 @@ fn world() -> World {
 }
 
 /// With nothing told, the card still says what Bot knows: the Accounts
-/// by tool and the week's projects (never "I have no memory of you").
+/// by name and the week's projects (never "I have no memory of you").
 #[test]
 fn the_card_says_what_bot_knows_with_nothing_told() {
     let said = lines(&Told::default(), &world());
     assert_eq!(
         said,
         [
-            "- You have 3 accounts: 2 Claude and 1 Codex.",
+            "- You have 3 accounts: \u{201c}Work Max\u{201d} (Claude), \u{201c}Personal Max\u{201d} (Claude) and \u{201c}ChatGPT Plus\u{201d} (Codex).",
             "- This week you worked in \u{201c}shop-api\u{201d} and \u{201c}docs-site\u{201d}.",
         ]
     );
+}
+
+/// 0.5.11 (the gate, must 54 on every fixture: "You have 3 accounts: 2
+/// claude-code and 1 codex"): the card names each Account by its own
+/// name with its tool marked apart, never a tool id read as a name; past
+/// eight, how many more; a hidden name is counted, never said.
+#[test]
+fn the_card_names_the_accounts_by_name_never_by_tool_id() {
+    let said = lines(&Told::default(), &world());
+    let accounts = said.iter().find(|l| l.contains("accounts")).unwrap();
+    assert!(!accounts.contains("claude-code"), "{accounts}");
+    assert!(!accounts.contains("2 Claude"), "{accounts}");
+    let mut many = world();
+    many.accounts = (1..=10)
+        .map(|n| account(&format!("Seat {n}"), "codex"))
+        .collect();
+    many.accounts[0].name_hidden = true;
+    let said = lines(&Told::default(), &many);
+    let accounts = said.iter().find(|l| l.contains("accounts")).unwrap();
+    assert!(
+        accounts.starts_with("- You have 10 accounts: \u{201c}Seat 2\u{201d} (Codex), "),
+        "{accounts}"
+    );
+    assert!(
+        accounts.contains("\u{201c}Seat 9\u{201d} (Codex) and 2 more."),
+        "{accounts}"
+    );
+    assert!(!accounts.contains("Seat 1\u{201d}"), "{accounts}");
 }
 
 /// The name comes first, then what was told, one line each, quoted as
@@ -117,7 +145,7 @@ fn what_bot_noticed_is_on_the_card_and_it_shortens_from_the_end() {
             "- You told Bot your name is Sam.",
             "- You told Bot: \u{201c}I like short answers\u{201d} (just now).",
             "- Bot noticed from what happened that account \u{201c}Work\u{201d} hit its limit 4 times since Monday.",
-            "- You have 3 accounts: 2 Claude and 1 Codex.",
+            "- You have 3 accounts: \u{201c}Work Max\u{201d} (Claude), \u{201c}Personal Max\u{201d} (Claude) and \u{201c}ChatGPT Plus\u{201d} (Codex).",
             "- This week you worked in \u{201c}shop-api\u{201d} and \u{201c}docs-site\u{201d}.",
             "- Lately, session \u{201c}web\u{201d} failed today.",
         ]
