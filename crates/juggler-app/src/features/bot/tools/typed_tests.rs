@@ -248,6 +248,23 @@ fn a_report_time_is_read_as_fields() {
         "{at_one:?}"
     );
     assert!(super::about::report_at("", Some(&schedule)).is_empty());
+    // 0.5.11: the smart context's line for a time found in the question
+    // says the same in one plain sentence, without the set times.
+    let asked = super::about::report_asked("why did I get a report at 7:40", Some(&schedule));
+    assert_eq!(
+        asked.as_deref(),
+        Some(
+            "- No report was written at 7:40, and 7:40 isn't one of the set report times (the latest reports: 4:53 PM went out, 1:02 PM held back)."
+        )
+    );
+    assert_eq!(
+        super::about::report_asked("at 1:02 PM?", Some(&schedule)).as_deref(),
+        Some(
+            "- A report was written at 1:02 PM: 1:02 PM held back, and 1:02 PM isn't one of the set report times."
+        )
+    );
+    assert!(super::about::report_asked("how are things", Some(&schedule)).is_none());
+    assert!(super::about::report_asked("at 7:40", None).is_none());
     assert!(
         super::about::report_at("7:40", None)
             .iter()

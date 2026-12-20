@@ -130,6 +130,19 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
             )
         });
     }
+    // 0.5.11 (must 69: "why did I get a report at 7:40" invented one):
+    // the list above is every report there is since its oldest, said so,
+    // whatever the question.
+    if let Some(oldest) = rows.last() {
+        out.push(if rows.len() < LAST {
+            "- No other report has been written.".to_owned()
+        } else {
+            format!(
+                "- No other report was written after {}.",
+                time(written_ms(oldest))
+            )
+        });
+    }
     if let Some(newest) = rows.iter().find(|r| r.state == "posted") {
         let sentences: Vec<String> =
             serde_json::from_str::<Vec<serde_json::Value>>(&newest.sentences)
@@ -358,6 +371,23 @@ mod tests {
             );
             assert!(line.ends_with('.'), "{line}");
         }
+    }
+
+    /// 0.5.11 (must 69, the gate's 0.5.46 run: "why did I get a report
+    /// at 7:40" invented one): the history says, whatever the question,
+    /// that the reports it lists are all there are.
+    #[test]
+    fn the_history_says_no_other_report_was_written() {
+        // Maya's day: two reports, 9:00 AM and 1:00 PM, both gone out.
+        let fx = crate::features::bot::personas::fixture("maya").unwrap();
+        let mut out = Vec::new();
+        history_lines(&fx.state, fx.now, &mut out);
+        let went = out.iter().filter(|l| l.ends_with("went out.")).count();
+        assert!(went >= 2, "{out:?}");
+        assert!(
+            out.contains(&"- No other report has been written.".to_owned()),
+            "{out:?}"
+        );
     }
 
     /// 0.5.10 (must 67 after midnight): in quiet hours with nothing due,

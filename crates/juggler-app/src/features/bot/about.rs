@@ -789,11 +789,23 @@ pub fn retrieved(
             covered.extend(read.covered);
             read.lines
         } else {
-            // 0.5.11 (no keyword routing): a clock time the question names
-            // is the model's `about_bot` `at`, read against the schedule
-            // as data lines (0.5.10's must 69 wrote a sentence here).
-            lines(state, topic, on_device, now_ms, totals)
+            // 0.5.11 (the coordinator's ruling: retrieval may add, never
+            // route): a clock time found in the question adds the reports
+            // written then (none, or which) as data lines, first; the
+            // model's `about_bot` `at` reads the same (0.5.10's must 69
+            // wrote an answer sentence here; the gate's 0.5.46 run, with
+            // nothing added, invented a 7:40 report).
+            let asked = (topic == "reports")
+                .then(|| {
+                    super::tools::about::report_asked(
+                        question,
+                        super::features::report_schedule(state).as_ref(),
+                    )
+                })
+                .flatten();
+            asked
                 .into_iter()
+                .chain(lines(state, topic, on_device, now_ms, totals))
                 .map(|line| (Source::Topic, line))
                 .collect()
         };

@@ -77,8 +77,10 @@ fn a_follow_up_ranks_with_the_last_exchange() {
 /// Step 5: the words never cut or switch the context. "What finished
 /// today" keeps the needs line, with "finished in the last day: N" as an
 /// item (no "Nothing finished" sentence by code); a clock time said about
-/// the reports writes no sentence (the reports' set times are data lines,
-/// `about_bot`'s `at` reads a time); a how-to keeps every action ranked,
+/// the reports only adds (the coordinator's ruling, 0.5.11: retrieval may
+/// add, never route): the data line of what was written then, every
+/// line of the reports feature kept, and no answer sentence ("isn't one
+/// of the set report times, so …"); a how-to keeps every action ranked,
 /// each saying what it makes.
 #[test]
 fn the_words_never_cut_or_switch_the_context() {
@@ -91,8 +93,9 @@ fn the_words_never_cut_or_switch_the_context() {
     );
     let report = first_request("rosa", "why did I get a report at 7:40");
     let prompt = &report.prompt;
-    assert!(!prompt.contains("one of the set report times"), "{prompt}");
-    assert!(!prompt.contains("No report was written at"), "{prompt}");
+    assert!(prompt.contains("No report was written at 7:40"), "{prompt}");
+    assert!(prompt.contains("Set report times: "), "{prompt}");
+    assert!(!prompt.contains("set report times, so"), "{prompt}");
     let pool = first_request("maya", "How do I add a pool?");
     let prompt = &pool.prompt;
     assert!(prompt.contains("makes=pools"), "{prompt}");
