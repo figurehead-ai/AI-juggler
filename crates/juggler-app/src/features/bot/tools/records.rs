@@ -13,8 +13,7 @@ use crate::features::ai::tools::{
     shape, within,
 };
 use crate::features::bot::dto::{BotRowInfo, BotRowKind};
-use crate::features::bot::lookup::look_up;
-use crate::features::bot::question::read;
+use crate::features::bot::lookup::{named_words, names_hold};
 use crate::features::bot::world::{World, empty_row, guarded_into};
 
 /// Rows newest first, cut to `limit`: the output with its total.
@@ -107,7 +106,7 @@ const SEARCH: ToolSpec = ToolSpec::read(
             &[
                 (
                     "query",
-                    "Words to match; blank for every record of the kinds.",
+                    "Name words to match (states and times go in their fields); blank for every record of the kinds.",
                     shape::text(),
                 ),
                 ("kinds", "Kinds to keep; empty for all.", kinds_shape()),
@@ -163,16 +162,18 @@ impl TypedTool for SearchRecords {
                     .to_owned(),
             ],
         };
-        let mut rows: Vec<BotRowInfo> = match given(&args.query) {
-            // The look-up's own matching (D-144: one look-up, never a
-            // copy), then the kinds, state and time asked.
-            Some(query) => look_up(&read(query), &world, None)
-                .rows
-                .into_iter()
-                .filter(|row| keep(row))
-                .collect(),
-            None => every_row(&world).filter(|row| keep(row)).cloned().collect(),
-        };
+        // 0.5.11 (no keyword routing): the words are read as names only
+        // (the look-up's own match, D-144); the kinds, states, time and
+        // listed choice are the typed arguments alone, so "running" with
+        // `state: any` keeps every state. Words no record's names hold
+        // match nothing and are said so.
+        let (subject, unnamed) = given(&args.query)
+            .map(|query| named_words(query, &world))
+            .unwrap_or_default();
+        let mut rows: Vec<BotRowInfo> = every_row(&world)
+            .filter(|row| keep(row) && names_hold(row, &subject))
+            .cloned()
+            .collect();
         // J22's follow-up ("the latest messages in the Team pool" read
         // "Release"): a pool named by the words comes first.
         if args.kinds.contains(&KindArg::Pool) {
@@ -186,6 +187,12 @@ impl TypedTool for SearchRecords {
         }
         let limit = usize::try_from(args.limit).unwrap_or(PAGE).min(PAGE);
         let mut facts = found_facts(&mut rows, limit);
+        if !unnamed.is_empty() {
+            facts.push(format!(
+                "words naming no record: \u{201c}{}\u{201d}",
+                unnamed.join(" ")
+            ));
+        }
         facts.extend(none_called(&args, &world));
         let mut out = page_of(rows, limit, line);
         out.facts.extend(facts);

@@ -120,6 +120,40 @@ fn holds(row: &BotRowInfo, subject: &[String]) -> bool {
     })
 }
 
+/// 0.5.11 (no keyword routing): a find's words read as names only, by
+/// the records' own names (the look-up's match), never as cues: of
+/// `query`'s words (its joining words and bare numbers aside), those some
+/// record's names hold, then those none holds. A word naming one of the
+/// find's own kinds ("sessions", "accounts") is neither: the kinds are
+/// its typed argument.
+#[must_use]
+pub fn named_words(query: &str, world: &World) -> (Vec<String>, Vec<String>) {
+    use crate::features::ai::kinds::{Kind, of_word};
+    let rows: Vec<&BotRowInfo> = world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .chain(&world.accounts)
+        .chain(&world.pools)
+        .collect();
+    super::question::content_words(query)
+        .into_iter()
+        .filter(|w| {
+            !matches!(
+                of_word(w),
+                Some(Kind::Session | Kind::Task | Kind::Account | Kind::Pool)
+            )
+        })
+        .partition(|w| rows.iter().any(|row| holds(row, std::slice::from_ref(w))))
+}
+
+/// 0.5.11: whether `row`'s names hold every word of `subject`, the
+/// look-up's own match, for a find by typed arguments.
+#[must_use]
+pub fn names_hold(row: &BotRowInfo, subject: &[String]) -> bool {
+    holds(row, subject)
+}
+
 /// The window a time word names, as `[from, to)`: the tools' own
 /// windows ([`super::tools::Since::bounds`], one reckoning of a day and a
 /// week), open-ended but yesterday.

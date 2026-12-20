@@ -290,3 +290,50 @@ fn remember_takes_its_kind() {
     );
     assert!(refused.is_err(), "{refused:?}");
 }
+
+/// Step 3 (the known example): the record tools read their words as
+/// names only; the typed kinds, state and time decide, whatever the
+/// words say ("running" with `state: any` keeps every state).
+#[test]
+fn the_words_never_choose_the_state_or_the_time() {
+    let fixture = Fixture::new();
+    let all = call_on(&fixture, "search_records", &json!({"kinds": ["session"]}));
+    let states: std::collections::HashSet<_> = all.rows.iter().map(|r| r.state).collect();
+    assert!(states.len() > 1, "{:?}", titles(&all));
+    for query in ["running sessions", "finished today", "stuck this week"] {
+        let read = call_on(
+            &fixture,
+            "search_records",
+            &json!({"query": query, "kinds": ["session"], "state": "any"}),
+        );
+        assert_eq!(titles(&read), titles(&all), "{query}");
+        assert!(
+            read.facts
+                .iter()
+                .any(|f| f.starts_with("words naming no record: ")),
+            "{query}: {:?}",
+            read.facts
+        );
+        let find = call_on(
+            &fixture,
+            "records",
+            &json!({"action": "find", "kind": "sessions", "words": query}),
+        );
+        assert_eq!(titles(&find), titles(&all), "{query}");
+    }
+    // No state word, and `state: open` chosen: the open ones.
+    let open = call_on(
+        &fixture,
+        "records",
+        &json!({"action": "find", "kind": "sessions", "words": "what's up", "state": "open"}),
+    );
+    assert_eq!(titles(&open), ["web", "api"]);
+    // A name still finds its record.
+    let web = call_on(
+        &fixture,
+        "search_records",
+        &json!({"query": "the web session"}),
+    );
+    assert_eq!(titles(&web), ["web"]);
+    assert!(web.facts.is_empty(), "{:?}", web.facts);
+}

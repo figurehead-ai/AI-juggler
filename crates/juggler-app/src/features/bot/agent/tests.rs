@@ -686,7 +686,7 @@ fn the_records_a_reply_names_show_whatever_list_came_last() {
 fn an_empty_read_after_an_answering_one_points_back() {
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "count", "kind": "sessions"})),
-        records(serde_json::json!({"action": "find", "kind": "sessions", "words": "zzqx"})),
+        records(serde_json::json!({"action": "find", "kind": "sessions", "state": "failed"})),
         ScriptStep::Text("You have 3 sessions.".to_owned()),
     ]);
     let _ = ask(&goal("how many sessions are there"), &fake, RunKind::Turn);
@@ -915,7 +915,7 @@ proptest::proptest! {
 fn a_sub_agent_sees_only_its_task_and_returns_checked() {
     // 0.5.7: a sub-agent is offered once the run has read something.
     let fake = Fake::steps(vec![
-        records(serde_json::json!({"action": "find", "words": "zebra"})),
+        records(serde_json::json!({"action": "find", "kind": "sessions", "state": "failed"})),
         ScriptStep::call(
             "delegate",
             serde_json::json!({"task": "Read the session web and say its state.", "refs": []}),
@@ -970,7 +970,7 @@ fn a_sub_agent_sees_only_its_task_and_returns_checked() {
 #[test]
 fn an_unverified_sub_agent_returns_its_refs_only() {
     let fake = Fake::steps(vec![
-        records(serde_json::json!({"action": "find", "words": "zebra"})),
+        records(serde_json::json!({"action": "find", "kind": "sessions", "state": "failed"})),
         ScriptStep::call(
             "delegate",
             serde_json::json!({"task": "Read api.", "refs": []}),
@@ -1286,7 +1286,8 @@ fn a_question_back_before_an_answer_is_left_out() {
 
 /// 0.5.7 (the coordinator's ruling on must 43 and 45): a find with a state
 /// whose words match nothing brings back that state's records and says the
-/// words matched nothing; a ref written with brackets or quotes is the
+/// words matched nothing (0.5.11: words naming no record name nothing, so
+/// the state alone decides); a ref written with brackets or quotes is the
 /// record it names.
 #[test]
 fn a_state_find_never_comes_back_empty_and_bracketed_refs_resolve() {
@@ -1304,7 +1305,8 @@ fn a_state_find_never_comes_back_empty_and_bracketed_refs_resolve() {
         end.steps
     );
     let shown = &fake.requests.borrow()[1].prompt;
-    assert!(shown.contains("words: nothing matched 'stuff'"), "{shown}");
+    // 0.5.11: words naming no record are said so; the state decides.
+    assert!(shown.contains("words naming no record: 'stuff'"), "{shown}");
     assert!(
         shown.contains("r1: session \u{201c}web\u{201d}, asks you"),
         "{shown}"

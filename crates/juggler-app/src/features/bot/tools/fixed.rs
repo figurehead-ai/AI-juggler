@@ -132,7 +132,7 @@ const RECORDS: ToolSpec = ToolSpec::read(
                 ),
                 (
                     "words",
-                    "Words to match; the area of settings, status or history; spend's period (today, yesterday, this_week, this_month, last_month, all); else blank.",
+                    "A find's name words (states and times go in state and since); the area of settings, status or history; spend's period (today, yesterday, this_week, this_month, last_month, all); else blank.",
                     shape::text(),
                 ),
                 (

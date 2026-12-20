@@ -985,6 +985,22 @@ fn kinds_of(words: &[String]) -> Kinds {
     }
 }
 
+/// 0.5.11 (no keyword routing): a text's words that may name a record:
+/// its words without the language's joining words, one-letter words and
+/// bare numbers. No cue is read from them: what they name is the
+/// records' data ([`super::lookup::named_words`]).
+#[must_use]
+pub(crate) fn content_words(text: &str) -> Vec<String> {
+    tokens(text)
+        .into_iter()
+        .filter(|w| {
+            !STOP.contains(&w.as_str())
+                && w.chars().count() > 1
+                && !w.chars().all(|c| c.is_ascii_digit())
+        })
+        .collect()
+}
+
 /// Reads a question.
 #[must_use]
 pub fn read(text: &str) -> Reading {
