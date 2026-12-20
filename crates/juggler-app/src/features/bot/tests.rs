@@ -14,8 +14,13 @@ use super::dto::{
     BotAskInput, BotOutcome, BotRowInfo, BotRowKind, BotScope, BotScopeKind, BotState, BotUnknown,
 };
 use super::lookup::look_up;
-use super::question::read;
 use super::world::World;
+
+/// Search's free-text filter of `text` (the look-up's way in for these
+/// tests; Bot's loop never reads a question so).
+fn read(text: &str) -> super::question::Reading {
+    super::search::read(text).0
+}
 use super::world::tests_support::{account, row};
 use crate::state::AppState;
 
@@ -462,7 +467,7 @@ fn asking_keeps_turns_that_page_find_and_clear() {
 fn without_an_ai_bot_takes_no_question_and_search_writes_nothing() {
     let (_dir, state) = state();
     assert!(super::commands::ai_ready_or_refuse(&state).is_err());
-    let found = super::lookup::find_records(&state, "What needs me?", None).unwrap();
+    let found = super::search::find_records(&state, "What needs me?", None).unwrap();
     assert!(found.unknown.is_none() || found.rows.is_empty());
     assert!(newest_turns(&state, 20).is_empty());
 }

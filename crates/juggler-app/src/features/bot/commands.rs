@@ -14,7 +14,6 @@ use super::dto::{
     BotTopicInfo, BotTopicUsageInfo, BotTurnInfo,
 };
 use super::history::{Meta, turn_cursor, turn_info};
-use super::question::read;
 use super::world::{World, gather};
 use crate::error::{AppError, AppResult};
 use crate::features::ai::dto::{AiJob, AiJobState};
@@ -215,7 +214,7 @@ fn ask_turn(
     // keeps all it said); the post's record is the chip's, by its key.
     let asked = super::question::after_post(&question);
     let (read_as, used) = super::memory::with_aliases(state, &world, asked);
-    let reading = read(&read_as);
+    let lang = super::question::language(&read_as);
     // 0.5.2 G31: the chip is the ask's own (the window drops it once
     // asked). ADR-0040 §7: the chips ride as refs; an older window's scope
     // is read as one ref for one release. 0.5.6: no word decides what a
@@ -230,7 +229,7 @@ fn ask_turn(
         refs: refs.clone(),
         scope: scope.clone(),
         here: input.here.clone(),
-        lang: reading.lang,
+        lang,
         used: used.iter().map(|(info, _)| info.key.clone()).collect(),
         ..Meta::default()
     };
@@ -313,7 +312,7 @@ pub(super) fn stopped_turn(
     scope: Option<super::dto::BotScope>,
 ) -> AppResult<BotTurnInfo> {
     let meta = Meta {
-        lang: read(question).lang,
+        lang: super::question::language(question),
         scope,
         ..Meta::default()
     };
@@ -340,7 +339,7 @@ pub(super) fn watch_turn(
 ) -> AppResult<BotTurnInfo> {
     let shown = super::watch_draft::shown(&drafted);
     let meta = Meta {
-        lang: read(question).lang,
+        lang: super::question::language(question),
         // 0.5.2 G30: read back, it says it drafted (or set) a reminder.
         remind: matches!(
             drafted,

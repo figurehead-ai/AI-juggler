@@ -177,3 +177,28 @@ fn a_memory_s_kind_is_never_read_from_cue_words() {
         assert!(key.starts_with("note:"), "{said}: {key}");
     }
 }
+
+/// Step 9: the question module Bot's code may use holds no free-text
+/// reader and no cue list; the reader ⌘K's Search needs is Search's own
+/// private module, so nothing in Bot's loop can read a question's kind,
+/// state or time from its words.
+#[test]
+fn bot_s_question_module_reads_no_cue_words() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/features/bot");
+    let question = std::fs::read_to_string(root.join("question.rs")).unwrap();
+    for gone in [
+        "fn read(",
+        "STATE_CUES",
+        "ACCOUNT_WORDS",
+        "USAGE_WORDS",
+        "ORDER_WORDS",
+        "REMEMBER",
+        "fn kinds_of(",
+        "fn asks_list(",
+        "fn asks_count(",
+    ] {
+        assert!(!question.contains(gone), "question.rs still has {gone}");
+    }
+    let search = std::fs::read_to_string(root.join("search.rs")).unwrap();
+    assert!(search.contains("\nmod reader;"), "the reader is private");
+}

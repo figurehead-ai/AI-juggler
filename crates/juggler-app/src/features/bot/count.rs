@@ -726,7 +726,6 @@ fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> 
             kinds,
             when: ask.when,
             subject: ask.subject.clone(),
-            work: true,
             count: true,
             ..Reading::default()
         };
