@@ -289,6 +289,8 @@ jobs:
       - name: Accessibility gate, shard ${{ matrix.shard }}/4
         env:
           A11Y_SKIP_SUMMARY: "1"
+          # Playwright's image has no python3 since 1.66 (scripts/a11y_gate.sh).
+          AIJ_GATE_NO_PYTHON: "1"
         # Split by test, not by file: the gate is mostly one large spec, so
         # file-level shards left shards 2–4 empty and shard 1 near its timeout.
         run: ./scripts/a11y_gate.sh --fully-parallel --shard=${{ matrix.shard }}/4
