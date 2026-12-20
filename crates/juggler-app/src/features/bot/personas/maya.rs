@@ -178,9 +178,9 @@ pub(super) fn build() -> Fixture {
     );
     s.note("reports: the sentences say the spec's clock times (3:10 PM) as written; the time map shows where 3:10 PM landed this run");
     let two_weeks = s.at("2 weeks ago (told: shop matters most)", 14 * DAY);
-    s.told("shop matters most", two_weeks);
+    s.told_about(("focus", "shop", "shop matters most"), two_weeks);
     let five_days = s.at("5 days ago (told: the stripe one)", 5 * DAY);
-    s.told("call checkout-tests the stripe one", five_days);
+    s.told_about(("alias", "checkout-tests", "the stripe one"), five_days);
     let week = s.at("1 week ago (told: PRs in the morning)", 7 * DAY);
     s.told("I review PRs in the morning", week);
     // Noticed, early sign: three opens of usage posts today. The spec's

@@ -497,8 +497,9 @@ fn a_secret_in_a_question_is_kept_masked() {
     assert!(!page.turns.items[0].question.contains(key));
 }
 
-/// AJ-E3819 (UI part): "Remember: call web the api agent" keeps a name for
-/// the record by id; a later question that says it is read as the record's
+/// AJ-E3819 (UI part): "Remember: call web the api agent" (the model's
+/// `remember` call, `kind: alias` about web; 0.5.11: no cue words read)
+/// keeps a name for the record by id; a later question that says it is read as the record's
 /// own name, with the memory in its receipt; Forget removes it, and the
 /// list says so; the forget words are FORGET_AND_BACKUPS word for word.
 #[test]
@@ -508,11 +509,11 @@ fn a_stated_name_is_kept_used_and_forgotten() {
     {
         let storage = state.storage.lock().unwrap();
         let writer = juggler_core::storage::memory::Writers::for_tests().memory;
-        let kept = super::memory::remember_in(
+        let kept = super::memory::remember_alias_in(
             &storage,
             &writer,
             &world,
-            "call web the api agent",
+            ("web", "the api agent"),
             "turn-1",
         )
         .unwrap()
@@ -653,11 +654,24 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
     let data = dir.path().join("data");
     let state = crate::test_support::bare_state(data.clone());
     seed_session(&state, dir.path(), "s-web", "web", "main");
-    let kept = told(
+    // The model's `remember` call: `kind: alias`, about the session it
+    // found (0.5.11: no cue words read).
+    let kept = super::commands::bot_ask_with(
         &state,
-        &format!("Remember: call web the {NAME}"),
-        &format!("call web the {NAME}"),
-    );
+        &BotAskInput::asking(&format!("Remember: call web the {NAME}")),
+        &super::fake::Fake::steps(vec![
+            super::fake::ScriptStep::call(
+                "records",
+                serde_json::json!({"action": "find", "kind": "sessions", "words": "web"}),
+            ),
+            super::fake::ScriptStep::call(
+                "remember",
+                serde_json::json!({"text": format!("the {NAME}"), "about": "r1", "kind": "alias"}),
+            ),
+            super::fake::ScriptStep::answer(&[("I\u{2019}ll keep that in mind.", &[])], true),
+        ]),
+    )
+    .unwrap();
     let key = kept.memory.as_ref().unwrap().key.clone();
     let note = told(
         &state,

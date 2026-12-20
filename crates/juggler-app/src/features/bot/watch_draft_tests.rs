@@ -415,7 +415,8 @@ fn words_naming_another_target_than_the_chip_leave_the_target_with_both() {
 
 /// D-157: Bot's confirm card is on by default and the user's switch alone
 /// turns it off; either way a watch the loop drafts (its `draft` tool on
-/// the session it found) saves nothing until the user's click (D-153).
+/// the session it found, with the condition's code) saves nothing until
+/// the user's click (D-153).
 #[test]
 fn the_confirm_card_is_on_by_default_and_saves_nothing_without_a_click() {
     use crate::features::bot::fake::{Fake, ScriptStep};
@@ -433,7 +434,7 @@ fn the_confirm_card_is_on_by_default_and_saves_nothing_without_a_click() {
                 // The smart context's lines take the first handles (0.5.7,
                 // the control run, must 38): the pool "api" is r1, the
                 // session r2.
-                serde_json::json!({"what": "watch", "ref": "r2", "words": "finishes"}),
+                serde_json::json!({"what": "watch", "ref": "r2", "words": "finishes", "code": "finishes", "amount": 0}),
             ),
             ScriptStep::answer(
                 &[("I drafted a watch on \u{201c}api\u{201d}.", &["r2"])],
@@ -463,6 +464,18 @@ fn the_confirm_card_is_on_by_default_and_saves_nothing_without_a_click() {
         prefill.draft.targets,
         vec![WatchTarget::Session("s-api".into())]
     );
+    // 0.5.11 (no keyword routing): the condition is the model's `code`,
+    // never the question read again; nothing is left for the user.
+    assert_eq!(
+        prefill
+            .draft
+            .conditions
+            .iter()
+            .map(|c| c.code.as_str())
+            .collect::<Vec<_>>(),
+        ["finishes"]
+    );
+    assert!(prefill.left.is_empty(), "{prefill:?}");
     {
         let storage = state.storage.lock().unwrap();
         assert_eq!(crate::features::bot::commands::kept_watches(&storage), 0);

@@ -162,3 +162,18 @@ fn the_last_resort_shows_the_kinds_the_model_read() {
         "{checked:?}"
     );
 }
+
+/// Step 8: a memory's kind is the model's `remember` `kind`, never cue
+/// words: "call web the shop agent" and "web matters most", kept with no
+/// kind, are notes.
+#[test]
+fn a_memory_s_kind_is_never_read_from_cue_words() {
+    use crate::features::bot::dto::BotRowKind;
+    use crate::features::bot::world::tests_support::row;
+    let mut world = crate::features::bot::world::World::default();
+    world.sessions.push(row(BotRowKind::Session, "web", None));
+    for said in ["call web the shop agent", "web matters most"] {
+        let key = crate::features::bot::memory::key_for(&world, said);
+        assert!(key.starts_with("note:"), "{said}: {key}");
+    }
+}

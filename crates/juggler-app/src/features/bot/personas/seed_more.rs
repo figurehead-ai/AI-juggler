@@ -127,6 +127,29 @@ impl Seeder {
         }
     }
 
+    /// What the user told Bot about a record, kept as the model's
+    /// `remember` call keeps it: `kind` `alias` (`words` the name) or
+    /// `focus`, about the record `name` names (0.5.11: no cue words read).
+    pub(crate) fn told_about(&mut self, (kind, name, words): (&str, &str, &str), at: i64) {
+        let state = self.state();
+        let mut world = crate::features::bot::world::gather(&state).unwrap();
+        world.now_ms = at;
+        match crate::features::bot::memory::remember_about(
+            &state,
+            &world,
+            (kind, name, words),
+            "persona-fixture",
+        ) {
+            Ok(Some(kept)) => self.note(format!(
+                "told: {kind} \u{201c}{words}\u{201d} about \u{201c}{name}\u{201d} kept as {} \u{201c}{}\u{201d}",
+                kept.slot, kept.text
+            )),
+            other => self.note(format!(
+                "told: {kind} \u{201c}{words}\u{201d} NOT kept ({other:?})"
+            )),
+        }
+    }
+
     /// Acts the user did (`signal` on `surface`, about `kind`/`id`, feed
     /// group `grp`), `count` of them spread over `days` days ending now.
     pub(crate) fn acts(

@@ -44,53 +44,11 @@ pub struct BotMemoriesInfo {
 /// The most memories listed at once (the page is never loaded all).
 const LISTED: u32 = 200;
 
-/// A record named in "call X Y" or "X matters most".
+/// The record a memory's `about` names (an alias's or a focus's).
 struct Named {
     kind: EntityKind,
     id: String,
     name: String,
-}
-
-/// The records a name may be: sessions, projects and pools, by their
-/// names, the longest first (so "Fix the login redirect" wins over "Fix").
-fn named_records(world: &World) -> Vec<Named> {
-    let mut out: Vec<Named> = world
-        .sessions
-        .iter()
-        .filter(|r| !r.title.is_empty())
-        .map(|r| Named {
-            kind: EntityKind::Session,
-            id: r.id.clone(),
-            name: r.title.clone(),
-        })
-        .collect();
-    for row in world.sessions.iter().chain(&world.tasks) {
-        if let (Some(id), Some(name)) = (&row.project_id, &row.project)
-            && !out
-                .iter()
-                .any(|n| n.kind == EntityKind::Project && &n.id == id)
-        {
-            out.push(Named {
-                kind: EntityKind::Project,
-                id: id.clone(),
-                name: name.clone(),
-            });
-        }
-        if row.kind == BotRowKind::Task
-            && let (Some(id), Some(name)) = (&row.pool_id, &row.pool)
-            && !out
-                .iter()
-                .any(|n| n.kind == EntityKind::Pool && &n.id == id)
-        {
-            out.push(Named {
-                kind: EntityKind::Pool,
-                id: id.clone(),
-                name: name.clone(),
-            });
-        }
-    }
-    out.sort_by_key(|n| std::cmp::Reverse(n.name.chars().count()));
-    out
 }
 
 fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
@@ -112,29 +70,6 @@ fn note_key(words: &str) -> String {
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
     format!("note:{hash:016x}")
-}
-
-/// "call X Y" (or "nenn X Y"): the record X names and Y, the user's name
-/// for it, when X is a record's name and Y a name that can be kept.
-fn alias_in<'n>(records: &'n [Named], words: &str) -> Option<(&'n Named, SettingLabel)> {
-    let rest = ["call ", "nenn ", "nenne "]
-        .iter()
-        .find_map(|cue| strip_prefix_ci(words.trim(), cue))?;
-    records.iter().find_map(|named| {
-        let alias = strip_prefix_ci(rest, &named.name).filter(|a| a.starts_with(' '))?;
-        let alias = alias.trim().trim_matches(['"', '“', '”', '.']).trim();
-        SettingLabel::new(alias).map(|label| (named, label))
-    })
-}
-
-/// 0.5.2 G29 (RW1 F6): "call api the payments agent", said without
-/// "Remember", names a record the user's way: it is kept as "Remember …"
-/// is, by code with its echo card (ADR-0037 §2.3), never sent to the model
-/// as a question. Only when "api" is a record's name ("call me when it's
-/// done" stays a question).
-#[must_use]
-pub fn names_alias(world: &World, text: &str) -> bool {
-    alias_in(&named_records(world), text).is_some()
 }
 
 /// The asking words a fact comes wrapped in ("keep in mind that …").
@@ -160,18 +95,6 @@ const ASKING: [&str; 19] = [
     "know that ",
 ];
 
-/// Whether `message` says, anywhere, to keep something ("note that",
-/// "…, remember that"): `ASKING`'s keeping words, the politeness ones
-/// aside. English only, as `ASKING` is.
-#[must_use]
-pub fn asks_to_keep(message: &str) -> bool {
-    let lower = format!(" {} ", message.to_lowercase().replace('\u{2019}', "'"));
-    ASKING
-        .iter()
-        .filter(|ask| !matches!(**ask, "please " | "can you " | "could you " | "bot, "))
-        .any(|ask| lower.contains(&format!(" {}", ask.trim_end())))
-}
-
 /// First person turned to Bot's "you" ("I like" → "you like").
 fn to_you(word: &str) -> Option<&'static str> {
     Some(match word {
@@ -190,19 +113,16 @@ fn to_you(word: &str) -> Option<&'static str> {
 
 /// 0.5.6 (the coordinator's bar): what "keep in mind that I like short
 /// answers" keeps: the fact, in Bot's words to the user ("You like short
-/// answers"), the asking words dropped. A name the user gives a record or
-/// their focus is kept as said (its own rule reads it). Idempotent: a
-/// fact gives itself back.
+/// answers"), the asking words dropped. Idempotent: a fact gives itself
+/// back. 0.5.11 (no keyword routing): an alias is kept as said by the
+/// model's own `kind` (the `remember` tool), never read from cue words.
 #[must_use]
-pub fn fact_of(world: &World, words: &str) -> String {
+pub fn fact_of(words: &str) -> String {
     let mut said = words.trim();
     while let Some(rest) = ASKING.iter().find_map(|ask| strip_prefix_ci(said, ask)) {
         said = rest.trim_start_matches([' ', ',', ':', '-']).trim_start();
     }
     let said = said.trim_end_matches(['.', '!', ' ']);
-    if record_for(world, said, Told::default(), "", world.now_ms).kind != Kind::Note {
-        return said.to_owned();
-    }
     let mut out: Vec<String> = Vec::new();
     let mut after_i = false;
     for word in said.split(' ') {
@@ -306,7 +226,7 @@ pub fn key_for(world: &World, words: &str) -> String {
 /// [`key_for`] for what the model's `remember` call said the memory is.
 #[must_use]
 pub fn key_for_told(world: &World, words: &str, told: Told<'_>) -> String {
-    record_for(world, words, told, "", world.now_ms).subject_key
+    record_for(words, told, "", world.now_ms).subject_key
 }
 
 /// What the user told Bot in the chat turn `turn`: permanent (long tier,
@@ -340,11 +260,11 @@ fn told(
 
 /// 0.5.11 (no keyword routing): what the model's `remember` call said a
 /// memory is, its `kind` (`alias`, `focus` or `note`) and the record its
-/// `about` names. Without them the words are read as before ("call X Y",
-/// "X matters most").
+/// `about` names. Without them the memory is a note: no cue word ("call
+/// X Y", "X matters most") makes it an alias or a focus.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Told<'a> {
-    /// `alias`, `focus` or `note`; none: read from the words.
+    /// `alias`, `focus` or `note`; none: a note.
     pub slot: Option<&'a str>,
     /// The record it is about (an alias's or a focus's).
     pub about: Option<&'a crate::features::ai::tools::Issued>,
@@ -370,7 +290,7 @@ impl Told<'_> {
     }
 }
 
-fn record_for(world: &World, words: &str, by: Told<'_>, turn: &str, now_ms: i64) -> NewRecord {
+fn record_for(words: &str, by: Told<'_>, turn: &str, now_ms: i64) -> NewRecord {
     // A name kept for a record (`alias`) or what matters most (`focus`):
     // a preference naming the record by id.
     let preference = |slot: &str, key: String, named: &Named, label: SettingLabel| {
@@ -420,28 +340,7 @@ fn record_for(world: &World, words: &str, by: Told<'_>, turn: &str, now_ms: i64)
                 return record;
             }
         }
-        (Some("note"), _) => return note(),
         _ => {}
-    }
-    let records = named_records(world);
-    if let Some((named, label)) = alias_in(&records, words) {
-        return alias(named, label);
-    }
-    let lower = words.to_lowercase();
-    for cue in [
-        " matters most",
-        " is most important",
-        " ist am wichtigsten",
-        " ist mir am wichtigsten",
-    ] {
-        if let Some(subject) = lower.strip_suffix(cue)
-            && let Some(record) = records
-                .iter()
-                .find(|n| n.name.to_lowercase() == subject.trim().trim_matches(['"', '“', '”']))
-                .and_then(focus)
-        {
-            return record;
-        }
     }
     note()
 }
@@ -796,6 +695,100 @@ pub fn kept_lang(storage: &juggler_core::storage::Storage) -> Option<String> {
         })
 }
 
+/// Tests: the record `name` names in `world`, as the model's `remember`
+/// call passes it in `about`: a session called that, else a project, else
+/// a pool, else a session whose label starts with it.
+#[cfg(test)]
+#[allow(clippy::panic, reason = "a test helper: no such record fails the test")]
+pub(crate) fn about_record(world: &World, name: &str) -> crate::features::ai::tools::Issued {
+    use crate::features::ai::tools::{Issued, RefKind};
+    let issued = |kind: RefKind, id: &str, title: &str| Issued {
+        kind,
+        id: id.to_owned(),
+        name: title.to_owned(),
+    };
+    if let Some(row) = world.sessions.iter().find(|r| r.title == name) {
+        return issued(RefKind::Session, &row.id, &row.title);
+    }
+    if let Some(project) = world.projects.iter().find(|p| p.name == name) {
+        return issued(RefKind::Project, &project.id, &project.name);
+    }
+    for row in world.sessions.iter().chain(&world.tasks) {
+        if let (Some(id), Some(project)) = (&row.project_id, &row.project)
+            && project == name
+        {
+            return issued(RefKind::Project, id, project);
+        }
+    }
+    if let Some(row) = world.pools.iter().find(|r| r.title == name) {
+        return issued(RefKind::Pool, &row.id, &row.title);
+    }
+    let row = world
+        .sessions
+        .iter()
+        .find(|r| r.title.split(" \u{b7} ").next() == Some(name))
+        .unwrap_or_else(|| panic!("no record is called {name}"));
+    issued(RefKind::Session, &row.id, &row.title)
+}
+
+/// Tests: what the model's `remember` call with `kind` (`alias` or
+/// `focus`) keeps about the record `name` names.
+///
+/// # Errors
+///
+/// As [`remember`].
+#[cfg(test)]
+pub(crate) fn remember_about(
+    state: &Arc<AppState>,
+    world: &World,
+    (kind, name, words): (&str, &str, &str),
+    turn: &str,
+) -> AppResult<Option<BotMemoryInfo>> {
+    let about = about_record(world, name);
+    let told = Told {
+        slot: Some(kind),
+        about: Some(&about),
+    };
+    remember_told(state, world, words, told, turn)
+}
+
+/// Tests: what the model's `remember` call with `kind: alias` keeps, the
+/// user's `alias` for the record `name` names.
+///
+/// # Errors
+///
+/// As [`remember`].
+#[cfg(test)]
+pub(crate) fn remember_alias(
+    state: &Arc<AppState>,
+    world: &World,
+    (name, alias): (&str, &str),
+    turn: &str,
+) -> AppResult<Option<BotMemoryInfo>> {
+    remember_about(state, world, ("alias", name, alias), turn)
+}
+
+/// Tests: [`remember_alias`] with the store and the writer in hand.
+///
+/// # Errors
+///
+/// As [`remember`].
+#[cfg(test)]
+pub(crate) fn remember_alias_in(
+    storage: &juggler_core::storage::Storage,
+    writer: &juggler_core::storage::memory::KindWriter,
+    world: &World,
+    (name, alias): (&str, &str),
+    turn: &str,
+) -> AppResult<Option<BotMemoryInfo>> {
+    let about = about_record(world, name);
+    let told = Told {
+        slot: Some("alias"),
+        about: Some(&about),
+    };
+    told_linked_in(storage, writer, world, (alias, told), turn, None)
+}
+
 /// [`remember`] with the store and the writer in hand.
 ///
 /// # Errors
@@ -850,7 +843,7 @@ fn told_linked_in(
     if RedactionSecrets.finds_secret(words) {
         return Ok(None);
     }
-    let record = record_for(world, words, told, turn, world.now_ms);
+    let record = record_for(words, told, turn, world.now_ms);
     write_record(storage, writer, world, &record, graph)
 }
 

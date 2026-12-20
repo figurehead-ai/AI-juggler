@@ -337,3 +337,48 @@ fn the_words_never_choose_the_state_or_the_time() {
     assert_eq!(titles(&web), ["web"]);
     assert!(web.facts.is_empty(), "{:?}", web.facts);
 }
+
+/// Step 8: `remember` vetoes nothing by its words. What the model chose
+/// to keep is kept when it is the user's words and no question: "forget"
+/// first, a kind of record named, a whole message without keeping words,
+/// all as a note; only a question ("?", or the user's question repeated
+/// whole) is refused.
+#[test]
+fn remember_vetoes_nothing_by_its_words() {
+    use crate::features::ai::tools::ConfirmDraft;
+    let fixture = Fixture::new();
+    let refs = RefTable::default();
+    let stop = stop();
+    let registry = register_all().unwrap();
+    let remember = registry.get("remember").unwrap();
+    let keep = |said: &str, text: &str| {
+        let mut words = cx(&fixture, &refs, &stop, true);
+        let said = [said.to_owned()];
+        words.user_words = &said;
+        remember.call(
+            &json!({"text": text, "about": "", "kind": "note", "reply_language": "none"}),
+            &words,
+        )
+    };
+    for (said, text) in [
+        (
+            "forget that shop matters most",
+            "forget that shop matters most",
+        ),
+        ("my pools are for releases", "my pools are for releases"),
+        (
+            "I review pull requests on Fridays",
+            "I review pull requests on Fridays",
+        ),
+    ] {
+        let out = keep(said, text).unwrap_or_else(|e| panic!("{said}: {e:?}"));
+        let Some(ConfirmDraft::Remember { slot, .. }) = out.draft else {
+            panic!("{said}: {:?}", out.draft)
+        };
+        assert_eq!(slot.as_deref(), Some("note"), "{said}");
+    }
+    assert!(keep("what needs me?", "what needs me").is_err());
+    assert!(keep("is api done?", "is api done?").is_err());
+    // Not the user's words: refused, as before.
+    assert!(keep("hello", "you like long answers").is_err());
+}

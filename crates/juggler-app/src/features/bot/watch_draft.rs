@@ -1,12 +1,13 @@
 //! AJ-E3830 (D-149; 0.5.2's ruling): Bot pre-fills the Watches form; the
 //! user saves. 0.5.6 (`docs/design/bot-north-star.md` §4: no code route
 //! ahead of the loop): a watch or a reminder is the loop's `draft` call
-//! ([`of_loop`]); the form opens with what code verified from the user's
-//! words, the record the model chose pinned as its target
-//! ([`crate::features::watches::draft::prefill`]); a field nothing
-//! verified stays empty for the user, and only the user's click adds the
-//! watch. With every field verified and the user's Watches Beta on
-//! (Settings › AI › Models), Bot shows its confirm card instead.
+//! ([`of_loop`]). 0.5.11 (no keyword routing): the watch's form opens with
+//! the model's own fields, the record it chose as the target and the
+//! condition it chose (checked against the closed set), never the user's
+//! words read again; a field the model left empty stays empty for the
+//! user, and only the user's click adds the watch. With every field set
+//! and the user's Watches Beta on (Settings › AI › Models), Bot shows its
+//! confirm card instead.
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -116,8 +117,9 @@ fn watched_folder(row: &BotRowInfo) -> String {
 }
 
 /// The form the loop's draft opens (0.5.6): a watch on the record the model
-/// chose, a reminder about it; the rest read by code from the user's
-/// `question` (never the model's words). None when the draft is another
+/// chose, with the condition it chose (0.5.11: the `draft_watch` fields,
+/// [`of_fields`], never the question read again); a reminder about the
+/// record, its time read by code from the user's `question`. None when the draft is another
 /// kind's, or the Watches job (a watch) or the schedules (a reminder)
 /// aren't on.
 #[must_use]
@@ -140,19 +142,17 @@ pub fn of_loop(
         _ => None,
     };
     match draft {
-        ConfirmDraft::Watch { target, .. } => {
+        ConfirmDraft::Watch { target, chosen, .. } => {
             if !crate::features::flags::is_on(&jobs::WATCHES_ON) {
                 return None;
             }
             let chip = target_of(target.kind, &target.id);
-            drafted_with(
-                &NoModel,
+            Some(of_fields(
                 state,
-                world,
-                question,
-                card_on(state),
                 chip.as_ref(),
-            )
+                chosen.as_ref(),
+                card_on(state),
+            ))
         }
         ConfirmDraft::Reminder { about, .. } => {
             state.schedules.registry()?;
@@ -165,9 +165,72 @@ pub fn of_loop(
     }
 }
 
-/// No model: every call fails, so code alone fills what it reads.
+/// 0.5.11 (no keyword routing): the form for the model's `draft_watch`
+/// fields: the record it chose (`target`) and its condition (`chosen`,
+/// already checked against the closed set and the record's kind), never
+/// the question's words read again. A record a watch can't be on (none:
+/// a project's), or a condition the model left out, is left for the
+/// user; how long it lasts is the form's suggestion and quiet hours stay
+/// off (no field says them). The card
+/// only with every field set and the form's own check passed.
+fn of_fields(
+    state: &Arc<AppState>,
+    target: Option<&WatchTarget>,
+    chosen: Option<&crate::features::watches::model::Condition>,
+    card: bool,
+) -> WatchDrafted {
+    use crate::features::watches::commands::WatchDraftInfo;
+    use crate::features::watches::model::{LifetimeChoice, Matching};
+    // The tool already held the condition to the closed set and the
+    // record's kind (its `watch_condition`).
+    let conditions: Vec<_> = chosen
+        .filter(|_| target.is_some())
+        .cloned()
+        .into_iter()
+        .collect();
+    let mut left = Vec::new();
+    if target.is_none() {
+        left.push(PrefillField::Target);
+    }
+    if conditions.is_empty() {
+        left.push(PrefillField::Condition);
+    }
+    let draft = WatchDraftInfo {
+        targets: target.into_iter().cloned().collect(),
+        matching: Matching::default(),
+        conditions,
+        lifetime: LifetimeChoice::Unsaid,
+        even_in_quiet_hours: false,
+        chat_turn: None,
+    };
+    let verified = left.is_empty()
+        && watches_preview_impl(state, &draft, Lang::En)
+            .ok()
+            .and_then(|p| p.problem)
+            .is_none();
+    WatchDrafted::Prefilled {
+        prefill: WatchPrefill {
+            draft,
+            why: if left.is_empty() {
+                PrefillWhy::Verified
+            } else {
+                PrefillWhy::NoCondition
+            },
+            left,
+            asked: None,
+            nearest: None,
+            card: card && verified,
+            choices: Vec::new(),
+        },
+    }
+}
+
+/// No model: every call fails, so code alone fills what it reads (the
+/// Watches' own reading of a request's words, in its tests).
+#[cfg(test)]
 struct NoModel;
 
+#[cfg(test)]
 impl crate::features::ai::run::JobModel for NoModel {
     fn generate(
         &self,
@@ -223,7 +286,9 @@ fn reminder_about(
 
 /// The pre-filled form for `question` through `model` (code alone with
 /// no model); `card`: the user's Watches Beta; `chip`: the record it
-/// is about, by its key.
+/// is about, by its key. The Watches' own reading of a request's words;
+/// Bot's loop never calls it (0.5.11: it drafts from the model's fields,
+/// [`of_loop`]).
 pub fn drafted_with(
     model: &dyn crate::features::ai::run::JobModel,
     state: &Arc<AppState>,
