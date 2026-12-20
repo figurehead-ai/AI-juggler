@@ -154,8 +154,9 @@ impl TypedTool for SearchRecords {
     }
 }
 
-/// Pools whose name holds `query`'s words (every pool when blank), as
-/// rows through the guard.
+/// Pools whose name holds `query`'s words (every pool Pools lists when
+/// blank), as rows through the guard. 0.5.11: a pool the Pools screen
+/// doesn't list (an empty project pool) is found by its name only.
 fn pool_rows(cx: &ToolCx<'_>, query: &str) -> Result<Vec<BotRowInfo>, ToolError> {
     let words: Vec<String> = query
         .split_whitespace()
@@ -169,7 +170,11 @@ fn pool_rows(cx: &ToolCx<'_>, query: &str) -> Result<Vec<BotRowInfo>, ToolError>
         .into_iter()
         .filter(|pool| {
             let name = pool.name.to_lowercase();
-            words.is_empty() || words.iter().any(|w| name.contains(w.as_str()))
+            if words.is_empty() {
+                pool.listed
+            } else {
+                words.iter().any(|w| name.contains(w.as_str()))
+            }
         })
         .collect();
     // "My pool", no name: the one its members wrote in last first.

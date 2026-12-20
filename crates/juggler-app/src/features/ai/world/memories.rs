@@ -252,6 +252,27 @@ pub fn line(said: &Said, now_ms: i64) -> String {
     }
 }
 
+/// How sure Bot is of something it noticed, in a plain word, from the
+/// confidence the memory already has (0..=1): "sure" from a clear
+/// pattern up (learning's [`crate::features::learning::derive::CLEAR`]),
+/// "fairly sure" from a reflection on probation up
+/// ([`super::gate::PROBATION_CONFIDENCE`]), else "not sure yet".
+#[must_use]
+pub fn sure_words(confidence: f32) -> &'static str {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a confidence of 0..=1: f32 holds it"
+    )]
+    let clear = crate::features::learning::derive::CLEAR as f32;
+    if confidence >= clear {
+        "sure"
+    } else if confidence >= super::gate::PROBATION_CONFIDENCE {
+        "fairly sure"
+    } else {
+        "not sure yet"
+    }
+}
+
 /// Up to `per_sort` current memories of each sort about the entity
 /// `key` (linked `involves` to it), the latest first.
 #[must_use]

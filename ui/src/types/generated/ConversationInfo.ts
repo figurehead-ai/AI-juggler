@@ -151,4 +151,16 @@ resume_refusal?: ResumeRefusalInfo,
  * of usage", never "Ended". Read for the window's working set only
  * (`features::sessions::paused::attach`); left out when not.
  */
-paused?: PausedInfo, };
+paused?: PausedInfo, 
+/**
+ * 0.5.11: open now, by the one rule Home's and the rail's open
+ * counts, the menu bar and Bot read (`sessions::shown::conversation_open`):
+ * the window reads it, never works it out.
+ */
+open: boolean, 
+/**
+ * 0.5.11: why the rail and Home don't list it, in words
+ * (`sessions::shown::conversation_unlisted`: its app's sessions are
+ * turned off in Settings); absent when they do.
+ */
+unlisted?: string, };

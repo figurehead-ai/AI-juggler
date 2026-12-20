@@ -5,6 +5,7 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
+import { served } from "../test/fixtures";
 
 /**
  * AJ-E409 evidence: the Quality/Performance tab — every signal labelled
@@ -83,7 +84,7 @@ vi.mock("./TerminalView", () => ({
 
 
 function instance(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id,
     launch_recipe_id: "p-1",
     adopted: false,
@@ -114,7 +115,7 @@ function instance(id: string, overrides: Partial<InstanceInfo> = {}): InstanceIn
     project_id: null,
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 const base = {

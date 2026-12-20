@@ -122,20 +122,21 @@ fn must_5_the_human_answer_with_unknown_refs_is_shown() {
 
 /// Must 4 (Sam, on Bot): "You have 3 pools." was sent back (one is an
 /// empty project pool Pools doesn't list), the rewrite failed too, and
-/// the run ended on "I couldn't find anything on that." 0.5.9 (the
-/// coordinator's ruling: a total is never refused for what it leaves
-/// unlisted): the right total stands, at once; a wrong one that fails
-/// twice ends on code's own count of pools.
+/// the run ended on "I couldn't find anything on that." 0.5.11 (the
+/// maintainer's ruling: Bot's counts match the screens): Sam's Pools
+/// shows 2, and that total stands, at once. Bot v3 §3.6: a wrong one
+/// that fails twice never shows, and ends on the last resort, never on a
+/// count code wrote.
 #[test]
-fn must_4_a_failed_pools_count_ends_on_codes_own_count() {
+fn must_4_a_failed_pools_count_ends_on_the_last_resort() {
     let fx = super::fixture("sam").unwrap();
     let model = Fake::steps(vec![
-        ScriptStep::answer(&[("You have 3 pools.", &[])], true),
-        ScriptStep::answer(&[("You have 3 pools.", &[])], true),
+        ScriptStep::answer(&[("You have 2 pools.", &[])], true),
+        ScriptStep::answer(&[("You have 2 pools.", &[])], true),
     ]);
     let turn = asked(&fx, "Bot", "How many pools?", &model);
     let said = shown(&turn);
-    assert!(said.contains("3 pools"), "{said}");
+    assert!(said.contains("2 pools"), "{said}");
     assert_eq!(model.requests.borrow().len(), 1, "{said}");
     let model = Fake::steps(vec![
         ScriptStep::answer(&[("You have 4321 pools.", &[])], true),
@@ -143,10 +144,22 @@ fn must_4_a_failed_pools_count_ends_on_codes_own_count() {
         ScriptStep::answer(&[("You have 4321 pools.", &[])], true),
     ]);
     let turn = asked(&fx, "Bot", "How many pools?", &model);
-    let said = shown(&turn);
-    assert!(!said.contains("couldn't find"), "{said}");
-    assert!(said.contains("You haven't made any pools."), "{said}");
-    assert!(said.contains("automatically"), "{said}");
+    the_last_resort(&turn);
+}
+
+/// Bot v3 §3.6: the turn ended on the last resort: the neutral lead line
+/// over linked rows, or the one line that Bot couldn't answer; never a
+/// miscount nor a sentence code wrote.
+fn the_last_resort(turn: &BotTurnInfo) {
+    use crate::features::bot::agent::resort;
+    use crate::features::bot::dto::BotLang;
+    let said = shown(turn);
+    assert!(!said.contains("4321"), "{said}");
+    if turn.rows.is_empty() {
+        assert_eq!(said, resort::unanswered(BotLang::En), "{turn:?}");
+    } else {
+        assert_eq!(said, resort::lead(BotLang::En), "{turn:?}");
+    }
 }
 
 /// Must 32 (Rosa, Accounts, "how much room on my claude"; Apple's plain
@@ -178,17 +191,18 @@ fn must_32_a_plain_reply_saying_it_cant_read_is_sent_back() {
 }
 
 /// Must 8 (Devon, on Bot, "How many pools are there?"; Apple's plain
-/// reply, control case 25): "You have 6 pools." where 1 is Devon's own
-/// and 5 AI Juggler made, one of them empty. The plain reply is the
-/// answer. 0.5.9 (the coordinator's ruling): a right total is no fault
-/// and stands at once; a total nothing gave that fails twice ends on
-/// code's count, in Pools' own words.
+/// reply, control case 25): "You have 6 pools." where Pools shows 5: 1
+/// is Devon's own and 4 AI Juggler made (0.5.11: the empty sixth, which
+/// Pools hides, is in no count of Bot's). The plain reply is the answer.
+/// 0.5.9 (the coordinator's ruling): a right total is no fault and
+/// stands at once. Bot v3 §3.6: a total nothing gave that fails twice
+/// ends on the last resort, never on a count code wrote.
 #[test]
-fn must_8_a_plain_pools_total_ends_on_who_made_them() {
+fn must_8_a_plain_pools_total_stands_and_a_wrong_one_never_shows() {
     let fx = super::fixture("devon").unwrap();
-    let model = Fake::steps(vec![ScriptStep::Text("You have 6 pools.".to_owned())]);
+    let model = Fake::steps(vec![ScriptStep::Text("You have 5 pools.".to_owned())]);
     let turn = asked(&fx, "Bot", "How many pools are there?", &model);
-    assert!(shown(&turn).contains("6 pools"), "{}", shown(&turn));
+    assert!(shown(&turn).contains("5 pools"), "{}", shown(&turn));
     assert_eq!(model.requests.borrow().len(), 1);
     let model = Fake::steps(vec![
         ScriptStep::Text("You have 4321 pools.".to_owned()),
@@ -196,13 +210,7 @@ fn must_8_a_plain_pools_total_ends_on_who_made_them() {
         ScriptStep::Text("You have 4321 pools.".to_owned()),
     ]);
     let turn = asked(&fx, "Bot", "How many pools are there?", &model);
-    let said = shown(&turn);
-    assert!(
-        said.contains("automatically"),
-        "{said} {:?}",
-        steps(&fx, &turn)
-    );
-    assert!(!said.contains("4321"), "{said}");
+    the_last_resort(&turn);
 }
 
 /// Class E's word classes: a denial of reach is caught, an answer that
@@ -284,13 +292,14 @@ fn class_e_refusals_are_sent_back_with_the_read_that_answers_them() {
     }
     // 0.5.9 (the coordinator's ruling: a provable fault first): an
     // Account named that the step wasn't given goes back for that first.
-    // (0.5.10, AJ-E3886: "Personal Max" shares "max" with the question,
-    // so the keyword index gives it now; ChatGPT Plus shares no word.)
+    // (Bot v3 §3.1: the smart context now has the room for every
+    // Account's line when the question is about room, so it is asked of
+    // what failed, which none of them is in.)
     let told = told_after(
         "maya",
-        "Accounts",
-        "how much room on work max",
-        "I don't have exact room numbers for \u{201c}Work Max\u{201d} or \u{201c}ChatGPT Plus\u{201d}.",
+        "Home",
+        "what failed today",
+        "I don't have exact failure numbers for \u{201c}ChatGPT Plus\u{201d}.",
     );
     assert!(
         told.contains("\u{201c}chatgpt plus\u{201d} is in nothing you were given or read"),
@@ -401,24 +410,36 @@ fn memory_read(who: &str) -> String {
 /// Class F: what Bot keeps, by where it came from. Must 2 (Rosa): a name
 /// she gave a project is one item ("your name “the booking thing” for
 /// “tidewater-booking”", never split at a comma) and what Bot noticed
-/// names the project, never its id. Must 1 (Sam, memory empty) says why:
-/// learning has just started. Must 3 (Devon): how long it has watched.
+/// names the project, never its id. Must 1 (Sam, nothing told): the
+/// counts as fields and that learning has just started, never a line
+/// saying the memory is empty (Bot v3). Must 3 (Devon): how long it has
+/// watched.
 #[test]
 fn class_f_the_memory_read_says_where_each_thing_came_from() {
     let rosa = memory_read("rosa");
     assert!(
         rosa.contains(
-            "your name \u{201c}the booking thing\u{201d} for \u{201c}tidewater-booking\u{201d}"
+            "You told Bot (memory): name \u{201c}the booking thing\u{201d} for \u{201c}tidewater-booking\u{201d}"
         ),
         "{rosa}"
     );
     assert!(!rosa.contains("proj-"), "{rosa}");
-    assert!(rosa.contains("You told me"), "{rosa}");
+    assert!(rosa.contains("Bot keeps 4 things you told it"), "{rosa}");
     let sam = memory_read("sam");
-    assert!(sam.contains("My memory is empty so far"), "{sam}");
-    assert!(sam.contains("Learning from what you do is on"), "{sam}");
+    assert!(
+        sam.contains("Bot keeps 0 things you told it and 0 things it noticed"),
+        "{sam}"
+    );
+    assert!(
+        sam.contains("Learning from what you do is on and has just started"),
+        "{sam}"
+    );
+    assert!(!sam.to_lowercase().contains("memory is empty"), "{sam}");
     let devon = memory_read("devon");
-    assert!(devon.contains("Learning from what you do is on"), "{devon}");
+    assert!(
+        devon.contains("Learning from what you do is on and has"),
+        "{devon}"
+    );
 }
 
 /// The bank, rosa 2 and 3 ("I noticed you follow …" for what she told,
@@ -432,21 +453,23 @@ fn memory_lines_are_labelled_by_where_they_came_from() {
     let _ = asked(&fx, "Bot", "What do you remember about me?", &model);
     let told = model.requests.borrow()[0].prompt.clone();
     assert!(
-        told.contains("You told Bot (memory): You told me 4 things"),
+        told.contains(
+            "How Bot works (memory): Bot keeps 4 things you told it, 2 things it noticed"
+        ),
         "{told}"
     );
-    assert!(
-        told.contains("Bot noticed (memory): I noticed 2 things"),
-        "{told}"
-    );
+    assert!(told.contains("You told Bot (memory): \u{201c}"), "{told}");
+    assert!(told.contains("Bot noticed (memory): \u{201c}"), "{told}");
     assert!(!told.contains("About you, Bot"), "{told}");
-    assert!(!told.contains("I keep a map"), "{told}");
-    // The bank3 ablation, rosa 6: the reports' lines are Bot's own words.
+    assert!(!told.contains("(memory): Bot's map holds"), "{told}");
+    // The reports' lines are Bot's own topic, plain third-person facts
+    // (no "in your own words", nothing to recite, no field).
     let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
     let _ = asked(&fx, "Reports", "is it working or what?", &model);
     let told = model.requests.borrow()[0].prompt.clone();
     assert!(
-        told.contains("About you, Bot (reports), in your own words: My reports are"),
+        told.contains("About you, Bot (reports): Reports are")
+            || told.contains("About you, Bot (reports): No report has been posted yet."),
         "{told}"
     );
     assert!(!told.contains("How Bot works (reports)"), "{told}");
@@ -505,10 +528,11 @@ fn one_draft(who: &str, screen: &str, question: &str, draft: &str) -> (String, u
     (shown(&turn), steps)
 }
 
-/// D-184 (bank4): what a room line or a pools count holds and a draft left
-/// out or got wrong is fixed in code, with no step: maya 10 (one Account
-/// named of three), maya 33 (room credited to Work Max at 96 % used),
-/// devon 8 (the empty pool dropped, its "1" passing for both 1s).
+/// D-184 (bank4): what a room line holds and a draft left out or got
+/// wrong is fixed in code, with no step: maya 10 (one Account named of
+/// three), maya 33 (room credited to Work Max at 96 % used). Devon 8:
+/// 0.5.11, the pools count is the Pools screen's 5, and the empty pool
+/// the screen hides is never added.
 #[test]
 fn what_the_room_line_or_the_pools_count_holds_is_completed_in_code() {
     let (said, steps) = one_draft(
@@ -546,9 +570,10 @@ fn what_the_room_line_or_the_pools_count_holds_is_completed_in_code() {
         "devon",
         "Pools",
         "How many pools are there?",
-        "There are 6 pools in total. You made 1 pool: \u{201c}Release 3.2\u{201d}. AI Juggler also made 4 project pools automatically.",
+        "There are 5 pools in total. You made 1 pool: \u{201c}Release 3.2\u{201d}. AI Juggler also made 4 project pools automatically.",
     );
-    assert!(said.contains("No project"), "{said}");
+    assert!(!said.contains("No project"), "{said}");
+    assert!(said.contains("5 pools"), "{said}");
 }
 
 /// D-184 (bank4, maya 14 in both runs): "and the other one?" after Work

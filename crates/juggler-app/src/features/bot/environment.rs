@@ -292,6 +292,19 @@ impl Environment {
         out.trim_end().to_owned()
     }
 
+    /// Bot v3 §3.1: the `<now>` block's clock lines, the date and time,
+    /// then the zone, one a line (never joined by "; "), without the
+    /// facts' `- `.
+    #[must_use]
+    pub fn now_lines(&self, lang: BotLang) -> String {
+        self.clock_lines(lang)
+            .lines()
+            .filter(|l| l.starts_with("- Now") || l.starts_with("- Time zone"))
+            .map(|l| l.trim_start_matches("- ").to_owned())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     /// ADR-0040 §3.4's `clock_env` facts, one `- ` line each: now, the
     /// zone, the region, this computer and AI Juggler's version.
     #[must_use]
@@ -376,8 +389,10 @@ impl Environment {
         if let Some(room) = &self.machine.room {
             now.push(format!("AI Juggler's summary: {room}"));
         }
-        if !now.is_empty() {
-            let _ = writeln!(out, "- Right now: {}", now.join("; "));
+        // Bot v3 (principle 2): one fact a line, never "; "-joined (each a
+        // fact of its own for the machine tool too).
+        for fact in &now {
+            let _ = writeln!(out, "- Right now: {fact}");
         }
         let disks: Vec<String> = self
             .machine
@@ -392,8 +407,8 @@ impl Environment {
                 )
             })
             .collect();
-        if !disks.is_empty() {
-            let _ = writeln!(out, "- Disks: {}", disks.join("; "));
+        for disk in &disks {
+            let _ = writeln!(out, "- Disk: {disk}");
         }
         out
     }

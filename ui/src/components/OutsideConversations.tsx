@@ -35,9 +35,9 @@ export function asksYou(conversation: ConversationInfo): boolean {
   return conversation.live && (conversation.state === "asks_you" || conversation.state === "done_review");
 }
 
-/** Open now under its project: open, interactive, not asking. */
+/** Open now under its project: open (the backend's one rule), not asking. */
 export function openNow(conversation: ConversationInfo): boolean {
-  return conversation.live && !conversation.background && !asksYou(conversation);
+  return conversation.open && !asksYou(conversation);
 }
 
 /** E21's words for its state: the rail's (AJ-E2104 Req.3), never a word
@@ -67,7 +67,7 @@ export function outsideScope(filters: ChipFilters, query: string): OutsideScope 
 /** The live ones each scope shows under a project (`ended` shows none live). */
 const LIVE_SHOWN: Record<OutsideScope, (conversation: ConversationInfo) => boolean> = {
   all: openNow,
-  found: (conversation) => conversation.live && !conversation.background,
+  found: (conversation) => conversation.open,
   live: (conversation) => conversation.live,
   ended: () => false,
   none: () => false,

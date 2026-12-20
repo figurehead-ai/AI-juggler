@@ -199,6 +199,11 @@ pub enum Said {
     InReview,
     /// Idle.
     Idle,
+    /// 0.5.11: parked until its limit resets (never open).
+    Parked,
+    /// 0.5.11: running in the background (a live headless run: not open,
+    /// and not ended).
+    Background,
 }
 
 impl Said {
@@ -220,6 +225,8 @@ impl Said {
             Self::Finished => (vec![S::Finished, S::Done], false),
             Self::InReview => (vec![S::InReview], false),
             Self::Idle => (vec![S::Idle], false),
+            Self::Parked => (vec![S::Parked], false),
+            Self::Background => (vec![S::Background], false),
         }
     }
 
@@ -238,6 +245,8 @@ impl Said {
             Self::Finished => (("", "finished"), "fertig sind"),
             Self::InReview => (("be", "in review"), "in Prüfung sind"),
             Self::Idle => (("be", "idle"), "im Leerlauf sind"),
+            Self::Parked => (("be", "parked"), "geparkt sind"),
+            Self::Background => (("be", "running in the background"), "im Hintergrund laufen"),
         }
     }
 
@@ -265,6 +274,10 @@ impl Said {
             (Self::InReview, BotLang::De) => " (in Prüfung)",
             (Self::Idle, BotLang::En) => " idle",
             (Self::Idle, BotLang::De) => " (im Leerlauf)",
+            (Self::Parked, BotLang::En) => " parked",
+            (Self::Parked, BotLang::De) => " (geparkt)",
+            (Self::Background, BotLang::En) => " running in the background",
+            (Self::Background, BotLang::De) => " (laufen im Hintergrund)",
         }
     }
 }
@@ -317,72 +330,30 @@ pub struct Count {
     pub cites: Vec<u32>,
     /// The chip it was asked within.
     pub scope: Option<BotScope>,
-    /// 0.5.6: of `total`, how many its screen doesn't list (empty project
-    /// pools AI Juggler keeps): said apart, never hidden.
-    pub unlisted: u32,
-    /// 0.5.6 (north star §6, the real-install check): for every kind
-    /// whose records say why their screen leaves them out (an empty
-    /// project pool, an archived session), how many of `total` its screen
-    /// lists: an answer saying `total` alone is sent back (`split_of`).
-    pub split: Option<Split>,
     /// 0.5.7 (class C): a whole count of pools said by who made them:
-    /// the user's, AI Juggler's project pools on Pools, and the empty ones
-    /// Pools doesn't list yet (each with its names).
+    /// the user's and AI Juggler's project pools (each with its names).
+    /// 0.5.11: of the pools Pools lists only, as every count is of what
+    /// its screen lists.
     pub pools: Option<PoolSplit>,
     /// The sentence code wrote.
     pub sentence: String,
 }
 
-/// A whole count of pools by who made them and whether Pools lists them.
+/// A whole count of the pools Pools lists, by who made them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PoolSplit {
     /// The pools the user made.
     pub made: Vec<String>,
     /// AI Juggler's project pools that Pools lists (a session joined).
     pub kept: Vec<String>,
-    /// AI Juggler's empty pools that Pools lists once a session joins.
-    pub hidden: Vec<String>,
 }
 
 impl PoolSplit {
-    /// The parts' sizes: made, kept on Pools, empty and not listed.
+    /// The parts' sizes: made, and AI Juggler's on Pools.
     #[must_use]
-    pub fn sizes(&self) -> [u32; 3] {
-        [&self.made, &self.kept, &self.hidden]
-            .map(|names| u32::try_from(names.len()).unwrap_or(u32::MAX))
+    pub fn sizes(&self) -> [u32; 2] {
+        [&self.made, &self.kept].map(|names| u32::try_from(names.len()).unwrap_or(u32::MAX))
     }
-}
-
-/// How many of a count its screen lists, and why the rest aren't.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Split {
-    /// How many its screen lists.
-    pub listed: u32,
-    /// Why the rest aren't listed, as Bot says it (the first one's).
-    pub why: String,
-}
-
-/// The listed/hidden split of a whole count (any state, no chip, no
-/// subject) of a kind with rows of its own: how many of `total` its
-/// screen lists, and why the first left out is, when `total` counted
-/// every row of the kind and some say why their screen leaves them out.
-fn split_of(ask: &Ask, world: &World, scope: Option<&BotScope>, total: u32) -> Option<Split> {
-    if ask.said != Said::Any || ask.when != When::Any || scope.is_some() || !ask.subject.is_empty()
-    {
-        return None;
-    }
-    let rows = match ask.of {
-        Of::Pools => &world.pools,
-        Of::Sessions => &world.sessions,
-        Of::Tasks => &world.tasks,
-        _ => return None,
-    };
-    let why = rows.iter().find_map(|r| r.unlisted.clone())?;
-    let hidden = rows.iter().filter(|r| r.unlisted.is_some()).count();
-    (usize::try_from(total).ok()? == rows.len()).then(|| Split {
-        listed: u32::try_from(rows.len() - hidden).unwrap_or(0),
-        why,
-    })
 }
 
 /// How many beyond the names said.
@@ -464,10 +435,10 @@ fn listed(
             rows = projects.into_iter().take(SHOWN).collect();
         }
         Of::Pools => {
-            // 0.5.6: the pools the screen lists first (the user's, and the
-            // projects' pools in use), then the empty ones AI Juggler keeps.
+            // 0.5.11: the pools the screen lists (`world::gather` reads no
+            // other), by name.
             let mut pools = world.pools.clone();
-            pools.sort_by_key(|p| (p.unlisted.is_some(), p.title.to_lowercase()));
+            pools.sort_by_key(|p| p.title.to_lowercase());
             total = pools.len();
             names = pools.iter().map(|p| p.title.clone()).collect();
             rows = pools.into_iter().take(SHOWN).collect();
@@ -820,14 +791,10 @@ fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> 
         named: said,
         cites,
         scope: scope.cloned(),
-        unlisted: 0,
-        split: split_of(ask, world, scope, total),
         pools: None,
         sentence: String::new(),
     };
     if ask.of == Of::Pools && ask.said == Said::Any && scope.is_none() && ask.subject.is_empty() {
-        count.unlisted = u32::try_from(world.pools.iter().filter(|p| p.unlisted.is_some()).count())
-            .unwrap_or(u32::MAX);
         split_pools(&mut count, world);
     }
     count.sentence = sentence(&count);
@@ -850,32 +817,19 @@ fn split_pools(count: &mut Count, world: &World) {
             .collect()
     };
     let split = PoolSplit {
-        made: names(&|p| !p.made_by_app && p.unlisted.is_none()),
-        kept: names(&|p| p.made_by_app && p.unlisted.is_none()),
-        hidden: names(&|p| p.unlisted.is_some()),
+        made: names(&|p| !p.made_by_app),
+        kept: names(&|p| p.made_by_app),
     };
     let shown_names = |list: &[String]| list.iter().take(NAMED).cloned().collect::<Vec<_>>();
-    // The empty ones are named only beside project pools Pools lists
-    // (as the sentence says them), and never cited: Pools has no row
-    // of theirs to open.
-    count.named = if split.kept.is_empty() {
-        shown_names(&split.made)
-    } else {
-        [
-            shown_names(&split.made),
-            shown_names(&split.kept),
-            shown_names(&split.hidden),
-        ]
-        .concat()
-    };
+    count.named = [shown_names(&split.made), shown_names(&split.kept)].concat();
     count.cites = count
         .rows
         .iter()
         .zip(1_u32..)
-        .filter(|(row, _)| row.unlisted.is_none() && count.named.contains(&row.title))
+        .filter(|(row, _)| count.named.contains(&row.title))
         .map(|(_, n)| n)
         .collect();
-    if !split.kept.is_empty() || !split.hidden.is_empty() {
+    if !split.kept.is_empty() {
         count.pools = Some(split);
     }
 }
@@ -985,10 +939,10 @@ fn sentence(count: &Count) -> String {
 
 /// 0.5.6 (finding 4a), 0.5.7 (class C, must-pass 4): pools said by who
 /// made them: the user's first ("You haven't made any pools." when none),
-/// then AI Juggler's project pools on Pools, then the empty ones Pools
-/// lists once a session joins, each part with its names.
+/// then AI Juggler's project pools on Pools, each part with its names.
+/// 0.5.11: an empty project pool Pools doesn't list is never said.
 fn pools_sentence(split: &PoolSplit, lang: BotLang) -> String {
-    let [made, kept, hidden] = split.sizes();
+    let [made, kept] = split.sizes();
     let names = |list: &[String]| {
         let shown: Vec<String> = list.iter().take(NAMED).cloned().collect();
         let more = u32::try_from(list.len().saturating_sub(NAMED)).unwrap_or(u32::MAX);
@@ -1022,30 +976,6 @@ fn pools_sentence(split: &PoolSplit, lang: BotLang) -> String {
                 "AI Juggler hat{} {kept} Projekt-Pools automatisch angelegt, unter Pools: {}.",
                 if also { " außerdem" } else { "" },
                 names(&split.kept)
-            ),
-        });
-    }
-    if hidden > 0 {
-        out.push(match (kept > 0, lang) {
-            (true, BotLang::En) => format!(
-                "{hidden} more {} empty, so Pools doesn't list {} yet: {}.",
-                if hidden == 1 { "is" } else { "are" },
-                if hidden == 1 { "it" } else { "them" },
-                names(&split.hidden)
-            ),
-            (true, BotLang::De) => format!(
-                "{hidden} weitere sind leer, darum zeigt Pools sie noch nicht: {}.",
-                names(&split.hidden)
-            ),
-            (false, BotLang::En) => format!(
-                "AI Juggler{} made {hidden} empty project {} automatically, which Pools lists once work joins {}.",
-                if also { " also" } else { "" },
-                if hidden == 1 { "pool" } else { "pools" },
-                if hidden == 1 { "it" } else { "them" }
-            ),
-            (false, BotLang::De) => format!(
-                "AI Juggler hat{} {hidden} leere Projekt-Pools automatisch angelegt; Pools zeigt sie, sobald Arbeit dazukommt.",
-                if also { " außerdem" } else { "" }
             ),
         });
     }

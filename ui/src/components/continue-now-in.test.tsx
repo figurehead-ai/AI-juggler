@@ -13,6 +13,7 @@ import { ContinueOn } from "../pages/session/ContinueOn";
 import { fromConversation } from "../pages/session/model";
 import type { ConversationInfo } from "../lib/ipc/conversations";
 import type { KnownPlaceInfo } from "../types/generated/KnownPlaceInfo";
+import { served } from "../test/fixtures";
 
 afterEach(() => {
   cleanup();
@@ -41,7 +42,7 @@ const place = (instance: string, account: string): KnownPlaceInfo => ({
 });
 
 function conversation(overrides: Partial<ConversationInfo>): ConversationInfo {
-  return {
+  return served({
     id: "c",
     tool: "claude-code",
     account_id: "work-folder",
@@ -64,7 +65,7 @@ function conversation(overrides: Partial<ConversationInfo>): ConversationInfo {
     background: false,
     subtask_count: null,
     ...overrides,
-  };
+  });
 }
 
 async function nowIn(row: ConversationInfo): Promise<string> {

@@ -3,6 +3,13 @@
 
 use super::prelude::*;
 
+/// Last month's usage at list prices, USD, by Account folder (must 35).
+const LAST_MONTH: [(&str, f64); 3] = [
+    ("priya-agency", 1290.0),
+    ("priya-alder", 455.0),
+    ("priya-birch", 520.0),
+];
+
 pub(super) fn build() -> Fixture {
     let mut s = Seeder::new("priya", "Wednesday 10:20 AM, America/Toronto");
     s.at("10:20 AM (Now)", 0);
@@ -64,6 +71,19 @@ pub(super) fn build() -> Fixture {
     ] {
         s.account(&spec);
     }
+    // Must 35 (the coordinator's ruling, 0.5.11: "last month's per-client
+    // numbers" had no last month to read): November's usage at list
+    // prices, one Account each, 20 days before her Wednesday 9 December.
+    // The plans' prices are the same as now; Cedar's work runs on Agency
+    // Max (her rule: Cedar bills through the agency account).
+    s.at(
+        "Thursday 19 November 10:20 AM (last month's usage)",
+        20 * DAY,
+    );
+    for (account, usd) in LAST_MONTH {
+        s.spent_before(account, 20 * DAY, usd);
+    }
+    s.note("last month (November): usage estimates Agency Max $1,290, Alder · Claude $455, Birch · Claude $520 at list prices; ChatGPT Pro not measured; plan prices unchanged");
     // Must 7: Alder (old)'s folder holds no sign-in, so Claude Code's own
     // adapter reads it signed out. Alder · Claude's folder still holds its
     // sign-in (an expired one can't be told from the folder, ADR-0003);
@@ -190,4 +210,37 @@ pub(super) fn build() -> Fixture {
     s.reminder(friday, "send Birch the weekly summary");
     s.look();
     s.fx
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::features::ai::tools::reads::{SpendAsk, SpendPeriod};
+
+    /// Must 35: Bot's spend read finds last month (November) in Priya's
+    /// fixture, each Account's estimate as seeded, and this month's apart.
+    #[test]
+    fn last_months_usage_is_read_as_last_month() {
+        let fx = super::build();
+        let read = |period| {
+            crate::features::bot::cost::lines(
+                &fx.state,
+                &SpendAsk {
+                    period,
+                    ..SpendAsk::default()
+                },
+                fx.now,
+            )
+            .join("\n")
+        };
+        let last = read(SpendPeriod::LastMonth);
+        for figure in ["November", "$1,290.00", "$455.00", "$520.00"] {
+            assert!(last.contains(figure), "{figure}: {last}");
+        }
+        assert!(!last.contains("$1,410.00"), "{last}");
+        let this = read(SpendPeriod::ThisMonth);
+        assert!(
+            this.contains("$1,410.00") && !this.contains("$1,290.00"),
+            "{this}"
+        );
+    }
 }

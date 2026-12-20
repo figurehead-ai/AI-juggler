@@ -109,6 +109,58 @@ pub(crate) fn launch_settings(
     }
 }
 
+/// Account "Work" (`acc`, a `fake` tool, its files under `dir/acc`) with
+/// launch settings "Main" (`rec`) on it: the sessions tests' one place a
+/// stored session runs.
+pub(crate) fn main_on_work(storage: &juggler_core::storage::Storage, dir: &std::path::Path) {
+    storage
+        .accounts()
+        .insert(&account("acc", "fake", "Work", dir.join("acc")))
+        .unwrap();
+    storage
+        .profiles()
+        .insert(&launch_settings("rec", "Main", "acc"))
+        .unwrap();
+}
+
+/// A conversation-index session `id`: closed, in no app or project, on
+/// folder "a" (Account "A") of tool "t", with nothing else known.
+pub(crate) fn conversation(id: &str) -> crate::features::conversations::dto::ConversationInfo {
+    crate::features::conversations::dto::ConversationInfo {
+        id: id.to_owned(),
+        tool: "t".to_owned(),
+        account_id: "a".to_owned(),
+        account_label: "A".to_owned(),
+        project_id: None,
+        cwd: None,
+        title: None,
+        git_branch: None,
+        started_in: None,
+        started_from: None,
+        app: None,
+        started_ms: None,
+        last_activity_ms: None,
+        tokens: None,
+        live: false,
+        session_id: None,
+        places: Vec::new(),
+        pid: None,
+        state: None,
+        probably: false,
+        viewed_ms: None,
+        background: false,
+        inactive: false,
+        subtask_count: None,
+        app_archived: false,
+        archived_here: false,
+        app_unlisted: false,
+        resume_refusal: None,
+        paused: None,
+        open: false,
+        unlisted: None,
+    }
+}
+
 /// Bot's fixtures' one Account, "Work" (`acc-1`, Claude Code, its files
 /// under `dir/acc`), with launch settings `rec-1` on it.
 pub(crate) fn work_account(storage: &juggler_core::storage::Storage, dir: &std::path::Path) {

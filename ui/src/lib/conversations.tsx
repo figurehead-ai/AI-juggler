@@ -9,6 +9,7 @@ import { folderName, untitledName } from "./session-titles";
 import { tellingBranch } from "./project-words";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
 import { coalesced } from "./shown-window";
+import { DESKTOP_APPS_EVENT } from "./desktop-apps";
 import { conversationsBuildAgain, conversationsBuilding, conversationsGet, conversationsList, onConversationsChanged, type ConversationInfo } from "./ipc/conversations";
 import type { ListBuildInfo } from "../types/generated/ListBuildInfo";
 
@@ -74,9 +75,13 @@ export function ConversationsProvider({ children, want = null }: { children: Rea
     // burst reads it at once, then at most once a second.
     const reads = coalesced(refresh);
     const stop = onConversationsChanged(reads.ask);
+    // 0.5.11: an app turned on or off in Settings: the backend's rows say
+    // which are listed now (`unlisted`), so they're read again.
+    window.addEventListener(DESKTOP_APPS_EVENT, reads.ask);
     return () => {
       reads.stop();
       stop();
+      window.removeEventListener(DESKTOP_APPS_EVENT, reads.ask);
     };
   }, [refresh]);
   const building = build !== null;

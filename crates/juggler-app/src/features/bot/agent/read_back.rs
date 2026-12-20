@@ -11,7 +11,7 @@ use crate::features::bot::check::{number_word, words};
 #[path = "figures.rs"]
 pub(super) mod figures;
 #[path = "listing.rs"]
-pub(super) mod listing;
+pub(crate) mod listing;
 #[path = "whose.rs"]
 mod whose;
 #[path = "windowed.rs"]
@@ -235,7 +235,7 @@ mod tests {
     /// none of the user's actions goes back naming one.
     #[test]
     fn an_order_answered_names_where() {
-        let given = "- What the user can do for this in AI Juggler (I only read so far): \u{201c}Showing:\u{201d} above Home's feed (choose one) (the user does it; why: the question says \u{201c}hide\u{201d}); leaving out \u{201c}Alder\u{201d}, it can show: project \u{201c}birch\u{201d} [r3]";
+        let given = "- What the user can do for this in AI Juggler (I only read so far):\n  - \u{201c}Showing:\u{201d} above Home's feed (choose one) (the user does it, why: the question says \u{201c}hide\u{201d})\n  - leaving out \u{201c}Alder\u{201d}, it can show: project \u{201c}birch\u{201d} [r3]";
         assert_eq!(
             crate::features::bot::abilities::your_actions(given),
             ["Showing:"]

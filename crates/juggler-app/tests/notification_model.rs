@@ -594,6 +594,8 @@ fn theirs(id: &str, app: &str, app_id: &str, state: Option<&str>) -> Conversatio
         app_unlisted: false,
         resume_refusal: None,
         paused: None,
+        open: false,
+        unlisted: None,
     }
 }
 
@@ -799,7 +801,7 @@ fn a_held_message_says_who_and_why_in_the_rails_room() {
         title: "“r3-tools” wants to message “web”".to_owned(),
         reason: "Ask first".to_owned(),
     });
-    let (needs, _) = needs::work_out(&sources, &HashSet::<String>::new());
+    let (needs, _) = needs::work_out(&sources);
     let row = needs
         .iter()
         .find(|need| need.key == "message:ask-1")
@@ -817,7 +819,7 @@ fn a_folder_signed_in_through_a_desktop_profile_needs_no_terminal_sign_in() {
     let state = app_state(dir.path());
     let mut sources = every_source(&state, dir.path());
     sources.through_app.insert("acct-out".to_owned());
-    let (needs, _) = needs::work_out(&sources, &HashSet::<String>::new());
+    let (needs, _) = needs::work_out(&sources);
     assert!(needs.iter().all(|need| need.kind != "signin"), "{needs:?}");
 }
 
@@ -834,7 +836,7 @@ fn an_app_signed_in_with_an_api_key_needs_no_sign_in() {
             account.login_state = "api_key".to_owned();
         }
     }
-    let (needs, _) = needs::work_out(&sources, &HashSet::<String>::new());
+    let (needs, _) = needs::work_out(&sources);
     assert!(needs.iter().all(|need| need.kind != "signin"), "{needs:?}");
 }
 
@@ -850,7 +852,7 @@ fn needs_you_is_worked_out_from_every_source() {
     let dir = tempfile::tempdir().unwrap();
     let state = app_state(dir.path());
     let sources = every_source(&state, dir.path());
-    let (needs, _) = needs::work_out(&sources, &HashSet::<String>::new());
+    let (needs, _) = needs::work_out(&sources);
     let mut kinds: Vec<(String, String)> = needs
         .iter()
         .map(|need| (need.key.clone(), need.kind.clone()))
@@ -925,7 +927,7 @@ fn needs_you_is_worked_out_from_every_source() {
     // working the Mac hard.
     let mut busy = sources;
     busy.this_mac = Some(pressed_mac("s-wait"));
-    let (needs, _) = needs::work_out(&busy, &HashSet::<String>::new());
+    let (needs, _) = needs::work_out(&busy);
     assert!(!needs.iter().any(|need| need.key == "heavy:s-wait"));
     // Under pressure with no alert of its own, This Mac still says so.
     let mut calm = busy;
@@ -933,7 +935,7 @@ fn needs_you_is_worked_out_from_every_source() {
     mac.alerts.clear();
     mac.machine.summary.level = "pressure".to_owned();
     calm.this_mac = Some(mac);
-    let (needs, _) = needs::work_out(&calm, &HashSet::<String>::new());
+    let (needs, _) = needs::work_out(&calm);
     let room = needs.iter().find(|need| need.key == "room").unwrap();
     assert_eq!(room.title, "Your Mac is under pressure");
 }
@@ -952,7 +954,7 @@ fn the_room_need_is_broken_under_pressure_and_waits_when_tight() {
         let mut mac = pressed_mac("s-none");
         mac.machine.summary.level = summary.to_owned();
         sources.this_mac = Some(mac);
-        let (needs, _) = needs::work_out(&sources, &HashSet::<String>::new());
+        let (needs, _) = needs::work_out(&sources);
         let room = needs
             .iter()
             .find(|need| need.key == "room")
@@ -1011,7 +1013,7 @@ fn a_stuck_need_says_probably_and_a_reported_one_does_not() {
         sessions: rows,
         ..needs::NeedSources::default()
     };
-    let (worked, _) = needs::work_out(&sources, &HashSet::<String>::new());
+    let (worked, _) = needs::work_out(&sources);
     let fact = |key: &str| {
         worked
             .iter()
@@ -1055,7 +1057,7 @@ fn an_inferred_ask_says_probably_and_a_reported_one_does_not() {
         conversations: vec![inferred, reported, done],
         ..needs::NeedSources::default()
     };
-    let (worked, _) = needs::work_out(&sources, &HashSet::<String>::new());
+    let (worked, _) = needs::work_out(&sources);
     let need = |key: &str| worked.iter().find(|need| need.key == key).unwrap();
     assert_eq!(need("c:acct-x/c-guess").facts.probably, Some(true));
     assert_eq!(
@@ -1114,14 +1116,15 @@ fn an_ask_turning_reported_is_a_change_for_the_tick() {
 
 /// AJ-E2506 R3: what is open now, by app, from the same tick: AI
 /// Juggler's sessions that work or ask, other apps' live ones in the
-/// foreground (an app turned off left out), most first; a snoozed ask
-/// waits in its place.
+/// foreground (an app turned off left out), most first. 0.5.11: by the one
+/// rule Home, the rail and Bot read (`sessions::shown`): a snooze quiets a
+/// need, it never closes a session.
 #[test]
 fn open_now_is_counted_by_app_in_the_backend() {
     let dir = tempfile::tempdir().unwrap();
     let state = app_state(dir.path());
     let sources = every_source(&state, dir.path());
-    let (_, open) = needs::work_out(&sources, &HashSet::<String>::new());
+    let (_, open) = needs::work_out(&sources);
     let apps: Vec<(&str, u32)> = open
         .apps
         .iter()
@@ -1133,17 +1136,13 @@ fn open_now_is_counted_by_app_in_the_backend() {
         "the waiting, stuck and limited sessions and the running one; never a failed, parked, archived or forgotten one, a background one or Cursor's"
     );
     assert_eq!((open.total, open.working), (9, 2));
-    let snoozed = HashSet::from(["s:s-wait".to_owned()]);
-    let (_, open) = needs::work_out(&sources, &snoozed);
-    assert_eq!(open.total, 8);
-    assert_eq!(open.apps[0].count, 3);
     // The menu-bar item lists them as worked out.
     let menu = tray::build(0, &[], &open, 0, &|_| false);
     assert!(menu.lines.contains(&tray::TrayLine::Heading {
-        text: "Open now · 8 sessions · 2 working".to_owned()
+        text: "Open now · 9 sessions · 2 working".to_owned()
     }));
     assert!(menu.lines.contains(&tray::TrayLine::Note {
-        text: "AI Juggler · 3 · Codex · 3 · Claude app · 2".to_owned()
+        text: "AI Juggler · 4 · Codex · 3 · Claude app · 2".to_owned()
     }));
 }
 
@@ -1817,7 +1816,7 @@ fn a_bell_row_names_an_own_sessions_app_by_its_tool_as_the_rail_does() {
     sources
         .tool_names
         .insert(CLAUDE_CODE_ID.to_owned(), "Claude Code".to_owned());
-    let (found, _) = needs::work_out(&sources, &HashSet::new());
+    let (found, _) = needs::work_out(&sources);
     let asks = found.iter().find(|need| need.kind == "asks").unwrap();
     assert_eq!(asks.detail, "Claude Code CLI · Account s-wait");
     assert!(!asks.detail.contains("AI Juggler"), "{}", asks.detail);

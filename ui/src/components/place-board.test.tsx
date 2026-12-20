@@ -20,6 +20,8 @@ import type { ConversationInfo } from "../lib/ipc/conversations";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import * as ipc from "../lib/ipc/conversations";
+import { served } from "../test/fixtures";
+import { setAppShown } from "../lib/desktop-apps";
 
 const NOW = new Date(2026, 9, 24, 15, 0, 0).getTime();
 type Seams = { __AIJ_FIXTURE__?: unknown; __AIJ_APP_SETTINGS__?: Record<string, string> };
@@ -44,12 +46,12 @@ afterEach(() => {
 const projects = [{ id: "proj-ai-juggler", root: "/Users/you/Dev/ai-juggler", name: "ai-juggler" }, { id: "proj-payments", root: "/Users/you/Dev/payments-api", name: "payments-api" }] as ProjectInfo[];
 
 function own(id: string, over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id, launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "claude-work", account_label: "Work Max", model: null, launch_model: null,
     running_model: null, model_source: "launch", status: "running", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: "feat/read-model", git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: NOW - 60_000,
     last_activity_ms: NOW - 30_000, machine_id: "this-mac", cwd: "/Users/you/Dev/ai-juggler", kind: "terminal", isolation_label: null, project_id: "proj-ai-juggler", conversation_id: null, ...over,
-  } as InstanceInfo;
+  }) as InstanceInfo;
 }
 
 function board(sessions: InstanceInfo[], conversations: ConversationInfo[] = placesConversations(NOW)) {
@@ -64,12 +66,12 @@ function board(sessions: InstanceInfo[], conversations: ConversationInfo[] = pla
 
 /** A session another app runs, open in a terminal, on `tool`. */
 function elsewhere(id: string, tool: string, over: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id, tool, account_id: "acc-1", account_label: "Work Max", project_id: "proj-payments", cwd: "/Users/you/Dev/payments-api", title: `Talk ${id}`,
     git_branch: "main", started_ms: NOW - 3_600_000, last_activity_ms: NOW - 60_000, tokens: null, live: true, session_id: null,
     places: [{ app: "Terminal", shown: "Terminal", app_id: "terminal", profile: "Work Max", instance: null, pid: 77, kind: "terminal", app_pid: 70, label: "Terminal" }],
     pid: 77, state: "working", probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null, ...over,
-  };
+  });
 }
 
 const headers = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>("[data-testid='place-header']")];
@@ -173,11 +175,33 @@ describe("the rail by place", () => {
     await waitFor(() => expect(view.getByTestId("place-board").querySelector("[data-conversation-id='outside-2']")).not.toBeNull());
   });
 
+  it("0.5.11: turning an app off in the preview's Settings takes its rows off the rail, and on again brings them back", async () => {
+    const view = board([]);
+    // Its two open sessions in Terminal (outside-6 and outside-9).
+    const terminal = () => ["outside-6", "outside-9"].filter((id) => view.getByTestId("place-board").querySelector(`[data-conversation-id='${id}']`) !== null);
+    await waitFor(() => expect(terminal()).toEqual(["outside-6", "outside-9"]));
+    await act(async () => {
+      await setAppShown("terminal", false);
+    });
+    await waitFor(() => expect(terminal()).toEqual([]));
+    expect(view.getByTestId("rail-also-hidden").textContent).toBe("2 in Terminal hidden · Settings");
+    await act(async () => {
+      await setAppShown("terminal", true);
+    });
+    await waitFor(() => expect(terminal()).toEqual(["outside-6", "outside-9"]));
+    expect(view.queryByTestId("rail-also-hidden")).toBeNull();
+  });
+
   it("an app turned off in Settings leaves its count on the Also line", async () => {
+    // 0.5.11: the preview serves each row's `unlisted` as the backend
+    // does (the one rule's table, with the preview's Settings); the rail
+    // reads it and works nothing out.
     seams().__AIJ_APP_SETTINGS__ = { "show_sessions_from.terminal": "0" };
     const view = board([]);
     const hidden = await view.findByTestId("rail-also-hidden");
-    expect(hidden.textContent).toBe("3 in Terminal hidden · Settings");
+    // Its open ones (served `open`): the headless nightly run isn't open,
+    // so it never sat in Open now and isn't counted as hidden from it.
+    expect(hidden.textContent).toBe("2 in Terminal hidden · Settings");
     expect(headers(view.getByTestId("place-board")).some((h) => h.dataset.place === "Terminal|Work Max")).toBe(false);
   });
 

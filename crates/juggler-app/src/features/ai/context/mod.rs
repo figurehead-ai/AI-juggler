@@ -12,7 +12,11 @@
 //!   share is used, and when the whole still doesn't fit, they are dropped
 //!   lowest drop order first;
 //! - **one fact, one slot:** an item already placed in an earlier section
-//!   isn't placed again.
+//!   isn't placed again;
+//! - **elastic** (Bot v3 §3.1): one droppable section, the smart context,
+//!   takes all the room the others leave. Unused core room flows to it,
+//!   and on later steps the results' sections take theirs first, so it
+//!   shrinks as they grow; its share is only the least it is promised.
 //!
 //! Rows are compiled data, one per window ([`BudgetRow`]); a request picks
 //! the largest row its engine's window holds ([`row_for`]). `BotStep` is
@@ -30,8 +34,10 @@ pub struct Share {
     pub core: bool,
     /// When droppable: dropped in this order, 1 first; 0 for core.
     pub drop: u8,
-    /// Its most tokens.
+    /// Its most tokens (an elastic section's: the least it gets).
     pub tokens: u32,
+    /// Takes all the room the other sections leave (Bot v3 §3.1).
+    pub elastic: bool,
 }
 
 /// A budget row: the sections' shares for one window.
@@ -50,6 +56,22 @@ pub struct BudgetRow {
 }
 
 impl BudgetRow {
+    /// Bot v3 §3.1: the most room the elastic section (the smart
+    /// context) can have, on a step with nothing but the core sections:
+    /// the window less the output, the margin and every core share.
+    #[must_use]
+    pub fn elastic_room(&self) -> u32 {
+        let core: u32 = self
+            .shares
+            .iter()
+            .filter(|s| s.core)
+            .map(|s| s.tokens)
+            .sum();
+        self.window
+            .saturating_sub(self.output + self.margin)
+            .saturating_sub(core)
+    }
+
     /// Every share, the output and the margin together.
     #[must_use]
     pub const fn total(&self) -> u32 {
@@ -75,6 +97,7 @@ const fn core(section: &'static str, tokens: u32) -> Share {
         core: true,
         drop: 0,
         tokens,
+        elastic: false,
     }
 }
 
@@ -84,42 +107,49 @@ const fn droppable(section: &'static str, drop: u8, tokens: u32) -> Share {
         core: false,
         drop,
         tokens,
+        elastic: false,
+    }
+}
+
+const fn elastic(section: &'static str, drop: u8, tokens: u32) -> Share {
+    Share {
+        section,
+        core: false,
+        drop,
+        tokens,
+        elastic: true,
     }
 }
 
 /// ADR-0040 §2.4's `BotStep` rows: one agent step's context.
+///
+/// Bot v3 §3.1 (the five-angle review: on the 4K row the smart context
+/// got 380 tokens and was dropped first, while the instructions took 790
+/// to 915 and about 1.3K sat unused on step 1): the tools 350; the user
+/// (`you`, never stripped, only shortened) 250; the screen (`here`) 120;
+/// `now` (the time, quiet hours and the next report) 40; the smart context (`world`) elastic, taking
+/// every token the other sections leave. The thread is core but empty on
+/// a first question, so its room flows to the smart context too.
+/// 0.5.11 (the gate, the maintainer's ruling): the instructions are
+/// 0.5.10's again, 770 (they measured 84 of 253 on the gate against 51
+/// for slice 3's 450-token text); their room comes from the smart
+/// context's least share (on a first step it still takes every token
+/// the others leave).
 pub const BOT_STEP: [BudgetRow; 2] = [
     BudgetRow {
         name: "bot_step",
         window: 4096,
-        // 0.5.6 (north star §2): `here` first and core; the smart context
-        // (`world`) beside the results, dropped only after the older
-        // sections; the scratchpad is small (no `note` tool is offered).
-        // A native engine's tool shapes are counted by its framework
-        // inside the `tools` share (its tools section stays empty).
-        // 0.5.7 (the coordinator's ruling on follow-ups): the `thread`
-        // (the last exchanges and the records talked about) first and
-        // core, above `here`; the older questions' ledger keeps one line.
-        // The control run: the last three exchanges (thread 330, from
-        // the scratchpad, which no `note` tool uses, and the ledger) and
-        // three short examples (instructions 700, from the smart
-        // context's droppable share). The coordinator's round after: the
-        // orders and one Account's usage as examples (instructions 780,
-        // about 25 tokens to spare, from the last result's share); a core
-        // section past its share now takes the droppable tails' room
-        // instead of failing the question. 0.5.9 (AJ-E3873): the user's
-        // card (`you`, core, 90) and ten more for the instructions' memory
-        // examples, from the last result's share.
         shares: &[
             core("thread", 330),
-            core("here", 150),
-            core("you", 90),
-            core("instructions", 790),
+            core("you", 250),
+            core("here", 120),
+            core("now", 40),
+            core("instructions", 770),
+            core("tools", 350),
             core("card", 200),
-            core("tools", 450),
             core("goal", 200),
             core("scratchpad", 60),
-            droppable("world", 4, 380),
+            elastic("world", 4, 330),
             droppable("last_result", 5, 720),
             droppable("ledger", 3, 130),
             droppable("earlier_results", 2, 100),
@@ -133,14 +163,15 @@ pub const BOT_STEP: [BudgetRow; 2] = [
         window: 8192,
         shares: &[
             core("thread", 500),
+            core("you", 400),
             core("here", 300),
-            core("you", 160),
-            core("instructions", 800),
-            core("card", 350),
+            core("now", 60),
+            core("instructions", 770),
             core("tools", 650),
+            core("card", 350),
             core("goal", 300),
             core("scratchpad", 200),
-            droppable("world", 4, 900),
+            elastic("world", 4, 630),
             droppable("last_result", 5, 2290),
             droppable("ledger", 3, 400),
             droppable("earlier_results", 2, 500),
@@ -200,6 +231,10 @@ pub struct Piece {
     /// A line said when items were left out ("and 4 more"), counted in
     /// its share.
     pub folded: Option<String>,
+    /// The tokens it takes however short its text: a native engine's
+    /// tool shapes, which its framework sends beside an empty `tools`
+    /// section (so the elastic section never counts on that room).
+    pub reserve: u32,
 }
 
 /// What was assembled.
@@ -250,89 +285,57 @@ fn tokens_of(text: &str) -> u32 {
 pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOverflow> {
     let mut out = Assembled::default();
     let mut placed_items: Vec<&str> = Vec::new();
-    let mut sizes: Vec<(&'static str, u8, u32)> = Vec::new();
     let cores = core_texts(row, pieces);
     let shares = droppable_room(row, &cores)?;
-    for share in row.shares {
-        if share.core {
-            if let Some((_, text, tokens)) = cores.iter().find(|(s, _, _)| *s == share.section) {
-                out.sections.push((share.section, text.clone()));
-                sizes.push((share.section, 0, *tokens));
-                out.tokens = out.tokens.saturating_add(*tokens);
-            }
-            continue;
-        }
+    let room = row.window.saturating_sub(row.output + row.margin);
+    // (section, drop order, text, tokens), in the order placed.
+    let mut placed: Vec<(&'static str, u8, String, u32)> = cores
+        .iter()
+        .map(|(section, text, tokens)| (*section, 0, text.clone(), *tokens))
+        .collect();
+    let mut used: u32 = cores.iter().map(|(_, _, t)| *t).sum();
+    // The fixed droppable sections first, then the elastic one, which
+    // takes all the room they leave (Bot v3 §3.1).
+    let order = row
+        .shares
+        .iter()
+        .filter(|s| !s.core && !s.elastic)
+        .chain(row.shares.iter().filter(|s| s.elastic));
+    for share in order {
         let Some(piece) = pieces.iter().find(|p| p.section == share.section) else {
             continue;
         };
-        let mut text = piece.heading.clone().unwrap_or_default();
-        let share_tokens = shares
-            .iter()
-            .find(|(s, _)| *s == share.section)
-            .map_or(share.tokens, |(_, t)| *t);
-        // Droppable: items by share, one fact one slot.
-        let fold = piece.folded.as_deref().map_or(0, tokens_of);
-        let mut kept = 0usize;
-        let mut cut = 0usize;
-        for item in &piece.items {
-            if placed_items.contains(&item.as_str()) {
-                continue;
-            }
-            let candidate = if text.is_empty() {
-                item.clone()
-            } else {
-                format!("{text}\n{item}")
-            };
-            if tokens_of(&candidate).saturating_add(fold) > share_tokens {
-                cut += 1;
-                // 0.5.10 (AJ-E3888, rows 66-69 on Apple's model: the Bot
-                // reports node, the one the question was about, was skipped
-                // whole while two shorter, weaker nodes after it fitted): a
-                // line of facts joined by "; ", most important first, that
-                // doesn't fit whole keeps its leading facts that do.
-                let fits = |part: &str| {
-                    let joined = if text.is_empty() {
-                        part.to_owned()
-                    } else {
-                        format!("{text}\n{part}")
-                    };
-                    tokens_of(&joined).saturating_add(fold) <= share_tokens
-                };
-                if let Some(part) = leading_facts(item, fits) {
-                    text = if text.is_empty() {
-                        part
-                    } else {
-                        format!("{text}\n{part}")
-                    };
-                    placed_items.push(item.as_str());
-                    kept += 1;
-                }
-                continue;
-            }
-            text = candidate;
-            placed_items.push(item.as_str());
-            kept += 1;
-        }
-        if kept == 0 {
-            if cut > 0 {
-                out.cut.push((share.section, cut));
-            }
-            continue;
-        }
+        let share_tokens = if share.elastic {
+            room.saturating_sub(used)
+        } else {
+            shares
+                .iter()
+                .find(|(s, _)| *s == share.section)
+                .map_or(share.tokens, |(_, t)| *t)
+        };
+        let (text, cut) = fill(piece, share_tokens, &mut placed_items);
         if cut > 0 {
             out.cut.push((share.section, cut));
         }
-        if let Some(folded) = &piece.folded {
-            text.push('\n');
-            text.push_str(folded);
-        }
+        let Some(text) = text else {
+            continue;
+        };
         let tokens = tokens_of(&text);
-        out.sections.push((share.section, text));
-        sizes.push((share.section, share.drop, tokens));
-        out.tokens = out.tokens.saturating_add(tokens);
+        used = used.saturating_add(tokens);
+        placed.push((share.section, share.drop, text, tokens));
+    }
+    // In the row's order.
+    let mut sizes: Vec<(&'static str, u8, u32)> = Vec::new();
+    for share in row.shares {
+        if let Some((section, drop, text, tokens)) =
+            placed.iter().find(|(s, ..)| *s == share.section)
+        {
+            out.sections.push((section, text.clone()));
+            sizes.push((section, *drop, *tokens));
+            out.tokens = out.tokens.saturating_add(*tokens);
+        }
     }
     // The whole within the window: drop the lowest droppable first.
-    let room = row.window.saturating_sub(row.output + row.margin);
     let mut order: Vec<(&'static str, u8, u32)> =
         sizes.into_iter().filter(|(_, drop, _)| *drop > 0).collect();
     order.sort_by_key(|(_, drop, _)| *drop);
@@ -347,17 +350,72 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
     Ok(out)
 }
 
-/// The longest lead of `item`'s facts (joined by "; ") that `fits`, ended
-/// with a full stop; none when not even its first fact does.
+/// A droppable section's text within `share_tokens`: its items, most
+/// important first, one fact one slot (an item `placed` in an earlier
+/// section isn't placed again), and how many were cut; no text when none
+/// fitted.
+fn fill<'p>(
+    piece: &'p Piece,
+    share_tokens: u32,
+    placed: &mut Vec<&'p str>,
+) -> (Option<String>, usize) {
+    let mut text = piece.heading.clone().unwrap_or_default();
+    let fold = piece.folded.as_deref().map_or(0, tokens_of);
+    let joined = |text: &str, part: &str| {
+        if text.is_empty() {
+            part.to_owned()
+        } else {
+            format!("{text}\n{part}")
+        }
+    };
+    let mut kept = 0usize;
+    let mut cut = 0usize;
+    for item in &piece.items {
+        if placed.contains(&item.as_str()) {
+            continue;
+        }
+        let candidate = joined(&text, item);
+        if tokens_of(&candidate).saturating_add(fold) > share_tokens {
+            cut += 1;
+            // 0.5.10 (AJ-E3888, rows 66-69 on Apple's model: the Bot
+            // reports node, the one the question was about, was skipped
+            // whole while two shorter, weaker nodes after it fitted): an
+            // item of facts, most important first, that doesn't fit whole
+            // keeps its leading facts that do, cut at a line's end (Bot
+            // v3: facts come one a line).
+            let fits =
+                |part: &str| tokens_of(&joined(&text, part)).saturating_add(fold) <= share_tokens;
+            if let Some(part) = leading_facts(item, fits) {
+                text = joined(&text, &part);
+                placed.push(item.as_str());
+                kept += 1;
+            }
+            continue;
+        }
+        text = candidate;
+        placed.push(item.as_str());
+        kept += 1;
+    }
+    if kept == 0 {
+        return (None, cut);
+    }
+    if let Some(folded) = &piece.folded {
+        text.push('\n');
+        text.push_str(folded);
+    }
+    (Some(text), cut)
+}
+
+/// The longest lead of `item`'s facts that `fits`, cut at a line's end:
+/// its head and the fact lines under it (Bot v3: every section's facts
+/// come one a line, never joined by "; "); none when not even its first
+/// fact line fits.
 fn leading_facts(item: &str, fits: impl Fn(&str) -> bool) -> Option<String> {
-    item.match_indices("; ")
-        // Never inside a bracket: a listing's head ("(read by code,
-        // complete: 9; 2 unread)") is one fact, kept whole or not at all.
-        .filter(|(at, _)| item[..*at].matches('(').count() <= item[..*at].matches(')').count())
-        .map(|(at, _)| format!("{}.", item[..at].trim_end_matches('.')))
-        .collect::<Vec<_>>()
-        .into_iter()
+    // The head alone says nothing: at least its first fact line.
+    let ends: Vec<usize> = item.match_indices('\n').map(|(at, _)| at).skip(1).collect();
+    ends.into_iter()
         .rev()
+        .map(|at| item[..at].to_owned())
         .find(|part| fits(part))
 }
 
@@ -375,7 +433,7 @@ fn core_texts(row: &BudgetRow, pieces: &[Piece]) -> Vec<(&'static str, String, u
                 }
                 text.push_str(item);
             }
-            let tokens = tokens_of(&text);
+            let tokens = tokens_of(&text).max(piece.reserve);
             Some((share.section, text, tokens))
         })
         .collect()

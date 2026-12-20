@@ -25,7 +25,7 @@ const WORK = "app:claude-app:/Users/you/Profiles/Work";
 const watched = (id: string, title: string) => ({ member: `conversation:claude-work/${id}`, folder: "claude-work", conversation_id: id, title, tool: "Claude app", account_label: null, project_id: null, role: "member", continued_session: null });
 const member = (ref: string, over: Partial<DesktopMemberInfo>): DesktopMemberInfo => ({ member: ref, app_id: WORK, connector: "absent", connected: false, wake: "next_turn", ...over });
 const seed = (members: DesktopMemberInfo[], connector: Record<string, unknown> = {}) => Object.assign(window, { __AIJ_DESKTOP_MEMBERS__: { [POOL]: members }, __AIJ_CONNECTOR__: connector });
-const conversation = (id: string, live: boolean): ConversationInfo => ({ id, tool: "claude-code", account_id: "claude-work", account_label: "Work", project_id: null, cwd: "/w", title: "Fix sign-in copy", git_branch: null, started_ms: 0, last_activity_ms: 0, tokens: null, live, session_id: null, places: [], pid: null, state: null, probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null });
+const conversation = (id: string, live: boolean): ConversationInfo => ({ open: live, id, tool: "claude-code", account_id: "claude-work", account_label: "Work", project_id: null, cwd: "/w", title: "Fix sign-in copy", git_branch: null, started_ms: 0, last_activity_ms: 0, tokens: null, live, session_id: null, places: [], pid: null, state: null, probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null });
 
 beforeEach(() => {
   forgetSharedReads();

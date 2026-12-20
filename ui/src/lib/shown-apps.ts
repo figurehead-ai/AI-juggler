@@ -6,7 +6,6 @@
  */
 import { useMemo } from "react";
 import { useConversations } from "./conversations";
-import { COMMON_APPS, useHiddenApps } from "./desktop-apps";
 import type { ConversationInfo } from "./ipc/conversations";
 
 export interface HiddenApp {
@@ -14,15 +13,17 @@ export interface HiddenApp {
   count: number;
 }
 
-/** Splits conversations by the apps turned off: one is hidden when the
- * app it is open in (its first place) is off. */
-export function splitHidden(all: ConversationInfo[], hidden: ReadonlySet<string>): { shown: ConversationInfo[]; hidden: HiddenApp[] } {
-  if (hidden.size === 0) return { shown: all, hidden: [] };
+/** Splits conversations by the apps turned off: the backend says which
+ * one is hidden (`unlisted`, its one rule, `sessions::shown`: the app it
+ * is open in, its first place, is off); each app keeps its count of the
+ * open ones it hides. */
+export function splitHidden(all: ConversationInfo[]): { shown: ConversationInfo[]; hidden: HiddenApp[] } {
   const counts = new Map<string, number>();
   const shown = all.filter((c) => {
+    if (!c.unlisted) return true;
     const place = (c.places ?? [])[0];
-    if (!place?.app_id || !hidden.has(place.app_id)) return true;
-    if (c.live) counts.set(place.app || place.app_id, (counts.get(place.app || place.app_id) ?? 0) + 1);
+    const app = place?.app || place?.app_id;
+    if (c.open && app) counts.set(app, (counts.get(app) ?? 0) + 1);
     return false;
   });
   return { shown, hidden: [...counts.entries()].map(([app, count]) => ({ app, count })).sort((a, b) => a.app.localeCompare(b.app)) };
@@ -31,14 +32,8 @@ export function splitHidden(all: ConversationInfo[], hidden: ReadonlySet<string>
 /** The conversations to show, and what the apps turned off hold. */
 export function useShownConversations(): { conversations: ConversationInfo[]; hidden: HiddenApp[] } {
   const { all } = useConversations();
-  const ids = useMemo(() => {
-    const found = new Set<string>(COMMON_APPS.map((app) => app.id));
-    for (const c of all) for (const place of c.places ?? []) if (place.app_id) found.add(place.app_id);
-    return [...found].sort();
-  }, [all]);
-  const off = useHiddenApps(ids);
   return useMemo(() => {
-    const { shown, hidden } = splitHidden(all, off);
+    const { shown, hidden } = splitHidden(all);
     return { conversations: shown, hidden };
-  }, [all, off]);
+  }, [all]);
 }

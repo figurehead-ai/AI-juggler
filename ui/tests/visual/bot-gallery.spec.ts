@@ -140,6 +140,12 @@ const BEFORE: Record<string, (page: Page) => Promise<void>> = {
     await expect(links.nth(0)).toHaveAttribute("data-place", "guide:accounts#add-an-app");
     await expect(links.nth(1)).toHaveAttribute("data-place", "settings:usage-readings");
   },
+  // 0.5.11: the answer first, the rest listed under it, the place a link.
+  shape: async (page) => {
+    await expect(page.getByTestId("bot-answer-lead")).toHaveText("Three times a day: 9 AM, 1 PM and 6 PM.");
+    await expect(page.getByTestId("bot-answer-points").locator("li")).toHaveCount(3);
+    await expect(page.getByTestId("bot-place-link")).toHaveAttribute("data-place", "settings:scheduled");
+  },
   memoryopen: async (page) => {
     await page.getByTestId("bot-memory-text").filter({ hasText: "usage limit" }).click();
     await expect(page.getByTestId("bot-memory-evidence")).toBeVisible();

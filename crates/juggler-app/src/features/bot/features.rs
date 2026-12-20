@@ -299,7 +299,20 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
         // model gave the times and dropped this from the line's end): how
         // it is changed comes right after its first fact, the setting
         // itself.
-        out.insert(1.min(out.len()), changed);
+        //
+        // 0.5.11 (the maintainer: "How often do you create bot reports?"
+        // came back as one ~130-word paragraph of facts joined by "; "):
+        // each clause of how it is changed is its own fact, so the model
+        // is handed short separate lines, never one joined line to copy.
+        let at = 1.min(out.len());
+        for (i, clause) in changed
+            .split("; ")
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .enumerate()
+        {
+            out.insert(at + i, clause.to_owned());
+        }
         // How it opens leads, so "how do I open it" never reads the
         // settings' place as the way in.
         if let Some(opened) = feature.opened_by {
@@ -320,22 +333,52 @@ pub fn is_node_line(line: &str) -> bool {
 }
 
 /// What every node line says after its name.
-const NODE_MARK: &str = ", a feature of AI Juggler, now (read by code;";
+const NODE_MARK: &str = ", a feature of AI Juggler, now (read by code,";
 
 /// A feature node's line for the model: its name, that it is AI
-/// Juggler's own feature read just now, why it came in, then its facts.
+/// Juggler's own feature read just now, why it came in, then its facts,
+/// one per indented line (0.5.11, the maintainer's complaint: one line
+/// of facts joined by "; " came back as one run-on paragraph; the
+/// context's own world list puts "- " before the head).
 #[must_use]
 pub fn node_line(feature: &Feature, why: &str, facts: &[String]) -> String {
-    format!(
-        "{}{NODE_MARK} why: {why}): {}.",
-        feature.name,
-        facts
-            .iter()
-            .map(|f| f.trim().trim_end_matches('.'))
-            .collect::<Vec<_>>()
-            .join("; ")
-    )
+    let mut line = format!("{}{NODE_MARK} why: {why}):", feature.name);
+    for fact in facts {
+        let fact = fact.trim().trim_end_matches(['.', ';']);
+        if fact.is_empty() {
+            continue;
+        }
+        line.push_str(NODE_FACT);
+        // Bot v3: a field (`key=value`) stays as it is.
+        if is_field(fact) {
+            line.push_str(fact);
+            continue;
+        }
+        // 0.5.11: each fact a sentence of its own, capitalised (the
+        // persona bank's real run copied "you change them by telling me"
+        // as it stood).
+        let mut chars = fact.chars();
+        if let Some(first) = chars.next() {
+            line.extend(first.to_uppercase());
+            line.push_str(chars.as_str());
+        }
+        line.push('.');
+    }
+    line
 }
+
+/// Whether `fact` is a field (`set_times=…`, Bot v3 principle 2): a
+/// lower-case key with no space before its `=`.
+#[must_use]
+pub fn is_field(fact: &str) -> bool {
+    fact.split_once('=').is_some_and(|(key, _)| {
+        !key.is_empty() && key.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+    })
+}
+
+/// What starts each fact of a [`node_line`]: a line of its own, indented
+/// under the node's head in the context's world list.
+pub const NODE_FACT: &str = "\n  - ";
 
 /// "9:00 AM", "6:30 PM".
 pub(super) fn clock(hour: u8, minute: u8) -> String {
@@ -470,11 +513,14 @@ fn report_times(state: &Arc<AppState>) -> (Vec<(u8, u8)>, bool) {
     (times, weekdays)
 }
 
-/// The reports' schedule now, in Bot's own words: its times of day, the
-/// window each covers, that one is written only when something new
-/// happened, the other triggers, quiet and active hours, the next one and
-/// the progress note (`next`: with when the next comes; Bot's reports topic
-/// says that in its verdict already).
+/// The reports' schedule now, one short plain sentence a fact, never
+/// first person and never a `key=value` field (the gate on slices 2-4:
+/// Apple's model copied fields and "Label: value" lines into answers as
+/// they stood, "Current times: … Active hours: …"): its times of day and
+/// days, what else posts one, the window each covers, that one is written
+/// only when something new happened, quiet and active hours, the next one
+/// (`next`: Bot's reports topic says it in its verdict already) and the
+/// progress note.
 #[must_use]
 pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<String> {
     let mut out = Vec::new();
@@ -483,7 +529,7 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
         .lock()
         .is_ok_and(|storage| crate::features::digest::runtime::enabled(&storage));
     if !on {
-        out.push("My reports are switched off, so none comes until you turn them on.".to_owned());
+        out.push("Reports are off, and none comes until they are turned on".to_owned());
         return out;
     }
     let prefs = state
@@ -496,24 +542,27 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
     let said: Vec<String> = times.iter().map(|(h, m)| clock(*h, *m)).collect();
     if prefs.triggers.scheduled && !said.is_empty() {
         out.push(format!(
-            "I post a report at set times: {} a day, at {}{}",
+            "Reports come {} times a day, at {}",
             said.len(),
-            super::cost::joined(&said),
-            // 0.5.9 (must 66, Rosa, who once said "I don't want reports
-            // on weekends", kept as a note only): Apple's model read "every
-            // day" beside her note and answered "except weekends, as you
-            // asked". The schedule says which days, both ways, in full.
-            if weekdays {
-                ", on weekdays only, none on Saturday or Sunday"
-            } else {
-                ", every day, weekends included"
-            }
+            super::cost::joined(&said)
         ));
+        // 0.5.9 (must 66, Rosa, who once said "I don't want reports on
+        // weekends", kept as a note only): Apple's model read "every day"
+        // beside her note and answered "except weekends, as you asked".
+        // The schedule says which days, both ways, in full.
+        out.push(
+            if weekdays {
+                "They come on weekdays only, none on Saturday or Sunday"
+            } else {
+                "They come every day, weekends included"
+            }
+            .to_owned(),
+        );
         // 0.5.10 (AJ-E3888, must 69 on the real model: "why did I get a
         // report at 7:40" blamed the 7:58 one, the other triggers four
         // facts further on): what else posts one comes right after the
         // set times.
-        out.extend(other_triggers(&prefs.triggers, true));
+        out.extend(other_triggers(&prefs.triggers));
         // Each covers what changed since the one before it.
         if let [.., last] = said.as_slice() {
             let mut covers = Vec::new();
@@ -526,82 +575,81 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
                 covers.push(format!("the {time} one from {from}"));
             }
             out.push(format!(
-                "Each covers what changed since the one before: {}",
+                "Each covers what changed since the one before ({})",
                 super::cost::joined(&covers)
             ));
         }
         out.push(
-            "A report is written only when something new happened since the last one: a time with nothing new posts nothing"
+            "One is written only when something new happened since the last, so a set time with nothing new posts nothing"
                 .to_owned(),
         );
     } else {
-        out.push("No time of day is set for my reports".to_owned());
-        out.extend(other_triggers(&prefs.triggers, false));
+        out.push("No reports come at set times".to_owned());
+        out.extend(other_triggers(&prefs.triggers));
     }
     if let Ok(n) = crate::settings_policy::notification_prefs_get_impl(state)
         && n.quiet_start != n.quiet_end
     {
         out.push(format!(
-            "Never during quiet hours, {} to {}",
+            "Quiet hours run from {} to {}, and no report comes during them",
             clock(u8::try_from(n.quiet_start).unwrap_or(0), 0),
             clock(u8::try_from(n.quiet_end).unwrap_or(0), 0)
         ));
     }
     if let Some((from, to)) = prefs.active {
         out.push(format!(
-            "Only between {} and {} (active hours)",
+            "Reports come only between {} and {}",
             clock(from.hour, from.minute),
             clock(to.hour, to.minute)
         ));
     }
     if next {
         let time = |at: i64| super::environment::time_words(at, now_ms);
-        out.push(super::about_reports::next_words(state, now_ms, &time));
+        out.push(super::about_reports::next_sentence(state, now_ms, &time));
     }
     out.push(progress_note_fact(state));
     out
 }
 
 /// 0.5.10 (must 69): what posts a report besides its set times, as the
-/// reports' preferences say now, in Bot's own words; none when nothing
-/// else does.
-pub(super) fn besides_set_times(state: &Arc<AppState>) -> Option<String> {
+/// reports' preferences say now, a field's value ("when something
+/// important happens"); none when nothing else does.
+pub(super) fn besides_set_times_what(state: &Arc<AppState>) -> Option<&'static str> {
     let prefs = state
         .storage
         .lock()
         .ok()
         .and_then(|storage| crate::features::reports::prefs::read(&storage).ok())
         .unwrap_or_default();
-    other_triggers(&prefs.triggers, true)
+    triggers_what(&prefs.triggers)
 }
 
-/// What posts a report besides its set times (`besides`: said right
-/// after them), in Bot's own words, one fact.
-fn other_triggers(t: &crate::features::digest::scheduler::Prefs, besides: bool) -> Option<String> {
-    let lead = if besides {
-        "Besides those times, I"
-    } else {
-        "I"
-    };
-    let what = match (t.important, t.progress) {
-        (true, true) => "when something important happens or enough progress adds up",
-        (true, false) => "when something important happens",
-        (false, true) => "when enough progress adds up",
-        (false, false) => return None,
-    };
-    Some(format!("{lead} also post one {what}"))
+/// What else posts a report, as the preferences say: `None` when nothing
+/// does.
+const fn triggers_what(t: &crate::features::digest::scheduler::Prefs) -> Option<&'static str> {
+    match (t.important, t.progress) {
+        (true, true) => Some("when something important happens or enough progress adds up"),
+        (true, false) => Some("when something important happens"),
+        (false, true) => Some("when enough progress adds up"),
+        (false, false) => None,
+    }
 }
 
-/// The progress note's setting, in Bot's own words.
+/// What posts a report besides its set times, a sentence.
+fn other_triggers(t: &crate::features::digest::scheduler::Prefs) -> Option<String> {
+    triggers_what(t).map(|what| format!("One also comes {what}"))
+}
+
+/// The progress note's setting, a sentence.
 fn progress_note_fact(state: &Arc<AppState>) -> String {
     let on = state
         .storage
         .lock()
         .is_ok_and(|storage| crate::features::reports::notes::enabled(&storage));
     if on {
-        "Before a report I ask each agent that worked since the last one for a short progress note (on)".to_owned()
+        "Before a report, each agent that worked since the last one is asked for a short progress note".to_owned()
     } else {
-        "I don't ask agents for a progress note before a report (switched off)".to_owned()
+        "Agents aren't asked for a progress note before a report".to_owned()
     }
 }
 
@@ -676,17 +724,23 @@ mod tests {
         #![allow(clippy::unwrap_used, reason = "a test")]
         let (_dir, state) = crate::features::bot::tests::state();
         let said = super::report_facts(&state, 1_700_000_000_000, true).join("\n");
+        // Plain sentences, never first person and never a field.
         assert!(
-            said.contains("3 a day, at 9:00 AM, 1:00 PM and 6:00 PM, every day, weekends included"),
+            said.contains("Reports come 3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM\nThey come every day, weekends included"),
             "{said}"
         );
+        assert!(!said.contains("I post"), "{said}");
         assert!(
             said.contains("the 1:00 PM one from 9:00 AM")
                 && said.contains("6:00 PM the day before"),
             "{said}"
         );
-        assert!(said.contains("only when something new happened"), "{said}");
-        assert!(said.contains("progress note"), "{said}");
+        assert!(
+            said.contains("One is written only when something new happened"),
+            "{said}"
+        );
+        assert!(said.contains("asked for a short progress note"), "{said}");
+        assert!(!said.lines().any(super::is_field), "{said}");
         crate::features::reports::slots::ensure_from_prefs(
             &state,
             &crate::features::schedule::handlers(),
@@ -708,12 +762,22 @@ mod tests {
             storage.schedules().set_paused(&one.id, true, 1).unwrap();
         }
         let said = super::report_facts(&state, 1_700_000_000_000, true).join("\n");
-        assert!(said.contains("2 a day, at 9:00 AM and 6:00 PM"), "{said}");
-        let all = super::facts(&state, "reports", 1_700_000_000_000);
         assert!(
-            all[1].contains("Scheduled work"),
+            said.contains("2 times a day, at 9:00 AM and 6:00 PM"),
+            "{said}"
+        );
+        let all = super::facts(&state, "reports", 1_700_000_000_000);
+        // 0.5.11: each clause of how it is changed is its own fact, in
+        // order, right after the times.
+        assert!(
+            all[3].contains("Scheduled work"),
             "where it is changed comes right after the times: {all:?}"
         );
+        assert_eq!(
+            all[2],
+            "I show a card, and nothing changes until you press Save"
+        );
+        assert!(all.iter().all(|f| f.matches("; ").count() < 2), "{all:?}");
         // Run 8, case 138 ("Only web-app in my reports, and no reports
         // before 9" was answered "I can't filter reports"): what telling
         // Bot changes, beyond the times.
@@ -737,7 +801,7 @@ mod tests {
             "{usage}"
         );
         let note = super::facts(&state, "feature_progress_note", 0).join("\n");
-        assert!(note.contains("progress note (on)"), "{note}");
+        assert!(note.contains("asked for a short progress note"), "{note}");
         let watches = super::facts(&state, "feature_watches", 0).join("\n");
         assert!(watches.contains("You have 0 watching"), "{watches}");
     }

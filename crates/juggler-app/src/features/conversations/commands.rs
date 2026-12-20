@@ -128,7 +128,8 @@ pub fn rows_by_key(
 }
 
 /// 0.5.2 G45: the conversations a running session is on now, as rows
-/// ([`rows_by_key`] of the live keys): a few, never the working set.
+/// ([`rows_by_key`] of the live keys), each open by the one rule
+/// (`sessions::shown::conversation_open`): a few, never the working set.
 ///
 /// # Errors
 ///
@@ -141,7 +142,7 @@ pub fn live_rows(state: &Arc<AppState>) -> AppResult<Vec<ConversationInfo>> {
         .map(|(account, _, id)| (account, id))
         .collect();
     let mut rows = rows_by_key(state, &keys)?;
-    rows.retain(|row| row.live);
+    rows.retain(crate::features::sessions::shown::conversation_open);
     Ok(rows)
 }
 
@@ -165,8 +166,12 @@ fn rows_of(
     let mut roots: HashMap<std::path::PathBuf, std::path::PathBuf> = HashMap::new();
     let marks = Marks::read(state);
     let desktop = crate::features::places::desktop_apps(state);
+    // 0.5.11: the apps turned off in Settings, for each row's `unlisted`.
+    let hidden_apps = lock_storage_arc(state)
+        .map(|storage| crate::features::notifications::needs::hidden_apps(&storage))
+        .unwrap_or_default();
     let mut hosts: HashMap<String, Vec<String>> = HashMap::new();
-    let rows = conversations
+    let mut rows: Vec<ConversationInfo> = conversations
         .into_iter()
         .map(|conversation| {
             let summary = &conversation.summary;
@@ -230,6 +235,8 @@ fn rows_of(
                     &summary.id,
                 ),
                 paused: None, // 0.5.5 J25: the working set's rows only (`working_impl`)
+                open: false,
+                unlisted: None,
             };
             let live = state.conversations.live_entry(
                 &conversation.account_id,
@@ -262,6 +269,9 @@ fn rows_of(
             info
         })
         .collect();
+    // 0.5.11: whether the rail lists it and whether it's open, by the one
+    // rule (`sessions::shown`), once its live state is in.
+    crate::features::sessions::shown::stamp_conversations(&mut rows, &hidden_apps);
     Ok(rows)
 }
 
@@ -1178,35 +1188,11 @@ mod tests {
 
     fn conversation(id: &str, last_ms: i64, live: bool, inactive: bool) -> ConversationInfo {
         ConversationInfo {
-            id: id.to_owned(),
-            tool: "t".to_owned(),
-            account_id: "a".to_owned(),
-            account_label: "A".to_owned(),
-            project_id: None,
-            cwd: None,
-            title: None,
-            git_branch: None,
-            started_in: None,
-            started_from: None,
-            app: None,
             started_ms: Some(last_ms),
             last_activity_ms: Some(last_ms),
-            tokens: None,
             live,
-            session_id: None,
-            places: Vec::new(),
-            pid: None,
-            state: None,
-            probably: false,
-            viewed_ms: None,
-            background: false,
             inactive,
-            subtask_count: None,
-            app_archived: false,
-            archived_here: false,
-            app_unlisted: false,
-            resume_refusal: None,
-            paused: None,
+            ..crate::test_support::conversation(id)
         }
     }
 

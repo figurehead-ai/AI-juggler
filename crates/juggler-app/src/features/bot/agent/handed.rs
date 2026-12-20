@@ -7,11 +7,69 @@
 //! ([`super::given::world_piece`]).
 
 use crate::features::ai::engine::ToolCallDraft;
-use crate::features::ai::tools::{AgentTool, StepLine, ToolCx, ToolError, ToolOutput, line_quote};
+use crate::features::ai::tools::{
+    AgentTool, Embedder, StepLine, ToolCx, ToolError, ToolOutput, line_quote,
+};
+
+impl super::Run<'_, '_> {
+    /// `call` on `tool` with this step's reach ([`answered`]): the run's
+    /// services and refs, and its engine's sentence embedding for a
+    /// lookup by meaning (Bot v3, the control run's dog case; English
+    /// only, as the vectors the graph keeps are). A usage read's and a
+    /// count's verdicts are kept for the answer's check.
+    pub(super) fn handed(
+        &mut self,
+        tool: &dyn AgentTool,
+        call: &ToolCallDraft,
+    ) -> Result<ToolOutput, ToolError> {
+        let model = self.model;
+        let embed = |text: &str| crate::features::bot::graph_meaning::sentence(model, text);
+        let english = self.goal.lang == crate::features::bot::dto::BotLang::En;
+        let tcx = ToolCx {
+            reads: self.cx.reads,
+            refs: &self.refs,
+            on_device: self.cx.on_device,
+            last_messages: self.cx.last_messages,
+            stop: self.cx.stop,
+            now_ms: self.cx.now_ms,
+            lang: self.goal.lang,
+            user_words: self.cx.user_words,
+            model: self.engine_name.as_deref(),
+            embed: english.then_some(&embed as Embedder<'_>),
+        };
+        let result = answered(tool, call, &tcx, &self.world);
+        // D-160: a usage read's verdict is kept for the answer's check
+        // (`records`' usage actions read it too, 0.5.6).
+        let usage = if call.name == "account_usage" {
+            Some(call.arguments.clone())
+        } else if call.name == "records" {
+            crate::features::bot::tools::fixed::usage_args(&call.arguments)
+        } else {
+            None
+        };
+        if result.is_ok()
+            && let Some(usage) = usage
+        {
+            self.usage = serde_json::from_value(usage)
+                .ok()
+                .and_then(|args| crate::features::bot::tools::facts::verdict(&args, &tcx).ok());
+        }
+        // 0.5.5 J16: a count the answer's check reads back.
+        if result.is_ok()
+            && call.name == "count"
+            && let Some(counted) = serde_json::from_value(call.arguments.clone())
+                .ok()
+                .and_then(|args| crate::features::bot::tools::count::verdict(&args, &tcx).ok())
+        {
+            self.counts.push(counted);
+        }
+        result
+    }
+}
 
 /// `call` on `tool`, or its answer from the context's `world` lines when
 /// it reads a record they already carry ([`given`]).
-pub(super) fn call(
+fn answered(
     tool: &dyn AgentTool,
     call: &ToolCallDraft,
     cx: &ToolCx<'_>,

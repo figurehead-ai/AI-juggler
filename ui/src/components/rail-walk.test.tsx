@@ -22,6 +22,7 @@ import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import * as ipc from "../lib/ipc/conversations";
 import * as toast from "./Toast";
 import { OPEN_APP } from "../lib/apps";
+import { served } from "../test/fixtures";
 
 const NOW = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const seams = () => window as unknown as Record<string, unknown>;
@@ -31,12 +32,12 @@ const project = (id: string, name: string): ProjectInfo =>
 const PROJECTS = [project("proj-ai-juggler", "ai-juggler"), project("proj-payments", "payments-api"), { ...project("proj-quiet", "quiet-lib"), instance_count: 0, history_sessions: 2, history_last_used_ms: NOW - 86_400_000 }];
 
 function own(id: string, over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id, launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "claude-work", account_label: "Work Max", model: null, launch_model: null,
     running_model: null, model_source: "launch", status: "running", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: id, git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: NOW - 60_000,
     last_activity_ms: NOW - 30_000, machine_id: "this-mac", cwd: "/Users/you/Dev/ai-juggler", kind: "terminal", isolation_label: null, project_id: "proj-ai-juggler", conversation_id: null, ...over,
-  } as InstanceInfo;
+  }) as InstanceInfo;
 }
 
 const SESSIONS = [

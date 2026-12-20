@@ -58,7 +58,7 @@ fn the_block_carries_now_and_this_computer() {
         "CPU 23% of all cores",
         "memory 30.0 GB of 48 GB in use (63%)",
         "memory pressure normal",
-        "Disks: Data 120 GB free of 994 GB",
+        "Disk: Data 120 GB free of 994 GB",
     ] {
         assert!(block.contains(part), "{part} missing from:\n{block}");
     }

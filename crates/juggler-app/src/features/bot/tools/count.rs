@@ -46,7 +46,7 @@ const OF_WORDS: [&str; 18] = [
     "prs",
 ];
 
-const STATE_WORDS: [&str; 11] = [
+const STATE_WORDS: [&str; 13] = [
     "any",
     "open",
     "waiting_on_you",
@@ -58,6 +58,8 @@ const STATE_WORDS: [&str; 11] = [
     "finished",
     "in_review",
     "idle",
+    "parked",
+    "background",
 ];
 
 const COUNT: ToolSpec = ToolSpec::read(
@@ -122,9 +124,6 @@ impl TypedTool for CountTool {
             verdict: Some(serde_json::json!({
                 "of": counted.ask.of.word(),
                 "total": counted.total,
-                "empty_project_pools": counted.unlisted,
-                // Any kind with a split: how many its screen lists.
-                "listed": counted.split.as_ref().map(|s| s.listed),
                 "sentences": [{
                     "text": counted.sentence,
                     "rows": counted.cites.iter().map(|n| n.saturating_sub(1)).collect::<Vec<u32>>(),
@@ -147,11 +146,13 @@ impl TypedTool for CountTool {
 /// find. Counts only, no names (but the user's own pools, up to three,
 /// and none hidden). A count that couldn't be read says so,
 /// never 0. Each count is also returned, so an answer saying it is checked
-/// against it as a `count` result is.
+/// against it as a `count` result is. Bot v3 §3.1: a kind with none is
+/// left out of the card unless `asked` names it.
 #[must_use]
 pub fn card(
     reads: &dyn crate::features::ai::tools::reads::Reads,
     lang: crate::features::bot::dto::BotLang,
+    asked: &[crate::features::ai::kinds::Kind],
 ) -> (Vec<String>, Vec<Count>) {
     use crate::features::ai::kinds::KINDS;
     let world = reads.world().ok().map(|w| (*w).clone());
@@ -178,12 +179,17 @@ pub fn card(
             said.push(format!("{} couldn't read", spec.key));
             continue;
         };
+        // Bot v3 §3.1 (the gate: "how are things" ended on "0 ports, 0
+        // signins, 0 caps, 0 prs"): a kind with none, not asked about,
+        // never reaches the model. Its count stays the run's, so an
+        // answer that says one is still checked.
+        if total == 0 && !asked.contains(&spec.kind) {
+            continue;
+        }
         let beside = match of {
             Of::Sessions => counted(of, Said::Open, &world).map(|n| format!(" ({n} open)")),
             Of::Tasks => counted(of, Said::Blocked, &world).map(|n| format!(" ({n} blocked)")),
-            // 0.5.6: the pools the screen lists apart from the empty ones
-            // AI Juggler keeps per project.
-            // 0.5.7 (class C): and who made them.
+            // 0.5.7 (class C): the pools Pools lists, by who made them.
             Of::Pools => pools_beside(&world),
             _ => None,
         };
@@ -200,23 +206,19 @@ pub fn card(
 /// The card's pools beside their total: who made them, the user's own
 /// named (up to three, none hidden: the final bank, must 4 and 8, said
 /// "1 made by you" and never "Release 3.2"); `None` when every pool is
-/// the user's.
+/// the user's. 0.5.11: of the pools Pools lists (`world::gather` reads no
+/// other), so the card's total is the screen's.
 pub(crate) fn pools_beside(world: &crate::features::bot::world::World) -> Option<String> {
-    let empty = world.pools.iter().filter(|p| p.unlisted.is_some()).count();
     let mine: Vec<&str> = world
         .pools
         .iter()
-        .filter(|p| !p.made_by_app && p.unlisted.is_none())
+        .filter(|p| !p.made_by_app)
         .map(|p| (!p.name_hidden).then_some(p.title.as_str()))
         .collect::<Option<Vec<_>>>()
         .unwrap_or_default();
-    let made = world
-        .pools
-        .iter()
-        .filter(|p| !p.made_by_app && p.unlisted.is_none())
-        .count();
-    let kept = world.pools.len() - empty - made;
-    (empty + kept > 0).then(|| {
+    let made = world.pools.iter().filter(|p| !p.made_by_app).count();
+    let kept = world.pools.len() - made;
+    (kept > 0).then(|| {
         let named = if (1..=3).contains(&mine.len()) {
             let quoted: Vec<String> = mine
                 .iter()
@@ -230,20 +232,11 @@ pub(crate) fn pools_beside(world: &crate::features::bot::world::World) -> Option
         } else {
             String::new()
         };
-        let mut parts = vec![format!("{made} made by the user{named}")];
-        if kept > 0 {
-            parts.push(format!(
-                "{kept} project pool{} made automatically, on Pools",
-                if kept == 1 { "" } else { "s" }
-            ));
-        }
-        if empty > 0 {
-            parts.push(format!(
-                "{empty} empty automatic one{} not on Pools",
-                if empty == 1 { "" } else { "s" }
-            ));
-        }
-        format!(" ({})", parts.join("; "))
+        // Bot v3 (principle 2): never "; "-joined.
+        format!(
+            " ({made} made by the user{named}, {kept} project pool{} made automatically and shown on Pools)",
+            if kept == 1 { "" } else { "s" }
+        )
     })
 }
 

@@ -20,6 +20,7 @@ import type { ConversationInfo, PlaceInfo } from "./ipc/conversations";
 import type { KnownPlaceInfo } from "./ipc/places";
 import type { PlaceOfferInfo } from "../types/generated/PlaceOfferInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
+import { served } from "../test/fixtures";
 
 export const NOW = new Date(2026, 10, 1, 15, 0, 0).getTime();
 export const H = 3_600_000;
@@ -67,11 +68,11 @@ export function cliApp(tool: string, folder: string, label: string): FixtureApp 
 
 /** A session of `app` open now. */
 export function open(id: string, app: FixtureApp, over: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id, tool: app.tool, account_id: app.folder, account_label: app.label, project_id: null, cwd: "/w/app", title: `Talk ${id}`, git_branch: "feature",
     started_ms: NOW - 2 * H, last_activity_ms: NOW - 60_000, tokens: null, live: true, session_id: null, places: [{ ...app.place, pid: 500 }], app: app.id,
     pid: 500, state: "idle", probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null, ...over,
-  };
+  });
 }
 
 /** A session of `app` that isn't open, last active `hours` ago. */

@@ -117,11 +117,10 @@ pub(crate) fn not_found_or_core(
 
 // --- AJ-E505: the port occupancy map ----------------------------------
 
+/// Now, epoch ms: the one wall clock ([`juggler_core::clock::now_ms`]; a
+/// test's pinned clock on its thread, 0.5.11).
 pub(crate) fn now_millis() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|dur| i64::try_from(dur.as_millis()).unwrap_or_default())
-        .unwrap_or_default()
+    juggler_core::clock::now_ms()
 }
 
 // features/floor still reads these through `crate::commands` (another

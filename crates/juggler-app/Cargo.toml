@@ -162,7 +162,8 @@ ed25519-dalek = { workspace = true }
 rusqlite = { workspace = true }
 # AJ-E3814: the watches' tests write through the store's own gate with a
 # test writer (ADR-0037 §1.1: a build can't mint one; only tests can).
-juggler-core = { version = "0.5.0", path = "../juggler-core", features = ["ts", "test-writers"] }
+# 0.5.11 (D-200): the Bot gate's fixtures pin their clock (`clock::pin`).
+juggler-core = { version = "0.5.0", path = "../juggler-core", features = ["ts", "test-writers", "pinned-clock"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # AJ-E415: ScreenCaptureKit mirror — macOS-only; the preview driver

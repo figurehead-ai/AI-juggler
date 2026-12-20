@@ -37,6 +37,8 @@ Kept from I1 §3 and I2 `priya.md`, sharpened with 2025–26 evidence. Source ID
 | Apps / profiles | Claude Code CLI: folders **Agency**, **Alder**, **Birch**. Claude app profiles **Agency** and **Alder**. Codex CLI (Agency ChatGPT Pro). |
 | Accounts (5) | **Agency Max** (Claude Max 20x): weekly 64%, 5-hour 20%. **Alder · Claude** (client's seat): sign-in expired at 10:05 AM, needs sign-in; weekly 30% before that. **Alder · Claude (old)**: signed out since October 3; last used then. **Birch · Claude** (Max 5x): 5-hour 92%, resets 12:40 PM; weekly 70%, resets Saturday. **Agency ChatGPT Pro** (Codex): weekly 15%. |
 | Cost (estimates, this month) | Agency Max $1,410; Alder · Claude $380; Birch · Claude $640; ChatGPT Pro not measured. No per-project split. |
+| Cost (estimates, last month: November) | Agency Max $1,290; Alder · Claude $455; Birch · Claude $520; ChatGPT Pro not measured. No per-project split. |
+| Plans (a month, the same last month and this) | Agency Max $200; Birch · Claude $100; Agency ChatGPT Pro $200; Alder · Claude none set (the client's seat). Cedar's work runs on Agency Max (her rule: Cedar bills through the agency account), so it has no row of its own. |
 | Projects | **alder-portal** (client Alder), **birch-mobile-api** (client Birch), **cedar-site** (client Cedar, billed through the agency), **agency-tools** |
 | Sessions | **sso-bug** · alder-portal · Claude Code · Alder · Claude: stopped at 10:05, needs sign-in. |
 | | **report-export** · alder-portal · Claude app · profile **Agency** → Agency Max: started Monday 2:10 PM, ended 3:40 PM. **The wrong-account incident.** |

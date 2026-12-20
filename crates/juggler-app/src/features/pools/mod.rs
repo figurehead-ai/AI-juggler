@@ -139,22 +139,68 @@ pub fn shown_pools(storage: &Storage) -> AppResult<Vec<(Pool, String)>> {
     Ok(listed)
 }
 
+/// A pool as the Pools screen reads it: its name on screen, how many
+/// sessions its card counts, and whether the screen lists it.
+#[derive(Debug, Clone)]
+pub struct OnScreen {
+    /// The pool.
+    pub pool: Pool,
+    /// Its name on screen ([`shown_pools`]).
+    pub name: String,
+    /// The sessions its card counts (archived ones aside, watched ones in).
+    pub members: u32,
+    /// The Pools screen lists it ([`is_listed`]).
+    pub listed: bool,
+}
+
+/// 0.5.11 (the maintainer's ruling: Bot's counts match the screens): the
+/// one read behind the Pools screen's list ([`pools_info`], the
+/// `pools_list` command) and Bot's ([`listed_pools`], [`pools_on_screen`]):
+/// every pool that isn't deleted, in the screen's order, each saying
+/// whether the screen lists it.
+fn on_screen(storage: &Storage, counted: &Members) -> AppResult<Vec<OnScreen>> {
+    Ok(shown_pools(storage)?
+        .into_iter()
+        .map(|(pool, name)| {
+            let members = counted.of(&pool.id);
+            OnScreen {
+                listed: is_listed(&pool, members),
+                members,
+                name,
+                pool,
+            }
+        })
+        .collect())
+}
+
+/// Every pool as the Pools screen reads it (`on_screen`): what a look-up
+/// by name reads (a pool the screen doesn't list is found only by its
+/// name, never listed or counted).
+///
+/// # Errors
+///
+/// Returns the typed [`AppError`] on storage failures.
+pub fn pools_on_screen(storage: &Storage) -> AppResult<Vec<OnScreen>> {
+    on_screen(storage, &Members::read(storage)?)
+}
+
 /// 0.5.6 (finding 4a): the pools the Pools screen lists, the one rule
-/// Bot and the screen share: the user's own pools, and a project's pool
-/// only while it holds a session (archived ones aside) or a watched
-/// session. Each project's "· all sessions" pool exists from the start,
-/// so a Mac with 82 projects has 82 of them, empty; the screen never
-/// showed those, and Bot counted them ("82 pools"). A pool looked up by
-/// its id (a task's, a session's) still reads [`shown_pools`].
+/// Bot and the screen share (`on_screen`): the user's own pools, and a
+/// project's pool only while it holds a session (archived ones aside) or
+/// a watched session. Each project's "· all sessions" pool exists from
+/// the start, so a Mac with 82 projects has 82 of them, empty; the
+/// screen never showed those, and Bot counted them ("82 pools"). 0.5.11:
+/// Bot's pools are these alone; a pool looked up by its id (a task's, a
+/// session's) still reads [`shown_pools`].
 ///
 /// # Errors
 ///
 /// Returns the typed [`AppError`] on storage failures.
 pub fn listed_pools(storage: &Storage) -> AppResult<Vec<(Pool, String)>> {
-    let members = Members::read(storage)?;
-    Ok(shown_pools(storage)?
+    Ok(pools_on_screen(storage)?
         .into_iter()
-        .filter(|(pool, _)| is_listed(pool, members.of(&pool.id)))
+        .filter(|p| p.listed)
+        .map(|p| (p.pool, p.name))
         .collect())
 }
 
@@ -297,15 +343,20 @@ pub fn pool_names(storage: &Storage) -> AppResult<HashMap<String, String>> {
 pub fn pools_info(storage: &Storage) -> AppResult<PoolsInfo> {
     let counted = Members::read(storage)?;
     let mut pools = Vec::new();
-    for (pool, name) in shown_pools(storage)? {
+    for OnScreen {
+        pool,
+        name,
+        members,
+        listed,
+    } in on_screen(storage, &counted)?
+    {
         let (access, rules) = access::info(storage, &pool.id)?;
-        let members = counted.of(&pool.id);
         pools.push(PoolInfo {
             name,
             // How many projects its sessions come from (D-33).
             scopes: counted.tally.scopes(&pool.id),
             members,
-            listed: is_listed(&pool, members),
+            listed,
             kind: pool.kind.as_str().to_owned(),
             project_id: pool.project.map(|project| project.as_str().to_owned()),
             access,

@@ -14,6 +14,7 @@ use super::{EntityKind, KINDS, Part, PartKind, Row};
 use crate::commands::lock_storage_arc;
 use crate::error::AppResult;
 use crate::features::conversations::by_relation::ByRelation;
+use crate::features::sessions::shown::Standing;
 use crate::state::AppState;
 
 /// The part `kind`, read now.
@@ -42,10 +43,9 @@ fn accounts_of_folders(
 }
 
 /// A row from what each kind's entity is.
-fn row(of: [(EntityKind, Option<String>); KINDS - 1], live: bool, archived: bool) -> Row {
+fn row(of: [(EntityKind, Option<String>); KINDS - 1], standing: Standing) -> Row {
     let mut out = Row {
-        live,
-        archived,
+        standing,
         ..Row::default()
     };
     out.of[EntityKind::All.index()] = Some(String::new());
@@ -124,8 +124,7 @@ fn own(state: &Arc<AppState>) -> AppResult<Part> {
                 (EntityKind::LaunchSettings, Some(facet.launch_settings)),
                 (EntityKind::Pool, pool),
             ],
-            live,
-            archived,
+            Standing::of_session(live, archived),
         );
         out.more_pools = more_pools;
         out
@@ -216,9 +215,8 @@ fn outside(state: &Arc<AppState>) -> AppResult<Part> {
                 (EntityKind::LaunchSettings, None),
                 (EntityKind::Pool, pool),
             ],
-            facet.live,
             // The rc8 walk: "Archived (0)" over a list of one archived here.
-            facet.archived,
+            facet.standing,
         );
         out.more_pools = more_pools;
         out

@@ -10,6 +10,9 @@
 use super::Fixture;
 
 pub(super) fn build() -> Fixture {
+    // 0.5.11 (D-200): the run's clock (its truth judges the time by the
+    // run facts), before anything reads it.
+    let (clock, now) = super::pin_clock(super::RUN_CLOCK);
     let (dir, state) = crate::features::bot::real_model_tests::count_state();
     crate::features::subagents::count::tick(&state);
     crate::features::bot::capability_fixture::seed(&state, dir.path());
@@ -22,10 +25,11 @@ pub(super) fn build() -> Fixture {
         spec_now: "the run's now (no clock)",
         _dir: dir,
         state,
-        now: crate::commands::now_millis(),
+        now,
         anchors: Vec::new(),
         sessions,
         pools: std::collections::BTreeMap::new(),
         notes: vec!["the real-model gate's counting fixture with the capability records (truth.md, Fixtures A and B)".to_owned()],
+        _clock: clock,
     }
 }

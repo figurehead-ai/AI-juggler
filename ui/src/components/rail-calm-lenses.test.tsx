@@ -23,6 +23,7 @@ import { placesConversations } from "../preview/places";
 import type { GroupBy } from "../lib/rail-places";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
+import { served } from "../test/fixtures";
 
 const NOW = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const seed = (fixture: unknown) => Object.assign(window, { __AIJ_FIXTURE__: fixture });
@@ -47,12 +48,12 @@ afterEach(() => {
 const projects: ProjectInfo[] = [{ id: "proj-ai-juggler", root: "/Users/you/Dev/ai-juggler", name: "ai-juggler", last_activity_ms: NOW, active_instance: null, accounts_used: ["Work Max"], instance_count: 1, history_sessions: 0, history_last_used_ms: null, repo: null, missing: false }];
 
 function own(id: string, over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id, launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "claude-work", account_label: "Work Max", model: null, launch_model: null,
     running_model: null, model_source: "launch", status: "running", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: NOW - 60_000,
     last_activity_ms: NOW - 30_000, machine_id: "this-mac", cwd: "/Users/you/Dev/ai-juggler", kind: "terminal", isolation_label: null, project_id: "proj-ai-juggler", conversation_id: null, ...over,
-  };
+  });
 }
 
 /** L3 (stopped with an error), L2 (probably stuck; the preview's asks),

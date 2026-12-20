@@ -73,6 +73,12 @@ function placesPreview(): boolean {
  * `sessionStorage["aij.preview.places"]` is "1". A spec that seeds a fixture gets exactly its fixture's (none
  * unless it lists them), so the other captures stay as they were. */
 function previewConversations(): ConversationInfo[] {
+  // 0.5.11: as the backend serves them, `open` and `unlisted` on each
+  // (the one rule's table, with the preview's own Settings).
+  return previewHooks().shown.servedConversations(previewRows());
+}
+
+function previewRows(): ConversationInfo[] {
   const fixture = (window as unknown as { __AIJ_FIXTURE__?: { conversations?: ConversationInfo[] } }).__AIJ_FIXTURE__;
   if (fixture) return fixture.conversations ?? [];
   if (placesPreview()) return previewHooks().places.placesConversations(NOW);
@@ -92,6 +98,7 @@ function previewConversations(): ConversationInfo[] {
   };
   return [
     {
+      open: true,
       ...base,
       id: "outside-1",
       account_id: "claude-work",
@@ -107,6 +114,7 @@ function previewConversations(): ConversationInfo[] {
       viewed_ms: NOW - 120_000,
     },
     {
+      open: false,
       ...base,
       id: "outside-2",
       account_id: "claude-personal",

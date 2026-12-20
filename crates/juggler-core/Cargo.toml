@@ -34,6 +34,10 @@ ts = ["dep:ts-rs"]
 # ADR-0037 §1.1: `Writers::for_tests` for another crate's tests (the app's
 # watches, AJ-E3814). Only a dev-dependency turns it on; never a build.
 test-writers = []
+# 0.5.11 (D-200): `clock::pin`, a test's own clock, zone and id order on its
+# thread (the Bot gate's fixtures). Only a dev-dependency turns it on; never
+# a build.
+pinned-clock = []
 
 [dev-dependencies]
 proptest = { workspace = true }

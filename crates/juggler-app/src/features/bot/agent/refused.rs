@@ -8,8 +8,8 @@
 //! refusals a run's drafts got are read again, the tone checks on, as the
 //! first draft was judged. A sentence of any draft that is refused alone
 //! for one of them never shows; a redraft that says a refused claim again
-//! ends the turn on code's own found lines, never on that draft or a near
-//! copy of it.
+//! keeps only its sentences that pass, else ends on the last resort
+//! ([`super::super::resort`]), never on that draft or a near copy of it.
 
 use super::answer::{CheckCx, Checked, Refusal, check, each_sentence};
 
@@ -130,10 +130,11 @@ impl super::Run<'_, '_> {
     /// 0.5.10 (run 11, the coordinator's ruling): a redraft that says a
     /// refused claim again loses only the sentences the checks refused.
     /// Every sentence of the last draft (then the first) that passes all
-    /// checks is kept, and code's found lines lead when what is left
-    /// doesn't answer the question (its lead went, or the refused claim
-    /// was that it couldn't read what was asked). `None` when no checked
-    /// sentence is left: the caller ends on code's found lines.
+    /// checks is kept, and the records found join it as linked rows when
+    /// what is left doesn't answer the question (its lead went, or the
+    /// refused claim was that it couldn't read what was asked). `None`
+    /// when no checked sentence is left: the caller ends on the last
+    /// resort.
     pub(super) fn checked_left(
         &mut self,
         sink: &mut dyn super::RunSink,
@@ -157,7 +158,7 @@ impl super::Run<'_, '_> {
             };
             let unanswered = !lead || refused.contains(&Refusal::Unread);
             let kept = if unanswered {
-                self.found_first(kept)
+                self.found_rows_after(kept)
             } else {
                 kept
             };
@@ -168,25 +169,29 @@ impl super::Run<'_, '_> {
         None
     }
 
-    /// `kept` under code's found lines for the question (a chat turn's;
-    /// another run's caller reads its own lines), their rows first.
-    pub(super) fn found_first(&self, kept: Checked) -> Checked {
-        let found = (self.cx.kind == super::RunKind::Turn)
-            .then(|| self.found_lines())
-            .flatten();
-        let Some(mut found) = found else {
+    /// `kept`, the model's own checked sentences as they are, with the
+    /// records the run found (a chat turn's) after its own rows as linked
+    /// rows: code adds records, never a sentence (Bot v3, principle 1).
+    pub(super) fn found_rows_after(&self, mut kept: Checked) -> Checked {
+        if self.cx.kind != super::RunKind::Turn {
             return kept;
-        };
-        let offset = u32::try_from(found.rows.len()).unwrap_or(u32::MAX);
-        found.parts.extend(kept.parts.into_iter().map(|mut part| {
-            for cite in &mut part.cites {
-                *cite = cite.saturating_add(offset);
+        }
+        for handle in self.found_handles() {
+            let Some(row) = self.refs.row(&handle) else {
+                continue;
+            };
+            if row.title.trim().is_empty()
+                || kept
+                    .rows
+                    .iter()
+                    .any(|r| r.kind == row.kind && r.id == row.id)
+            {
+                continue;
             }
-            part
-        }));
-        found.rows.extend(kept.rows);
-        found.general = found.rows.is_empty();
-        found
+            kept.rows.push(row.clone());
+        }
+        kept.general = kept.rows.is_empty();
+        kept
     }
 }
 
@@ -209,9 +214,9 @@ impl super::Run<'_, '_> {
     }
 
     /// How an unmended redraft ends: a read denied, its checked sentences
-    /// under code's found lines for the question (this computer's line
-    /// for its memory); a language, code's found lines in the reader's
-    /// language, never the draft. Another run's caller reads `Unchecked`.
+    /// with the records found as linked rows; a language, the last resort
+    /// in the reader's language, never the draft. Another run's caller
+    /// reads `Unchecked`.
     pub(super) fn settled_unmended(
         &mut self,
         sink: &mut dyn super::RunSink,
@@ -227,12 +232,17 @@ impl super::Run<'_, '_> {
             };
         }
         let out = if language {
-            self.found()
+            self.last_resort()
         } else {
-            self.found_first(checked)
+            self.found_rows_after(checked)
+        };
+        let code = match (language, out.rows.is_empty()) {
+            (false, _) => "answer_checked_left",
+            (true, false) => "answer_found",
+            (true, true) => "answer_none",
         };
         let refs = self.checked_refs(&out);
-        self.record_answer(sink, &serde_json::Value::Null, "answer_found", &refs);
+        self.record_answer(sink, &serde_json::Value::Null, code, &refs);
         super::Outcome::Answered(out)
     }
 }

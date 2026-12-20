@@ -1788,14 +1788,16 @@ fn a_left_out_pool_says_why_in_plain_words() {
     }
 }
 
-/// 0.5.6 (finding 4a): Bot knows every pool and says which the Pools
-/// screen lists. A project's "· all sessions" pool exists from the start,
-/// so a Mac with many projects holds many empty ones: Bot said "82 pools"
-/// where the screen showed none. The user's pools and a project's pool
-/// with a session are listed; an empty project pool is known as one and
-/// said apart; a deleted pool is gone.
+/// 0.5.6 (finding 4a): a project's "· all sessions" pool exists from the
+/// start, so a Mac with many projects holds many empty ones: Bot said "82
+/// pools" where the screen showed none. 0.5.11 ("Bot counts and lists what
+/// each screen shows, through the screen's own read"): Bot's pools are the
+/// ones the Pools screen lists, the user's pools and a project's pool with
+/// a session, each saying whose it is; an empty project pool and "No
+/// project · all sessions" aren't among them (the gate's "6 pools" against
+/// the screen's 5), and a deleted pool is gone.
 #[test]
-fn bot_knows_every_pool_and_which_the_pools_screen_lists() {
+fn bots_pools_are_the_ones_the_pools_screen_lists() {
     let dir = tempfile::tempdir().unwrap();
     let state = app_state(dir.path());
     account(&state, "work");
@@ -1835,11 +1837,9 @@ fn bot_knows_every_pool_and_which_the_pools_screen_lists() {
     assert_eq!(
         bots,
         [
-            ("No project · all sessions", true, false),
             ("Reviews", false, true),
-            ("empty · all sessions", true, false),
-            ("shop · all sessions", true, true),
+            ("shop · all sessions", true, true)
         ],
-        "every pool, each saying whose it is and whether Pools lists it"
+        "the pools the Pools screen lists, each saying whose it is"
     );
 }

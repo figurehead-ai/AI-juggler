@@ -1,0 +1,62 @@
+{
+  "about": "0.5.11 (one rule in Rust, used by every screen and by Bot): which sessions the rail and Home list, and which are open, as the backend serves them on each row (`unlisted`, `open`). sessions::shown in crates/juggler-app/src/features/sessions/shown.rs is held to this whole table (the_windows_table_is_this_rule). The window never works these out: the design preview's stand-in backend (src/preview/shown.ts) looks each row's facts up here, the way the backend serves them, and the tests fill their rows from it. Facts: a stored session's status, whether it is parked, whether its tool says it ended; whether it is archived, whether its project is forgotten (forgotten and not worked in since). A conversation-index session's live and background; whether the app it is open in (its first place) is turned off in Settings.",
+  "reasons": {"archived": "archived; History keeps it", "project_forgotten": "its project is forgotten; History keeps it", "app_turned_off": "its app's sessions are turned off in Settings"},
+  "open": {
+    "sessions": [
+      {"status": "starting", "parked": false, "ended": false, "open": true},
+      {"status": "starting", "parked": false, "ended": true, "open": false},
+      {"status": "starting", "parked": true, "ended": false, "open": false},
+      {"status": "starting", "parked": true, "ended": true, "open": false},
+      {"status": "running", "parked": false, "ended": false, "open": true},
+      {"status": "running", "parked": false, "ended": true, "open": false},
+      {"status": "running", "parked": true, "ended": false, "open": false},
+      {"status": "running", "parked": true, "ended": true, "open": false},
+      {"status": "waiting_user", "parked": false, "ended": false, "open": true},
+      {"status": "waiting_user", "parked": false, "ended": true, "open": false},
+      {"status": "waiting_user", "parked": true, "ended": false, "open": false},
+      {"status": "waiting_user", "parked": true, "ended": true, "open": false},
+      {"status": "stuck", "parked": false, "ended": false, "open": true},
+      {"status": "stuck", "parked": false, "ended": true, "open": false},
+      {"status": "stuck", "parked": true, "ended": false, "open": false},
+      {"status": "stuck", "parked": true, "ended": true, "open": false},
+      {"status": "quota_blocked", "parked": false, "ended": false, "open": true},
+      {"status": "quota_blocked", "parked": false, "ended": true, "open": false},
+      {"status": "quota_blocked", "parked": true, "ended": false, "open": false},
+      {"status": "quota_blocked", "parked": true, "ended": true, "open": false},
+      {"status": "finished", "parked": false, "ended": false, "open": false},
+      {"status": "finished", "parked": false, "ended": true, "open": false},
+      {"status": "finished", "parked": true, "ended": false, "open": false},
+      {"status": "finished", "parked": true, "ended": true, "open": false},
+      {"status": "stopped", "parked": false, "ended": false, "open": false},
+      {"status": "stopped", "parked": false, "ended": true, "open": false},
+      {"status": "stopped", "parked": true, "ended": false, "open": false},
+      {"status": "stopped", "parked": true, "ended": true, "open": false},
+      {"status": "failed", "parked": false, "ended": false, "open": false},
+      {"status": "failed", "parked": false, "ended": true, "open": false},
+      {"status": "failed", "parked": true, "ended": false, "open": false},
+      {"status": "failed", "parked": true, "ended": true, "open": false},
+      {"status": "handed_over", "parked": false, "ended": false, "open": false},
+      {"status": "handed_over", "parked": false, "ended": true, "open": false},
+      {"status": "handed_over", "parked": true, "ended": false, "open": false},
+      {"status": "handed_over", "parked": true, "ended": true, "open": false}
+    ],
+    "conversations": [
+      {"live": true, "background": false, "open": true},
+      {"live": true, "background": true, "open": false},
+      {"live": false, "background": false, "open": false},
+      {"live": false, "background": true, "open": false}
+    ]
+  },
+  "unlisted": {
+    "sessions": [
+      {"archived": false, "project_forgotten": false, "unlisted": null},
+      {"archived": false, "project_forgotten": true, "unlisted": "project_forgotten"},
+      {"archived": true, "project_forgotten": false, "unlisted": "archived"},
+      {"archived": true, "project_forgotten": true, "unlisted": "archived"}
+    ],
+    "conversations": [
+      {"app_turned_off": false, "unlisted": null},
+      {"app_turned_off": true, "unlisted": "app_turned_off"}
+    ]
+  }
+}

@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SessionCard, SessionRow } from "./WorkflowRail";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import { served } from "../test/fixtures";
 
 /**
  * AJ-E402 evidence: the indicator row/card across the 14 named fixtures
@@ -15,7 +16,7 @@ afterEach(cleanup);
 const NOW = Date.now();
 
 function mk(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id: "sess-test",
     launch_recipe_id: "p-1",
     adopted: false,
@@ -46,7 +47,7 @@ function mk(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: "proj-1",
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 const rowText = (session: InstanceInfo, variant: "row" | "card" = "card"): string => {
@@ -117,7 +118,8 @@ describe("AJ-E402 honesty copy — absence is exact, never fabricated", () => {
 
   it("unknown wire status renders `Unknown`, never a neutral dot", () => {
     const text = rowText(
-      mk({ status: "solar-flare", needs_attention: null }),
+      // A status the backend has no word for: it serves it as not open.
+      mk({ status: "solar-flare", needs_attention: null, open: false }),
       "row",
     );
     expect(text).toContain("Unknown");

@@ -173,6 +173,20 @@ pub fn fill_in(
     stored
 }
 
+/// `text`'s English sentence embedding on `model`, as the graph's nodes
+/// are embedded ([`fill`]), so a lookup's words meet them by meaning;
+/// `None` when the engine gives none.
+#[must_use]
+pub fn sentence(model: &dyn BotModel, text: &str) -> Option<Vec<f32>> {
+    model
+        .embed(&[text.to_owned()], "en")
+        .ok()?
+        .into_iter()
+        .next()
+        .map(|embedding| embedding.sentence)
+        .filter(|vector| !vector.is_empty())
+}
+
 /// The key a vector is kept by: its words' hash (in memory only, so the
 /// hasher's fixed keys are enough).
 fn words_key(text: &str) -> u64 {

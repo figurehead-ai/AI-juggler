@@ -152,6 +152,19 @@ ALLOWED = (
     "crate::features::bot::features::node_line",
     # 0.5.10 (AJ-E3872): string tests on a world line, no read or write.
     "crate::features::bot::features::is_node_line",
+    # 0.5.11 (Bot v3 slice 2): the user card's fixed words and its pure
+    # shaping (one voice, fitted to its share, without a memory), a world
+    # node's fact separator, and a text's sentence embedding through the
+    # engine seam (reads and string work only).
+    "crate::features::bot::user_card::CLOSING",
+    "crate::features::bot::user_card::LANG_LEAD",
+    "crate::features::bot::user_card::NAME_LEAD",
+    "crate::features::bot::user_card::block",
+    "crate::features::bot::user_card::fitted",
+    "crate::features::bot::user_card::noticed",
+    "crate::features::bot::user_card::without_memory",
+    "crate::features::bot::features::NODE_FACT",
+    "crate::features::bot::graph_meaning::sentence",
     "crate::features::bot::about::topic_lead",
     # Bot's own topics' sections (constants), ranked the same way.
     "crate::features::bot::about::TOPICS",
@@ -227,6 +240,11 @@ READER_ALLOWED = ALLOWED + (
     # 0.5.10 (AJ-E3885): the card's told things read from the memory, and
     # a noticed item's Pattern with its counts and dates (reads only).
     "crate::features::bot::user_card::told",
+    # 0.5.11 (Bot v3 slice 2): quiet hours and the next report as facts
+    # (the notification settings' and the reports' own reads), and the
+    # pools the Pools screen lists (its own read).
+    "crate::features::bot::about_reports::now_facts",
+    "crate::features::pools::pools_on_screen",
     "crate::features::ai::world::memories::pattern_of_record",
     "crate::features::ai::world::memories::counted_words",
     "crate::features::schedule::zone::local",

@@ -150,7 +150,7 @@ fn run_10_21_a_branch_said_otherwise_than_the_line() {
 
 /// Case 131's request: Bot's report lines and the pools listing; no line
 /// said who wrote a pool's messages.
-const POOLS_131: &str = "- About you, Bot (reports), in your own words: My last posted report (6:15 AM today) said: \u{201c}web finished the login fix and opened PR 12.\u{201d} \u{201c}api is waiting on you to approve a command.\u{201d}\n- Every one of your pools (read by code, complete: 5): \u{201c}Team\u{201d} [r1], 0 tasks, \u{201c}Release\u{201d} [r2], 3 tasks, \u{201c}api \u{b7} all sessions\u{201d} [r3], 0 tasks, \u{201c}web \u{b7} all sessions\u{201d} [r4], 0 tasks, \u{201c}No project \u{b7} all sessions\u{201d} [r5], 0 tasks; no other pools";
+const POOLS_131: &str = "- About you, Bot (reports): last_posted_report=6:15 AM today said=\u{201c}web finished the login fix and opened PR 12.\u{201d} \u{201c}api is waiting on you to approve a command.\u{201d}\n- Every one of your pools (read by code, complete: 5): \u{201c}Team\u{201d} [r1], 0 tasks, \u{201c}Release\u{201d} [r2], 3 tasks, \u{201c}api \u{b7} all sessions\u{201d} [r3], 0 tasks, \u{201c}web \u{b7} all sessions\u{201d} [r4], 0 tasks, \u{201c}No project \u{b7} all sessions\u{201d} [r5], 0 tasks; no other pools";
 
 /// 131 (a), then (b): the request held no writer, and no check read the
 /// claim. Now a message's writer is said only as a line names it.

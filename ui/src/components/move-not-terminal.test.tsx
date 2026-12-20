@@ -16,6 +16,7 @@ import { CONTINUE_IN_TERMINAL, continueWhy, heldByMove } from "../lib/resume-ref
 import type { ActionHost } from "../lib/actions";
 import type { ConversationInfo } from "../lib/ipc/conversations";
 import type { KnownPlaceInfo } from "../types/generated/KnownPlaceInfo";
+import { served } from "../test/fixtures";
 
 /** The preview seams the page reads (the conversations and the places). */
 function seam(name: "__AIJ_FIXTURE__" | "__AIJ_PLACES__", value: unknown): void {
@@ -31,7 +32,7 @@ afterEach(() => {
 const NOW = 1_800_000_000_000;
 
 function conversation(overrides: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id: "c",
     tool: "claude-code",
     account_id: "a1",
@@ -54,7 +55,7 @@ function conversation(overrides: Partial<ConversationInfo> = {}): ConversationIn
     inactive: false,
     subtask_count: null,
     ...overrides,
-  };
+  });
 }
 
 const PLACE: KnownPlaceInfo = {

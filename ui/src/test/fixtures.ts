@@ -9,10 +9,23 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import type { SubscriptionInfo } from "../types/generated/SubscriptionInfo";
+import { servedOpen } from "../preview/shown-table";
+
+/** 0.5.11: the `open` the backend serves for a test's row, from the one
+ * table its rule is held to (`lib/fixtures/sessions-shown.json`, read by
+ * the preview's stand-in, `preview/shown-table`). Test data only: the window
+ * reads `open` and never works it out. */
+export { servedOpen };
+
+/** `row` with the `open` the backend would serve for it (`servedOpen`),
+ * unless the test named one. */
+export function served<T extends Parameters<typeof servedOpen>[0]>(row: T & { open?: boolean }): T & { open: boolean } {
+  return { ...row, open: row.open ?? servedOpen(row) };
+}
 
 /** A session of AI Juggler's, running in a terminal. */
 export function instance(over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id: "sess-1",
     launch_recipe_id: "p-1",
     provider: "claude-code",
@@ -43,7 +56,7 @@ export function instance(over: Partial<InstanceInfo> = {}): InstanceInfo {
     conversation_id: null,
     isolation_label: null,
     ...over,
-  };
+  });
 }
 
 /** A folder (an App's sign-in), signed in. */

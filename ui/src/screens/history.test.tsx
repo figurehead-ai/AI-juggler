@@ -20,6 +20,7 @@ import { ActionHostProvider } from "../components/ItemMenu";
 import type { ActionHost } from "../lib/actions";
 import type { JSX, ReactNode } from "react";
 
+import { served } from "../test/fixtures";
 
 const w = () => window as unknown as Record<string, unknown>;
 const calls = () => (w().__AIJ_HISTORY_CALLS__ as string[] | undefined) ?? [];
@@ -54,7 +55,7 @@ const row = (id: string, status: string, over: Partial<InstanceInfo> = {}): Inst
 const projects = [{ id: "p1", name: "storefront" }] as ProjectInfo[];
 
 function outsideOne(id: string, over: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id,
     tool: "codex",
     account_id: "acc2",
@@ -76,7 +77,7 @@ function outsideOne(id: string, over: Partial<ConversationInfo> = {}): Conversat
     inactive: false,
     subtask_count: null,
     ...over,
-  };
+  });
 }
 
 /** History as the app has it: the conversations and the app's actions. */

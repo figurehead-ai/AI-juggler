@@ -51,9 +51,16 @@ const PROJECTS: ProjectInfo[] = [
   projectInfo("proj-docs", "docs-site", WATCHES_NOW - 3 * HOUR),
 ];
 
-function session(id: string, label: string, app: string, project: string, status: string, ago: number): InstanceInfo {
+/** A stored session, open, as the backend serves it. "idle" is a rail
+ * state, not a status: the backend sends such a session as `running`
+ * with its runtime's exact state `idle` (0.5.11: the one rule's table
+ * holds only the backend's statuses, so "idle" as a status matched no
+ * case and the preview's whole session list failed). */
+function session(id: string, label: string, app: string, project: string, state: "running" | "idle", ago: number): InstanceInfo {
   const recipe = APPS.find((a) => a.id === app)!;
+  const runtime = state === "idle" ? { runtime: { kind: "hooks", label: null, beta: false, state: "idle", asks: [], can_steer: false, fell_back: null, error: null, limits: [], cut_off: null } } : {};
   return {
+    open: true,
     id,
     label,
     launch_recipe_id: app,
@@ -64,7 +71,8 @@ function session(id: string, label: string, app: string, project: string, status
     launch_model: null,
     running_model: null,
     model_source: "unknown",
-    status,
+    status: "running",
+    ...runtime,
     quota: null,
     tokens: null,
     cpu_pct: null,

@@ -14,6 +14,7 @@ import { previewNeedsOf } from "../preview/needs";
 import { projectLensEachTest } from "./project-lens.test-kit";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
+import { served } from "../test/fixtures";
 
 projectLensEachTest();
 afterEach(cleanup);
@@ -21,7 +22,7 @@ afterEach(cleanup);
 const NOW = 1_728_800_000_000;
 
 function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id,
     launch_recipe_id: "p-1",
     adopted: false,
@@ -52,7 +53,7 @@ function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: "proj-1",
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 const PROJECTS: ProjectInfo[] = [

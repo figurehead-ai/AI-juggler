@@ -133,6 +133,7 @@ export const MOCK_STATS: StatsInfo =
 // reports absence, never zeros or guessed names.
 export const MOCK_SESSIONS: InstanceInfo[] = seeded.sessions ?? [
   {
+    open: true,
     id: "sess-live-1",
     // AJ-E3603: a title as the tool gives one, so the preview reads like a real day.
     title: "Fix the flaky login test",
@@ -170,6 +171,7 @@ export const MOCK_SESSIONS: InstanceInfo[] = seeded.sessions ?? [
     conversation_id: "822e4125-e07d-4866-9954-ec9295efb079",
   },
   {
+    open: false,
     id: "sess-done-1",
     title: "Migrate the billing webhooks",
     adopted: false,
@@ -202,6 +204,7 @@ export const MOCK_SESSIONS: InstanceInfo[] = seeded.sessions ?? [
     conversation_id: null,
   },
   {
+    open: false,
     id: "sess-done-2",
     title: "Add retries to the payment sync",
     adopted: false,

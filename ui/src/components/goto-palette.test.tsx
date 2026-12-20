@@ -20,6 +20,7 @@ const NOW = 1_728_800_000_000;
 
 function mk(id: string, kind: "desktop" | "terminal", status: string, label: string): InstanceInfo {
   return {
+    open: true,
     id,
     launch_recipe_id: "p-1",
     adopted: false,

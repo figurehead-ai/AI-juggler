@@ -122,9 +122,11 @@ you, after you confirm each step, comes in a later version.
 
 An answer has at most three rows:
 
-1. **The answer.** Each session, task, pool or account it names is a link
-   to its page. Names are spelled as AI Juggler has them and never
-   translated, whatever language you ask in.
+1. **The answer.** Its first sentence answers what you asked; anything
+   more is a few short points under it, and you can ask for more. Each
+   session, task, pool or account it names is a link to its page, and so
+   is a Settings page it names. Names are spelled as AI Juggler has
+   them and never translated, whatever language you ask in.
 2. **One status line,** small, such as "✓ checked · looked at 4 pools ·
    1.8 s". Click it for the details: which model wrote the answer, the
    records it checked, the steps Bot took, and **This is wrong**. While
@@ -144,7 +146,8 @@ Nothing from a stopped answer is kept.
   name, number and state in an answer must be found in the records it
   checked. When a sentence isn't, Bot rewrites it; if it still can't
   check it, Bot shows only the sentences that check, or says "Here's
-  what I found:" with the records it read.
+  what I found:" with the records it read. When it found no records
+  either, Bot says it couldn't answer and suggests asking another way.
 - **A question you asked before** is answered as things stand now: "You
   asked this yesterday. Here's how it stands now."
 
@@ -219,10 +222,15 @@ synced, never sent.
 ## What Bot knows about you
 
 Before every answer, Bot has a short card about you in mind: the name you
-gave it, the newest things you told it to keep, how many Accounts you have
-of each tool, and the projects you worked in this week. Ask "What do you
-know about me?" and Bot answers from that card. It is made from AI
-Juggler's own records each time you ask, on this Mac.
+gave it, the newest things you told it to keep (quoted as your own words),
+what it noticed (for example an Account that keeps hitting its limit, with
+how often and when), how many Accounts you have of each tool, the projects
+you worked in this week and the last few things that happened. Ask "What
+do you know about me?" and Bot answers from that card, keeping what you
+told it apart from what it noticed. The card is there for every question,
+small talk included, and is made from AI Juggler's own records each time
+you ask, on this Mac. What Bot learned from what you do reaches the card
+only when Bot runs on this Mac's own AI.
 
 ## Forget something
 

@@ -35,10 +35,10 @@ export const MORE_ROWS = 20;
 /** 0.5.2 G34 (RW1: the picker listed idle sessions as "Working"): a
  * session's state and its word are the rail's, by one rule
  * (`sessionState`: the live state its hooks report, its need by D-117),
- * never its stored status alone. Open: any state but ended. */
+ * never its stored status alone. Open: the backend's one rule (0.5.11,
+ * `sessions::shown`: a parked session isn't). */
 function liveState(session: InstanceInfo): { open: boolean; word: string } {
-  const now = sessionState(session);
-  return { open: now.state !== "ended", word: now.word };
+  return { open: session.open, word: sessionState(session).word };
 }
 
 /** 0.5.2 G45: a conversation-index session (one in the user's own

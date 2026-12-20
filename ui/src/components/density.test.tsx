@@ -5,6 +5,7 @@ import { SessionRow } from "./WorkflowRail";
 import { FoldedRail } from "./RailFolded";
 import { rememberResourceSample } from "./indicator";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import { served } from "../test/fixtures";
 import {
   DENSITY_ORDER,
   isDensityShortcut,
@@ -29,7 +30,7 @@ afterEach(cleanup);
 const NOW = 1_728_800_000_000;
 
 function mk(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id: "sess-density",
     launch_recipe_id: "p-1",
     adopted: false,
@@ -60,7 +61,7 @@ function mk(overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: "proj-1",
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 const fresh = { resources: NOW - 1_000, quota: NOW - 1_000 };

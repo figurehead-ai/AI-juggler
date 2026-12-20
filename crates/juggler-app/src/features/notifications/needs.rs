@@ -30,6 +30,7 @@ use crate::features::conversations::dto::ConversationInfo;
 use crate::features::messages::dto::MessageNeedInfo;
 use crate::features::sessions::dto::InstanceInfo;
 use crate::features::sessions::dto::NeedsAttention;
+use crate::features::sessions::shown;
 use crate::features::tasks::dto::TaskNeedInfo;
 use crate::machine_health::ThisMacInfo;
 use crate::state::AppState;
@@ -293,13 +294,6 @@ fn conversation_kind(c: &ConversationInfo, seen: Option<i64>) -> Option<&'static
     }
 }
 
-fn hidden(c: &ConversationInfo, apps: &HashSet<String>) -> bool {
-    c.places
-        .first()
-        .and_then(|place| place.app_id.as_ref())
-        .is_some_and(|id| apps.contains(id))
-}
-
 fn reason_sentence(words: &[String]) -> String {
     let joined = words.join("; ");
     if joined.starts_with("macOS") {
@@ -417,40 +411,29 @@ fn room_need(
 }
 
 /// Needs you, and what is open now, from `sources` (pure: the tests drive
-/// it with no window and no tick).
+/// it with no window and no tick). 0.5.11: open by the one rule
+/// (`sessions::shown`); a snooze quiets a need, it never closes a session.
 #[must_use]
 #[allow(clippy::too_many_lines)] // one list, kind by kind
-pub fn work_out<S: std::hash::BuildHasher>(
-    sources: &NeedSources,
-    now_snoozed: &HashSet<String, S>,
-) -> (Vec<NeedInput>, OpenNowInput) {
+pub fn work_out(sources: &NeedSources) -> (Vec<NeedInput>, OpenNowInput) {
     let project = |id: Option<&String>| id.and_then(|id| sources.projects.get(id)).cloned();
     let mut needs = Vec::new();
     let mut listed_sessions = HashSet::new();
     let mut open = OpenNowInput::default();
     let mut by_app: HashMap<String, u32> = HashMap::new();
     for row in &sources.sessions {
-        let gone = row.lifecycle.as_deref() == Some("archived")
-            || row
-                .project_id
-                .as_ref()
-                .is_some_and(|id| sources.forgotten.contains(id));
-        if gone {
+        // 0.5.11: what the rail and Home leave out, by their one rule.
+        if shown::session_unlisted(row, &sources.forgotten).is_some() {
             continue;
         }
         let key = format!("s:{}", row.id);
         // D-117: a parked one has no need (its level is 0, the shared
-        // table), and nothing of it is open now: it waits on its reset.
-        let parked = row.parked.is_some();
+        // table).
         let kind = session_kind(row);
-        // D-47: a session that needs you is open now too (in its place);
-        // an ended one only while pinned. A snoozed need waits in its place.
-        let asking = kind.is_some_and(|kind| kind != "failed") && !now_snoozed.contains(&key);
-        if !parked
-            && (row.pinned == Some(true)
-                || matches!(row.status.as_str(), "running" | "starting")
-                || asking)
-        {
+        // 0.5.11: open now by the one rule Home, the rail and Bot read
+        // (`shown::session_open`): a session that needs you is open too
+        // (D-47), a parked one isn't, a pin never opens one (ADR-0032).
+        if shown::session_open(row) {
             open.total += 1;
             open.working += u32::from(row.status == "running");
             *by_app.entry(OWN_APP.to_owned()).or_default() += 1;
@@ -485,7 +468,10 @@ pub fn work_out<S: std::hash::BuildHasher>(
     for c in &sources.conversations {
         // 0.4.1: one archived in AI Juggler is out, as an archived
         // instance is.
-        if hidden(c, &sources.hidden_apps) || c.session_id.is_some() || c.archived_here {
+        if shown::conversation_unlisted(c, &sources.hidden_apps).is_some()
+            || c.session_id.is_some()
+            || c.archived_here
+        {
             continue;
         }
         let key = format!("c:{}/{}", c.account_id, c.id);
@@ -527,8 +513,8 @@ pub fn work_out<S: std::hash::BuildHasher>(
                 },
             });
         }
-        // D-47: open now holds what asks you too.
-        if c.live && !c.background {
+        // D-47: open now holds what asks you too (0.5.11: the one rule).
+        if shown::conversation_open(c) {
             open.total += 1;
             open.working += u32::from(c.state.as_deref() == Some("working"));
             *by_app
@@ -905,12 +891,13 @@ pub(crate) fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
     }
     if let Ok(storage) = state.storage.lock() {
         for project in storage.projects().list().unwrap_or_default() {
-            let id = project.id.as_str().to_owned();
-            if project.forgotten_at.is_some() {
-                sources.forgotten.insert(id.clone());
-            }
-            sources.projects.insert(id, project.name.clone());
+            sources
+                .projects
+                .insert(project.id.as_str().to_owned(), project.name.clone());
         }
+        // 0.5.11: forgotten by the Projects screen's rule (a project
+        // worked in since shows again, its needs with it).
+        sources.forgotten = shown::forgotten_projects(&storage);
         let settings = storage.app_settings();
         sources.seen = settings
             .get(SEEN_KEY)
@@ -925,15 +912,23 @@ pub(crate) fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
                     .collect()
             })
             .unwrap_or_default();
-        for (key, value) in settings.list().unwrap_or_default() {
-            if let Some(app) = key.strip_prefix("show_sessions_from.")
-                && value == "0"
-            {
-                sources.hidden_apps.insert(app.to_owned());
-            }
-        }
+        sources.hidden_apps = hidden_apps(&storage);
     }
     sources
+}
+
+/// The apps turned off in Settings › Desktop apps, by id (each one's
+/// `show_sessions_from.<app>` set to "0", as `lib/desktop-apps.ts` saves
+/// it): what Needs you, and Bot's sessions, leave out ([`hidden`]).
+pub(crate) fn hidden_apps(storage: &juggler_core::storage::Storage) -> HashSet<String> {
+    storage
+        .app_settings()
+        .list()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(key, value)| key.starts_with("show_sessions_from.") && value == "0")
+        .filter_map(|(key, _)| key.strip_prefix("show_sessions_from.").map(str::to_owned))
+        .collect()
 }
 
 /// The tick: works Needs you out, keeps the model in step, ends the
@@ -962,14 +957,7 @@ pub fn refresh_from(state: &Arc<AppState>, sources: &NeedSources, now: i64) -> b
             return false;
         };
         let ended = storage.notices().end_snoozes(now).unwrap_or(0);
-        let snoozed: HashSet<String> = storage
-            .notices()
-            .snoozes(now)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(subject, _)| subject)
-            .collect();
-        let (needs, open) = work_out(sources, &snoozed);
+        let (needs, open) = work_out(sources);
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         for need in &needs {
             // H33: a level change alone (tight to under pressure) syncs too.

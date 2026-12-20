@@ -11,6 +11,7 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
+import { served } from "../test/fixtures";
 
 /**
  * AJ-E408 evidence: Provider / Account / Project inspector content on a
@@ -31,7 +32,7 @@ beforeEach(() => localStorage.clear());
 const NOW = 1_728_800_000_000;
 
 function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id,
     launch_recipe_id: "p-1",
     adopted: false,
@@ -62,7 +63,7 @@ function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: "proj-1",
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 const ACCOUNTS: AccountInfo[] = [

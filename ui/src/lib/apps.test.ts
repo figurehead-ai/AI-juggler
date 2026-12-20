@@ -15,6 +15,7 @@ import type { KnownPlaceInfo } from "./ipc/places";
 import type { StoredAppInfo } from "./ipc/apps";
 import { setToolsForTests } from "../lib/tools";
 import { PREVIEW_TOOLS } from "../preview/tools";
+import { served } from "../test/fixtures";
 
 // This file's top level reads tool names before the preview's data loads (src/test/setup.ts).
 setToolsForTests(PREVIEW_TOOLS);
@@ -40,11 +41,11 @@ function deskPlace(profile: string): PlaceInfo {
 }
 
 function talk(id: string, over: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id, tool: "claude-code", account_id: "work", account_label: "Work Max", project_id: "p1", cwd: "/w/app", title: `Talk ${id}`, git_branch: "main",
     started_ms: NOW - 3 * H, last_activity_ms: NOW - 60_000, tokens: null, live: true, session_id: null, places: [deskPlace("Lab")],
     pid: 10, state: "idle", probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null, ...over,
-  };
+  });
 }
 
 const past = (id: string, hours: number, over: Partial<ConversationInfo> = {}) => talk(id, { live: false, places: [], pid: null, state: null, last_activity_ms: NOW - hours * H, ...over });

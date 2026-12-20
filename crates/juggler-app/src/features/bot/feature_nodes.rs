@@ -136,11 +136,16 @@ fn cleanup_facts(state: &Arc<AppState>, _now_ms: i64) -> Vec<String> {
             (!on.is_empty()).then(|| format!("\u{201c}{}\u{201d}: {}", app.label, on.join(" and ")))
         })
         .collect();
-    let mut out = vec![if rules.is_empty() {
-        "No app has an automatic cleanup rule on (each is off until you turn it on), so nothing is stopped by itself".to_owned()
+    // Bot v3 (principle 2): each app's rules a fact of its own, never
+    // "; "-joined.
+    let mut out = if rules.is_empty() {
+        vec!["No app has an automatic cleanup rule on (each is off until you turn it on), so nothing is stopped by itself".to_owned()]
     } else {
-        format!("Automatic cleanup rules on: {}", rules.join("; "))
-    }];
+        rules
+            .iter()
+            .map(|rule| format!("Automatic cleanup rule on for {rule}"))
+            .collect()
+    };
     out.extend(bare(super::status::lines(state, "cleanup", 0)));
     out
 }
@@ -201,7 +206,7 @@ fn notification_setting_facts(state: &Arc<AppState>, _now_ms: i64) -> Vec<String
         && let Some(line) = out.iter_mut().find(|l| l.starts_with("Quiet hours"))
     {
         *line = format!(
-            "Quiet hours: {} to {} (nothing interrupts you and no Bot report is written in them)",
+            "Quiet hours run from {} to {}, and in them nothing interrupts the user and no Bot report is written",
             clock(u8::try_from(n.quiet_start).unwrap_or(0), 0),
             clock(u8::try_from(n.quiet_end).unwrap_or(0), 0)
         );

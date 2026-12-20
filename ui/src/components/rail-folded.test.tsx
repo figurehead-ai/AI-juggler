@@ -170,7 +170,7 @@ it("tells a Claude Code session from a Codex one by their apps, not a letter", a
     { ...genericTool("codex"), display_name: "Codex", host_app: "codex-app" } as never,
   ]);
   const own = (id: string, provider: string) =>
-    ({ id, provider, account_id: "acc", account_label: "Work", status: "running", kind: "terminal", started_at_ms: NOW - 60_000, last_activity_ms: NOW, project_id: null, cwd: "/w/app", git_branch: "main", title: id }) as unknown as InstanceInfo;
+    ({ open: true, id, provider, account_id: "acc", account_label: "Work", status: "running", kind: "terminal", started_at_ms: NOW - 60_000, last_activity_ms: NOW, project_id: null, cwd: "/w/app", git_branch: "main", title: id }) as unknown as InstanceInfo;
   const { view } = folded([own("s-claude", "claude-code"), own("s-codex", "codex")]);
   await waitFor(() => expect(view.getAllByTestId("folded-tool-mark")).toHaveLength(2));
   const apps = view.getAllByTestId("folded-tool-mark").map((mark) => mark.getAttribute("data-app"));

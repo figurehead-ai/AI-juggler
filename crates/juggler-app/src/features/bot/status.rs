@@ -130,6 +130,18 @@ fn floor(state: &Arc<AppState>) -> Vec<String> {
     ];
     if let Some(snapshot) = crate::features::floor::kept(state) {
         let sessions: usize = snapshot.apps.iter().map(|a| a.sessions.len()).sum();
+        // 0.5.11 (the maintainer's ruling: Bot's counts match the
+        // screens): its pools as Pools counts them (`pools::is_listed`),
+        // never an empty project pool the screen hides.
+        let listed = state.storage.lock().ok().map_or(0, |storage| {
+            crate::features::pools::listed_pools(&storage).map_or(0, |pools| {
+                snapshot
+                    .pools
+                    .iter()
+                    .filter(|p| pools.iter().any(|(pool, _)| pool.id == p.id))
+                    .count()
+            })
+        });
         out.push(format!(
             "- On it now: {}, {}, {}, {}",
             plural(snapshot.apps.len(), "App", "Apps"),
@@ -139,7 +151,7 @@ fn floor(state: &Arc<AppState>) -> Vec<String> {
                 "session waiting on you",
                 "sessions waiting on you"
             ),
-            plural(snapshot.pools.len(), "pool", "pools"),
+            plural(listed, "pool", "pools"),
         ));
         if let Some(room) = &snapshot.machine.room {
             out.push(format!("- This {}'s rack: {room}", computer()));

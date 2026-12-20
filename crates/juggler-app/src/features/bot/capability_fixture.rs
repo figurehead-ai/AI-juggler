@@ -648,10 +648,11 @@ mod tests {
             "{cleanup}"
         );
         // 0.5.10 (run 8, case 202: "2 sessions running" counted "api",
-        // which waits on you, and the reply said 2 waiting).
+        // which waits on you, and the reply said 2 waiting). 0.5.11: the
+        // pools Pools lists (an empty project pool it hides isn't one).
         let floor = lines("floor");
         assert!(
-            floor.contains("what it would show: 1 session waiting on you of 2 open, 5 pools"),
+            floor.contains("what it would show: 1 session waiting on you of 2 open, 4 pools"),
             "{floor}"
         );
         let centre = lines("notification_centre");

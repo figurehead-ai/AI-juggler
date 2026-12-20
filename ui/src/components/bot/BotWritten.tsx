@@ -16,8 +16,8 @@ import { IconCopy } from "../icons-actions";
 import { IconChip, IconFlag } from "./bot-icons";
 import { IconShield } from "../icons";
 import { FoldChevron } from "../controls";
-import { BotPlaceText } from "./BotPlaceText";
 import { WORDS } from "../../lib/bot-words";
+import { BotAnswerLines } from "./BotAnswerLines";
 import { ask, markWrong } from "../../lib/bot-store";
 import { botWrong } from "../../lib/ipc/bot";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
@@ -66,18 +66,11 @@ function MarkedWrong({ turn, onUndo }: { turn: BotTurnInfo; onUndo: () => void }
  * saying what that does. */
 export function BotWrittenText({ written, turn, said, onUndo }: { written: BotWritten; turn: BotTurnInfo; said: boolean; onUndo: () => void }): JSX.Element {
   if (said) return <MarkedWrong turn={turn} onUndo={onUndo} />;
-  const whole = written.parts.map((part) => part.text).join(" ");
   return (
     <section aria-label={WORDS.writtenLabel} data-testid="bot-written">
-      <p className="text-body leading-relaxed text-ink">
-        {written.parts.map((part, i) => (
-          <span key={i}>
-            {i > 0 ? " " : ""}
-            {/* AJ-E3872 R4: the places it names, as links. */}
-            <BotPlaceText text={part.text} whole={whole} />
-          </span>
-        ))}
-      </p>
+      {/* AJ-E3872 R4: the places it names, as links; 0.5.11: the answer
+          first, what follows it listed. */}
+      <BotAnswerLines parts={written.parts.map((part) => part.text)} className="text-body leading-relaxed text-ink" />
     </section>
   );
 }

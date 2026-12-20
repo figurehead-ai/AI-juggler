@@ -85,22 +85,16 @@ fn first_prompt(fake: &Fake) -> String {
 
 /// The instructions (now with the conversation's and the small talk's
 /// lines) fit their core share in every row, in each language, for a
-/// question and a sub-agent, on either tool protocol, with the longest
-/// line of now: within its share, an ordinary step borrows nothing from
-/// the droppable sections.
+/// question and a sub-agent, on either tool protocol: within its share,
+/// an ordinary step borrows nothing from the droppable sections. (The
+/// time is `<now>`'s, never the instructions'.)
 #[test]
 fn the_instructions_fit_their_share_in_every_row() {
-    let now = "Now: Wednesday, 30 September 2026, 12:59 PM; Time zone: America/Argentina/ComodRivadavia, UTC-03:00";
     for row in &BOT_STEP {
         let share = row.share("instructions").unwrap().tokens;
-        for lang in [BotLang::En, BotLang::De] {
-            for sub in [false, true] {
-                for native in [false, true] {
-                    let text = super::prompt::instructions(lang, now, sub, native);
-                    let tokens = crate::features::ai::run::estimate(&text);
-                    assert!(tokens <= share, "{tokens} > {share} at {}", row.window);
-                }
-            }
+        for text in super::prompt::every_instructions() {
+            let tokens = crate::features::ai::run::estimate(&text);
+            assert!(tokens <= share, "{tokens} > {share} at {}", row.window);
         }
     }
 }
@@ -127,7 +121,7 @@ fn a_follow_up_is_given_its_thread_above_the_screen() {
     ask(&g, &fake);
     let prompt = first_prompt(&fake);
     let thread_at = prompt.find("This conversation so far").unwrap();
-    let here_at = prompt.find("Where the user is asking from").unwrap();
+    let here_at = prompt.find("<screen>").unwrap();
     assert!(thread_at < here_at, "the thread ranks above the screen");
     assert!(prompt.contains(
         "The user asked: \u{201c}how much room on work\u{201d} \u{b7} I said: \u{201c}work is out: 100% of its window used.\u{201d}"
@@ -186,7 +180,7 @@ fn needs_rank_on_the_whole_question() {
         ask(&on_home(asked), &fake);
         let prompt = first_prompt(&fake);
         let world_at = prompt
-            .find("What AI Juggler connects to this question")
+            .find("<context>")
             .unwrap_or_else(|| panic!("{asked}: {prompt}"));
         let needs_at = prompt
             .find(whole)
@@ -438,11 +432,12 @@ fn this_macs_load_is_given_when_the_question_is_about_it() {
     assert!(
         // D-52's seam: "Mac" on macOS, "computer" elsewhere.
         prompt.contains(&format!(
-            "This {}'s load now (read by code): memory pressure normal",
+            "This {}'s load now (read by code, why: ",
             juggler_platform::system::computer_noun().0
         )),
         "{prompt}"
     );
+    assert!(prompt.contains("\n  - memory pressure normal"), "{prompt}");
     let fake = Fake::new();
     ask(&goal("how many pools"), &fake);
     assert!(!first_prompt(&fake).contains("This Mac's load"));
@@ -616,18 +611,24 @@ fn the_last_three_exchanges_go_with_a_follow_up() {
     }
 }
 
-/// Item 5: examples, not rules: small talk, a general question and an
-/// order each have one.
+/// The 0.5.10 instructions (the maintainer's ruling after the gate),
+/// each example its condition in words (the gate on slices 2-4: a quoted
+/// reply was copied into unrelated answers): an order is said where the
+/// user does it, never "can't yet"; the memory question reads `<user>`
+/// and `<context>`; the answer's shape is said.
 #[test]
-fn the_instructions_show_small_talk_a_general_question_and_an_order() {
-    let text = super::prompt::instructions(BotLang::En, "Now: Monday", false, true);
+fn the_instructions_are_0_5_10s_with_no_reply_to_copy() {
+    let text = super::prompt::instructions(BotLang::En, false, true);
     for example in [
-        "\u{201c}thx\u{201d} \u{2192} reply in plain words: \u{201c}Anytime.\u{201d}",
-        "\u{201c}whats a webhook\u{201d} \u{2192} one plain sentence, no tool.",
-        // 0.5.7 (P3): one rule for every act, where from the app's menus.
-        "asked to act (\u{201c}stop api\u{201d}) \u{2192} you can't yet, and where they do it (\u{201c}What the user can do\u{201d}): \u{201c}I can't stop sessions yet: Stop this session, in its menu.\u{201d}",
+        "asked to act (\u{201c}stop api\u{201d}) \u{2192} where in AI Juggler they do it, from <context>.",
+        "reply from <user> and <context> lines about Bot",
         "records(action usage, ref its handle)",
+        "You only read, remember and draft: never say you did or will act.",
+        super::prompt::SHAPE_RULE,
     ] {
         assert!(text.contains(example), "{example}: {text}");
+    }
+    for gone in ["8.\u{201d}", "Anytime", "I can't", "can't yet", "own words"] {
+        assert!(!text.contains(gone), "{gone}: {text}");
     }
 }

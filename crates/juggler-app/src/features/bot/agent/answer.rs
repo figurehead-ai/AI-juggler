@@ -22,9 +22,9 @@ use crate::features::bot::general;
 use crate::features::bot::usage::Verdict;
 use crate::features::bot::written::{self, Decided};
 
+pub use super::counted::count_spoken;
 #[cfg(test)]
 use super::counted::miscounted;
-pub use super::counted::{count_spoken, unlisted_said};
 use super::counted::{counts_said, miscounted_in, state_key, states_a_count};
 pub(super) use super::disclaims::hedges;
 
@@ -170,6 +170,10 @@ pub enum Refusal {
     NothingTold,
     /// 0.5.10 (run 11): it pushed a setup walk the user paused or skipped.
     WalkPushed,
+    /// 0.5.11 (the maintainer: a ~130-word paragraph of facts joined by
+    /// "; "): an answer that cites no record runs on ([`runs_on`]). Sent
+    /// back once to be reshaped; the redraft ships as it is.
+    RunOn,
 }
 
 impl Refusal {
@@ -190,6 +194,7 @@ impl Refusal {
             Self::Unasked => "unasked",
             Self::NothingTold => "nothing_told",
             Self::WalkPushed => "walk_pushed",
+            Self::RunOn => "run_on",
             Self::NotCalled => "not_called",
             Self::NoReading => "no_reading",
             Self::HasReading => "has_reading",
@@ -214,6 +219,9 @@ impl Refusal {
         match self {
             Self::Shape => {
                 "Your answer wasn't in the answer's shape: one to three sentences, each with its handles."
+            }
+            Self::RunOn => {
+                "Your answer was hard to read: a long sentence, or facts strung together with \u{201c};\u{201d}. Write the same facts again: the answer to the question first, in one short sentence, then at most three short sentences, one fact each."
             }
             Self::UnknownRef => {
                 "Your answer cited a handle no tool gave in this conversation. Cite only handles from the results."
@@ -383,6 +391,17 @@ pub struct CheckCx<'a> {
     pub told: Option<u64>,
 }
 
+/// `text` without a list mark before it ("- ", "* ", "• "): 0.5.11 (the
+/// persona bank's real run: a fact line copied from the context kept its
+/// "- ", and the window, which lists the sentences after the first,
+/// showed two marks). The window lays the sentences out itself.
+fn unmarked(text: &str) -> &str {
+    ["- ", "* ", "\u{2022} "]
+        .iter()
+        .find_map(|mark| text.strip_prefix(mark))
+        .map_or(text, str::trim_start)
+}
+
 fn cleaned(text: &str) -> String {
     // Handles first: the JSON tail's strip would take a closing "]".
     // 0.5.10 (run 11: "“Team” [0 tasks]" went back): so would words in
@@ -396,6 +415,7 @@ fn cleaned(text: &str) -> String {
         .and_then(|t| t.strip_suffix('"'))
         .unwrap_or(text)
         .trim();
+    let text = unmarked(text);
     // The control run, must 6: a sentence cut from a line at its ";"
     // ("1 of my last 2 went out;") ends as a sentence does.
     match text.strip_suffix([';', ',']) {
@@ -573,7 +593,11 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
     if args.plain {
         let text: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
         let text = super::given::tidy(&text.join("\n"));
-        let mut split = super::given::sentences(&text);
+        let mut split: Vec<String> = super::given::sentences(&text)
+            .into_iter()
+            .map(|s| unmarked(&s).to_owned())
+            .filter(|s| !s.is_empty())
+            .collect();
         super::counted::keep_a_total(&mut split, super::given::PLAIN_MAX);
         split.truncate(super::given::PLAIN_MAX);
         let text = split.join(" ");
@@ -910,8 +934,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         return Err(Refusal::Shape);
     }
     super::counted::with_account_totals(&mut sentences, cx.account_total);
-    // D-184 (bank4): what a room line or a pools count holds and the
-    // answer left out is added from code's own sentences (maya 10, devon 8).
+    // D-184 (bank4): what a room line holds and the answer left out is
+    // added from code's own sentences (maya 10).
     super::room::completed(
         &mut sentences,
         cx.question,
@@ -920,7 +944,6 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         cx.usage,
         cx.refs,
     );
-    super::counted::with_hidden_pools(&mut sentences, cx.counts);
     // 0.5.10: once code's lines are in, nothing is said twice.
     crate::features::bot::repeats::without_repeats(&mut sentences);
     let all: String = sentences
@@ -1122,6 +1145,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         general,
     })
 }
+
+pub use super::run_on::{run_on, runs_on};
 
 /// Bot's own words saying it kept or forgot something ("I kept …", "I'll
 /// remember …", "I've forgotten …"): first person only, so "a forgotten
@@ -1377,7 +1402,10 @@ pub(super) fn tidied_with(
         }
         // 0.5.7 ship bar (must 36): a sentence about what Bot was given,
         // before an answer, is the pipeline's talk; the answer stands.
-        if at < last && super::fields::speaks_of_inputs(&lower) {
+        // The gate on 0.5.14: nor is one only saying it is about to look.
+        if at < last
+            && (super::fields::speaks_of_inputs(&lower) || super::fields::announces_a_look(&lower))
+        {
             continue;
         }
         // Must 40 ("… resets at 7:04 AM today. I can't tell you when it
@@ -1463,101 +1491,37 @@ pub(super) fn asks_back_only<'t>(
 mod tests {
     use super::*;
 
-    /// North star §6, the maintainer's complaint word for word: "You have
-    /// 82 pools." while Pools lists none is sent back, with the split; an
-    /// answer saying it apart stands, and the listed or hidden part said
-    /// over the rows is no miscount. Any kind with a split, sessions too.
+    /// 0.5.11 (the maintainer's ruling: Bot's counts match the screens):
+    /// a count is of what its screen lists, so an archived session is in
+    /// no total; the parts of a pools count by who made them, said over
+    /// the rows, are no miscount.
     #[test]
-    fn a_total_said_as_if_all_were_listed_is_sent_back() {
+    fn a_count_is_of_what_its_screen_lists_and_its_parts_are_no_miscount() {
         use crate::features::bot::count::{Ask, Of, PoolSplit, Said};
         use crate::features::bot::dto::BotLang;
-        use crate::features::bot::world::{EMPTY_PROJECT_POOL, World, empty_row};
-        let pool = |id: &str, hidden: bool| {
-            let mut row = empty_row(BotRowKind::Pool, id.to_owned(), id.to_owned());
-            row.unlisted = hidden.then(|| EMPTY_PROJECT_POOL.to_owned());
-            row
-        };
+        use crate::features::bot::world::{World, empty_row};
         let counted = |world: &World, of: Of| {
             count::count(&Ask::any_time(of, Said::Any, BotLang::En), world, None).unwrap()
         };
-        // None listed (the install: 82 empty project pools).
-        let none = World {
-            pools: vec![pool("api", true), pool("web", true)],
-            ..World::default()
-        };
-        let c = counted(&none, Of::Pools);
-        assert_eq!((c.total, c.split.as_ref().map(|s| s.listed)), (2, Some(0)));
-        let told = unlisted_said("You have 2 pools.", std::slice::from_ref(&c)).unwrap();
-        // Class C: pools are said by who made them, as code counted them.
-        assert!(
-            told.contains("Say it as AI Juggler counted it:") && told.contains(&c.sentence),
-            "{told}"
-        );
-        assert!(unlisted_said("You have 2 pools, all empty.", std::slice::from_ref(&c)).is_some());
-        assert!(
-            unlisted_said(
-                "You haven't made any pools; AI Juggler keeps 2 empty project pools until a session joins.",
-                std::slice::from_ref(&c)
-            )
-            .is_none()
-        );
-        // Some listed: the total alone is sent back, said apart it stands.
-        let some = World {
-            pools: vec![pool("Release", false), pool("api", true), pool("web", true)],
-            ..World::default()
-        };
-        let c = counted(&some, Of::Pools);
-        assert_eq!((c.total, c.split.as_ref().map(|s| s.listed)), (3, Some(1)));
-        assert!(unlisted_said("You have 3 pools.", std::slice::from_ref(&c)).is_some());
-        assert!(
-            unlisted_said(
-                "You have 3 pools: 1 pool on Pools and 2 empty project pools.",
-                std::slice::from_ref(&c)
-            )
-            .is_none()
-        );
-        let three = [pool("Release", false), pool("api", true), pool("web", true)];
-        assert!(!miscounted_in(
-            "You have 1 pool on Pools.",
-            &three,
-            "",
-            std::slice::from_ref(&c)
-        ));
-        // Must 4 on Home (final tip): pools said by who made them, each
-        // part's size said, are said apart (1 made, 2 kept, 1 empty).
-        let auto = |id: &str, hidden: bool| {
-            let mut row = pool(id, hidden);
-            row.made_by_app = true;
+        let pool = |id: &str, auto: bool| {
+            let mut row = empty_row(BotRowKind::Pool, id.to_owned(), id.to_owned());
+            row.made_by_app = auto;
             row
         };
         let devon = World {
-            pools: vec![
-                pool("Release", false),
-                auto("api", false),
-                auto("web", false),
-                auto("No project", true),
-            ],
+            pools: vec![pool("Release", false), pool("api", true), pool("web", true)],
             ..World::default()
         };
         let c = counted(&devon, Of::Pools);
-        assert_eq!(c.pools.as_ref().map(PoolSplit::sizes), Some([1, 2, 1]));
-        assert!(
-            unlisted_said(
-                "You have 4 pools: 1 made by you, 2 project pools made automatically, and 1 empty one not on Pools.",
-                std::slice::from_ref(&c)
-            )
-            .is_none()
-        );
-        assert!(unlisted_said("You have 4 pools.", std::slice::from_ref(&c)).is_some());
-        // No split: nothing to say apart.
-        let all = World {
-            pools: vec![pool("Release", false)],
-            ..World::default()
-        };
-        let c = counted(&all, Of::Pools);
-        assert_eq!(c.split, None);
-        assert!(unlisted_said("You have 1 pool.", &[c]).is_none());
-        // Sessions: an archived one the rail leaves out.
+        assert_eq!(c.total, 3);
+        assert_eq!(c.pools.as_ref().map(PoolSplit::sizes), Some([1, 2]));
+        assert!(!miscounted_in(
+            "You made 1 pool, and 2 project pools were made automatically.",
+            &[],
+            "",
+            std::slice::from_ref(&c)
+        ));
+        // Sessions: an archived one the rail leaves out is in no total.
         let mut archived = empty_row(BotRowKind::Session, "s3".to_owned(), "docs".to_owned());
         archived.unlisted = Some("archived; History keeps it".to_owned());
         let sessions = World {
@@ -1569,9 +1533,8 @@ mod tests {
             ..World::default()
         };
         let c = counted(&sessions, Of::Sessions);
-        assert_eq!((c.total, c.split.as_ref().map(|s| s.listed)), (3, Some(2)));
-        let told = unlisted_said("You have 3 sessions.", &[c]).unwrap();
-        assert!(told.contains("(archived; History keeps it)"), "{told}");
+        assert_eq!(c.total, 2);
+        assert!(!c.sentence.contains("docs"), "{}", c.sentence);
     }
 
     /// The real-install check: a reply citing both accounts it counts

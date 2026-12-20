@@ -5,7 +5,8 @@
  */
 export type SessionsCountsInfo = { 
 /**
- * Every row the list holds (open, ended and archived).
+ * Every row the list holds (open, ended and archived, and one
+ * running in the background, which is in none of those).
  */
 all: number, 
 /**

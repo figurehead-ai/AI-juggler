@@ -78,6 +78,20 @@ impl Budget {
     pub const fn wall(&self) -> Duration {
         Duration::from_millis(self.wall_ms)
     }
+
+    /// The row as a run holds it: its wall time
+    /// [`juggler_core::clock::patient`] (0.5.11, D-200: on a test's pinned
+    /// clock a loaded machine never ends a run early, so the gate's path
+    /// is the model's alone; the gate times each turn and fails one over
+    /// 60 s).
+    #[must_use]
+    pub fn held(self) -> Self {
+        Self {
+            wall_ms: u64::try_from(juggler_core::clock::patient(self.wall()).as_millis())
+                .unwrap_or(u64::MAX),
+            ..self
+        }
+    }
 }
 
 /// A foreground question.

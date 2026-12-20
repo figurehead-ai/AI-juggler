@@ -153,7 +153,7 @@ fn spend_lines(facts: &[String], head: &str, why: &str) -> Option<String> {
         .map(|fact| format!("  - {}", fact.trim_start_matches("- ")))
         .collect();
     Some(format!(
-        "{head} (read by code; why: {why}):\n{}",
+        "{head} (read by code, why: {why}):\n{}",
         said.join("\n")
     ))
 }
@@ -210,13 +210,16 @@ pub fn shipped_line(
     if said.is_empty() && commits == 0 {
         return None;
     }
+    // Bot v3 (principle 2): one fact a line under the head, never
+    // "; "-joined.
+    let fact = super::features::NODE_FACT;
     let prs = if said.is_empty() {
         "none".to_owned()
     } else {
-        said.join("; ")
+        said.join(fact)
     };
     Some(format!(
-        "What shipped (pull requests on Home, newest first): {prs}; commits made while sessions ran, the last {}: {commits} (why: {why})",
+        "What shipped (pull requests on Home, newest first; why: {why}):{fact}{prs}{fact}commits made while sessions ran, the last {}: {commits}",
         if days == 1 {
             "day".to_owned()
         } else {
@@ -376,10 +379,13 @@ pub fn load_line(machine: &MachineStatus, why: &str) -> Option<String> {
     if now.is_empty() {
         return None;
     }
+    // Bot v3 (principle 2): one fact a line under the head, never
+    // "; "-joined.
+    let fact = super::features::NODE_FACT;
     Some(format!(
-        "This {}'s load now (read by code): {}. (why: {why})",
+        "This {}'s load now (read by code, why: {why}):{fact}{}",
         juggler_platform::system::computer_noun().0,
-        now.join("; ")
+        now.join(fact)
     ))
 }
 
@@ -489,7 +495,7 @@ mod tests {
         ];
         let line = shipped_line(&items, NOW, 7, "asked what shipped", &mut |_, _| None).unwrap();
         assert!(
-            line.starts_with("What shipped (pull requests on Home, newest first): \u{201c}web PR 57 Fix the login\u{201d}, merged ("),
+            line.starts_with("What shipped (pull requests on Home, newest first; why: asked what shipped):\n  - \u{201c}web PR 57 Fix the login\u{201d}, merged ("),
             "{line}"
         );
         assert_eq!(line.matches("PR 57").count(), 1, "{line}");
@@ -498,11 +504,11 @@ mod tests {
             "{line}"
         );
         assert!(
-            line.ends_with(
-                "; commits made while sessions ran, the last 7 days: 0 (why: asked what shipped)"
-            ),
+            line.ends_with("\n  - commits made while sessions ran, the last 7 days: 0"),
             "{line}"
         );
+        let facts = line.split_once(":\n").map_or("", |(_, f)| f);
+        assert!(!facts.contains("; "), "one fact a line: {line}");
         assert_eq!(
             shipped_line(&items[3..], NOW, 7, "x", &mut |_, _| None),
             None
@@ -542,7 +548,7 @@ mod tests {
         let line = shipped_line(&[item], NOW, 7, "x", &mut |_, _| None).unwrap();
         assert_eq!(
             line,
-            "What shipped (pull requests on Home, newest first): none; commits made while sessions ran, the last 7 days: 4 (why: x)"
+            "What shipped (pull requests on Home, newest first; why: x):\n  - none\n  - commits made while sessions ran, the last 7 days: 4"
         );
     }
 
@@ -559,7 +565,7 @@ mod tests {
             load_line(&machine, "asked from This Mac").as_deref(),
             // D-52's seam: "Mac" on macOS, "computer" elsewhere.
             Some(format!(
-                "This {}'s load now (read by code): CPU 87% of all cores; memory pressure warning; heat serious; using the most: \u{201c}node\u{201d} 182% of one core, \u{201c}cargo\u{201d} 96% of one core. (why: asked from This Mac)",
+                "This {}'s load now (read by code, why: asked from This Mac):\n  - CPU 87% of all cores\n  - memory pressure warning\n  - heat serious\n  - using the most: \u{201c}node\u{201d} 182% of one core, \u{201c}cargo\u{201d} 96% of one core",
                 juggler_platform::system::computer_noun().0
             ))
             .as_deref()
@@ -574,7 +580,7 @@ mod tests {
         assert_eq!(
             load_line(&left, "x").as_deref(),
             Some(format!(
-                "This {}'s load now (read by code): left behind after their session closed: 3 processes of \u{201c}snapshot-fix\u{201d} (3.6 GB). (why: x)",
+                "This {}'s load now (read by code, why: x):\n  - left behind after their session closed: 3 processes of \u{201c}snapshot-fix\u{201d} (3.6 GB)",
                 juggler_platform::system::computer_noun().0
             ))
             .as_deref()
@@ -589,7 +595,7 @@ mod tests {
         assert_eq!(
             spend_line_for(&facts, "Birch · Claude", "the question says “cost”").as_deref(),
             Some(
-                "What “Birch · Claude”, the account talked about, costs this month (read by code; why: the question says “cost”):\n  - What you pay for “Birch · Claude”, a month: $100.00."
+                "What “Birch · Claude”, the account talked about, costs this month (read by code, why: the question says “cost”):\n  - What you pay for “Birch · Claude”, a month: $100.00."
             )
         );
         assert_eq!(spend_line_for(&[], "Birch · Claude", "x"), None);

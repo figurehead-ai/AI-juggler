@@ -190,16 +190,7 @@ fn fixture_head(out: &mut String, fx: &Fixture) {
             );
         }
         for row in world.pools.iter() {
-            let _ = writeln!(
-                out,
-                "- pool: {}{}",
-                row.title,
-                if row.unlisted.is_some() {
-                    " (not listed on Pools)"
-                } else {
-                    ""
-                }
-            );
+            let _ = writeln!(out, "- pool: {}", row.title);
         }
         for row in world.tasks.iter() {
             let _ = writeln!(
@@ -269,9 +260,11 @@ fn ask(
     // 0.5.7: the turn's route, so a reader sees what answered: Bot's agent
     // loop (a run) or not, what it reached, and whether the words shown are
     // the model's or code's. The run's last answer step says it: a checked
-    // draft (cited records or a plain reply with none) is the model's;
-    // "Here's what I found" and Bot's own facts are code's. The first
-    // bank run read a plain reply (no record cited) as code's: 84 of 184.
+    // draft (cited records or a plain reply with none, whole or its
+    // passing sentences) is the model's; the last resort's lead line over
+    // the records found, and its line that Bot couldn't answer, are
+    // code's. The first bank run read a plain reply (no record cited) as
+    // code's: 84 of 184.
     let by_model = answered.as_deref().is_some_and(|outcome| {
         matches!(
             outcome,
@@ -279,7 +272,8 @@ fn ask(
                 | "answer_first_draft"
                 | "answer_second_draft"
                 | "answer_passing"
-                | "answer_plain"
+                | "answer_checked_left"
+                | "answer_draft"
         )
     });
     let model_name = crate::features::bot::model::words_model(&turn).unwrap_or_default();
@@ -359,6 +353,15 @@ fn shown(out: &mut String, turn: &BotTurnInfo) {
     } else {
         for line in words.lines() {
             let _ = writeln!(out, "> {line}");
+        }
+        // 0.5.11 (the maintainer: a ~130-word paragraph of facts joined
+        // by "; "): the reviewer reads readability beside the facts.
+        let sentences: Vec<&str> = turn.written.as_ref().map_or_else(
+            || words.lines().collect(),
+            |w| w.parts.iter().map(|p| p.text.as_str()).collect(),
+        );
+        if let Some(why) = crate::features::bot::agent::answer::run_on(sentences) {
+            let _ = writeln!(out, "\n- readability: hard to read ({why})");
         }
     }
     if let Some(unknown) = &turn.unknown {
@@ -521,6 +524,12 @@ fn memories(fx: &Fixture) -> u32 {
 /// long-running fixture's sheet as its seeding wrote it, a file for the
 /// rest.
 fn truth_line(fx: &Fixture) -> serde_json::Value {
+    let mut line = truth_of(fx);
+    line["now"] = serde_json::json!(super::clock_words(fx.spec_now));
+    line
+}
+
+fn truth_of(fx: &Fixture) -> serde_json::Value {
     match fx.persona {
         "longrun" => {
             serde_json::json!({"fixture_truth": "longrun", "truth": super::longrun::truth(fx)})
@@ -599,9 +608,12 @@ fn the_persona_bank_on_the_real_engine() {
     if let Some(path) = std::env::var_os("AIJ_BANK_CASES") {
         let _ = std::fs::remove_file(path);
     }
+    // 0.5.11 (D-200): every fixture runs on its own pinned clock; the
+    // fixtures with no clock in their spec on the run's (`time`), and each
+    // fixture's truth line names its own (`now`).
     case_line(&serde_json::json!({"run_facts": {
         "commit": option_env!("AIJ_COMMIT").unwrap_or("(see git log)"),
-        "time": clock(crate::commands::now_millis()),
+        "time": super::clock_words(super::RUN_CLOCK),
         "cases": cases.len(),
     }}));
     for persona in FIXTURES {

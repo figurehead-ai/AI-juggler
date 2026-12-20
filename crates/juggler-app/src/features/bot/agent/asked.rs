@@ -24,10 +24,18 @@ pub fn line(question: &str) -> Option<String> {
     })
 }
 
-/// The capability card's section of a step. 0.5.8 (the gate: "what is
-/// 3+5", its card cut to the model line, still under "say these numbers
-/// as they are", drafted "You have 8 accounts."): an `aside` turn's card
-/// holds no counts, so it gets a heading that asks for none.
+/// The counts' block heading (the gate on slices 2-4: under "say these
+/// numbers as they are" 75 of 253 replies read them out, asked or not).
+pub const COUNTS: &str = "<counts> (how many of each kind AI Juggler holds, counted by code: data for a question about how many)";
+/// The line that closes it.
+pub const COUNTS_END: &str = "</counts>";
+
+/// The capability card's section of a step: the counts as a `<counts>`
+/// block of data, then the model line. 0.5.8 (the gate: "what is 3+5",
+/// its card cut to the model line, still under "say these numbers as
+/// they are", drafted "You have 8 accounts."): a card with no counts (an
+/// `aside` turn's, or one not about amounts) gets a heading that asks for
+/// none.
 #[must_use]
 pub fn card_piece(card: &[String], aside: bool) -> Piece {
     // 0.5.9: a run given its facts holds no card, and no heading for one.
@@ -37,15 +45,22 @@ pub fn card_piece(card: &[String], aside: bool) -> Piece {
             ..Piece::default()
         };
     }
-    let heading = if aside {
-        "About Bot itself:"
-    } else {
-        "What AI Juggler holds now (counted by code; say these numbers as they are):"
-    };
+    let model = |line: &String| line.starts_with("Bot runs on");
+    if aside || card.iter().all(model) {
+        return Piece {
+            section: "card",
+            heading: aside.then(|| "About Bot itself:".to_owned()),
+            items: card.to_vec(),
+            ..Piece::default()
+        };
+    }
+    let mut items: Vec<String> = card.iter().filter(|l| !model(l)).cloned().collect();
+    items.push(COUNTS_END.to_owned());
+    items.extend(card.iter().filter(|l| model(l)).cloned());
     Piece {
         section: "card",
-        heading: Some(heading.to_owned()),
-        items: card.to_vec(),
+        heading: Some(COUNTS.to_owned()),
+        items,
         ..Piece::default()
     }
 }

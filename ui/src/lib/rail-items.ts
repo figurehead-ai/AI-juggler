@@ -375,7 +375,8 @@ export function needOfAttention(attention: string | null | undefined): Need | nu
  * (shown there without unfolding, wherever the App is: Open now or
  * Inactive apps), but it never puts its App in Open now. */
 export function openNow(item: RailItem): boolean {
-  return item.live && !item.background && item.state !== "ended";
+  // 0.5.11: the backend's one rule (`sessions::shown`, the one Home and Bot read; a parked session isn't open).
+  return item.session?.open ?? item.conversation?.open ?? false;
 }
 
 /** The start of `now`'s day, local time. */

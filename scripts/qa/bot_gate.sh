@@ -4,7 +4,10 @@
 # on the long-running fixture, and Bot memory v2's V1 to V7, through the
 # persona harness (features::bot::personas::harness) on this computer's
 # Apple engine, with fixture data in temporary folders (nothing of the
-# user's is read). Each answer is one case with code's checks
+# user's is read). 0.5.11: each fixture runs on its persona's own pinned
+# clock and zone, with ids in write order and no wait that gives up on a
+# loaded machine (juggler_core::clock), so two runs of one build send the
+# model the same requests. Each answer is one case with code's checks
 # (docs/qa/evidence/bot-gate/bank-<version>-cases.jsonl); the report,
 # bank-<version>.txt, ends "SCORING PENDING", or "FAIL the run" when the
 # run didn't finish. scripts/qa/bot_gate.py scores it, and only its

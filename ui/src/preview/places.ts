@@ -25,6 +25,7 @@ export function placesConversations(now: number, extra = 0): ConversationInfo[] 
   const open = (id: string, place: PlaceInfo, rest: Partial<ConversationInfo>): ConversationInfo => {
     pid += 1;
     return {
+      open: true,
       id,
       tool: place.app_id === "codex-app" ? "codex" : "claude-code",
       account_id: place.profile === "Personal" ? "claude-personal" : place.app_id === "codex-app" ? "codex" : "claude-work",
@@ -55,11 +56,11 @@ export function placesConversations(now: number, extra = 0): ConversationInfo[] 
     open("outside-4", CLAUDE_PERSONAL, { title: "Plan the trip notes app", project_id: null, cwd: "/Users/you/Dev/trip-notes", viewed_ms: now - 40 * 60_000, last_activity_ms: now - 45 * 60_000 }),
     open("outside-5", CLAUDE_PERSONAL, { title: "Tidy the blog's images", project_id: null, cwd: "/Users/you/Dev/blog", state: "done_review", last_activity_ms: now - 12 * 60_000 }),
     open("outside-6", TERMINAL, { title: "Fix the flaky login test", state: "working", git_branch: "fix/login-test", last_activity_ms: now - 20_000 }),
-    open("outside-7", TERMINAL, { title: "Nightly import run", state: "working", background: true }),
+    open("outside-7", TERMINAL, { open: false, title: "Nightly import run", state: "working", background: true }),
     open("outside-9", TERMINAL, { title: "Answer the release question", state: "asks_you", probably: true, last_activity_ms: now - 2 * 60_000 }),
     open("outside-10", CODEX, { title: "Draft the migration plan", project_id: "proj-payments", cwd: "/Users/you/Dev/payments-api", state: null, last_activity_ms: now - 15 * 60_000 }),
-    open("outside-2", CLAUDE_PERSONAL, { title: "Add pagination to the orders endpoint", project_id: "proj-payments", cwd: "/Users/you/Dev/payments-api", live: false, places: [], pid: null, state: null, last_activity_ms: now - 5 * 3_600_000 }),
-    open("outside-8", CLAUDE_WORK, { title: "Write the release notes", live: false, places: [], pid: null, state: null, inactive: true, last_activity_ms: now - 26 * 3_600_000 }),
+    open("outside-2", CLAUDE_PERSONAL, { open: false, title: "Add pagination to the orders endpoint", project_id: "proj-payments", cwd: "/Users/you/Dev/payments-api", live: false, places: [], pid: null, state: null, last_activity_ms: now - 5 * 3_600_000 }),
+    open("outside-8", CLAUDE_WORK, { open: false, title: "Write the release notes", live: false, places: [], pid: null, state: null, inactive: true, last_activity_ms: now - 26 * 3_600_000 }),
   ];
   for (let n = 0; n < extra; n += 1) {
     const place = PREVIEW_PLACES[n % PREVIEW_PLACES.length]!;

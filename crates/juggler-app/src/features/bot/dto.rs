@@ -79,6 +79,13 @@ pub enum BotState {
     Working,
     /// 0.5.2 G45: the session is open, between turns (the rail's Idle).
     Idle,
+    /// 0.5.11: the session is parked until its limit resets (Home's
+    /// Parked): calm, and not open (`sessions::shown::session_open`).
+    Parked,
+    /// 0.5.11: the session is running in the background (a live headless
+    /// run: `-p`, `exec`, an SDK): not open, and not ended
+    /// (`sessions::shown::conversation_running_headless`).
+    Background,
     /// The session finished.
     Finished,
     /// The session was ended (stopped, handed over).
@@ -116,6 +123,8 @@ impl BotState {
             Self::InReview => "in_review",
             Self::Working => "working",
             Self::Idle => "idle",
+            Self::Parked => "parked",
+            Self::Background => "background",
             Self::Finished => "finished",
             Self::Ended => "ended",
             Self::Done => "done",
@@ -576,7 +585,8 @@ pub struct BotWrittenPart {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct BotGeneral {
-    /// The model's words.
+    /// The model's words, one sentence per line (0.5.11: the window shows
+    /// the first as the answer and lists what follows it).
     pub text: String,
     /// The model's display name.
     pub model_name: String,

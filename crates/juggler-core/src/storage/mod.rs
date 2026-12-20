@@ -1092,12 +1092,7 @@ impl Storage {
             watch.step(OpenStep::Updating);
         }
         storage.migrated = storage.migrate(current)?;
-        usage::make_derived(&storage.conn)?;
-        storage.conn.execute_batch(accounts::IMPORT_NAMES)?;
-        storage.conn.execute_batch(entities::LINKED_ADDED_ONCE)?;
-        storage.conn.execute_batch(usage_history::HISTORY_DERIVED)?;
-        storage.conn.execute_batch(usage_history::ROLLUP_DERIVED)?;
-        storage.conn.execute_batch(feed::FEED_DERIVED)?;
+        open_steps::derive(&storage.conn)?;
         if path.is_some() {
             open_steps::tidy(&storage.conn, room, watch);
         }

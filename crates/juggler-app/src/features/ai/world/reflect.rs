@@ -141,15 +141,24 @@ fn numbers(text: &str) -> Vec<String> {
 
 /// The quoted names a text holds (“…” or "…").
 fn quoted(text: &str) -> Vec<String> {
+    spans_between(text, &[('\u{201c}', '\u{201d}'), ('"', '"')])
+        .into_iter()
+        .map(|span| span.trim().to_lowercase())
+        .collect()
+}
+
+/// The spans of `text` between each pair of `marks` (an opening and a
+/// closing mark), pair by pair, in the order each pair finds them.
+pub(crate) fn spans_between<'t>(text: &'t str, marks: &[(char, char)]) -> Vec<&'t str> {
     let mut out = Vec::new();
-    for (open, close) in [('\u{201c}', '\u{201d}'), ('"', '"')] {
+    for &(open, close) in marks {
         let mut rest = text;
         while let Some(at) = rest.find(open) {
             let after = &rest[at + open.len_utf8()..];
             let Some(end) = after.find(close) else {
                 break;
             };
-            out.push(after[..end].trim().to_lowercase());
+            out.push(&after[..end]);
             rest = &after[end + close.len_utf8()..];
         }
     }

@@ -1,7 +1,6 @@
 //! The counts an answer says ("You have 3 pools.") read off its words,
-//! and what they say against the counts code made: a kind's total said
-//! as if every record were listed ([`unlisted_said`]), and the count of
-//! the kind a failed draft counted ([`count_spoken`]). Split from
+//! and what they say against the counts code made: the count of the kind
+//! a failed draft counted ([`count_spoken`]). Split from
 //! `answer.rs` (the size budget); keyed on the counts code made, never
 //! the question's words.
 
@@ -270,138 +269,6 @@ pub(super) fn with_account_totals(sentences: &mut [(String, Vec<String>)], held:
     }
 }
 
-/// D-184 (bank4, devon 8 in both runs: the send-back quoted the whole
-/// pools count, and the redraft "6 pools in total … You made 1 … 4
-/// project pools" dropped the empty one, its "1" passing for both 1s): an
-/// answer saying a pools total by who made them that never names an empty
-/// pool Pools doesn't list gets code's own sentence for it.
-pub(super) fn with_hidden_pools(
-    sentences: &mut Vec<(String, Vec<String>)>,
-    counts: &[count::Count],
-) {
-    let all: String = sentences
-        .iter()
-        .map(|(t, _)| t.as_str())
-        .collect::<Vec<_>>()
-        .join(" ");
-    let said = counted_nouns(&crate::features::bot::check::words(&all));
-    for count in counts {
-        let Some(split) = count.pools.as_ref() else {
-            continue;
-        };
-        let Some(first) = split.hidden.first() else {
-            continue;
-        };
-        let total = usize::try_from(count.total).ok();
-        let says_total = said
-            .iter()
-            .any(|(n, kind, _)| *kind == BotRowKind::Pool && Some(*n) == total);
-        let lower = all.to_lowercase();
-        if !says_total
-            || split.hidden.iter().any(|name| all.contains(name.as_str()))
-            || lower.contains("empty")
-        {
-            continue;
-        }
-        if let Some(line) = super::given::sentences(&count.sentence)
-            .into_iter()
-            .find(|line| line.contains(first.as_str()))
-        {
-            let cites = sentences.last().map(|(_, c)| c.clone()).unwrap_or_default();
-            sentences.push((line, cites));
-        }
-    }
-}
-
-/// The whole counts of `kind` this run made that have a listed/hidden
-/// split: `(total, listed)`.
-pub(super) fn split_counts(
-    counts: &[count::Count],
-    kind: BotRowKind,
-) -> impl Iterator<Item = (u32, u32)> + '_ {
-    use crate::features::bot::count::Of;
-    counts.iter().filter_map(move |c| {
-        let of = match kind {
-            BotRowKind::Pool => Of::Pools,
-            BotRowKind::Session => Of::Sessions,
-            BotRowKind::Task => Of::Tasks,
-            _ => return None,
-        };
-        (c.ask.of == of).then_some(())?;
-        Some((
-            c.total,
-            c.split
-                .as_ref()
-                .map(|s| s.listed)
-                .filter(|l| *l < c.total)?,
-        ))
-    })
-}
-
-/// 0.5.6 (north star §6; the maintainer's own complaint, word for word:
-/// "You have 82 pools." while Pools lists none): a kind's total said as
-/// a bare count, when its screen lists fewer, and the answer doesn't
-/// also say how many it lists. Keyed on the counts code made, never the
-/// question's words. The send-back: how many are listed, how many not,
-/// and why, from the records' own words.
-#[must_use]
-pub fn unlisted_said(text: &str, counts: &[count::Count]) -> Option<String> {
-    let words = crate::features::bot::check::words(text);
-    let said = counted_nouns(&words);
-    said.iter().find_map(|(n, kind, noun)| {
-        let (total, listed) =
-            split_counts(counts, *kind).find(|(total, _)| usize::try_from(*total).ok() == Some(*n))?;
-        // Said apart: the listed part and the rest each said, as a digit
-        // or a word, of whatever noun ("You have 3 pools. Two are on
-        // Pools, and one is an empty project pool."; class C: that was
-        // sent back for its "Two are", and the run ended on a fragment).
-        let numbers: Vec<u64> = words
-            .iter()
-            .filter_map(|w| {
-                w.parse::<u64>()
-                    .ok()
-                    .or_else(|| crate::features::bot::check::number_word(w))
-            })
-            .collect();
-        let apart = listed > 0
-            && numbers.contains(&u64::from(listed))
-            && numbers.contains(&u64::from(total - listed));
-        let of = counts
-            .iter()
-            .find(|c| c.total == total && c.split.as_ref().is_some_and(|s| s.listed == listed));
-        // 0.5.7 ship bar (must 4 on Home, 3 of 3 runs over 10 s: "You have
-        // 6 pools: 1 made by you, 4 project pools made automatically, and 1
-        // empty one not on Pools." sent back): pools said by who made them,
-        // every part's size said, are said apart.
-        // A split all in one part says nothing by the total alone.
-        let by_maker = of.and_then(|c| c.pools.as_ref()).is_some_and(|split| {
-            let parts: Vec<u32> = split.sizes().into_iter().filter(|n| *n > 0).collect();
-            parts.len() > 1 && parts.iter().all(|n| numbers.contains(&u64::from(*n)))
-        });
-        if apart || by_maker {
-            return None;
-        }
-        let noun = noun.trim_end_matches(|c: char| !c.is_alphanumeric());
-        // Class C (devon: "There are 5 pools listed… the sixth is empty"
-        // where 1 is the user's and 4 automatic): pools are said by who
-        // made them, as code's count says it, not as listed or not.
-        if let Some(count) = of.filter(|c| c.pools.is_some()) {
-            return Some(format!(
-                "Your answer said {total} {noun} without who made them. {SAY_AS_COUNTED}\u{201c}{}\u{201d}",
-                count.sentence
-            ));
-        }
-        let why = of
-            .and_then(|c| c.split.as_ref().map(|s| s.why.clone()))
-            .unwrap_or_default();
-        Some(format!(
-            "Your answer said {total} {noun} as if all were listed. Its screen lists {listed} of them; the other {} aren't listed ({why}). Say both: how many are listed, and the {} that aren't and why.",
-            total - listed,
-            total - listed
-        ))
-    })
-}
-
 /// Class C (sam, on Bot: "You have 3 pools." sent back, and the run
 /// ended on "I couldn't find anything on that."): the count code made of
 /// the kind a draft counted ("3 pools"), whose own sentence a failed run
@@ -547,6 +414,8 @@ pub(super) const fn state_key(state: crate::features::bot::dto::BotState) -> &'s
         BotState::InReview => "review",
         BotState::Working => "working",
         BotState::Idle => "idle",
+        BotState::Parked => "park",
+        BotState::Background => "background",
         BotState::Finished => "finish",
         BotState::Ended => "ended",
         BotState::Done => "done",
@@ -569,8 +438,8 @@ pub(super) fn miscounted(text: &str, rows: &[Row]) -> bool {
     miscounted_in(text, rows, "", &[])
 }
 
-/// [`miscounted`], a code total in `given` aside, and a kind's listed or
-/// hidden part a count gave ("4 on Pools, 1 empty project pool").
+/// [`miscounted`], a code total in `given` aside, and a part of a pools
+/// count by who made them ("1 made by you, 4 project pools").
 pub(super) fn miscounted_in(
     text: &str,
     rows: &[Row],
@@ -584,10 +453,6 @@ pub(super) fn miscounted_in(
         let claimed = states_of_count(&words, at);
         if (claimed.is_empty() && a_code_total(given, &noun, said))
             || (!claimed.is_empty() && a_code_part(given, &noun, said, &claimed))
-            || split_counts(counts, kind).any(|(total, listed)| {
-                said == usize::try_from(listed).unwrap_or(usize::MAX)
-                    || said == usize::try_from(total - listed).unwrap_or(usize::MAX)
-            })
             || (kind == BotRowKind::Pool
                 && counts
                     .iter()

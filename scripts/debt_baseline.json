@@ -826,7 +826,7 @@
   "knip:exports": 4
  },
  "ui/src/lib/desktop-apps.ts": {
-  "knip:exports": 3,
+  "knip:exports": 2,
   "knip:types": 1
  },
  "ui/src/lib/floor-logos.ts": {
@@ -953,9 +953,6 @@
   "knip:exports": 2
  },
  "ui/src/lib/shortcuts.ts": {
-  "knip:exports": 1
- },
- "ui/src/lib/shown-apps.ts": {
   "knip:exports": 1
  },
  "ui/src/lib/switch-words.ts": {

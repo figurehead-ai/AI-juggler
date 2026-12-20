@@ -439,6 +439,25 @@ impl<'a> Writer<'a> {
     }
 
     /// Props as written in this batch, else as stored.
+    /// An Event's (and its Pattern's) label: what happened, said by its
+    /// kind's sentence with each entity by its stored name (its kind's
+    /// word only when it has none, so "which account…" doesn't find every
+    /// Account's), never when; the kind's own words when it can't be said.
+    fn label_of(&self, props: &Value, kind: &str) -> Label {
+        use juggler_core::storage::memory::world_names::NAME_PROP;
+        let name_of = |key: &str| {
+            let word = pack::kind_of_key(key)?.word;
+            let name = self
+                .current(key)
+                .and_then(|p| p.get(NAME_PROP).and_then(Value::as_str).map(str::to_owned))
+                .filter(|n| !n.trim().is_empty());
+            Some(name.map_or_else(|| word.to_owned(), |n| super::resolve::quoted(&n)))
+        };
+        let text = super::outcome_reason::what_words(props, &name_of)
+            .unwrap_or_else(|| kind.replace('_', " "));
+        Label::Trusted(text)
+    }
+
     fn current(&self, key: &str) -> Option<Value> {
         self.nodes
             .get(key)
@@ -621,6 +640,11 @@ impl<'a> Writer<'a> {
         // Its pattern's key, so dreaming's roll-up finds the pattern of a
         // kind that splits by values.
         props[PATTERN] = json!(pattern_key);
+        // Bot v3 §3.3 (the five-angle review: Patterns and Events were
+        // stored with no label, so phrase search never found them): both
+        // are labelled with what happened, its when left out (the
+        // Pattern counts the times).
+        let label = self.label_of(&props, ev.name);
         let valence = on
             .iter()
             .find(|(d, _)| d == OUTCOME)
@@ -636,7 +660,7 @@ impl<'a> Writer<'a> {
             ..NewNode::new(
                 Sort::Event.node_kind().unwrap_or_default(),
                 &event_key,
-                Label::none(),
+                label.clone(),
                 c.at_ms,
             )
         });
@@ -649,7 +673,7 @@ impl<'a> Writer<'a> {
             ..NewNode::new(
                 Sort::Pattern.node_kind().unwrap_or_default(),
                 &pattern_key,
-                Label::none(),
+                label,
                 c.at_ms,
             )
         });

@@ -12,6 +12,7 @@ import { InspectorStop } from "../shell/pages";
 import { sessionItem } from "../lib/rail-items";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { RuntimeInfo } from "../types/generated/RuntimeInfo";
+import { served } from "../test/fixtures";
 
 vi.mock("./TerminalView", () => ({
   TerminalView: ({ id }: { id: string; title: string }) => <div data-terminal-id={id} data-testid="instance-terminal" />,
@@ -22,13 +23,13 @@ afterEach(cleanup);
 const NOW = 1_800_000_000_000;
 
 function row(status: string, over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id: "sess-trust", launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "lab", account_label: "Lab", model: null, launch_model: null,
     running_model: null, model_source: "launch", status, quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: null, git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: NOW - 41_000,
     last_activity_ms: NOW - 1_000, machine_id: "this-mac", cwd: "/Users/dev/lab/cont", kind: "terminal", isolation_label: null, project_id: null, conversation_id: null,
     ...over,
-  };
+  });
 }
 
 function inspector(session: InstanceInfo) {

@@ -330,7 +330,7 @@ describe("AJ-E3816 the form", () => {
   });
 
   it("N-09: a session that has ended says the watch tells you once it's resumed; a running one says nothing", async () => {
-    const ended = { ...WATCHES_FIXTURE.sessions[0]!, id: "s-old", label: "old", status: "finished" };
+    const ended = { ...WATCHES_FIXTURE.sessions[0]!, id: "s-old", label: "old", status: "finished", open: false };
     await show(STATES.list!, { sources: { ...SOURCES, sessions: [...SOURCES.sessions, ended] } });
     act(() => openWatches({ kind: "new", target: { kind: "session", id: "s-old" } }));
     await waitFor(() => expect(screen.getByTestId("watch-condition-finishes")).toBeTruthy());

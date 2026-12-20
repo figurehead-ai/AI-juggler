@@ -4585,3 +4585,12 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - **Engines:** a smart recommendation from measured gate scores, and an opt-in Claude, Codex or API engine on the same pipeline. On-device stays the default.
   - **Phasing:** all three phases ship in 0.5.x. 0.5 Stable waits for them to pass the new gate and the installed-Nightly check for a few days.
 - **Where:** `docs/design/bot-v3.md`; linked from `docs/design/bot-north-star.md`.
+
+### D-201 — Bot's gate: the floor is re-measured on the tight sheet with the clock pinned (main's 0.5.45, 6 of 87 rows), and Beta and Stable still need every complaint row (2026-12-19)
+
+- **Why:** D-200's floor was 0.5.10's 16 of 87 rows, measured on the wall clock and the first scoring sheet. Neither compares with a run scored on the tight sheet (a checklist on every case, F1 to F5, R1 to R6) with each fixture's clock pinned. Main's own Bot, measured the new way, passes 6 rows (`bank-0.5.45.txt`), so the old floor held every candidate to a number no measurement of main could reach.
+- **The ruling** (the maintainer: "Re-base, still block"):
+  - **The floor is main's sealed 0.5.45:** 6 of 87 rows, 0 of 15 complaint rows. A candidate must pass more rows than it and must not lose a complaint row it passed.
+  - **Beta and Stable also need all 15 complaint rows to pass.** The bar isn't lowered, only the measurement changes, so Beta stays blocked until Bot is actually good.
+  - **The rule lives in the baseline file:** `bot_gate.py baseline` writes the run, the sheet, the clock, the rows, the complaint rows and the rule (`rows_must`, `complaint_must`). `merge` reads the floor from it, never from a number in code, and a baseline without a rule holds the strictest.
+- **Where:** `scripts/qa/bot_gate.py` (`FLOOR_RULE`, `score`, `keep_baseline`, selftest), `docs/qa/evidence/bot-gate/baseline.json`, `docs/qa/evidence/bot-gate/manifest.md`, `docs/RELEASING.md`.

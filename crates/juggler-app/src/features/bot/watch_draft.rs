@@ -246,7 +246,9 @@ pub fn drafted_with(
             .ok()
             .and_then(|p| p.problem)
     };
-    let stop = Stop::at(Instant::now() + WAIT);
+    // 0.5.11 (D-200): patient on a test's pinned clock (the gate's path
+    // never depends on how loaded the machine is).
+    let stop = Stop::at(Instant::now() + juggler_core::clock::patient(WAIT));
     let (mut prefill, _) = prefill::prefill(model, &ask, &stop, &check)?;
     if let Some(chip) = chip {
         pinned(&mut prefill, chip, &offered(state, chip), &check);

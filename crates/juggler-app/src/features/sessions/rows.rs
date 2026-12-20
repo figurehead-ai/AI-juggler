@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::dto::InstanceInfo;
+use super::shown::Standing;
 use crate::commands::lock_storage_arc;
 use crate::error::AppResult;
 use crate::features::conversations::dto::ConversationInfo;
@@ -96,7 +97,8 @@ pub struct SessionRowInfo {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct SessionsCountsInfo {
-    /// Every row the list holds (open, ended and archived).
+    /// Every row the list holds (open, ended and archived, and one
+    /// running in the background, which is in none of those).
     #[ts(type = "number")]
     pub all: u64,
     /// Open now.
@@ -110,6 +112,22 @@ pub struct SessionsCountsInfo {
     pub archived: u64,
 }
 
+impl SessionsCountsInfo {
+    /// Counts one session in All and in its [`Standing`]'s count: Open,
+    /// Ended or Archived; one running in the background in All only (not
+    /// open, and never ended). The relation counts and the session list
+    /// count by this one function.
+    pub const fn count(&mut self, standing: Standing) {
+        self.all += 1;
+        match standing {
+            Standing::Open => self.open += 1,
+            Standing::Ended => self.ended += 1,
+            Standing::Archived => self.archived += 1,
+            Standing::Background => {}
+        }
+    }
+}
+
 /// What a row is, before its page is built.
 enum Source {
     /// An index into the session records.
@@ -119,8 +137,8 @@ enum Source {
 
 pub(super) struct Candidate {
     pub(super) key: String,
-    pub(super) live: bool,
-    pub(super) archived: bool,
+    /// Which of the list's state counts it is in.
+    pub(super) standing: Standing,
     /// One of AI Juggler's sessions to review ([`Which::ToReview`]).
     pub(super) review: bool,
     /// Where it stands in the order ([`Rank`]).
@@ -220,9 +238,9 @@ impl Candidate {
     pub(super) fn shown_by(&self, which: Which) -> bool {
         match which {
             Which::All => true,
-            Which::Open => self.live,
-            Which::Ended => !self.live && !self.archived,
-            Which::Archived => !self.live && self.archived,
+            Which::Open => self.standing == Standing::Open,
+            Which::Ended => self.standing == Standing::Ended,
+            Which::Archived => self.standing == Standing::Archived,
             Which::ToReview => self.review,
         }
     }
@@ -665,8 +683,7 @@ impl<'a> Rows<'a> {
             .map(|(event, _)| event.as_str());
         let candidate = Candidate {
             key,
-            live,
-            archived: state_event == Some("archived"),
+            standing: Standing::of_session(live, state_event == Some("archived")),
             // Finished or stopped (a failed one needs you; a handed-over
             // one goes on in its successor), not reviewed or archived.
             review: matches!(
@@ -767,9 +784,9 @@ fn conversation_candidate(
     }
     let candidate = Candidate {
         key,
-        live: conversation.live,
-        // 0.4.1: one archived in AI Juggler is under Archived.
-        archived: !conversation.live && conversation.archived_here,
+        // Open, running in the background, ended, or (0.4.1) archived in
+        // AI Juggler, by the one rule the relation counts read.
+        standing: crate::features::sessions::shown::conversation_standing(&conversation),
         review: false,
         rank: Rank::of_conversation(conversation.live, conversation.state.as_deref()),
         last_ms: conversation
@@ -1032,14 +1049,7 @@ pub fn sessions_counts_scanned(
     let read = read(state, query, false)?;
     let mut counts = SessionsCountsInfo::default();
     for candidate in &read.candidates {
-        counts.all += 1;
-        if candidate.live {
-            counts.open += 1;
-        } else if candidate.archived {
-            counts.archived += 1;
-        } else {
-            counts.ended += 1;
-        }
+        counts.count(candidate.standing);
     }
     Ok(counts)
 }
@@ -1164,6 +1174,87 @@ mod tests {
             }),
             None
         );
+    }
+
+    /// 0.5.11 (the coordinator's ruling): a session running in the
+    /// background (a live headless run) is neither open nor ended. The
+    /// session list's own count (`sessions_counts_scanned`), the relation
+    /// counts its heading reads, and the rows its Open, Ended and Archived
+    /// tabs list agree on it, whole and narrowed to its folder: All only.
+    #[test]
+    fn a_run_in_the_background_is_counted_as_the_relation_counts_count_it() {
+        use crate::features::conversations::scan::{LiveEntry, LiveModel, Place, State};
+        use crate::features::relations::{EntityKind, EntityRef};
+        let dir = tempfile::tempdir().unwrap();
+        let (state, _repo, _now) = crate::test_support::with_own_session(dir.path(), 60_000);
+        crate::features::conversations::ConversationIndex::look_for_test(
+            &state,
+            LiveModel {
+                entries: vec![LiveEntry {
+                    tool: juggler_adapters::CLAUDE_CODE_ID.into(),
+                    account_id: Some("acct-work".into()),
+                    session_id: "c-1".into(),
+                    places: vec![Place {
+                        pid: 990_401,
+                        start: None,
+                        host: None,
+                        profile: None,
+                        app_session: None,
+                    }],
+                    state: Some(State::Working),
+                    probably: false,
+                    viewed_ms: None,
+                    app_title: None,
+                    background: true,
+                }],
+                ..LiveModel::default()
+            },
+        )
+        .unwrap();
+        for (query, entity) in [
+            (
+                SessionsQuery::default(),
+                EntityRef {
+                    kind: EntityKind::All,
+                    id: String::new(),
+                },
+            ),
+            (
+                SessionsQuery {
+                    account_id: Some("acct-work".into()),
+                    ..SessionsQuery::default()
+                },
+                EntityRef {
+                    kind: EntityKind::Folder,
+                    id: "acct-work".into(),
+                },
+            ),
+        ] {
+            let scanned = sessions_counts_scanned(&state, &query).unwrap();
+            assert_eq!(
+                (scanned.all, scanned.open, scanned.ended, scanned.archived),
+                (1, 0, 0, 0),
+                "{entity:?}: in All only"
+            );
+            let cached = crate::features::relations::counts(&state, &entity)
+                .unwrap()
+                .sessions;
+            assert_eq!(cached, scanned, "{entity:?}: the relation counts");
+            assert_eq!(
+                sessions_counts_impl(&state, &query).unwrap(),
+                scanned,
+                "{entity:?}: the list's heading"
+            );
+            let read = read(&state, &query, false).unwrap();
+            for which in [Which::Open, Which::Ended, Which::Archived] {
+                assert_eq!(
+                    read.candidates.iter().filter(|c| c.shown_by(which)).count(),
+                    0,
+                    "{entity:?}: no state tab lists it"
+                );
+            }
+            assert_eq!(read.candidates.len(), 1, "{entity:?}: All lists it");
+        }
     }
 
     /// E31: the order's ranks, as the rail reads a session's state (the

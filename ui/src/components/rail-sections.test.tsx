@@ -18,6 +18,7 @@ import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { useProjectLens } from "./project-lens.test-kit";
 import { act } from "@testing-library/react";
 import { DEFAULT_VIEW, resetRailViewCache, setRailView } from "../lib/rail-view";
+import { served } from "../test/fixtures";
 
 // AJ-E2104: these read the project board, the rail's Project lens.
 useProjectLens();
@@ -31,23 +32,23 @@ afterEach(() => {
 const NOW = new Date(2026, 9, 24, 15, 0, 0).getTime();
 
 function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id, launch_recipe_id: "p-1", adopted: false, provider: "claude-code", account_id: "claude-work", account_label: "Work Max",
     model: "opus", launch_model: "opus", running_model: null, model_source: "launch", status: "running",
     quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null, subtask_count: null,
     git_branch: "main", git_dirty_count: null, needs_attention: null, attention: null,
     started_at_ms: NOW - 60_000, last_activity_ms: NOW - 30_000, machine_id: "this-mac", cwd: "/Users/dev/app",
     kind: "terminal", isolation_label: null, project_id: "proj-1", conversation_id: null, ...overrides,
-  } as InstanceInfo;
+  }) as InstanceInfo;
 }
 
 function conversation(id: string, overrides: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id, tool: "claude-code", account_id: "a1", account_label: "Work Max", project_id: "proj-1", cwd: "/Users/dev/app",
     title: `Talk ${id}`, git_branch: "main", started_ms: NOW - 3_600_000, last_activity_ms: NOW - 60_000, tokens: null,
     live: false, session_id: null, places: [], pid: null, state: null, probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null,
     ...overrides,
-  };
+  });
 }
 
 const project = (id: string, name: string): ProjectInfo =>

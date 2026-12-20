@@ -12,6 +12,7 @@ import type { ConversationInfo } from "./ipc/conversations";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import { handoverTeaser } from "../components/HandoverSection";
 import cases from "./fixtures/session-names.json";
+import { served } from "../test/fixtures";
 
 const NOW = new Date(2026, 9, 25, 15, 0, 0).getTime();
 
@@ -96,7 +97,7 @@ describe("an untitled session's name, by its facts", () => {
     expect(untitledName({ folder: null, startedMs: null }, NOW)).toBe("Untitled session");
   });
   it("another app's session follows the same rule", () => {
-    const c: ConversationInfo = { id: "c-1", tool: "claude-code", account_id: "w", account_label: "Work", project_id: null, cwd: "/Users/you/Dev/billing", title: null, git_branch: "main", started_ms: at, last_activity_ms: at, tokens: null, live: false, session_id: null, places: [], pid: null, state: null, probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null };
+    const c: ConversationInfo = { open: false, id: "c-1", tool: "claude-code", account_id: "w", account_label: "Work", project_id: null, cwd: "/Users/you/Dev/billing", title: null, git_branch: "main", started_ms: at, last_activity_ms: at, tokens: null, live: false, session_id: null, places: [], pid: null, state: null, probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null };
     expect(conversationTitle(c, NOW)).toBe(shortName(untitled(), NOW));
     expect(conversationTitle({ ...c, title: "Ship it" }, NOW)).toBe("Ship it");
   });
@@ -121,13 +122,13 @@ describe("the backend and the window name a session the same way", () => {
 });
 
 function session(id: string, over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id, launch_recipe_id: "p-1", adopted: false, provider: "claude-code", account_id: "claude-work", account_label: "Work Max", model: null, launch_model: null,
     running_model: null, model_source: "unknown", status: "finished", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: NOW - 7_200_000,
     last_activity_ms: NOW - 600_000, machine_id: "this-mac", cwd: "/Users/you/Dev/payments-api", kind: "terminal", isolation_label: null,
     project_id: "proj-payments", conversation_id: null, ...over,
-  } as InstanceInfo;
+  }) as InstanceInfo;
 }
 
 describe("handoverTeaser", () => {

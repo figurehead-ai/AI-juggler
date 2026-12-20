@@ -104,12 +104,7 @@ fn hhmm(value: &serde_json::Value) -> Option<ClockTime> {
 /// "9 AM", "5∶30 PM": a setting name holds no `:` (the ratio sign reads
 /// the same).
 fn said(at: ClockTime) -> String {
-    let (h, suffix) = match at.hour {
-        0 => (12, "AM"),
-        1..=11 => (at.hour, "AM"),
-        12 => (12, "PM"),
-        _ => (at.hour - 12, "PM"),
-    };
+    let (h, suffix) = twelve_hour(at);
     if at.minute == 0 {
         format!("{h} {suffix}")
     } else {
@@ -428,6 +423,73 @@ pub fn read(storage: &Storage) -> Result<ReportPrefs, juggler_core::storage::mem
             .push((record.subject_key.clone(), record.text.clone()));
     }
     Ok(out)
+}
+
+/// 0.5.11 (the control run on Bot's memory rows: "Reports at 3 times
+/// weekdays" was all a request said of the times, while the three times
+/// were set): what a report setting holds now, in words, read from the
+/// stated preferences ([`read`]): every time a `times` choice sets and
+/// its days, every topic of an `emphasis` one, the triggers that are on.
+/// `None` for a slot whose own name already says its whole value (the
+/// length, the active hours, the cap, a scope) or that isn't set.
+#[must_use]
+pub fn set_to(prefs: &ReportPrefs, slot: &str) -> Option<String> {
+    let listed = |items: &[String], last: &str| match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., end] => format!("{} {last} {end}", rest.join(", ")),
+    };
+    match slot {
+        "times" if !prefs.times.is_empty() => {
+            let times: Vec<String> = prefs.times.iter().map(|t| clock(*t)).collect();
+            let days = if prefs.weekdays {
+                "on weekdays"
+            } else {
+                "every day"
+            };
+            Some(format!("{} {days}", listed(&times, "and")))
+        }
+        "emphasis" if !(prefs.more.is_empty() && prefs.less.is_empty()) => {
+            let mut parts = Vec::new();
+            if !prefs.more.is_empty() {
+                parts.push(format!("more on {}", listed(&prefs.more, "and")));
+            }
+            if !prefs.less.is_empty() {
+                parts.push(format!("less about {}", listed(&prefs.less, "and")));
+            }
+            Some(parts.join(" and "))
+        }
+        "triggers" => {
+            let t = &prefs.triggers;
+            let on: Vec<String> = [
+                (t.important, "when something is important"),
+                (t.scheduled, "at their times"),
+                (t.progress, "when work adds up"),
+            ]
+            .into_iter()
+            .filter(|(on, _)| *on)
+            .map(|(_, words)| words.to_owned())
+            .collect();
+            (!on.is_empty()).then(|| format!("reports come {}", listed(&on, "or")))
+        }
+        _ => None,
+    }
+}
+
+/// "8:30 AM", "12:00 PM": a time as the reports' schedule says it.
+fn clock(at: ClockTime) -> String {
+    let (h, half) = twelve_hour(at);
+    format!("{h}:{:02} {half}", at.minute)
+}
+
+/// `at`'s hour on a 12-hour clock, and AM or PM.
+const fn twelve_hour(at: ClockTime) -> (u8, &'static str) {
+    match at.hour {
+        0 => (12, "AM"),
+        1..=11 => (at.hour, "AM"),
+        12 => (12, "PM"),
+        _ => (at.hour - 12, "PM"),
+    }
 }
 
 /// Saves `changes` (each checked first, all or nothing) through the

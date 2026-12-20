@@ -1016,19 +1016,37 @@ fn a_named_account_keeps_the_account_action() {
 /// How the smart context's line of actions begins.
 pub const LINE_HEAD: &str = "What the user can do for this in AI Juggler";
 
-/// The actions the user does that [`line()`]'s line in `given` offers, by
-/// label (`Switch account…`, `Showing:`): an answer to an order names one
-/// (the coordinator, must 38 and 39).
+/// What starts each action under [`LINE_HEAD`]: a line of its own,
+/// indented under the head in the context's world list (Bot v3: one item
+/// a line, never joined by "; ").
+pub const ITEM: &str = "\n  - ";
+
+/// The actions block in `given`: its head and the items under it, as
+/// given; `None` when it holds none.
+#[must_use]
+pub fn block_of(given: &str) -> Option<String> {
+    let mut lines = given.lines().skip_while(|l| !l.contains(LINE_HEAD));
+    let head = lines.next()?;
+    let mut out = head.to_owned();
+    for item in lines.take_while(|l| l.starts_with(&ITEM[1..])) {
+        out.push('\n');
+        out.push_str(item);
+    }
+    Some(out)
+}
+
+/// The actions the user does that [`line()`]'s block in `given` offers,
+/// by label (`Switch account…`, `Showing:`): an answer to an order names
+/// one (the coordinator, must 38 and 39).
 #[must_use]
 pub fn your_actions(given: &str) -> Vec<String> {
-    let Some(line) = given.lines().find(|l| l.contains(LINE_HEAD)) else {
+    let Some(block) = block_of(given) else {
         return Vec::new();
     };
-    let body = line
-        .split_once("(I only read so far): ")
-        .map_or("", |(_, body)| body);
-    body.split("); ")
-        .filter(|item| item.contains("(the user does it;"))
+    block
+        .lines()
+        .skip(1)
+        .filter(|item| item.contains("(the user does it,"))
         .filter_map(|item| {
             let (_, rest) = item.split_once('\u{201c}')?;
             let (label, _) = rest.split_once('\u{201d}')?;
@@ -1037,38 +1055,36 @@ pub fn your_actions(given: &str) -> Vec<String> {
         .collect()
 }
 
-/// The smart context's line of `touched` actions, `None` for none.
+/// The smart context's block of `touched` actions, one a line under its
+/// head, `None` for none.
 #[must_use]
 pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> {
     if touched.is_empty() {
         return None;
     }
-    let said: Vec<String> = touched
-        .iter()
-        .map(|(a, why)| {
-            let who = if a.bot_does {
-                "I can do it for you"
-            } else {
-                // 0.5.7 (the control run, must 23: "(you do it; I can't
-                // yet)" opened a how-to answer with "I can't pair the Mac
-                // yet"): the line's head says Bot only reads so far.
-                "the user does it"
-            };
-            // 0.5.10 (run 12, fix 6): what it makes, said beside it.
-            let made = makes(a).map(|m| format!("; {m}")).unwrap_or_default();
-            format!(
-                "\u{201c}{}\u{201d} {} ({who}{made}; why: {})",
-                a.label,
-                a.place
-                    .replace("{computer}", juggler_platform::system::computer_noun().0),
-                why.said()
-            )
-        })
-        .collect();
-    Some(format!(
-        "{LINE_HEAD} (I only read so far): {}",
-        said.join("; ")
-    ))
+    let mut out = format!("{LINE_HEAD} (I only read so far):");
+    for (a, why) in touched {
+        let who = if a.bot_does {
+            "I can do it for you"
+        } else {
+            // 0.5.7 (the control run, must 23: "(you do it; I can't
+            // yet)" opened a how-to answer with "I can't pair the Mac
+            // yet"): the line's head says Bot only reads so far.
+            "the user does it"
+        };
+        // 0.5.10 (run 12, fix 6): what it makes, said beside it.
+        let made = makes(a).map(|m| format!(", {m}")).unwrap_or_default();
+        let item = format!(
+            "\u{201c}{}\u{201d} {} ({who}{made}, why: {})",
+            a.label,
+            a.place
+                .replace("{computer}", juggler_platform::system::computer_noun().0),
+            why.said()
+        );
+        out.push_str(ITEM);
+        out.push_str(&item);
+    }
+    Some(out)
 }
 
 #[cfg(test)]
@@ -1213,7 +1229,7 @@ mod tests {
         assert_eq!(
             line(&found).as_deref(),
             Some(
-                "What the user can do for this in AI Juggler (I only read so far): \u{201c}Showing:\u{201d} above Home's feed (choose one, or \u{201c}Every app\u{201d} for all) (the user does it; why: the question says \u{201c}hide\u{201d})"
+                "What the user can do for this in AI Juggler (I only read so far):\n  - \u{201c}Showing:\u{201d} above Home's feed (choose one, or \u{201c}Every app\u{201d} for all) (the user does it, why: the question says \u{201c}hide\u{201d})"
             )
         );
         assert_eq!(line(&[]), None);

@@ -15,6 +15,7 @@ import {
 import { useProjectLens } from "./project-lens.test-kit";
 import { needsOfRows } from "../test/needs-kit";
 import { DEFAULT_VIEW, setRailView } from "../lib/rail-view";
+import { served } from "../test/fixtures";
 
 // AJ-E2104: these read the project board, the rail's Project lens.
 useProjectLens();
@@ -32,7 +33,7 @@ afterEach(cleanup);
 const NOW = 1_728_800_000_000;
 
 function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id,
     launch_recipe_id: "p-1",
     adopted: false,
@@ -63,7 +64,7 @@ function mk(id: string, overrides: Partial<InstanceInfo> = {}): InstanceInfo {
     project_id: "proj-1",
     conversation_id: null,
     ...overrides,
-  };
+  });
 }
 
 // The named 8-row fixture: every severity, one snoozed (s6), one

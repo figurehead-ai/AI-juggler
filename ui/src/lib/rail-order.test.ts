@@ -29,6 +29,7 @@ import { moveGroup, moveRow, ORDER_KEY, railOrder, reconcileOrder, resetMyOrder,
 import { DEFAULT_VIEW, parseQuery } from "./rail-view";
 import type { ConversationInfo, PlaceInfo } from "./ipc/conversations";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import { served } from "../test/fixtures";
 
 const NOW = new Date(2026, 9, 27, 15, 0, 0).getTime();
 const none = () => null;
@@ -45,20 +46,20 @@ const CLAUDE_WORK = "app|claude|Work";
 const CODE_WORK = "cli|claude-code|a1";
 
 function talk(id: string, over: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id, tool: "claude-code", account_id: "a1", account_label: "Work", project_id: null, cwd: "/w/app", title: `Talk ${id}`, git_branch: "main",
     started_ms: NOW - 3_600_000, last_activity_ms: NOW - 60_000, tokens: null, live: true, session_id: null, places: [place("Claude", "Work")],
     pid: 10, state: "idle", probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null, ...over,
-  };
+  });
 }
 
 function own(id: string, over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id, launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "a1", account_label: "Work", model: null, launch_model: null,
     running_model: null, model_source: "launch", status: "running", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: null, attention: null, started_at_ms: NOW - 60_000,
     last_activity_ms: NOW - 30_000, machine_id: "this-mac", cwd: "/w/app", kind: "terminal", isolation_label: null, project_id: null, conversation_id: null, ...over,
-  } as InstanceInfo;
+  }) as InstanceInfo;
 }
 
 /** Four sessions in one place, started a minute apart (a first, d last). */

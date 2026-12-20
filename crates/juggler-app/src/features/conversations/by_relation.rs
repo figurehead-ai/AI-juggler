@@ -10,6 +10,7 @@
 use std::collections::HashMap;
 
 use super::dto::ConversationInfo;
+use crate::features::sessions::shown::Standing;
 
 /// One conversation's relations and state.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,10 +29,10 @@ pub struct Facet {
     /// ([`ConversationInfo::app_unlisted`]): no App's list or count has it,
     /// so a profile's equal the app's own records.
     pub app: Option<String>,
-    /// Open now.
-    pub live: bool,
-    /// Archived in AI Juggler (0.4.1), and not open.
-    pub archived: bool,
+    /// Which of the state counts it is in
+    /// (`sessions::shown::conversation_standing`): open, ended, archived
+    /// in AI Juggler (0.4.1), or none while it runs in the background.
+    pub standing: Standing,
     /// When it was last active (else started), epoch ms.
     pub last_ms: i64,
 }
@@ -62,6 +63,10 @@ impl ByRelation {
                 continue;
             }
             let app = (!conversation.app_unlisted).then(|| conversation.owner(desktop));
+            // Open by the one rule the rail, Home and Bot read
+            // (`sessions::shown::conversation_open`); a live headless run
+            // is running in the background, neither open nor ended.
+            let standing = crate::features::sessions::shown::conversation_standing(&conversation);
             let at = index.facets.len();
             if let Some(project) = &conversation.project_id {
                 index
@@ -88,8 +93,7 @@ impl ByRelation {
                     .last_activity_ms
                     .or(conversation.started_ms)
                     .unwrap_or_default(),
-                live: conversation.live,
-                archived: !conversation.live && conversation.archived_here,
+                standing,
                 project: conversation.project_id,
                 app,
                 tool: conversation.tool,
@@ -140,35 +144,13 @@ mod tests {
 
     fn conversation(id: &str, folder: &str, project: Option<&str>) -> ConversationInfo {
         ConversationInfo {
-            started_from: None,
-            app: None,
-            id: id.into(),
             tool: "claude-code".into(),
             account_id: folder.into(),
             account_label: folder.into(),
             project_id: project.map(Into::into),
-            cwd: None,
-            title: None,
-            git_branch: None,
-            started_in: None,
             started_ms: Some(1),
             last_activity_ms: Some(5),
-            tokens: None,
-            live: false,
-            session_id: None,
-            places: Vec::new(),
-            pid: None,
-            state: None,
-            probably: false,
-            viewed_ms: None,
-            background: false,
-            inactive: false,
-            subtask_count: None,
-            app_archived: false,
-            archived_here: false,
-            app_unlisted: false,
-            resume_refusal: None,
-            paused: None,
+            ..crate::test_support::conversation(id)
         }
     }
 
@@ -188,7 +170,7 @@ mod tests {
         let archived: Vec<(&str, bool)> = index
             .facets()
             .iter()
-            .map(|f| (f.id.as_str(), f.archived))
+            .map(|f| (f.id.as_str(), f.standing == Standing::Archived))
             .collect();
         assert_eq!(archived, [("c-1", true), ("c-2", false), ("c-3", false)]);
     }
@@ -245,5 +227,68 @@ mod tests {
         assert_eq!(ids(index.of_project("p-1").collect()), ["c-1", "c-2"]);
         assert_eq!(ids(index.of_folder("lab").collect()), ["c-1", "c-2"]);
         assert_eq!(ids(index.of_tool("claude-code").collect()), ["c-1", "c-2"]);
+    }
+
+    /// 0.5.11 (the one-rule ruling): a project's, App's or folder's open
+    /// and archived counts (the facets the relation counts make them
+    /// from) say open where Bot says a session is open (its
+    /// `outside_row`), by `sessions::shown::conversation_open`, for every
+    /// combination of the facts it reads: a live headless run is not open,
+    /// and it is never counted ended either: it counts in All only, and
+    /// Bot's state for it is Background (running in the background).
+    #[test]
+    fn the_counts_open_is_bots_open_by_the_one_rule() {
+        use crate::features::bot::dto::BotState;
+        use crate::features::sessions::rows::SessionsCountsInfo;
+        for live in [false, true] {
+            for background in [false, true] {
+                for archived_here in [false, true] {
+                    let mut row = conversation("c-1", "work", None);
+                    row.live = live;
+                    row.background = background;
+                    row.archived_here = archived_here;
+                    let bot = crate::features::bot::world::outside_row(
+                        &row,
+                        &HashMap::new(),
+                        5,
+                        &mut Vec::new(),
+                    );
+                    let bot_open = bot
+                        .state
+                        .is_some_and(|s| crate::features::bot::check::OPEN.contains(&s));
+                    let index = ByRelation::of([row], &DesktopApps::default());
+                    let facet = &index.facets()[0];
+                    let case =
+                        format!("live {live}, background {background}, archived {archived_here}");
+                    // The tally, by the one function the relation counts
+                    // (`relations::Part::of`) count each row with.
+                    let mut tally = SessionsCountsInfo::default();
+                    tally.count(facet.standing);
+                    let headless = live && background;
+                    let expected = SessionsCountsInfo {
+                        all: 1,
+                        open: u64::from(bot_open),
+                        archived: u64::from(!live && archived_here),
+                        ended: u64::from(!live && !archived_here),
+                    };
+                    assert_eq!(tally, expected, "{case}");
+                    assert_eq!(facet.standing == Standing::Open, bot_open, "{case}");
+                    if headless {
+                        assert_eq!(facet.standing, Standing::Background, "{case}");
+                        assert_eq!((tally.open, tally.ended), (0, 0), "{case}");
+                    }
+                    // Bot says the same: a run in the background is in
+                    // its own state, never Ended, never open.
+                    let expected_bot = if headless {
+                        Some(BotState::Background)
+                    } else if !live {
+                        Some(BotState::Ended)
+                    } else {
+                        bot.state.filter(|_| bot_open)
+                    };
+                    assert_eq!(bot.state, expected_bot, "{case}");
+                }
+            }
+        }
     }
 }

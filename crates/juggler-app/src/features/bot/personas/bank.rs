@@ -319,8 +319,12 @@ fn must_pass() -> Vec<Case> {
             turns.push(first.trim().to_owned());
             quoted(then).unwrap_or_else(|| then.trim().to_owned())
         } else if let Some((asked, why)) = question.split_once(" (") {
+            // 0.5.11 (the coordinator's ruling): "(after 51)" carries row
+            // 51's turns too, as "(right after 18)" does: row 52's "open
+            // it" was asked with nothing before it to name what "it" is.
             if let Some(n) = why
                 .strip_prefix("right after ")
+                .or_else(|| why.strip_prefix("after "))
                 .and_then(|w| w.trim_end_matches(')').parse::<u32>().ok())
             {
                 let before = by_item.iter().find(|(i, _)| *i == n.to_string());
@@ -463,7 +467,7 @@ pub(crate) fn all() -> Vec<Case> {
     out
 }
 
-/// The bank reads its files whole: 80 must-pass items asked on their
+/// The bank reads its files whole: 82 must-pass items asked on their
 /// screens and on the long-running fixture (rows 56–62 are the report
 /// day's, judged by its own run; rows 63–65 are judged by what Bot
 /// stored, too),
@@ -474,7 +478,7 @@ fn the_bank_is_read_whole_and_verbatim() {
     let of = |set: &str| cases.iter().filter(|c| c.set == set).collect::<Vec<_>>();
     let items: std::collections::BTreeSet<&str> =
         of("must").iter().map(|c| c.id.as_str()).collect();
-    assert_eq!(items.len(), 80, "{items:?}");
+    assert_eq!(items.len(), 82, "{items:?}");
     assert!(
         !items
             .iter()
@@ -543,6 +547,11 @@ fn the_bank_is_read_whole_and_verbatim() {
             "is the feed thing done?",
             "forget that"
         ]
+    );
+    let open = of("must").into_iter().find(|c| c.id == "52").unwrap();
+    assert_eq!(
+        open.turns,
+        ["which account has the most usage left", "open it"]
     );
     let other = of("must").into_iter().find(|c| c.id == "14").unwrap();
     assert_eq!(

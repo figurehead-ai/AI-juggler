@@ -19,6 +19,7 @@ import { rowState } from "./row/SessionRow";
 import { SessionChips } from "../pages/session/SessionHead";
 import { fromInstance } from "../pages/session/model";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import { served } from "../test/fixtures";
 
 const NOW = 1_800_000_000_000;
 const MIN = 60_000;
@@ -29,14 +30,14 @@ beforeEach(() => {
 });
 
 function own(over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id: "writer", launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "cc-work", account_label: "Work", model: null, launch_model: null,
     running_model: null, model_source: "launch", status: "quota_blocked", quota: null, tokens: null, cpu_pct: null, rss_bytes: null, child_count: null,
     subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: "quota_blocked",
     attention: { rule: "quota_exit", inputs: [], since_ms: NOW - 10 * MIN }, started_at_ms: NOW - 40 * MIN,
     last_activity_ms: NOW - 10 * MIN, machine_id: "this-mac", cwd: "/Users/you/lab/web", kind: "terminal", isolation_label: null, project_id: null,
     conversation_id: "c0c0c0c0-0000-4000-8000-000000000001", ...over,
-  };
+  });
 }
 
 /** Its limit reset four minutes ago (the backend's word, `limits::RESET_RULE`). */

@@ -168,7 +168,7 @@ fn a_spec_time_keeps_its_day_at_any_hour() {
 
 /// The spec's now as ms since its midnight ("Tuesday 1:05 PM, …" →
 /// 13:05), `None` when it says no clock.
-fn spec_clock(spec_now: &str) -> Option<i64> {
+pub(super) fn spec_clock(spec_now: &str) -> Option<i64> {
     let words: Vec<&str> = spec_now
         .split(|c: char| c.is_whitespace() || c == ',')
         .filter(|w| !w.is_empty())
@@ -192,12 +192,14 @@ impl Seeder {
     /// what it observes, an Account's room among it, can be watched, as
     /// on a real Mac; every Account folder is under the fixture's root.
     pub(crate) fn new(persona: &'static str, spec_now: &'static str) -> Self {
+        // 0.5.11 (D-200): the persona's own "Now", before anything reads
+        // the clock.
+        let (clock, now) = super::pin_clock(spec_now);
         let dir = tempfile::tempdir().unwrap();
         let claude: juggler_adapter::SharedAdapter = Arc::new(
             juggler_adapters::ClaudeCodeAdapter::with_bin("/usr/bin/true"),
         );
         let state = crate::test_support::state_with(dir.path().join("data"), vec![claude]);
-        let now = crate::commands::now_millis();
         crate::features::bot::real_model_tests::beta_on(&state.storage.lock().unwrap());
         let hour = jiff::Timestamp::from_millisecond(now)
             .unwrap()
@@ -220,6 +222,7 @@ impl Seeder {
                 sessions: std::collections::BTreeMap::new(),
                 pools: std::collections::BTreeMap::new(),
                 notes: Vec::new(),
+                _clock: clock,
             },
             seq: 0,
             open_now: Vec::new(),

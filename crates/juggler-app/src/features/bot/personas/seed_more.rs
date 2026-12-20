@@ -1,6 +1,6 @@
 //! The rest of the seeding steps: pools and tasks, Bot reports, memory
 //! (told and noticed), watches, reminders, pull requests, processes,
-//! moves and notifications.
+//! moves, notifications and an earlier month's usage.
 
 use juggler_core::model::SessionId;
 use juggler_core::tasks::TaskStatus;
@@ -278,6 +278,34 @@ impl Seeder {
             &[seen(prs)],
             at,
         );
+    }
+
+    /// Usage on Account folder `account` from an earlier period (last
+    /// month), priced at list prices: one call of `usd`, `ago` ms before
+    /// the fixture's now, on its day. The usage pipeline's own row, as
+    /// [`Seeder::account`] writes this month's.
+    pub(crate) fn spent_before(&mut self, account: &str, ago: i64, usd: f64) {
+        let at = self.when(ago);
+        let storage = self.fx.state.storage.lock().unwrap();
+        storage
+            .usage()
+            .insert_events(&[juggler_core::quota::UsageEvent {
+                account: account.into(),
+                session: None,
+                ts: at,
+                model: Some("fixture-model".into()),
+                tokens: juggler_core::model::TokenCounts {
+                    input: 2_000,
+                    ..juggler_core::model::TokenCounts::default()
+                },
+                credits: None,
+                usd_est: Some(usd),
+                source: juggler_core::quota::UsageSource::Transcript,
+                confidence: juggler_core::model::Confidence::Measured,
+                detail: juggler_core::quota::UsageDetail::default(),
+                msg_uuid: Some(format!("{account}-before-{ago}")),
+            }])
+            .unwrap();
     }
 
     /// A notification the centre holds: `kind`, `title`, at `at`.

@@ -53,7 +53,7 @@ fn the_month_starts_on_the_local_first() {
 
 #[test]
 fn with_nothing_to_read_nothing_needs_the_user() {
-    let (needs, open) = work_out(&NeedSources::default(), &HashSet::new());
+    let (needs, open) = work_out(&NeedSources::default());
     assert!(needs.is_empty());
     assert_eq!(open, OpenNowInput::default());
 }
@@ -136,7 +136,7 @@ fn sign_ins_sharing_a_label_are_named_by_their_app() {
         folder("kimi", "kimi-code", "default"),
         folder("w", "claude-code", "Work Max"),
     ];
-    let (needs, _) = work_out(&sources, &HashSet::new());
+    let (needs, _) = work_out(&sources);
     let titles: Vec<&str> = needs
         .iter()
         .filter(|need| need.kind == "signin")

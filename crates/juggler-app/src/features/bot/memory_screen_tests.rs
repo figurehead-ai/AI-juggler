@@ -521,14 +521,17 @@ fn forget_one_memory_takes_its_events_with_it() {
     assert_eq!(listed(&storage, None, None).total, Some(1));
 }
 
-/// What Bot says about its memory counts the questions it keeps and the
-/// memories it learned, from the registry's kinds.
+/// 0.5.11: Bot's memory topic reads the rows the list shows, through the
+/// list's own reader: what the user said as a told row, a rule as a rule,
+/// each in the list's words.
 #[test]
-fn kept_counts_split_questions_from_what_bot_learned() {
+fn bot_reads_the_rows_the_list_shows() {
     let (_dir, state) = state();
     remember(&state, "the release goes out on fridays");
     let storage = state.storage.lock().unwrap();
-    assert_eq!(kept_counts(&storage), (0, 0), "what you said isn't learned");
+    let told = listed_for_bot(&storage, "note", 50, NOW);
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(listed_for_bot(&storage, "procedure", 50, NOW).is_empty());
     rule(
         &state,
         &storage,
@@ -536,7 +539,10 @@ fn kept_counts_split_questions_from_what_bot_learned() {
         "When a session stops with an error, Bot tells you",
         NOW,
     );
-    assert_eq!(kept_counts(&storage), (0, 1));
+    let rules = listed_for_bot(&storage, "procedure", 50, NOW);
+    assert_eq!(rules.len(), 1, "{rules:?}");
+    let page = listed(&storage, None, Some("procedure"));
+    assert_eq!(rules[0].item, page.items[0]);
 }
 
 /// 0.5.10 (W6 left it): an Account notice names a folder, so its evidence

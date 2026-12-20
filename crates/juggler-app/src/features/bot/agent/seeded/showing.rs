@@ -2,6 +2,8 @@
 //! what the question names left out (moved out of `seeded.rs`, 0.5.10,
 //! for its size budget; unchanged).
 
+use crate::features::bot::abilities::ITEM;
+
 /// The most choices the "Showing:" line names: all of them up to this
 /// many (the coordinator, must 39: "and 5 more" hid the one to pick).
 const SHOWING_NAMED: usize = 8;
@@ -91,10 +93,10 @@ pub(super) fn showing_choices(
         })
         .collect();
     let mut out = match left_out.split_last() {
-        None => "; it can show: ".to_owned(),
-        Some((last, [])) => format!("; leaving out {last}, it can show: "),
+        None => format!("{ITEM}it can show: "),
+        Some((last, [])) => format!("{ITEM}leaving out {last}, it can show: "),
         Some((last, head)) => format!(
-            "; leaving out {} and {last}, it can show: ",
+            "{ITEM}leaving out {} and {last}, it can show: ",
             head.join(", ")
         ),
     };
@@ -159,7 +161,7 @@ fn showing_offers_its_choices_without_the_named() {
     let (said, handles) = showing_choices(&world, "hide alder", &mut refs).unwrap_or_default();
     assert_eq!(
         said,
-        "; leaving out \u{201c}Alder \u{b7} Claude\u{201d}, it can show: project \u{201c}birch-mobile-api\u{201d} [r1] (you work in it most), project \u{201c}cedar-site\u{201d} [r2], account \u{201c}Birch \u{b7} Claude\u{201d} [r3]"
+        "\n  - leaving out \u{201c}Alder \u{b7} Claude\u{201d}, it can show: project \u{201c}birch-mobile-api\u{201d} [r1] (you work in it most), project \u{201c}cedar-site\u{201d} [r2], account \u{201c}Birch \u{b7} Claude\u{201d} [r3]"
     );
     assert_eq!(handles, ["r1", "r2", "r3"]);
 }

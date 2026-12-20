@@ -1,5 +1,6 @@
 //! 0.5.10 (AJ-E3872 req. 8): the first-five-minutes questions, must-pass
-//! rows 67–73, on each row's persona fixtures and screens, with the fake
+//! rows 67–73 (and 0.5.11's 88, the maintainer's report times; 89, what's
+//! in a report, is the guide's, ranked by meaning on the real engine), on each row's persona fixtures and screens, with the fake
 //! engine: the request Bot builds must carry the facts the row's answer
 //! needs, read now from the fixture or the guide, and none of what would
 //! mislead it (D-188: a fact present and correct, a forbidden claim
@@ -20,17 +21,20 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
     // (its time is the run's clock's: `reports::next` holds it to the rows).
     (
         "67",
-        &["The next report", "only when something new happened"],
+        &[
+            "The next report can come",
+            "One is written only when something new happened",
+        ],
         &["every hour"],
     ),
     // can you report less often: the times now, and how they change.
     (
         "68",
         &[
-            "3 a day, at 9:00 AM, 1:00 PM and 6:00 PM",
+            "3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM",
             // 0.5.10 (run 6: "I can't directly control how often Bot
             // reports"): in Bot's own voice, with what telling it does.
-            "you change them by telling me",
+            "You change them by telling me",
             "nothing changes until you press Save",
             "Scheduled work",
         ],
@@ -40,14 +44,15 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
     (
         "69",
         &[
-            "3 a day, at 9:00 AM, 1:00 PM and 6:00 PM",
+            "3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM",
             "when something important happens",
             // 0.5.10 (run 6 invented a 7:40 report's cause from a refused
             // one): code says whether a report was written at the time
             // asked, and which ones were.
             // 0.5.10 (run 8 on the Reports page called 7:40 a set time):
-            // the answer leads, with the set times and what else posts one.
-            "You asked about 7:40: 7:40 isn't one of my set times (9:00 AM, 1:00 PM and 6:00 PM). Besides those times, I also post one when something important happens or enough progress adds up. None of my reports was written at 7:40",
+            // the answer leads, with the set times and what else posts one;
+            // Plain sentences, never Bot's own or a field.
+            "7:40 isn't one of the set report times (9:00 AM, 1:00 PM and 6:00 PM). A report also comes when something important happens or enough progress adds up. No report was written at 7:40.",
         ],
         &["7:40 AM,"],
     ),
@@ -84,6 +89,17 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
             "\u{201c}Switch account\u{2026}\u{201d}",
         ],
     ),
+    // 0.5.11: can I change the times: yes, how, and where they are listed,
+    // each its own fact line (never one line joined by "; ").
+    (
+        "88",
+        &[
+            "3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM",
+            "\n  - I show a card, and nothing changes until you press Save.",
+            "Scheduled work",
+        ],
+        &["every hour"],
+    ),
 ];
 
 /// The bank's cases of `ROWS`, each with its facts.
@@ -98,12 +114,16 @@ fn cases() -> Vec<(Case, &'static [&'static str], &'static [&'static str])> {
                 .map(move |c| (c.clone(), *must, *never))
         })
         .collect();
-    assert_eq!(out.len(), 19, "rows 67–73 on their personas and screens");
+    assert_eq!(
+        out.len(),
+        22,
+        "rows 67–73 and 88 on their personas and screens"
+    );
     out
 }
 
-/// Rows 67–73: every case's request carries its facts and none of its
-/// forbidden lines.
+/// Rows 67–73 and 88: every case's request carries its facts and none
+/// of its forbidden lines.
 #[test]
 fn rows_67_to_73_carry_their_facts() {
     let mut missed = Vec::new();

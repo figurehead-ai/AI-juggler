@@ -736,6 +736,34 @@ pub(super) fn untold_after_a_time<C>(lower: &str, kept: &[(String, C)]) -> bool 
     untold && kept.iter().any(|(t, _)| a_time(t))
 }
 
+/// The gate on 0.5.14 ("I need to check what needs me now." before the
+/// answer, 3 of 253 replies): a sentence (lowercase) that only says Bot
+/// is about to look. Before an answer it says nothing; the answer stands.
+pub(super) fn announces_a_look(lower: &str) -> bool {
+    const LEADS: [&str; 7] = [
+        "i need to check ",
+        "i need to look ",
+        "let me check ",
+        "let me look ",
+        "i'll check ",
+        "i will check ",
+        "i'm going to check ",
+    ];
+    let lower = lower.trim_start().replace('\u{2019}', "'");
+    LEADS.iter().any(|lead| lower.starts_with(lead))
+}
+
+#[cfg(test)]
+#[test]
+fn a_sentence_announcing_a_look_says_nothing() {
+    assert!(announces_a_look("i need to check what needs me now."));
+    assert!(announces_a_look("let me check the accounts\u{2019} room."));
+    assert!(!announces_a_look(
+        "you need to check the session \u{201c}web\u{201d}."
+    ));
+    assert!(!announces_a_look("i checked: \u{201c}web\u{201d} failed."));
+}
+
 #[cfg(test)]
 #[test]
 fn narration_of_the_request_is_the_pipelines() {

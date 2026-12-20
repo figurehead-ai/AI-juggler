@@ -6,7 +6,8 @@
  */
 export type BotGeneral = { 
 /**
- * The model's words.
+ * The model's words, one sentence per line (0.5.11: the window shows
+ * the first as the answer and lists what follows it).
  */
 text: string, 
 /**

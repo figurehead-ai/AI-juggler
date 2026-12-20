@@ -93,6 +93,7 @@ describe("a stuck session is said the same on the rail, a Projects row and its p
  * transcript's tail) or reported (its tool's hooks said so). */
 function asking(probably: boolean): ConversationInfo {
   return {
+    open: true,
     id: "c-asks", tool: "claude-code", account_id: "acct-1", account_label: "work", project_id: "proj-1", cwd: "/w/alpha", title: "Checkout copy", git_branch: null,
     started_ms: NOW - 60_000, last_activity_ms: NOW - 30_000, tokens: null, live: true, session_id: null, pid: 4_242, state: "asks_you", probably, viewed_ms: null,
     background: false, inactive: false, subtask_count: null,

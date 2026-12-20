@@ -135,7 +135,8 @@ fn the_core_line_keeps_the_walks_place() {
     );
     assert!(line.contains("done: What you use"), "{line}");
     assert!(line.contains("skipped: Pools"), "{line}");
-    assert!(line.contains("draft what=setup"), "{line}");
+    assert!(line.contains("as a setup draft"), "{line}");
+    assert!(!line.contains('='), "{line}");
     assert!(
         core_line(Some(&walking(&[], &[])), false)
             .unwrap()

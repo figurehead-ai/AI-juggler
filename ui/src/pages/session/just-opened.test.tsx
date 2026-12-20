@@ -11,13 +11,14 @@ import { markOpening, OPENING_MS, openingIn, resetOpening } from "../../lib/just
 import { fromConversation, INACTIVE_WHERE } from "./model";
 import { SessionChips, whereWords } from "./SessionHead";
 import { openedPage } from "../../components/switch/WhereChoice";
+import { served } from "../../test/fixtures";
 
 afterEach(() => {
   cleanup();
   resetOpening();
 });
 
-const copy = (over: Partial<ConversationInfo> = {}): ConversationInfo => ({
+const copy = (over: Partial<ConversationInfo> = {}): ConversationInfo => (served({
   id: "c-9",
   tool: "claude-code",
   account_id: "test",
@@ -40,7 +41,7 @@ const copy = (over: Partial<ConversationInfo> = {}): ConversationInfo => ({
   inactive: false,
   subtask_count: null,
   ...over,
-});
+}));
 
 describe("0.4.1 a copy a switch just opened", () => {
   it("reads Starting in its app, never Ended or Not open now", () => {

@@ -161,6 +161,12 @@ pub fn rows(
             .filter_map(|profile| folders.get(&profile.id))
             .collect();
         placed.extend(own.iter().map(|f| f.id.as_str().to_owned()));
+        // 0.5.11: the screen's own rule (`Profiles.tsx`' `grouped`): an
+        // Account is a card while one of its folders is still there or an
+        // App names it; one whose folders are all gone is no card.
+        if own.is_empty() && account.apps.as_ref().is_none_or(Vec::is_empty) {
+            continue;
+        }
         let Some(id) = account
             .account_id
             .clone()

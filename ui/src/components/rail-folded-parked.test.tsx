@@ -37,8 +37,8 @@ const SESSIONS: InstanceInfo[] = [
   desk(10, "running"), desk(11, "finished"), desk(12, "failed"),
 ];
 const PROJECTS = [project({ id: "proj-1", name: "ai-juggler" }), project({ id: "proj-2", name: "storefront" }), project({ id: "proj-3", name: "sacrificial" })];
-/** The regression gate's PARKED: its limit-hit sessions parked, the reset reached. */
-const PARKED = SESSIONS.map((session) => (session.status === "quota_blocked" ? { ...session, parked: "measured", parked_resets_at_ms: T0 - 60_000 } : session));
+/** The regression gate's PARKED: its limit-hit sessions parked, the reset reached (and, parked, served not open). */
+const PARKED = SESSIONS.map((session) => (session.status === "quota_blocked" ? { ...session, parked: "measured", parked_resets_at_ms: T0 - 60_000, open: false } : session));
 
 beforeEach(() => {
   resetSeen();

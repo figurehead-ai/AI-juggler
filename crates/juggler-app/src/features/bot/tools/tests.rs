@@ -158,6 +158,7 @@ impl Reads for Fixture {
         Ok(vec![PoolBrief {
             id: "pool-team".to_owned(),
             name: "Team".to_owned(),
+            listed: true,
         }])
     }
 
@@ -194,6 +195,7 @@ pub(crate) fn cx<'a>(
         lang: BotLang::En,
         user_words: &[],
         model: None,
+        embed: None,
     }
 }
 

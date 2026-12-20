@@ -13,9 +13,13 @@ pub fn named_by_link(target: &str) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
-/// The user's local time zone now.
+/// The user's local time zone now (0.5.11: the zone a test pinned for its
+/// thread, `juggler_core::clock::pin`, when it pinned one).
 #[must_use]
 pub fn local() -> TimeZone {
+    if let Some(zone) = juggler_core::clock::pinned_zone().and_then(|n| TimeZone::get(&n).ok()) {
+        return zone;
+    }
     #[cfg(unix)]
     if let Ok(target) = std::fs::read_link("/etc/localtime")
         && let Some(name) = target.to_str().and_then(named_by_link)

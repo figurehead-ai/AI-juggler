@@ -36,6 +36,9 @@ fn bare_ask<'a>(question: &'a str, world: &'a World, observed: bool) -> Ask<'a> 
         recent: &[],
         observed,
         facets: &[],
+        about_user: false,
+        room: 0,
+        skip: &[],
     }
 }
 

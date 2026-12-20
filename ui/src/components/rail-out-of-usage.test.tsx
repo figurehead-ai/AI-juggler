@@ -14,6 +14,7 @@ import type { RoomMark } from "../lib/room-mark";
 import type { RailItem } from "../lib/rail-items";
 import type { ConversationInfo } from "../types/generated/ConversationInfo";
 import { placesConversations } from "../preview/places";
+import { served } from "../test/fixtures";
 
 const OUT: RoomMark = { kind: "out", label: "Out · resets Sun 6:00 AM", short: "Out", title: "Out of room until Sun 6:00 AM", about: false, resetsAtMs: null };
 const LOW: RoomMark = { kind: "low", label: "Low · 12% left", short: "Low", title: "Low on room: 12% left", about: false, resetsAtMs: null, left: 12 };
@@ -96,11 +97,11 @@ describe("a session row under its App", () => {
   const NOW = 1_728_800_000_000;
   const conversation: ConversationInfo = { ...placesConversations(NOW)[0]!, id: "c1", account_id: "out-folder", account_label: "South", paused: { at_ms: NOW - 3_600_000, resets_at_ms: NOW + 3_600_000 } };
   const item = (over: Partial<RailItem> = {}): RailItem =>
-    ({
+    (served({
       key: "c:out-folder/c1", session: null, conversation, title: "Tidy the photo exports", projectId: null, project: null, place: { ...DESKTOP, appPid: null }, alsoIn: [], accountId: "out-folder", accountLabel: "South",
       tool: "claude-code", state: "idle", probably: false, need: null, lastMs: NOW - 3_600_000, viewedMs: null, live: true, background: false, inactive: false, archived: false,
       subagents: 0, pinned: false, startMs: NOW - 7_200_000, parentKey: null, paused: conversation.paused, ...over,
-    });
+    }));
 
   it("its App out of usage: its title and its state word tinted, the words unchanged", () => {
     render(<SessionRow item={item()} density="cozy" now={NOW} onSelect={() => {}} within={{ app: true }} outOfUsage />);

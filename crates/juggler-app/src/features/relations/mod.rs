@@ -54,6 +54,7 @@ pub use stamps::{Change, Snapshot, Source};
 use crate::error::{AppError, AppResult};
 use crate::features::conversations::by_relation::ByRelation;
 use crate::features::sessions::rows::SessionsCountsInfo;
+use crate::features::sessions::shown::Standing;
 use crate::state::AppState;
 
 /// The most entities one ask may name.
@@ -66,10 +67,9 @@ pub struct Row {
     /// in; `None` where it has none (no project; one other apps started
     /// has no launch settings).
     pub of: [Option<String>; KINDS],
-    /// Open now.
-    pub live: bool,
-    /// Archived (AI Juggler's only).
-    pub archived: bool,
+    /// Which of the state counts it is in (open, ended, archived, or
+    /// none while it runs in the background).
+    pub standing: Standing,
     /// D-62: the pools it's in beside its first (`of`'s), each counted
     /// as its first is.
     pub more_pools: Vec<String>,
@@ -170,14 +170,7 @@ impl Part {
             entries.extend(more.iter().map(|id| (pool, *id)));
             for (kind, id) in &entries {
                 let tally = part.tallies.entry((*kind, *id)).or_default();
-                tally.sessions.all += 1;
-                if row.live {
-                    tally.sessions.open += 1;
-                } else if row.archived {
-                    tally.sessions.archived += 1;
-                } else {
-                    tally.sessions.ended += 1;
-                }
+                tally.sessions.count(row.standing);
                 for (other, related) in &entries {
                     *tally.related[*other].entry(*related).or_default() += 1;
                 }

@@ -19,18 +19,19 @@ import { DEFAULT_VIEW, resetRailViewCache, setRailView, type RailView } from "./
 import { claudeApp, cliApp, H, NOW, open, past, PROJECTS } from "./rail-matrix.test-kit";
 import type { ConversationInfo } from "./ipc/conversations";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import { served } from "../test/fixtures";
 
 const EAST = claudeApp("East", 41);
 const CLI = cliApp("claude-code", "f-cli", "Side");
 
 /** One of AI Juggler's own sessions. */
 function own(id: string, projectId: string, over: Partial<InstanceInfo> = {}): InstanceInfo {
-  return {
+  return served({
     id, launch_recipe_id: "r-1", adopted: false, provider: "claude-code", account_id: "f-cli", account_label: "Side", label: `Own ${id}`,
     model: "opus", launch_model: "opus", running_model: null, model_source: "launch", status: "running", quota: null, tokens: null, cpu_pct: null, rss_bytes: null,
     child_count: null, subtask_count: null, git_branch: "feature", git_dirty_count: null, needs_attention: null, attention: null,
     started_at_ms: NOW - H, last_activity_ms: NOW - 30_000, machine_id: "this-mac", cwd: "/w/app", kind: "terminal", isolation_label: null, project_id: projectId, conversation_id: null, ...over,
-  };
+  });
 }
 
 interface ProjectRow {

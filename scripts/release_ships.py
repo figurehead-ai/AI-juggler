@@ -51,6 +51,7 @@ RULES: tuple[tuple[str, bool, str], ...] = (
     ("ui/tests/**", False, "Playwright specs, visual baselines and the bundle checks"),
     ("ui/src/**/*.test.ts", False, "Vitest tests"),
     ("ui/src/**/*.test.tsx", False, "Vitest tests"),
+    ("ui/src/**/*.test-kit.*", False, "a test file's shared builders, only tests import them (the self-test checks)"),
     ("ui/src/test/**", False, "helpers only the tests import (the self-test checks)"),
     ("ui/playwright*.config.ts", False, "Playwright's configuration"),
     ("ui/vitest.config.ts", False, "Vitest's configuration"),

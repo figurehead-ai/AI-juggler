@@ -14,6 +14,7 @@ import { ConversationsProvider, useConversations } from "../lib/conversations";
 import * as ipc from "../lib/ipc/conversations";
 import type { ConversationInfo } from "../lib/ipc/conversations";
 import { resetConversationStore } from "../lib/conversation-store";
+import { served } from "../test/fixtures";
 
 const NOW = 1_800_000_000_000;
 
@@ -26,7 +27,7 @@ afterEach(() => {
 });
 
 function conversation(overrides: Partial<ConversationInfo> = {}): ConversationInfo {
-  return {
+  return served({
     id: "c",
     tool: "claude-code",
     account_id: "a1",
@@ -49,7 +50,7 @@ function conversation(overrides: Partial<ConversationInfo> = {}): ConversationIn
     inactive: false,
     subtask_count: null,
     ...overrides,
-  };
+  });
 }
 
 let refresh: () => void = () => {};

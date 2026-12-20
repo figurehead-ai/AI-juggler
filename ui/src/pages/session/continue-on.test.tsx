@@ -14,7 +14,7 @@ import { switchSourceOf, type ConversationInfo } from "../../lib/ipc/conversatio
 import type { SubscriptionInfo } from "../../lib/subscriptions";
 import { ContinueOn } from "./ContinueOn";
 import { focusHandover } from "../../lib/handover-focus";
-import { instance } from "../../test/fixtures";
+import { instance, served } from "../../test/fixtures";
 import { fromConversation, fromInstance, type SessionModel } from "./model";
 import { previewNamed } from "../../preview/names";
 import { setToolsForTests } from "../../lib/tools";
@@ -73,7 +73,7 @@ const target = (account_id: string, account_label: string, provider: string, cro
   ...extra,
 });
 
-const conversation = (overrides: Partial<ConversationInfo>): ConversationInfo => ({
+const conversation = (overrides: Partial<ConversationInfo>): ConversationInfo => (served({
   id: "c-1",
   tool: "claude-code",
   account_id: "work",
@@ -96,7 +96,7 @@ const conversation = (overrides: Partial<ConversationInfo>): ConversationInfo =>
   inactive: false,
   subtask_count: null,
   ...overrides,
-});
+}));
 
 let asked: string[] = [];
 

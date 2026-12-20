@@ -9,6 +9,7 @@ import { templateById } from "./pool-templates";
 import type { ConversationInfo } from "../types/generated/ConversationInfo";
 
 const running: ConversationInfo = {
+  open: true,
   id: "c1",
   tool: "claude-code",
   account_id: "acc",

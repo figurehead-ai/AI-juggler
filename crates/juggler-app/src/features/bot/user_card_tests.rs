@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use super::user_card::{Told, lines};
+use super::user_card::{Noticed, Told, block, fitted, lines};
 use super::world::World;
 use super::world::tests_support::row as named;
 use crate::features::bot::dto::{BotMemoryInfo, BotRowInfo, BotRowKind};
@@ -63,35 +63,120 @@ fn the_card_says_what_bot_knows_with_nothing_told() {
     assert_eq!(
         said,
         [
-            "- You use 3 Accounts: 2 Claude and 1 Codex.",
+            "- You have 3 accounts: 2 Claude and 1 Codex.",
             "- This week you worked in \u{201c}shop-api\u{201d} and \u{201c}docs-site\u{201d}.",
         ]
     );
 }
 
-/// The name comes first, then what was told, cut at a word.
+/// The name comes first, then what was told, one line each, quoted as
+/// the user's own words with when, cut at a word (Bot v3 §3.1: never
+/// joined by "; ").
 #[test]
 fn the_name_and_what_was_told_lead_the_card() {
     let told = Told {
         name: Some("Sam".to_owned()),
         lang: None,
         facts: vec![
-            "You like short answers.".to_owned(),
-            "You review pull requests in the morning, before standup, and only then start new work on anything else at all".to_owned(),
+            ("\u{201c}I like short answers\u{201d}".to_owned(), NOW - DAY),
+            ("\u{201c}I review pull requests in the morning, before standup, and only then start new work on anything else at all\u{201d}".to_owned(), NOW - 2 * DAY),
         ],
     };
     let said = lines(&told, &world());
-    assert_eq!(
-        said[0],
-        "- Your name is Sam (you asked me to call you that)."
-    );
+    assert_eq!(said[0], "- You told Bot your name is Sam.");
     assert!(
-        said[1].starts_with(
-            "- You told me to keep: \u{201c}You like short answers\u{201d}; \u{201c}You review"
-        ),
+        said[1].starts_with("- You told Bot: \u{201c}I like short answers\u{201d} ("),
         "{said:?}"
     );
-    assert!(said[1].contains("\u{2026}\u{201d}."), "{said:?}");
+    assert!(
+        said[2].starts_with("- You told Bot: \u{201c}I review"),
+        "{said:?}"
+    );
+    assert!(said[2].contains("\u{2026}\u{201d} ("), "{said:?}");
+    assert!(said.iter().all(|l| !l.contains("; ")), "{said:?}");
+}
+
+/// What Bot noticed follows what was told, each named; the latest events
+/// come last. The card is fitted by shortening, never stripped: the
+/// events and projects give way first, the name never.
+#[test]
+fn what_bot_noticed_is_on_the_card_and_it_shortens_from_the_end() {
+    let told = Told {
+        name: Some("Sam".to_owned()),
+        lang: None,
+        facts: vec![("\u{201c}I like short answers\u{201d}".to_owned(), NOW)],
+    };
+    let noticed = Noticed {
+        items: vec!["Account \u{201c}Work\u{201d} hit its limit 4 times since Monday".to_owned()],
+        happened: vec!["Session \u{201c}web\u{201d} failed today".to_owned()],
+    };
+    let card = block(&told, &noticed, &world());
+    assert_eq!(
+        card,
+        [
+            "- You told Bot your name is Sam.",
+            "- You told Bot: \u{201c}I like short answers\u{201d} (just now).",
+            "- Bot noticed from what happened that account \u{201c}Work\u{201d} hit its limit 4 times since Monday.",
+            "- You have 3 accounts: 2 Claude and 1 Codex.",
+            "- This week you worked in \u{201c}shop-api\u{201d} and \u{201c}docs-site\u{201d}.",
+            "- Lately, session \u{201c}web\u{201d} failed today.",
+        ]
+    );
+    let short = fitted(&card, 40);
+    assert_eq!(short.first(), card.first());
+    assert!(short.len() < card.len());
+    assert!(
+        !short.iter().any(|l| l.starts_with("- Lately")),
+        "{short:?}"
+    );
+    assert_eq!(fitted(&card, 1000), card);
+}
+
+/// The control run ("The user acted on …" said back as "they acted on
+/// …"): the user's own acts are said to "you", under a lead that names
+/// them theirs, never as "the user", "they" or "I" acting; anything else
+/// Bot noticed keeps its lead, with how sure Bot is as the line says it.
+#[test]
+fn the_users_own_acts_are_said_to_them() {
+    use super::user_card::{ACTS_LEAD, NOTICED_LEAD};
+    let noticed = Noticed {
+        items: vec![
+            "You acted on project \u{201c}web\u{201d} 18 times in 4 weeks (Bot is sure)".to_owned(),
+            "Account \u{201c}Team\u{201d} hit its limit 9 times in 5 weeks (Bot is sure)"
+                .to_owned(),
+        ],
+        happened: vec!["You opened the feed today".to_owned()],
+    };
+    let card = block(&Told::default(), &noticed, &World::default());
+    assert_eq!(
+        card,
+        [
+            format!(
+                "{ACTS_LEAD}You acted on project \u{201c}web\u{201d} 18 times in 4 weeks (Bot is sure)."
+            ),
+            format!(
+                "{NOTICED_LEAD}account \u{201c}Team\u{201d} hit its limit 9 times in 5 weeks (Bot is sure)."
+            ),
+            format!("{ACTS_LEAD}You opened the feed today."),
+        ]
+    );
+    for line in &card {
+        let lower = line.to_lowercase();
+        for wrong in ["the user acted", "they acted", "i acted", "the user opened"] {
+            assert!(!lower.contains(wrong), "{line}");
+        }
+    }
+}
+
+/// How sure Bot is of what it noticed, a plain word from the confidence
+/// the memory has: a clear pattern is sure, one on probation fairly sure.
+#[test]
+fn how_sure_is_a_plain_word() {
+    use crate::features::ai::world::memories::sure_words;
+    assert_eq!(sure_words(1.0), "sure");
+    assert_eq!(sure_words(0.8), "sure");
+    assert_eq!(sure_words(0.5), "fairly sure");
+    assert_eq!(sure_words(0.3), "not sure yet");
 }
 
 /// An empty world and nothing told: no card at all, not a line of zeros.
@@ -136,7 +221,7 @@ impl Fresh {
     fn card(&self) -> Vec<String> {
         use crate::features::ai::tools::reads::Reads as _;
         crate::features::bot::tools::app_reads::AppReads::new(&self.state, self.world.now_ms)
-            .user_card()
+            .user_card(true)
     }
 }
 
@@ -153,7 +238,7 @@ fn a_name_is_kept_under_one_key_and_leads_the_card() {
     let card = app.card();
     assert_eq!(
         card.first().map(String::as_str),
-        Some("- Your name is Alex (you asked me to call you that).")
+        Some("- You told Bot your name is Alex.")
     );
 }
 
@@ -175,11 +260,11 @@ fn a_reply_language_is_kept_under_one_key_and_shown_on_the_card() {
     let card = app.card();
     assert!(
         card.iter()
-            .any(|l| l == "- You want my answers and reports in German (you asked me to)."),
+            .any(|l| l == "- You asked for answers and reports in German."),
         "{card:?}"
     );
     assert!(
-        !card.iter().any(|l| l.contains("You told me to keep")),
+        !card.iter().any(|l| l.contains("- told")),
         "the language isn't a told note too: {card:?}"
     );
     // A tag without a name here is shown as the tag.
@@ -189,7 +274,7 @@ fn a_reply_language_is_kept_under_one_key_and_shown_on_the_card() {
     };
     assert_eq!(
         lines(&told, &World::default()),
-        ["- You want my answers and reports in tlh (you asked me to)."]
+        ["- You asked for answers and reports in tlh."]
     );
 }
 

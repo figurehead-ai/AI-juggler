@@ -69,7 +69,14 @@ impl<'a> Folding<'a> {
         before: Option<FeedKey>,
         as_of: i64,
     ) -> Self {
-        Self::in_zone(storage, scope, before, as_of, TimeZone::system())
+        // The one zone read (ADR-0039 §10, D-151; 0.5.11: a test's pin).
+        Self::in_zone(
+            storage,
+            scope,
+            before,
+            as_of,
+            crate::features::schedule::zone::local(),
+        )
     }
 
     /// [`Self::new`] in `zone` (a test's).

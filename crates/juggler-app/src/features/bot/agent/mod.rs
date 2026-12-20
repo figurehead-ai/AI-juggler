@@ -36,14 +36,20 @@ pub(crate) mod own_schedule;
 mod partial;
 pub mod prompt;
 pub mod protocol;
-mod read_back;
+pub(crate) mod read_back;
+pub(crate) mod resort;
 mod room;
+pub mod run_on;
 mod seeded;
 pub mod sense;
 mod skipped;
 mod subs;
 pub use seeded::Place;
 
+#[cfg(test)]
+mod memory_request_tests;
+#[cfg(test)]
+mod request_shape_tests;
 #[cfg(test)]
 pub(crate) mod run12_tests;
 #[cfg(test)]
@@ -68,7 +74,7 @@ use crate::features::ai::engine::{Decoding, Request, Stop, ToolCallDraft, ToolPr
 use crate::features::ai::run::{AiFailure, estimate};
 use crate::features::ai::tools::reads::Reads;
 use crate::features::ai::tools::registry::ToolRegistry;
-use crate::features::ai::tools::{ConfirmDraft, Issued, RefTable, StepLine, ToolCx, ToolError};
+use crate::features::ai::tools::{ConfirmDraft, Issued, RefTable, StepLine, ToolError};
 use crate::features::bot::dto::BotLang;
 use crate::features::bot::environment::Environment;
 use crate::features::bot::model::BotModel;
@@ -290,6 +296,8 @@ pub struct RunEnd {
     pub now_ms: i64,
     /// See [`Self::now_ms`].
     pub offset_hours: i64,
+    /// The turn's language: the last resort's lead line is in it.
+    pub lang: BotLang,
 }
 
 /// A note in the scratchpad (§2.5): working memory, never evidence.
@@ -411,6 +419,8 @@ struct Run<'a, 'm> {
     listed: Vec<String>,
     world: Vec<String>,
     you: Vec<String>,
+    /// Bot v3 §3.1: `<now>`'s facts besides the clock, read once a run.
+    now_facts: Vec<String>,
     shown: String,
     /// 0.5.10: the send-back note as the last request placed it (its quoted
     /// draft perhaps shortened), so what was sent leaves exactly it out.
@@ -434,17 +444,12 @@ struct Run<'a, 'm> {
     fallback: Option<Checked>,
     /// A draft was refused this run (the next refusal ends it).
     answer_failed: bool,
-    /// 0.5.7 (P1): a draft was refused for asking back.
-    asked_back: bool,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
     redraft_only: bool,
     /// 0.5.7: the first draft sent back, whose passing sentences a
     /// question may still show.
     first_draft: Option<serde_json::Value>,
-    /// 0.5.7: what Bot read about itself (`about_bot`, or its smart
-    /// context), said when nothing else checks.
-    about_facts: Vec<String>,
     called_tools: bool,
     model_name: Option<String>,
     draft: Option<ConfirmDraft>,
@@ -485,13 +490,13 @@ pub fn run_from(
 ) -> RunEnd {
     let window = model.status().context_tokens.unwrap_or(0);
     let Ok(row) = context::row_for(&BOT_STEP, window) else {
-        return RunEnd::without_row(carried, cx.now_ms);
+        return RunEnd::without_row(carried, cx.now_ms, goal.lang);
     };
     let mut run = Run {
         cx,
         model,
         goal,
-        budget: cx.budget.unwrap_or_else(|| Budget::of(cx.kind)),
+        budget: cx.budget.unwrap_or_else(|| Budget::of(cx.kind)).held(),
         window,
         row,
         refs: carried.refs,
@@ -532,11 +537,10 @@ pub fn run_from(
         retry: None,
         fallback: None,
         answer_failed: false,
-        asked_back: false,
         redraft_only: false,
         first_draft: None,
-        about_facts: Vec::new(),
         you: Vec::new(),
+        now_facts: Vec::new(),
         called_tools: false,
         model_name: None,
         draft: None,
@@ -550,7 +554,11 @@ pub fn run_from(
     };
     // 0.5.5 J22 §2.2: the capability card, counted once by code at the
     // start; its counts are checked as `count`'s are.
-    let (card, counted) = crate::features::bot::tools::count::card(cx.reads, goal.lang);
+    let (card, counted) = crate::features::bot::tools::count::card(
+        cx.reads,
+        goal.lang,
+        &asked::kinds_of(&goal.question),
+    );
     run.card = card;
     run.counts.extend(counted);
     run.card_counts = run.counts.len();
@@ -571,6 +579,7 @@ pub fn run_from(
     RunEnd {
         now_ms: cx.now_ms,
         offset_hours,
+        lang: goal.lang,
         records_checked: run.records_checked(),
         outcome,
         steps: run.steps,
@@ -613,8 +622,20 @@ impl Run<'_, '_> {
         }
         self.card_aside();
         self.give_you(sink);
+        if cx.kind != RunKind::Sub {
+            self.now_facts = cx.reads.now_facts();
+        }
         self.world = if goal.context.is_empty() {
-            let lines = seeded::smart_context(cx, goal, self.meaning.as_ref(), &mut self.refs);
+            // Bot v3 §3.4: a question whose meaning (embeddings, never a word
+            // list) is about the user seeds their own node at full weight.
+            let about_user =
+                cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
+            let lines = seeded::smart_context(
+                cx,
+                goal,
+                (self.meaning.as_ref(), about_user, self.row.elastic_room()),
+                &mut self.refs,
+            );
             self.give_skipped(sink);
             lines
         } else {
@@ -633,6 +654,17 @@ impl Run<'_, '_> {
         self.give_abilities(sink);
         self.give_floor(sink);
         self.passage_up(&ready);
+        // 0.5.11 (the control run on Bot's memory rows): with Bot's memory
+        // topic in the context, what was told and noticed is said there
+        // only, every item once; the card keeps who the user is.
+        let memory = |line: &String| {
+            crate::features::bot::about::LABELS
+                .iter()
+                .any(|label| line.starts_with(&format!("{label} (memory):")))
+        };
+        if !self.you.is_empty() && self.world.iter().any(memory) {
+            self.you = crate::features::bot::user_card::without_memory(&self.you);
+        }
     }
 
     fn go(&mut self, sink: &mut dyn RunSink) -> Outcome {
@@ -778,10 +810,8 @@ impl Run<'_, '_> {
         let sub = self.cx.kind == RunKind::Sub;
         let mut goal = prompt::goal(&self.goal.question, &self.refs, sub, &self.goal.here);
         goal.extend(asked::line(&self.goal.question));
-        // Now beside every question (the coordinator's call: a word list
-        // misses "is it Friday?", "how long until my 6pm reset" and every
-        // other language; about 15 tokens).
-        let now = self.now_line();
+        // Bot v3 §3.1: `<now>` (time, quiet hours, next report) is its own
+        // block beside every question; a word list would miss "is it Friday?".
         let this = self.this_computer_line();
         if let Some(told) = &self.retry {
             // 0.5.10 (the coordinator's decision: on the report loop the
@@ -795,12 +825,11 @@ impl Run<'_, '_> {
             // context's droppable room. By budget rank, never by words.
             let share = self.row.share("goal").map_or(0, |s| s.tokens);
             let note = format!("Note from AI Juggler: {told}");
-            let (lines, fitted) = given::goal_with_note(&goal, &now, this.as_deref(), &note, share);
+            let (lines, fitted) = given::goal_with_note(&goal, this.as_deref(), &note, share);
             goal = lines;
             goal.push(fitted.clone());
             *self.note_sent.borrow_mut() = Some(fitted);
         } else {
-            goal.push(now);
             goal.extend(this);
         }
         let mut notes: Vec<String> = self
@@ -825,13 +854,13 @@ impl Run<'_, '_> {
                 &self.goal.here,
                 self.row.share("here").map_or(0, |s| s.tokens),
             ),
-            given::you_piece(&self.you),
+            given::you_piece(&self.you, self.row.share("you").map_or(0, |s| s.tokens)),
+            given::now_piece(&self.now_line(), &self.now_facts),
             given::world_piece(&self.world),
             Piece {
                 section: "instructions",
                 items: vec![prompt::instructions(
                     self.goal.lang,
-                    &self.now_line(),
                     sub,
                     self.protocol == ToolProtocol::Native,
                 )],
@@ -841,6 +870,13 @@ impl Run<'_, '_> {
                 section: "tools",
                 heading: Some("Tools you may call this step:".to_owned()),
                 items: protocol::tool_lines(offered, self.protocol),
+                // A native engine's framework sends the tools' shapes
+                // beside an empty section: their room stays theirs.
+                reserve: if self.protocol == ToolProtocol::Native {
+                    self.row.share("tools").map_or(0, |s| s.tokens)
+                } else {
+                    0
+                },
                 ..Piece::default()
             },
             Piece {
@@ -891,8 +927,9 @@ impl Run<'_, '_> {
         );
         let mut prompt = assembled.text(&[
             "thread",
-            "here",
             "you",
+            "here",
+            "now",
             "goal",
             "card",
             "world",
@@ -1149,50 +1186,15 @@ impl Run<'_, '_> {
         };
         let spec = *tool.spec();
         let started = Instant::now();
-        let result = {
-            let tcx = ToolCx {
-                reads: self.cx.reads,
-                refs: &self.refs,
-                on_device: self.cx.on_device,
-                last_messages: self.cx.last_messages,
-                stop: self.cx.stop,
-                now_ms: self.cx.now_ms,
-                lang: self.goal.lang,
-                user_words: self.cx.user_words,
-                model: self.engine_name.as_deref(),
-            };
-            let result = handed::call(tool, call, &tcx, &self.world);
-            // D-160: a usage read's verdict is kept for the answer's check
-            // (`records`' usage actions read it too, 0.5.6).
-            let usage = if call.name == "account_usage" {
-                Some(call.arguments.clone())
-            } else if call.name == "records" {
-                crate::features::bot::tools::fixed::usage_args(&call.arguments)
-            } else {
-                None
-            };
-            if result.is_ok()
-                && let Some(usage) = usage
-            {
-                self.usage = serde_json::from_value(usage)
-                    .ok()
-                    .and_then(|args| crate::features::bot::tools::facts::verdict(&args, &tcx).ok());
-            }
-            // 0.5.5 J16: a count the answer's check reads back.
-            if result.is_ok()
-                && call.name == "count"
-                && let Some(counted) = serde_json::from_value(call.arguments.clone())
-                    .ok()
-                    .and_then(|args| crate::features::bot::tools::count::verdict(&args, &tcx).ok())
-            {
-                self.counts.push(counted);
-            }
-            result
-        };
+        let result = self.handed(tool, call);
         let ms = elapsed_ms(started);
         self.used.tools = self.used.tools.saturating_add(spec.cost.weight());
         self.used.ms = self.used.ms.saturating_add(ms);
-        let result = if started.elapsed() > spec.timeout.saturating_mul(TIMEOUT_GRACE) {
+        // 0.5.11 (D-200): on a test's pinned clock the time-out waits
+        // [`juggler_core::clock::patient`], so a loaded machine never
+        // drops a tool the gate's turn called.
+        let late = juggler_core::clock::patient(spec.timeout.saturating_mul(TIMEOUT_GRACE));
+        let result = if started.elapsed() > late {
             if !self.out.contains(&call.name) {
                 self.out.push(call.name.clone());
             }
@@ -1320,13 +1322,6 @@ impl Run<'_, '_> {
                 && call.arguments.get("action").and_then(|a| a.as_str()) == Some("spend"))
         {
             self.spend_read = true;
-        }
-        if call.name == "about_bot" {
-            self.about_facts = out
-                .facts
-                .iter()
-                .map(|f| f.trim_start_matches("- ").to_owned())
-                .collect();
         }
         // A count's or a usage reading's verdict is a fact too.
         let verdict = out.verdict.as_ref().map(ToString::to_string);

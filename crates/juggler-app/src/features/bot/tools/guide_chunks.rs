@@ -599,7 +599,7 @@ pub fn passage(
     let first_room = if chosen.len() > 1 { room * 3 / 5 } else { room };
     let first_said = said(first, first_room);
     let mut line = format!(
-        "{PASSAGE_LEAD} {} (general; a fact here about this user wins): {first_said}",
+        "{PASSAGE_LEAD} {} (general, a fact here about this user wins): {first_said}",
         place(first)
     );
     if let Some(second) = chosen.get(1) {

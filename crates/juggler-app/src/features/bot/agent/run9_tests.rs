@@ -8,7 +8,7 @@ use crate::features::bot::agent::did::{Logged, backs_plain};
 use crate::features::bot::dto::{BotRowKind, BotState};
 
 /// Run 9's accounts listing and records (case 3).
-const ACCOUNTS_3: &str = "- What changed lately, newest first (read by code; why: the question reads like \u{201c}the most recent change\u{201d}): task \u{201c}Tag the release\u{201d} [r6] ready since 4:54 AM today; pool \u{201c}Team\u{201d} [r5] since 4:54 AM today\n- Every one of your accounts (read by code, complete: 4): \u{201c}Work\u{201d} [r1], \u{201c}work\u{201d} [r2], \u{201c}personal\u{201d} [r3], \u{201c}team-a\u{201d} [r4]; no other accounts; AI Juggler keeps no time of change for accounts\nr4: account \u{201c}team-a\u{201d}, needs you, for Claude, 15% left of its 5-hour window (85% used), resets at 5:54 AM today";
+const ACCOUNTS_3: &str = "- What changed lately, newest first (read by code, why: the question reads like \u{201c}the most recent change\u{201d}): task \u{201c}Tag the release\u{201d} [r6] ready since 4:54 AM today; pool \u{201c}Team\u{201d} [r5] since 4:54 AM today\n- Every one of your accounts (read by code, complete: 4): \u{201c}Work\u{201d} [r1], \u{201c}work\u{201d} [r2], \u{201c}personal\u{201d} [r3], \u{201c}team-a\u{201d} [r4]; no other accounts; AI Juggler keeps no time of change for accounts\nr4: account \u{201c}team-a\u{201d}, needs you, for Claude, 15% left of its 5-hour window (85% used), resets at 5:54 AM today";
 
 /// Case 3's rows: the Accounts (each with its reading), the pool "Team"
 /// (timed: "team-a" linked it by its word "team") and a task.
@@ -220,8 +220,9 @@ fn run_9_157_a_share_of_usage_of_an_account_with_no_reading() {
     }
 }
 
-/// 227: run 9's memory lines, as the request had them.
-const MEMORY_227: &str = "- How Bot works (memory): You have told Bot nothing to remember yet, and Bot has noticed nothing from what you do yet. My memory is empty so far.\n- How Bot works (memory): To have me keep something, try saying: \u{201c}remember that I review pull requests in the morning\u{201d}.";
+/// 227: run 9's memory lines, as fields (Bot v3: no line says the memory
+/// is empty).
+const MEMORY_227: &str = "- How Bot works (memory): told=0 noticed=0\n- How Bot works (memory): to_keep_something=say \u{201c}remember that I review pull requests in the morning\u{201d}";
 
 /// 227 (a repeat): the context line reached the request (and was Bot's
 /// own); no check read the claim. Now "you asked to remember something"

@@ -46,10 +46,13 @@ fn told(state: &Arc<AppState>, question: &str, here: Option<BotHere>, answer: &s
 }
 
 /// The one line of `prompt` holding `needle`.
-fn line_with<'a>(prompt: &'a str, needle: &str) -> &'a str {
-    prompt
-        .lines()
+/// The line holding `needle`, a listing given one item a line (Bot v3)
+/// read back as the one line the checks parse.
+fn line_with(prompt: &str, needle: &str) -> String {
+    let flat = super::agent::read_back::listing::flat(prompt);
+    flat.lines()
         .find(|l| l.contains(needle))
+        .map(str::to_owned)
         .unwrap_or_else(|| panic!("no line with {needle:?} in:\n{prompt}"))
 }
 
@@ -190,7 +193,20 @@ fn what_changed_lately_comes_in_for_a_recent_change_question() {
         None,
         "api began waiting on you.",
     );
-    let line = line_with(&prompt, "What changed lately, newest first");
+    // Bot v3: the head, then one record a line under it.
+    let at = prompt
+        .find("What changed lately, newest first")
+        .unwrap_or_else(|| panic!("{prompt}"));
+    let line = prompt[at..]
+        .split("\n- ")
+        .next()
+        .unwrap_or_default()
+        .split("\n\n")
+        .next()
+        .unwrap_or_default();
+    let facts = line.split_once(":\n  - ").map_or("", |(_, f)| f);
+    assert!(!facts.is_empty(), "one record a line: {line}");
+    assert!(!facts.contains("; "), "{line}");
     assert!(line.contains("session \u{201c}api"), "{line}");
     assert!(line.contains("task \u{201c}"), "each kind's newest: {line}");
     assert!(line.contains("[r"), "handled: {line}");
@@ -219,11 +235,11 @@ fn how_often_bot_reports_come_is_in_the_context() {
             "Three times a day, at 9:00 AM, 1:00 PM and 6:00 PM, when something new happened.",
         );
         assert!(
-            prompt.contains("3 a day, at 9:00 AM, 1:00 PM and 6:00 PM"),
+            prompt.contains("3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM"),
             "{persona} {screen:?}: {prompt}"
         );
         assert!(
-            prompt.contains("only when something new happened"),
+            prompt.contains("One is written only when something new happened"),
             "{persona}: {prompt}"
         );
         assert!(
@@ -395,4 +411,50 @@ fn no_reasoning_question_lists_states() {
     let (_dir, state) = super::real_model_tests::count_state();
     let prompt = told(&state, "which project is api in?", None, "api.");
     assert!(!prompt.contains("stuck or done"), "{prompt}");
+}
+
+/// The control run's dog case: "my dog is called Biscuit" was in what the
+/// user told, and the `world` lookup for "dog's name" didn't return it.
+/// With the words' sentence embedding (the run's engine; here a fake one
+/// where "dog" and "pet" texts are near), the note the user told comes
+/// back by meaning for words it doesn't share, said as theirs.
+#[test]
+fn a_told_note_is_found_by_meaning() {
+    use crate::features::ai::engine::Embedding;
+    use crate::features::ai::tools::reads::Reads as _;
+    let (_dir, state) = super::real_model_tests::count_state();
+    // A turn first: it builds the world graph the `world` tool reads.
+    let _ = told(&state, "which project is api in?", None, "api.");
+    let world = super::world::gather(&state).unwrap();
+    super::memory::remember(&state, &world, "my dog is called Biscuit", "t-dog")
+        .unwrap()
+        .unwrap();
+    let near = |text: &str| Embedding {
+        sentence: if ["dog", "pet"]
+            .iter()
+            .any(|w| text.to_lowercase().contains(w))
+        {
+            vec![1.0, 0.0]
+        } else {
+            vec![0.0, 1.0]
+        },
+        words: None,
+    };
+    let model = Fake::new().with_embedder(Box::new(near));
+    assert!(super::graph_meaning::fill(&state, &model, 256) > 0);
+    let reads = super::tools::app_reads::AppReads::new(&state, crate::commands::now_millis());
+    // "pet's name" shares no word with the note: only its meaning finds it.
+    let words = reads.world_meant("pet's name", &[], None).unwrap();
+    assert!(
+        !words.iter().any(|(l, _)| l.contains("Biscuit")),
+        "{words:?}"
+    );
+    let meant = reads
+        .world_meant("pet's name", &[], Some(&[1.0, 0.0]))
+        .unwrap();
+    let biscuit = meant
+        .iter()
+        .find(|(l, _)| l.contains("Biscuit"))
+        .unwrap_or_else(|| panic!("{meant:?}"));
+    assert!(!biscuit.0.to_lowercase().contains("noticed"), "{biscuit:?}");
 }

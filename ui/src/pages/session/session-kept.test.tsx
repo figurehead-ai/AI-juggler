@@ -12,6 +12,7 @@ import * as bridge from "../../lib/ipc/instances";
 import * as messages from "../../lib/ipc/messages";
 import * as tasks from "../../lib/ipc/tasks";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
+import { served } from "../../test/fixtures";
 
 vi.mock("../../components/TerminalView", () => ({ TerminalView: () => <div data-testid="instance-terminal" /> }));
 vi.mock("../../lib/pools", async (importOriginal) => ({
@@ -20,7 +21,7 @@ vi.mock("../../lib/pools", async (importOriginal) => ({
 }));
 
 const NOW = 1_728_800_000_000;
-const instance = {
+const instance = served({
   id: "sess-1",
   launch_recipe_id: "p-1",
   adopted: false,
@@ -42,7 +43,7 @@ const instance = {
   kind: "terminal",
   project_id: null,
   conversation_id: "conv-1",
-} as unknown as InstanceInfo;
+}) as unknown as InstanceInfo;
 
 const page = () =>
   render(

@@ -135,3 +135,25 @@ pub(super) fn whole_file_copy(
     std::fs::copy(db, to)?;
     Ok(true)
 }
+
+/// The derived tables and triggers every open makes, each idempotent, in
+/// this order; on a test's pinned clock (0.5.11, D-200) the default pool's
+/// trigger also takes the new project's own time, so SQLite's clock never
+/// stamps a row the app reads back.
+pub(super) fn derive(conn: &Connection) -> rusqlite::Result<()> {
+    super::usage::make_derived(conn)?;
+    for batch in [
+        super::accounts::IMPORT_NAMES,
+        super::entities::LINKED_ADDED_ONCE,
+        super::usage_history::HISTORY_DERIVED,
+        super::usage_history::ROLLUP_DERIVED,
+        super::feed::FEED_DERIVED,
+    ] {
+        conn.execute_batch(batch)?;
+    }
+    #[cfg(any(test, feature = "pinned-clock"))]
+    if crate::clock::is_pinned() {
+        conn.execute_batch(super::pools::PINNED_DEFAULT_POOL)?;
+    }
+    Ok(())
+}
