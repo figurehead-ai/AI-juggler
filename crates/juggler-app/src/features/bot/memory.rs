@@ -200,7 +200,7 @@ pub fn fact_of(world: &World, words: &str) -> String {
         said = rest.trim_start_matches([' ', ',', ':', '-']).trim_start();
     }
     let said = said.trim_end_matches(['.', '!', ' ']);
-    if record_for(world, said, "", world.now_ms).kind != Kind::Note {
+    if record_for(world, said, Told::default(), "", world.now_ms).kind != Kind::Note {
         return said.to_owned();
     }
     let mut out: Vec<String> = Vec::new();
@@ -300,7 +300,13 @@ pub fn lang_fact(tag: &str) -> String {
 /// outlive a forget in the file's free space).
 #[must_use]
 pub fn key_for(world: &World, words: &str) -> String {
-    record_for(world, words, "", world.now_ms).subject_key
+    key_for_told(world, words, Told::default())
+}
+
+/// [`key_for`] for what the model's `remember` call said the memory is.
+#[must_use]
+pub fn key_for_told(world: &World, words: &str, told: Told<'_>) -> String {
+    record_for(world, words, told, "", world.now_ms).subject_key
 }
 
 /// What the user told Bot in the chat turn `turn`: permanent (long tier,
@@ -332,26 +338,94 @@ fn told(
     }
 }
 
-fn record_for(world: &World, words: &str, turn: &str, now_ms: i64) -> NewRecord {
-    let base = |kind: Kind,
-                key: String,
-                text: RecordText,
-                entities: Vec<EntityRef>,
-                payload: serde_json::Value| {
-        told((kind, key), text, entities, payload, (turn, now_ms))
-    };
-    let records = named_records(world);
-    if let Some((named, label)) = alias_in(&records, words) {
-        return base(
-            Kind::Preference,
-            format!("alias:{}:{}", named.kind.as_str(), named.id),
+/// 0.5.11 (no keyword routing): what the model's `remember` call said a
+/// memory is, its `kind` (`alias`, `focus` or `note`) and the record its
+/// `about` names. Without them the words are read as before ("call X Y",
+/// "X matters most").
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Told<'a> {
+    /// `alias`, `focus` or `note`; none: read from the words.
+    pub slot: Option<&'a str>,
+    /// The record it is about (an alias's or a focus's).
+    pub about: Option<&'a crate::features::ai::tools::Issued>,
+}
+
+impl Told<'_> {
+    /// The record `about` names, as a name may be kept for it (a session,
+    /// a project or a pool).
+    fn named(&self) -> Option<Named> {
+        use crate::features::ai::tools::RefKind;
+        let about = self.about?;
+        let kind = match about.kind {
+            RefKind::Session => EntityKind::Session,
+            RefKind::Project => EntityKind::Project,
+            RefKind::Pool => EntityKind::Pool,
+            _ => return None,
+        };
+        Some(Named {
+            kind,
+            id: about.id.clone(),
+            name: about.name.clone(),
+        })
+    }
+}
+
+fn record_for(world: &World, words: &str, by: Told<'_>, turn: &str, now_ms: i64) -> NewRecord {
+    // A name kept for a record (`alias`) or what matters most (`focus`):
+    // a preference naming the record by id.
+    let preference = |slot: &str, key: String, named: &Named, label: SettingLabel| {
+        told(
+            (Kind::Preference, key),
             RecordText::Setting(label),
             vec![EntityRef {
                 kind: named.kind,
                 id: named.id.clone(),
             }],
-            serde_json::json!({ "slot": "alias", "about": named.name }),
-        );
+            serde_json::json!({ "slot": slot, "about": named.name }),
+            (turn, now_ms),
+        )
+    };
+    let alias = |named: &Named, label| {
+        let key = format!("alias:{}:{}", named.kind.as_str(), named.id);
+        preference("alias", key, named, label)
+    };
+    let focus = |named: &Named| {
+        SettingLabel::new(&named.name)
+            .map(|label| preference("focus", "focus:global".to_owned(), named, label))
+    };
+    let note = || {
+        told(
+            (Kind::Note, note_key(words)),
+            RecordText::Trusted(words.to_owned()),
+            Vec::new(),
+            serde_json::json!({ "slot": "note" }),
+            (turn, now_ms),
+        )
+    };
+    // The model's own kind, when it gave what that kind needs.
+    let label = SettingLabel::new(
+        words
+            .trim()
+            .trim_matches(['"', '\u{201c}', '\u{201d}', '.'])
+            .trim(),
+    );
+    match (by.slot, by.named()) {
+        (Some("alias"), Some(named)) => {
+            if let Some(label) = label {
+                return alias(&named, label);
+            }
+        }
+        (Some("focus"), Some(named)) => {
+            if let Some(record) = focus(&named) {
+                return record;
+            }
+        }
+        (Some("note"), _) => return note(),
+        _ => {}
+    }
+    let records = named_records(world);
+    if let Some((named, label)) = alias_in(&records, words) {
+        return alias(named, label);
     }
     let lower = words.to_lowercase();
     for cue in [
@@ -361,30 +435,15 @@ fn record_for(world: &World, words: &str, turn: &str, now_ms: i64) -> NewRecord 
         " ist mir am wichtigsten",
     ] {
         if let Some(subject) = lower.strip_suffix(cue)
-            && let Some(named) = records
+            && let Some(record) = records
                 .iter()
                 .find(|n| n.name.to_lowercase() == subject.trim().trim_matches(['"', '“', '”']))
-            && let Some(label) = SettingLabel::new(&named.name)
+                .and_then(focus)
         {
-            return base(
-                Kind::Preference,
-                "focus:global".to_owned(),
-                RecordText::Setting(label),
-                vec![EntityRef {
-                    kind: named.kind,
-                    id: named.id.clone(),
-                }],
-                serde_json::json!({ "slot": "focus", "about": named.name }),
-            );
+            return record;
         }
     }
-    base(
-        Kind::Note,
-        note_key(words),
-        RecordText::Trusted(words.to_owned()),
-        Vec::new(),
-        serde_json::json!({ "slot": "note" }),
-    )
+    note()
 }
 
 /// A stored record as the window shows it.
@@ -431,8 +490,24 @@ pub fn remember(
     words: &str,
     turn: &str,
 ) -> AppResult<Option<BotMemoryInfo>> {
+    remember_told(state, world, words, Told::default(), turn)
+}
+
+/// [`remember`] for what the model's `remember` call said the memory is
+/// ([`Told`]): its kind and the record it is about.
+///
+/// # Errors
+///
+/// As [`remember`].
+pub fn remember_told(
+    state: &Arc<AppState>,
+    world: &World,
+    words: &str,
+    told: Told<'_>,
+    turn: &str,
+) -> AppResult<Option<BotMemoryInfo>> {
     in_store(state, |storage, writer, graph| {
-        remember_linked_in(storage, writer, world, words, turn, graph)
+        told_linked_in(storage, writer, world, (words, told), turn, graph)
     })
 }
 
@@ -752,10 +827,30 @@ pub fn remember_linked_in(
     turn: &str,
     graph: Option<&gyrus::Graph>,
 ) -> AppResult<Option<BotMemoryInfo>> {
+    told_linked_in(
+        storage,
+        writer,
+        world,
+        (words, Told::default()),
+        turn,
+        graph,
+    )
+}
+
+/// [`remember_linked_in`] for what the model's `remember` call said the
+/// memory is ([`Told`]).
+fn told_linked_in(
+    storage: &juggler_core::storage::Storage,
+    writer: &juggler_core::storage::memory::KindWriter,
+    world: &World,
+    (words, told): (&str, Told<'_>),
+    turn: &str,
+    graph: Option<&gyrus::Graph>,
+) -> AppResult<Option<BotMemoryInfo>> {
     if RedactionSecrets.finds_secret(words) {
         return Ok(None);
     }
-    let record = record_for(world, words, turn, world.now_ms);
+    let record = record_for(world, words, told, turn, world.now_ms);
     write_record(storage, writer, world, &record, graph)
 }
 

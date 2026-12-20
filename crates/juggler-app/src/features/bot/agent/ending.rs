@@ -689,6 +689,7 @@ impl super::RunEnd {
             now_ms,
             offset_hours: 0,
             lang,
+            queried_kinds: Vec::new(),
         }
     }
 }

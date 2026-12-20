@@ -28,6 +28,11 @@ pub const TOPICS: [&str; 5] = ["memory", "reports", "privacy", "model", "all"];
 pub struct AboutArgs {
     /// One of [`TOPICS`].
     pub topic: String,
+    /// 0.5.11 (no keyword routing): a clock time the user asks about
+    /// ("why did I get a report at 7:40"), read against the reports'
+    /// schedule and the reports written; blank for none.
+    #[serde(default)]
+    pub at: String,
 }
 
 /// The most told memories a memory read returns as rows.
@@ -39,11 +44,18 @@ const ABOUT: ToolSpec = ToolSpec::read(
     || {
         shape::object(
             "AboutBot",
-            &[(
-                "topic",
-                "memory, reports, privacy, model, or all.",
-                shape::one_of("Topic", &TOPICS),
-            )],
+            &[
+                (
+                    "topic",
+                    "memory, reports, privacy, model, or all.",
+                    shape::one_of("Topic", &TOPICS),
+                ),
+                (
+                    "at",
+                    "A report time asked about (7:40 PM), else blank.",
+                    shape::text(),
+                ),
+            ],
         )
     },
     Cost::Cheap,
@@ -82,6 +94,10 @@ impl TypedTool for AboutBot {
                 }
             ));
         }
+        // 0.5.11: a time asked about, read against the schedule as fields.
+        if matches!(args.topic.as_str(), "reports" | "all") {
+            facts.extend(report_at(&args.at, cx.reads.report_schedule().as_ref()));
+        }
         // The reports' model said once: not again when it is this answer's.
         let same = cx
             .model
@@ -112,4 +128,73 @@ impl TypedTool for AboutBot {
             ..ToolOutput::default()
         })
     }
+}
+
+/// 0.5.11 (no keyword routing: the reports topic once wrote "7:40 isn't
+/// one of the set report times …" into the context when the question
+/// held a time): the time `at` names against `schedule`, as data lines:
+/// whether it is a set time, the set times and days, and the report
+/// written then, if any, else the latest ones. Nothing when `at` names no
+/// time.
+#[must_use]
+pub fn report_at(
+    at: &str,
+    schedule: Option<&crate::features::ai::tools::reads::ReportSchedule>,
+) -> Vec<String> {
+    use crate::features::bot::features::clock;
+    let Some(asked) = crate::features::bot::agent::own_schedule::said_times(at)
+        .into_iter()
+        .next()
+    else {
+        return Vec::new();
+    };
+    let (h, m) = asked.time;
+    let said = if asked.meridiem {
+        clock(h, m)
+    } else {
+        format!("{h}:{m:02}")
+    };
+    let mut facts = vec![format!("asked time: {said}")];
+    let Some(schedule) = schedule else {
+        facts.push("set report times: none (reports off, or no time set)".to_owned());
+        return facts;
+    };
+    let yes_no = |b: bool| if b { "yes" } else { "no" };
+    let times: Vec<String> = schedule.times.iter().map(|(h, m)| clock(*h, *m)).collect();
+    facts.push(format!(
+        "a set report time: {}",
+        yes_no(schedule.times.iter().any(|t| asked.is(*t)))
+    ));
+    facts.push(format!("set report times: {}", times.join(", ")));
+    facts.push(format!(
+        "report days: {}",
+        if schedule.every_day {
+            "every day"
+        } else {
+            "weekdays"
+        }
+    ));
+    let went = |r: &crate::features::ai::tools::reads::WrittenReport| {
+        format!(
+            "{} {}",
+            clock(r.at.0, r.at.1),
+            if r.went_out { "went out" } else { "held back" }
+        )
+    };
+    let then: Vec<String> = schedule
+        .written
+        .iter()
+        .filter(|r| asked.is(r.at))
+        .map(went)
+        .collect();
+    if then.is_empty() {
+        facts.push(format!("report written at {said}: none"));
+        let latest: Vec<String> = schedule.written.iter().take(3).map(went).collect();
+        if !latest.is_empty() {
+            facts.push(format!("latest reports: {}", latest.join(", ")));
+        }
+    } else {
+        facts.push(format!("report written at {said}: {}", then.join(", ")));
+    }
+    facts
 }

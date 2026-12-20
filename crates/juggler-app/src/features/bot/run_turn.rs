@@ -479,9 +479,23 @@ fn remembered_key(
             reply_language: Some(_),
             ..
         } => Some(super::memory::LANG_KEY.to_owned()),
-        ConfirmDraft::Remember { text, .. } => Some(super::memory::key_for(world, text)),
+        ConfirmDraft::Remember {
+            text, about, slot, ..
+        } => Some(super::memory::key_for_told(
+            world,
+            text,
+            told(about.as_ref(), slot.as_deref()),
+        )),
         _ => None,
     }
+}
+
+/// What the model's `remember` call said the memory is (0.5.11).
+const fn told<'a>(
+    about: Option<&'a crate::features::ai::tools::Issued>,
+    slot: Option<&'a str>,
+) -> super::memory::Told<'a> {
+    super::memory::Told { slot, about }
 }
 
 /// 0.5.6: what the user asked Bot to remember or forget in this turn (the
@@ -504,9 +518,15 @@ fn kept_memory(
             reply_language: Some(tag),
             ..
         }) => super::memory::remember_lang(state, world, tag, turn),
-        Some(ConfirmDraft::Remember { text, .. }) => {
-            super::memory::remember(state, world, text, turn)
-        }
+        Some(ConfirmDraft::Remember {
+            text, about, slot, ..
+        }) => super::memory::remember_told(
+            state,
+            world,
+            text,
+            told(about.as_ref(), slot.as_deref()),
+            turn,
+        ),
         Some(ConfirmDraft::Forget { key, .. }) => {
             super::memory::forget(state, key)?;
             Ok(None)
@@ -788,6 +808,7 @@ mod tests {
                 now_ms: 0,
                 offset_hours: 0,
                 lang,
+                queried_kinds: Vec::new(),
             }
         };
         let found = super::shown(&end(BotLang::De, &["api", "web"]), String::new());

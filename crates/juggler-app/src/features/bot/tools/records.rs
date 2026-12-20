@@ -4,7 +4,10 @@
 
 use serde::Deserialize;
 
-use super::{KindArg, PAGE, Since, StateArg, handle_shape, kinds_shape, since_shape, state_shape};
+use super::{
+    KindArg, Listed, PAGE, Since, StateArg, handle_shape, kinds_shape, listed_shape, since_shape,
+    state_shape, states_shape,
+};
 use crate::features::ai::tools::{
     Cost, RefKind, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool, given, line_quote,
     shape, within,
@@ -54,8 +57,14 @@ pub struct SearchArgs {
     pub kinds: Vec<KindArg>,
     /// The state to keep.
     pub state: StateArg,
+    /// 0.5.11 (no keyword routing): several states, a record in any of
+    /// them kept (a grouped state: "blocked", "finished or done"); empty:
+    /// `state` alone.
+    pub states: Vec<StateArg>,
     /// The time to keep.
     pub since: Since,
+    /// 0.5.11: every record, or only those their screens list.
+    pub listed: Listed,
     /// The most rows, 1 to 8.
     pub limit: u32,
 }
@@ -66,9 +75,23 @@ impl Default for SearchArgs {
             query: String::new(),
             kinds: Vec::new(),
             state: StateArg::Any,
+            states: Vec::new(),
             since: Since::Any,
+            listed: Listed::All,
             limit: 8,
         }
+    }
+}
+
+impl SearchArgs {
+    /// Whether `row` is kept by the typed arguments (kinds, states, time,
+    /// listed), whatever the words say.
+    fn keeps(&self, row: &BotRowInfo, window: Option<(i64, i64)>) -> bool {
+        (self.kinds.is_empty() || self.kinds.iter().any(|k| k.holds(row.kind)))
+            && self.state.holds(row)
+            && (self.states.is_empty() || self.states.iter().any(|s| s.holds(row)))
+            && self.listed.holds(row)
+            && in_window(row, window)
     }
 }
 
@@ -89,7 +112,17 @@ const SEARCH: ToolSpec = ToolSpec::read(
                 ),
                 ("kinds", "Kinds to keep; empty for all.", kinds_shape()),
                 ("state", "A state to keep, or any.", state_shape()),
+                (
+                    "states",
+                    "Several states, any of them kept; empty: state alone.",
+                    states_shape(),
+                ),
                 ("since", "A time to keep, or any.", since_shape()),
+                (
+                    "listed",
+                    "all, or listed: only what their screens list.",
+                    listed_shape(),
+                ),
                 ("limit", "The most records, 1 to 8.", shape::integer(1, 8)),
             ],
         )
@@ -107,17 +140,19 @@ impl TypedTool for SearchRecords {
 
     fn validate(&self, args: &SearchArgs) -> Result<(), ToolError> {
         within("limit", args.limit, 1, 8)?;
+        within(
+            "states",
+            u32::try_from(args.states.len()).unwrap_or(u32::MAX),
+            0,
+            6,
+        )?;
         super::query_within(&args.query)
     }
 
     fn run(&self, args: SearchArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
         let world = cx.reads.world()?;
         let window = args.since.bounds(cx.now_ms, world.offset_hours);
-        let keep = |row: &BotRowInfo| {
-            (args.kinds.is_empty() || args.kinds.iter().any(|k| k.holds(row.kind)))
-                && args.state.holds(row)
-                && in_window(row, window)
-        };
+        let keep = |row: &BotRowInfo| args.keeps(row, window);
         let line = StepLine {
             key: "searched",
             args: vec![
@@ -150,8 +185,77 @@ impl TypedTool for SearchRecords {
             rows.splice(0..0, named);
         }
         let limit = usize::try_from(args.limit).unwrap_or(PAGE).min(PAGE);
-        Ok(page_of(rows, limit, line))
+        let mut facts = found_facts(&mut rows, limit);
+        facts.extend(none_called(&args, &world));
+        let mut out = page_of(rows, limit, line);
+        out.facts.extend(facts);
+        Ok(out)
     }
+}
+
+/// 0.5.11 (no keyword routing: the find is the listing): a find's total
+/// when its rows don't hold every match, and the names past them, up to
+/// [`LISTED_MAX`](crate::features::bot::names::LISTED_MAX) in all, the
+/// rest counted, as data lines (`rows` sorted as the page shows them).
+fn found_facts(rows: &mut [BotRowInfo], shown: usize) -> Vec<String> {
+    use crate::features::bot::names::{LISTED_MAX, quoted};
+    rows.sort_by_key(|row| std::cmp::Reverse(row.at_ms.unwrap_or(i64::MIN)));
+    // Every row shown is the whole list: its rows are its total.
+    if rows.len() <= shown {
+        return Vec::new();
+    }
+    let mut facts = vec![format!("in all: {}", rows.len())];
+    let past = rows.get(shown..).unwrap_or_default();
+    let named: Vec<String> = past
+        .iter()
+        .filter(|row| !row.name_hidden && !row.title.trim().is_empty())
+        .take(LISTED_MAX.saturating_sub(shown))
+        .map(|row| quoted(&row.title))
+        .collect();
+    let rest = past.len().saturating_sub(named.len());
+    if !named.is_empty() || rest > 0 {
+        let mut said = named.join(", ");
+        if rest > 0 {
+            said = if said.is_empty() {
+                format!("{rest} more")
+            } else {
+                format!("{said} and {rest} more")
+            };
+        }
+        facts.push(format!("past these: {said}"));
+    }
+    facts
+}
+
+/// "none is called “web”, a project's name": the names the words give
+/// that no record of the kinds asked has, crossed from the records they
+/// name ([`crate::features::ai::world::assemble::named_records`]), never
+/// the words alone.
+fn none_called(args: &SearchArgs, world: &World) -> Vec<String> {
+    // A project's or an App's find reads their sessions: no name of
+    // theirs to cross.
+    let records = !args.kinds.is_empty()
+        && args.kinds.iter().all(|k| {
+            matches!(
+                k,
+                KindArg::Session | KindArg::Task | KindArg::Account | KindArg::Pool
+            )
+        });
+    let Some(query) = given(&args.query).filter(|_| records) else {
+        return Vec::new();
+    };
+    let resolved = crate::features::ai::world::assemble::named_records(world, query);
+    let names: Vec<String> = every_row(world)
+        .filter(|row| args.kinds.iter().any(|k| k.holds(row.kind)))
+        .map(|row| row.title.clone())
+        .collect();
+    crate::features::bot::names::not_called(&resolved, &names)
+        .map(|said| {
+            said.split(crate::features::bot::abilities::ITEM)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Pools whose name holds `query`'s words (every pool Pools lists when

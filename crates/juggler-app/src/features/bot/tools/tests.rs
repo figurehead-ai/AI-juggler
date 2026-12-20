@@ -736,6 +736,7 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
                 about: None,
                 name: Some(name.to_owned()),
                 reply_language: None,
+                slot: None,
             }),
             "{message}"
         );
@@ -897,6 +898,7 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
                 about: None,
                 name: Some("Rosa".to_owned()),
                 reply_language: None,
+                slot: None,
             }),
             "{language}"
         );

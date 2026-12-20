@@ -20,7 +20,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::features::ai::tools::{
-    AgentTool, Cost, RefKind, ToolCx, ToolError, ToolOutput, ToolSpec, shape,
+    AgentTool, Cost, RefKind, ToolCx, ToolError, ToolOutput, ToolSpec, given, shape,
 };
 
 /// What `records` may do.
@@ -93,6 +93,13 @@ pub struct RecordsArgs {
     /// A record's handle (r1, @1), or blank.
     #[serde(rename = "ref")]
     pub handle: String,
+    /// 0.5.11 (no keyword routing): a find's time window, one of
+    /// [`super::SINCE_WORDS`] ("this week" chosen by the model, never read
+    /// from the words).
+    pub since: String,
+    /// 0.5.11: a find's `all` records, or only those their screens list
+    /// (`listed`, as a count counts them).
+    pub listed: String,
 }
 
 impl Default for RecordsArgs {
@@ -103,6 +110,8 @@ impl Default for RecordsArgs {
             state: "any".to_owned(),
             words: String::new(),
             handle: String::new(),
+            since: "any".to_owned(),
+            listed: "all".to_owned(),
         }
     }
 }
@@ -118,7 +127,7 @@ const RECORDS: ToolSpec = ToolSpec::read(
                 ("kind", "Which kind.", shape::one_of("Kind", &KINDS)),
                 (
                     "state",
-                    "Which state, or any; needs_you: what needs the user.",
+                    "Which state, or any; needs_you: what needs the user; open: not over.",
                     shape::one_of("State", &STATES),
                 ),
                 (
@@ -130,6 +139,12 @@ const RECORDS: ToolSpec = ToolSpec::read(
                     "ref",
                     "A record's handle (r1, @1) or exact name to open, or an Account's for usage; else blank.",
                     shape::text(),
+                ),
+                ("since", "A find's time, or any.", super::since_shape()),
+                (
+                    "listed",
+                    "A find's all, or listed: only what their screens list.",
+                    super::listed_shape(),
                 ),
             ],
         )
@@ -168,20 +183,21 @@ fn ref_kind(kind: &str) -> Option<RefKind> {
     .find(|k| k.word() == kind)
 }
 
-/// The search's state for `state` (none: any).
-fn row_state(state: &str) -> Option<&'static str> {
-    Some(match state {
-        "needs_you" => "needs_you",
-        "asks_you" | "waiting_on_you" => "asks_you",
-        "working" => "working",
-        "stuck" => "stuck",
-        "blocked" => "blocked",
-        "failed" => "failed",
-        "finished" => "finished",
-        "in_review" => "in_review",
-        "idle" => "idle",
-        _ => return None,
-    })
+/// The search's states for `records`' `state` word: `needs_you` and
+/// `open` as themselves, any other as the count's own grouping
+/// ([`Said`](crate::features::bot::count::Said): "blocked" is waiting on
+/// someone, "finished" finished or done), so a find and a count of one
+/// state agree; empty: any.
+fn row_states(state: &str) -> Vec<&'static str> {
+    use crate::features::bot::count::Said;
+    use crate::features::bot::dto::BotState;
+    match state {
+        "needs_you" => vec!["needs_you"],
+        "open" => vec!["open"],
+        other => serde_json::from_value::<Said>(json!(other))
+            .map(|said| said.states().0.into_iter().map(BotState::code).collect())
+            .unwrap_or_default(),
+    }
 }
 
 /// 0.5.7 (control run, must 19: "`bad_args`: `area` one of the areas
@@ -294,13 +310,15 @@ impl Records {
         let mut search = json!({
             "query": args.words.trim(),
             "limit": 8,
+            "since": given(&args.since).unwrap_or("any"),
+            "listed": given(&args.listed).unwrap_or("all"),
         });
         if !kind.is_empty() {
             search["kinds"] = json!([kind]);
         }
-        let state = row_state(&args.state);
-        if let Some(state) = state {
-            search["state"] = json!(state);
+        let states = row_states(&args.state);
+        if !states.is_empty() {
+            search["states"] = json!(states);
         }
         let mut out = super::records::SearchRecords.call(&search, cx)?;
         // 0.5.7 (must 43 on Bot: needs_you with the words "stuff" came back
@@ -308,7 +326,7 @@ impl Records {
         // the records in that state. They come back, and the words are said
         // to have matched nothing.
         let words = args.words.trim();
-        if out.rows.is_empty() && state.is_some() && !words.is_empty() {
+        if out.rows.is_empty() && !states.is_empty() && !words.is_empty() {
             search["query"] = json!("");
             let all = super::records::SearchRecords.call(&search, cx)?;
             if !all.rows.is_empty() {
@@ -595,6 +613,11 @@ pub struct DraftArgs {
     pub words: String,
     /// When, in the user's words (a reminder).
     pub when: String,
+    /// 0.5.11: a watch's condition code ([`super::more::watch_codes`]), or
+    /// none.
+    pub code: String,
+    /// 0.5.11: a watch's minutes or percent its code takes, else 0.
+    pub amount: u32,
 }
 
 const DRAFT: ToolSpec = ToolSpec::draft(
@@ -631,6 +654,16 @@ const DRAFT: ToolSpec = ToolSpec::draft(
                     "The report setting to change (a report), else none.",
                     shape::one_of("ReportSlot", &slots),
                 ),
+                (
+                    "code",
+                    "A watch's condition code, else none.",
+                    shape::one_of("WatchCode", &super::more::watch_codes()),
+                ),
+                (
+                    "amount",
+                    "Minutes or a percent a watch's code takes, else 0.",
+                    shape::integer(0, 480),
+                ),
             ],
         )
     },
@@ -653,7 +686,12 @@ impl AgentTool for Draft {
         };
         match args.what.as_str() {
             "watch" => super::more::DraftWatch.call(
-                &json!({ "target": args.handle.trim(), "condition": args.words.trim() }),
+                &json!({
+                    "target": args.handle.trim(),
+                    "condition": args.words.trim(),
+                    "code": args.code.trim(),
+                    "amount": args.amount,
+                }),
                 cx,
             ),
             "reminder" => super::more::DraftReminder.call(

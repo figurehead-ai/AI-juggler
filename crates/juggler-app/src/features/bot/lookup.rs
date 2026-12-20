@@ -39,8 +39,6 @@ pub fn find_records(
 /// The most rows an answer shows (ADR-0034 §6.2).
 pub const SHOWN: usize = 8;
 
-const DAY_MS: i64 = 86_400_000;
-
 /// What a look-up found.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
@@ -122,21 +120,26 @@ fn holds(row: &BotRowInfo, subject: &[String]) -> bool {
     })
 }
 
-/// The window a time word names, as `[from, to)`.
+/// The window a time word names, as `[from, to)`: the tools' own
+/// windows ([`super::tools::Since::bounds`], one reckoning of a day and a
+/// week), open-ended but yesterday.
 fn window(when: When, now_ms: i64, offset_hours: i64) -> Option<(i64, i64)> {
-    let offset = offset_hours * 3_600_000;
-    let local = now_ms + offset;
-    let midnight = local - local.rem_euclid(DAY_MS) - offset;
-    match when {
-        When::Any => None,
-        When::Today => Some((midnight, i64::MAX)),
-        When::Yesterday => Some((midnight - DAY_MS, midnight)),
-        When::ThisWeek => {
-            // 1970-01-01 was a Thursday: Monday is 3 days before.
-            let days = (local.div_euclid(DAY_MS) + 3).rem_euclid(7);
-            Some((midnight - days * DAY_MS, i64::MAX))
-        }
-    }
+    use super::tools::Since;
+    let since = match when {
+        When::Any => Since::Any,
+        When::Today => Since::Today,
+        When::Yesterday => Since::Yesterday,
+        When::ThisWeek => Since::ThisWeek,
+    };
+    let (from, to) = since.bounds(now_ms, offset_hours)?;
+    Some((
+        from,
+        if when == When::Yesterday {
+            to
+        } else {
+            i64::MAX
+        },
+    ))
 }
 
 /// The order rows are shown in: what needs you first, then the most
@@ -465,10 +468,7 @@ fn narrow<'w>(
         && !accounts_only
     {
         // "What's going on?": what is open now, never every past session.
-        let open = |row: &&BotRowInfo| {
-            matches!(row.kind, BotRowKind::Account | BotRowKind::Pool)
-                || row.state.is_some_and(|s| super::check::OPEN.contains(&s))
-        };
+        let open = |row: &&BotRowInfo| super::tools::StateArg::Open.holds(row);
         let mut recent: Vec<&BotRowInfo> = answer
             .iter()
             .copied()

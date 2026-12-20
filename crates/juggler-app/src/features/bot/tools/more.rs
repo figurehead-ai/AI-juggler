@@ -392,6 +392,74 @@ pub struct WatchArgs {
     pub target: String,
     /// What to watch for, in the user's words.
     pub condition: String,
+    /// 0.5.11 (no keyword routing): the condition as the Watches catalogue
+    /// codes it (`finishes`, `stuck`, `runway_below`, …), or `none`.
+    pub code: String,
+    /// Its amount, when the code takes one: minutes (`stuck`, `idle_for`)
+    /// or a percent (`runway_below`); 0 for none.
+    pub amount: u32,
+}
+
+/// Every condition code `draft_watch` takes, `none` first: the shipped
+/// closed set's ([`crate::features::watches::conditions::SHIPPED`]).
+#[must_use]
+pub fn watch_codes() -> Vec<&'static str> {
+    std::iter::once("none")
+        .chain(
+            crate::features::watches::conditions::SHIPPED
+                .iter()
+                .map(|rule| rule.about().code),
+        )
+        .collect()
+}
+
+/// The condition `code` and `amount` give on `target`, checked against
+/// the closed set ([`crate::features::watches::model::Condition::check`]):
+/// none for `none` or blank.
+///
+/// # Errors
+///
+/// A code not in the set, not offered on that kind of record, or an
+/// amount out of its bounds.
+pub fn watch_condition(
+    code: &str,
+    amount: u32,
+    target: RefKind,
+) -> Result<Option<crate::features::watches::model::Condition>, ToolError> {
+    use crate::features::watches::conditions::{ParamKind, Registry};
+    use crate::features::watches::model::{Condition, Param, TargetKind};
+    let Some(code) = chosen(code) else {
+        return Ok(None);
+    };
+    let registry = Registry::shipped();
+    let bad = |why| ToolError::BadArgs {
+        field: "code".to_owned(),
+        why,
+    };
+    let rule = registry
+        .get(code)
+        .ok_or_else(|| bad("one of the condition codes, or none"))?;
+    let param = match (rule.param().map(|p| p.kind), amount) {
+        (_, 0) => None,
+        (Some(ParamKind::Minutes { .. }), n) => Some(Param::Minutes(n)),
+        (Some(ParamKind::Percent { .. }), n) => {
+            Some(Param::Percent(u8::try_from(n).unwrap_or(u8::MAX)))
+        }
+        _ => return Err(bad("takes no amount: pass 0")),
+    };
+    let kind = if target == RefKind::Account {
+        TargetKind::Account
+    } else {
+        TargetKind::Session
+    };
+    let condition = Condition {
+        code: rule.about().code.to_owned(),
+        param,
+    };
+    condition
+        .check(&registry, &[kind])
+        .map_err(|_| bad("isn't offered on that record, or its amount is out of bounds"))?;
+    Ok(Some(condition))
 }
 
 /// `draft_watch`: the Watches confirm card for an issued session or
@@ -416,6 +484,16 @@ const WATCH: ToolSpec = ToolSpec::draft(
                     "What to watch for, in the user's words.",
                     shape::text(),
                 ),
+                (
+                    "code",
+                    "The condition's code, or none.",
+                    shape::one_of("WatchCode", &watch_codes()),
+                ),
+                (
+                    "amount",
+                    "Minutes or a percent the code takes, else 0.",
+                    shape::integer(0, 480),
+                ),
             ],
         )
     },
@@ -439,11 +517,13 @@ impl TypedTool for DraftWatch {
         if !from_the_user(&args.condition, cx) {
             return Err(ToolError::Refused("the condition isn't the user's words"));
         }
+        let chosen = watch_condition(&args.code, args.amount, target.kind)?;
         let name = target.name.clone();
         Ok(draft_out(
             ConfirmDraft::Watch {
                 target,
                 condition: args.condition.trim().to_owned(),
+                chosen,
             },
             "drafted_watch",
             &name,
@@ -532,8 +612,9 @@ pub struct RememberArgs {
     /// stray link never costs the user what they asked Bot to keep).
     pub about: String,
     /// 0.5.9 (AJ-E3873): `name` when `text` is the name the user asks to
-    /// be called ("my name is Sam", "call me Sam"); `none` (or blank) for
-    /// anything else.
+    /// be called ("my name is Sam", "call me Sam"). 0.5.11: `alias` (their
+    /// name for the record in `about`), `focus` (the record in `about`
+    /// matters most) or `note`; `none` (or blank) for anything else.
     pub kind: String,
     /// 0.5.9: the BCP-47 tag of the language the user wants Bot's answers
     /// and reports in (`de`, `en`, `de-AT`), filled by the model only when
@@ -577,8 +658,8 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
                 ("about", "A record's handle, or blank.", handle_shape()),
                 (
                     "kind",
-                    "name when text is only the name they want to be called; none for anything else.",
-                    shape::one_of("Kind", &["none", "name"]),
+                    "name: text is only their name; alias: text is their name for the record in about; focus: the record in about matters most; note: anything else; or none.",
+                    shape::one_of("Kind", &["none", "name", "alias", "focus", "note"]),
                 ),
                 (
                     "reply_language",
@@ -697,6 +778,7 @@ fn kept_name(text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
             about: None,
             name: Some(name.to_owned()),
             reply_language: None,
+            slot: None,
         },
         "remembered",
         format!(
@@ -731,6 +813,7 @@ fn kept_lang(raw: &str, text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolE
             about: None,
             name: None,
             reply_language: Some(tag),
+            slot: None,
         },
         "remembered",
         format!(
@@ -797,19 +880,33 @@ impl TypedTool for Remember {
             ));
         }
         let about = chosen(&args.about).and_then(|h| cx.resolve(h).ok());
+        // 0.5.11 (no keyword routing): the model's own kind of memory; an
+        // alias or a focus needs the record it is about.
+        let slot = chosen(&args.kind)
+            .map(str::to_lowercase)
+            .filter(|k| matches!(k.as_str(), "alias" | "focus" | "note"));
+        if slot.as_deref().is_some_and(|k| k != "note") && about.is_none() {
+            return Err(ToolError::Refused(
+                "kind alias or focus needs about: the handle of the record it is about",
+            ));
+        }
         // The fact, in Bot's words to the user: "keep in mind that I like
-        // short answers" keeps "You like short answers".
+        // short answers" keeps "You like short answers"; an alias is kept
+        // as the user said it.
         let world = cx.reads.world()?;
-        let text: String = crate::features::bot::memory::fact_of(&world, &args.text)
-            .chars()
-            .take(300)
-            .collect();
+        let fact = if slot.as_deref() == Some("alias") {
+            args.text.trim().to_owned()
+        } else {
+            crate::features::bot::memory::fact_of(&world, &args.text)
+        };
+        let text: String = fact.chars().take(300).collect();
         Ok(kept_out(
             ConfirmDraft::Remember {
                 text: text.clone(),
                 about,
                 name: None,
                 reply_language: None,
+                slot,
             },
             "remembered",
             // 0.5.7 (control run, must 19: "I'll remember that call blog-rss

@@ -36,6 +36,7 @@ pub(crate) mod own_schedule;
 mod partial;
 pub mod prompt;
 pub mod protocol;
+pub mod queried;
 pub(crate) mod read_back;
 pub(crate) mod resort;
 mod room;
@@ -58,6 +59,8 @@ mod seeding_tests;
 mod tests;
 #[cfg(test)]
 mod thread_tests;
+#[cfg(test)]
+mod typed_request_tests;
 
 use std::time::Instant;
 
@@ -298,6 +301,9 @@ pub struct RunEnd {
     pub offset_hours: i64,
     /// The turn's language: the last resort's lead line is in it.
     pub lang: BotLang,
+    /// 0.5.11 (no keyword routing): the kinds and states the model's own
+    /// tool calls asked for, in the order first asked.
+    pub queried_kinds: Vec<queried::Queried>,
 }
 
 /// A note in the scratchpad (§2.5): working memory, never evidence.
@@ -460,6 +466,9 @@ struct Run<'a, 'm> {
     slice_started: Instant,
     done: u32,
     waiting: bool,
+    /// 0.5.11 (no keyword routing): the kinds and states the model's own
+    /// tool calls asked for ([`queried::of_call`]).
+    queried_kinds: Vec<queried::Queried>,
 }
 
 /// The most characters a sub-agent's task keeps.
@@ -551,6 +560,7 @@ pub fn run_from(
         slice_started: Instant::now(),
         done: carried.done,
         waiting: carried.waiting,
+        queried_kinds: Vec::new(),
     };
     // 0.5.5 J22 §2.2: the capability card, counted once by code at the
     // start; its counts are checked as `count`'s are.
@@ -588,6 +598,7 @@ pub fn run_from(
         model_name: run.model_name,
         draft: run.draft,
         notes: run.notes,
+        queried_kinds: run.queried_kinds,
     }
 }
 
@@ -1204,6 +1215,11 @@ impl Run<'_, '_> {
         };
         match result {
             Ok(out) => {
+                for asked in queried::of_call(&call.name, &call.arguments) {
+                    if !self.queried_kinds.contains(&asked) {
+                        self.queried_kinds.push(asked);
+                    }
+                }
                 if matches!(call.name.as_str(), "clock_env" | "machine_status")
                     && !self.facts_read.contains(&call.name)
                 {

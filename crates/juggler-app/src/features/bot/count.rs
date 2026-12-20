@@ -208,7 +208,7 @@ pub enum Said {
 
 impl Said {
     /// The states it asks about, and whether "needs" is Home's rule.
-    fn states(self) -> (Vec<BotState>, bool) {
+    pub(crate) fn states(self) -> (Vec<BotState>, bool) {
         use BotState as S;
         match self {
             Self::Any => (Vec::new(), false),

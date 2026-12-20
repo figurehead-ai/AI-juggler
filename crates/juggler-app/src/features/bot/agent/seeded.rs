@@ -54,8 +54,8 @@ use lines::{listed_listing, listing, newest_rows, not_called, quoted, with_note}
 pub(super) use passage::pointed_at;
 use showing::showing_choices;
 
-/// The names a listing section says at most; the rest are counted.
-const LISTED_MAX: usize = 12;
+// The names a listing section says at most; the rest are counted.
+use crate::features::bot::names::LISTED_MAX;
 
 /// How a kind's listing starts.
 const LISTING_LEAD: &str = "Every one of your ";
