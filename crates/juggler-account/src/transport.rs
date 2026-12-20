@@ -140,6 +140,10 @@ impl UreqTransport {
             .into_iter()
             .map(|der| ureq::tls::Certificate::from_der(der.as_ref()).to_owned())
             .collect();
+        // rustls 0.23.48 deprecates ring's provider for lacking
+        // post-quantum key exchange; the same provider stays (aws-lc-rs
+        // would add a C build and its own supply chain).
+        #[allow(deprecated)]
         let tls = ureq::tls::TlsConfig::builder()
             .provider(ureq::tls::TlsProvider::Rustls)
             .root_certs(ureq::tls::RootCerts::Specific(std::sync::Arc::new(roots)))
