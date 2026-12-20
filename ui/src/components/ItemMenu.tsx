@@ -200,7 +200,7 @@ function ItemMenuLine({ action, onRun }: { action: ResolvedAction; onRun: () => 
 }
 
 /** The menu's lines: groups split by a line, a submenu's actions in it. */
-export function ItemMenuLines({ actions, run }: { actions: ResolvedAction[]; run: (action: ResolvedAction) => () => void }): JSX.Element {
+function ItemMenuLines({ actions, run }: { actions: ResolvedAction[]; run: (action: ResolvedAction) => () => void }): JSX.Element {
   const entries = menuEntries(actions);
   return (
     <>

@@ -17,8 +17,9 @@ cd "$(dirname "$0")/../ui"
 # that had no corepack, and CI broke while this Mac's cached image
 # worked). 0.5.9: 1.65.1, pulled once with the maintainer's yes (AJ-E824);
 # its Node 26 has no corepack at all, so pnpm comes from
-# scripts/ci/container_pnpm.sh.
-IMAGE="mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579"
+# scripts/ci/container_pnpm.sh. 2026-12-20: 1.66.0 with @playwright/test
+# 1.66.0 (Dependabot #295; the image carries that version's browser).
+IMAGE="mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
 # Playwright's arguments reach the container as positional parameters,
 # byte for byte: re-quoting them into the `bash -lc` string once garbled a
 # filter with "—" in it, which then matched nothing (0.5.8).
