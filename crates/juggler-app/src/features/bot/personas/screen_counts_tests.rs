@@ -551,3 +551,21 @@ fn needs_you_leaves_a_forgotten_project_out_until_it_is_worked_in() {
     worked_in_now(&fx.state.storage.lock().unwrap(), &infra);
     assert_eq!(needs_of_project(&fx, &id), before, "worked in since: back");
 }
+
+/// 0.5.11 (the gate, must 85: "Wie viele Umzüge gibt es?" over a card
+/// saying "moves 2" was answered "Drei"): in German the card names each
+/// kind in German beside its key, the count the same.
+#[test]
+fn the_german_card_names_each_kind_in_german() {
+    let fx = persona("gate");
+    let reads = AppReads::new(&fx.state, fx.now);
+    let (en, _) = crate::features::bot::tools::count::card(&reads, BotLang::En);
+    let (de, _) = crate::features::bot::tools::count::card(&reads, BotLang::De);
+    let moves = card_says(&fx, "moves");
+    assert!(
+        de.iter()
+            .any(|l| l.contains(&format!("Umzüge (moves) {moves}"))),
+        "{de:?}"
+    );
+    assert!(!en.iter().any(|l| l.contains("Umzüge")), "{en:?}");
+}

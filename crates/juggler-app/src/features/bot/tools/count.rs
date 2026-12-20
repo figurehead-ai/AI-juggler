@@ -193,11 +193,15 @@ pub fn card(
             Of::Pools => pools_beside(&world),
             _ => None,
         };
-        said.push(format!(
-            "{} {total}{}",
-            spec.key,
-            beside.unwrap_or_default()
-        ));
+        // 0.5.11 (the gate, must 85: "Wie viele Umzüge gibt es?" read
+        // "moves 2" as nothing it asked about and said three): in German
+        // the card names each kind in German too, its key kept for the
+        // `count` tool.
+        let key = match lang {
+            crate::features::bot::dto::BotLang::De => format!("{} ({})", spec.de.1, spec.key),
+            crate::features::bot::dto::BotLang::En => spec.key.to_owned(),
+        };
+        said.push(format!("{key} {total}{}", beside.unwrap_or_default()));
     }
     let lines = said.chunks(4).map(|chunk| chunk.join(" \u{b7} ")).collect();
     (lines, counts)
