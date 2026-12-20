@@ -56,7 +56,6 @@ fn by_hand(text: &str) -> Embedding {
 const TODAY: Judge = Judge {
     tone: true,
     fallback: false,
-    act_asked: false,
 };
 
 fn tidied(

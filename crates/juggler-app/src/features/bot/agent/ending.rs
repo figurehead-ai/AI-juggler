@@ -335,12 +335,14 @@ impl Run<'_, '_> {
 
     /// The handles of the records the run found, never a sentence about
     /// them (0.5.10, run 12: "List my tasks." showed 2 of its 3 tasks). In
-    /// order: the records the run read of the kind asked (the last list
-    /// first), and the asked kind's complete listing, which the context
-    /// holds ([`super::found::listing`]); else the records the question or
-    /// the screen points at, of the kind asked. Empty when it found none.
+    /// order: the records the run read of the kinds its own calls asked
+    /// for (the last list first); else the records the question or the
+    /// screen points at, of those kinds. Empty when it found none. 0.5.11
+    /// (no keyword routing): the kinds are the model's calls' typed
+    /// arguments ([`super::queried`]), never the question's kind words.
     pub(super) fn found_handles(&self) -> Vec<String> {
-        let asked = super::asked::kinds_of(&self.goal.question);
+        let asked: Vec<crate::features::ai::kinds::Kind> =
+            self.queried_kinds.iter().map(|q| q.kind).collect();
         let of_asked = |row: &crate::features::bot::dto::BotRowInfo| {
             asked.is_empty()
                 || asked
@@ -356,14 +358,6 @@ impl Run<'_, '_> {
         }
         handles.retain(|h| self.refs.row(h).is_some_and(of_asked));
         handles.truncate(FOUND_MAX);
-        for line in &self.world {
-            let line = super::read_back::listing::flat(line);
-            for handle in super::found::listing(&line, &asked).unwrap_or_default() {
-                if !handles.contains(&handle) {
-                    handles.push(handle);
-                }
-            }
-        }
         if !handles.is_empty() {
             return handles;
         }
@@ -433,11 +427,7 @@ impl Run<'_, '_> {
         if let Some(against) = (refusal == Refusal::ReadBack)
             .then(|| {
                 let draft = answer::draft_words(args);
-                super::read_back::against(
-                    [draft.as_str()],
-                    &self.given_text(),
-                    self.with_cx(true, false, |cx| cx.judge.act_asked),
-                )
+                super::read_back::against([draft.as_str()], &self.given_text())
             })
             .flatten()
         {
@@ -543,19 +533,7 @@ impl Run<'_, '_> {
                     })
             }),
             log: &log,
-            judge: answer::Judge {
-                tone,
-                fallback,
-                // The final bank (must 19: "forget that" ran forget, and
-                // "Done, I've forgotten the feed thing" went back as
-                // can't-yet, the project menu's "Forget…" matched by its
-                // word): a turn where Bot drafted its own card acted.
-                act_asked: crate::features::bot::acting::asks_to_act(&self.goal.question)
-                    && self.draft.is_none()
-                    && self
-                        .sent()
-                        .contains(crate::features::bot::abilities::LINE_HEAD),
-            },
+            judge: answer::Judge { tone, fallback },
             accounts: &accounts,
             // 0.5.11 (no keyword routing): read back only against a card
             // that gave the step its counts (what the run was given,

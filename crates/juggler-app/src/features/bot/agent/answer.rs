@@ -148,8 +148,6 @@ pub enum Refusal {
     /// 0.5.7 (D-184, the control run, must 11 and 24): a figure or label
     /// said against the line the context gave (`super::read_back`).
     ReadBack,
-    /// 0.5.8: a plain reply speaking only of kinds not asked about.
-    OtherKind,
     /// 0.5.10 (run 8, 14 and 55): a record said to be called a name that
     /// the complete listing of its kind holds for none.
     NotCalled,
@@ -190,7 +188,6 @@ impl Refusal {
             Self::Ungrounded => "ungrounded",
             Self::Unkept => "unkept",
             Self::Hedge => "hedge",
-            Self::OtherKind => "other_kind",
             Self::Unasked => "unasked",
             Self::NothingTold => "nothing_told",
             Self::WalkPushed => "walk_pushed",
@@ -278,9 +275,6 @@ impl Refusal {
             }
             Self::ReadBack => {
                 "Your answer said a figure or a label otherwise than the line you were given. Say it as the line does."
-            }
-            Self::OtherKind => {
-                "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that."
             }
             Self::NotCalled => {
                 "Your answer said a record is called that name, but the complete list you were given of that kind holds none called so. Say that none of that kind is called that, and nothing found."
@@ -918,13 +912,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     {
         return Err(Refusal::Unread);
     }
-    if super::read_back::against(
-        sentences.iter().map(|(t, _)| t.as_str()),
-        cx.given,
-        cx.judge.act_asked,
-    )
-    .is_some()
-    {
+    if super::read_back::against(sentences.iter().map(|(t, _)| t.as_str()), cx.given).is_some() {
         return Err(Refusal::ReadBack);
     }
     // 0.5.9 (the coordinator's ruling, rows 212 and 219): a list or a
@@ -1049,12 +1037,6 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         // (asked kinds, a sentence per record's facts) don't apply. It is
         // still Bot's plain words (no link, no markup, no echo of what the
         // guard removed) and says the facts of now as they are.
-        if cx.judge.tone
-            && !super::asked::cites_asked(&rows, cx.question)
-            && super::asked::speaks_of_other_kinds(&parts, cx.question)
-        {
-            return Err(Refusal::OtherKind);
-        }
         // 0.5.10 (run 8, 218): a state said of the records the reply names
         // is one they, or the records in them, hold.
         if said_states::unheld(&sentences, cx.refs).is_some() {
@@ -1277,10 +1259,6 @@ pub struct Judge {
     /// The first draft shown after a failed send-back: a narrated opener
     /// is left out (the coordinator's ruling, runs 39 and 40).
     pub fallback: bool,
-    /// 0.5.7 (the coordinator, must 38): the user asked Bot to do
-    /// something (not how to) and the context gave what they can do for
-    /// it (the read-back of that line).
-    pub act_asked: bool,
 }
 
 /// Sentences citing nothing, as a draft's tidied parts are kept (the
@@ -1572,7 +1550,6 @@ mod tests {
     const TODAY: Judge = Judge {
         tone: true,
         fallback: false,
-        act_asked: false,
     };
 
     /// 0.5.9 (AJ-E3866, the 0.5.8 gate's #133): a seeded “Work” [r1] for
@@ -1630,16 +1607,13 @@ mod tests {
     /// (run 38): the first draft shown after a failed send-back leaves out
     /// a narrated opener; a list goes only where every item is a row shown
     /// under the answer, and the needs answer stays whole otherwise.
-    /// The coordinator, must 38: asked to act, a disclaimer with neither
-    /// "yet" nor where goes back for both, never to be dropped; said with
-    /// both it stands. Asked how, or asked whether, is no order.
+    /// The coordinator, must 38: a disclaimer is never refused for its
+    /// words. 0.5.11 (no keyword routing): no turn is judged an order by
+    /// its first word.
     #[test]
-    fn asked_to_act_a_disclaimer_is_kept() {
+    fn a_disclaimer_is_kept() {
         let refs = RefTable::default();
-        let asked = Judge {
-            act_asked: true,
-            ..TODAY
-        };
+        let asked = TODAY;
         // 0.5.9 (the coordinator's ruling): never refused for its words.
         for draft in [
             "I can't directly move the login to Team B, but Team B has room.",
@@ -1650,51 +1624,6 @@ mod tests {
                 said(&[draft])
             );
         }
-        let acts = crate::features::bot::acting::asks_to_act;
-        assert!(acts("move login to team B"));
-        assert!(acts("hide alder"));
-        assert!(!acts("how do I pair another Mac?"));
-        assert!(!acts("can you hide alder"));
-    }
-
-    /// 0.5.8 (the gate: "Find the account called web." answered about the
-    /// project and the pool): a plain reply speaking only of other kinds
-    /// goes back; one naming the asked kind, or no kind, stands.
-    #[test]
-    fn a_reply_about_other_kinds_than_asked_goes_back() {
-        let part = |t: &str| BotWrittenPart {
-            text: t.to_owned(),
-            cites: Vec::new(),
-        };
-        let q = "Find the account called web.";
-        assert!(super::super::asked::speaks_of_other_kinds(
-            &[part(
-                "The project \u{201c}web\u{201d} has one session; the pool \u{201c}web \u{b7} all sessions\u{201d} is its own."
-            )],
-            q
-        ));
-        assert!(!super::super::asked::speaks_of_other_kinds(
-            &[part(
-                "No account is called web; there is a project called web."
-            )],
-            q
-        ));
-        assert!(!super::super::asked::speaks_of_other_kinds(
-            &[part("None is called that.")],
-            q
-        ));
-        assert!(!super::super::asked::speaks_of_other_kinds(
-            &[part("The project web has one session.")],
-            "what is 3+5"
-        ));
-        // A record's quoted title is its name, not the reply's subject
-        // (the gate: the German redraft quoting its notifications).
-        assert!(!super::super::asked::speaks_of_other_kinds(
-            &[part(
-                "Ich habe 9 Nachrichten: \u{201e}Pull request 8 ist geschlossen\u{201c}, \u{201e}4 neue Commits auf main\u{201c}."
-            )],
-            "Wie viele benachrichtigungen gibt es?"
-        ));
     }
 
     /// 0.5.9 (the coordinator's ruling): the instructions' act example
@@ -1704,10 +1633,7 @@ mod tests {
     fn the_instructions_example_is_never_refused_for_its_words() {
         let refs = RefTable::default();
         let copied = "I can't stop sessions yet: Stop this session, in its menu.";
-        let asked = Judge {
-            act_asked: true,
-            ..TODAY
-        };
+        let asked = TODAY;
         assert_eq!(
             tidied(said(&[copied]), &refs, true, asked).unwrap(),
             said(&[copied])

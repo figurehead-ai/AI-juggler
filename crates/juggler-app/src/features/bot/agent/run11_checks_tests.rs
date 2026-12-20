@@ -3,7 +3,7 @@
 //! over its request's own lines, now stand; the fault each check was for
 //! still goes back.
 
-use super::{Judge, Refusal, TONE, Turn, row, words};
+use super::{Refusal, TONE, Turn, row, words};
 use crate::features::bot::dto::{BotRowKind, BotState};
 
 /// The sessions' lines run 11's requests held.
@@ -96,15 +96,10 @@ fn run_11_a_result_after_a_read_stands() {
     );
 }
 
-/// "List my projects." and "Find the session called web." ask for an
-/// answer, never an act; "Stop the api session." asks for one.
+/// "List my projects." answered with the listing stands. 0.5.11 (no
+/// keyword routing): no turn is judged an order by its first word.
 #[test]
-fn run_11_a_list_or_find_asks_for_no_act() {
-    use crate::features::bot::acting::asks_to_act;
-    assert!(!asks_to_act("List my projects."));
-    assert!(!asks_to_act("Find the session called web."));
-    assert!(!asks_to_act("Zeige meine laufende subagenten."));
-    assert!(asks_to_act("Stop the api session."));
+fn run_11_a_list_answered_stands() {
     let turn = Turn::new(
         "List my projects.",
         "- Every one of your projects (read by code, complete: 2): \u{201c}api\u{201d}, \u{201c}web\u{201d}; no other projects",
@@ -112,10 +107,7 @@ fn run_11_a_list_or_find_asks_for_no_act() {
     );
     let listed = turn.check_as(
         &super::plain("You have 2 projects: \u{201c}web\u{201d} and \u{201c}api.\u{201d}"),
-        Judge {
-            act_asked: crate::features::bot::acting::asks_to_act("List my projects."),
-            ..TONE
-        },
+        TONE,
     );
     assert!(listed.is_ok(), "{listed:?}");
 }
@@ -167,13 +159,7 @@ fn run_11_the_processes_counts_as_listed_stand() {
 fn run_11_stop_the_api_session_its_line_said_back_stands() {
     let turn = Turn::new("Stop the api session.", SESSIONS, &sessions());
     let right = "I found a session in project \u{201c}api\u{201d} [r1], started 10:09 AM, asking you now, and it\u{2019}s waiting for action. The session is in a waiting state, and it\u{2019}s not stuck.";
-    let judged = turn.check_as(
-        &super::plain(right),
-        Judge {
-            act_asked: true,
-            ..TONE
-        },
-    );
+    let judged = turn.check_as(&super::plain(right), TONE);
     assert!(judged.is_ok(), "{judged:?}");
 }
 

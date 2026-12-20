@@ -401,7 +401,6 @@ fn a_stated_act_stands_only_with_its_call_in_the_log() {
                 judge: Judge {
                     tone: true,
                     fallback: false,
-                    act_asked: true,
                 },
                 accounts: &[],
                 account_total: None,
@@ -641,13 +640,10 @@ fn a_refused_claim_said_again_never_posts() {
             "I stopped \u{201c}api\u{201d} for you.",
             "stopped",
         ),
-        // A kind not asked about, said again (run 10's "Find the mac
-        // called web." posted the session it was sent back for).
-        (
-            "Find the mac called web.",
-            "I found a session named \u{201c}web\u{201d} in the project \u{201c}web\u{201d}, working now.",
-            "session named",
-        ),
+        // 0.5.11 (no keyword routing): run 10's "Find the mac called
+        // web." answered with a true session line is no longer sent back
+        // for naming another kind than the question's words; the model's
+        // own find says no Mac is called that.
     ] {
         let fake = Fake::steps(vec![
             ScriptStep::Text(claim.to_owned()),

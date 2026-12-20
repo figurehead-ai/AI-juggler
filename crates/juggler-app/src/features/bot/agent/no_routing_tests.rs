@@ -125,3 +125,40 @@ fn no_word_or_meaning_sets_a_turn_aside() {
     };
     assert_eq!(sections(TURNS[0]), sections(TURNS[1]));
 }
+
+/// Step 7: the reply paths read the kinds the model's own calls asked
+/// for, never the question's kind words. Asked about pools, the model
+/// finds sessions and its drafts claim an act twice: the last resort
+/// links the sessions it read (the run's `queried_kinds`), not nothing for
+/// the word "pools".
+#[test]
+fn the_last_resort_shows_the_kinds_the_model_read() {
+    use super::budget::RunKind;
+    use super::tests::{ask, goal};
+    use crate::features::bot::fake::ScriptStep;
+    let claim = || ScriptStep::Text("I stopped \u{201c}api\u{201d} for you.".to_owned());
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            serde_json::json!({"action": "find", "kind": "sessions", "state": "any"}),
+        ),
+        claim(),
+        claim(),
+    ]);
+    let end = ask(&goal("list my pools"), &fake, RunKind::Turn);
+    assert_eq!(
+        end.queried_kinds.iter().map(|q| q.kind).collect::<Vec<_>>(),
+        [crate::features::ai::kinds::Kind::Session]
+    );
+    let super::Outcome::Answered(checked) = &end.outcome else {
+        panic!("{:?}", end.outcome);
+    };
+    assert!(!checked.rows.is_empty(), "{checked:?}");
+    assert!(
+        checked
+            .rows
+            .iter()
+            .all(|r| r.kind == crate::features::bot::dto::BotRowKind::Session),
+        "{checked:?}"
+    );
+}

@@ -171,7 +171,7 @@ fn run_11_131_the_pools_messages_carry_the_newest_messages_writer() {
 #[test]
 fn run_11_131_132_a_writer_is_held_to_the_pools_line() {
     let given = "- Every one of your pools (read by code, complete: 2): \u{201c}Team\u{201d} [r1], 0 tasks, \u{201c}Release\u{201d} [r2], 3 tasks; no other pools; \u{201c}Team\u{201d}: newest message from \u{201c}api\u{201d}, 18 minutes ago; \u{201c}Release\u{201d}: newest message from \u{201c}web\u{201d}, 19 minutes ago";
-    let against = |text: &str| super::super::read_back::against([text], given, false).is_some();
+    let against = |text: &str| super::super::read_back::against([text], given).is_some();
     assert!(!against(
         "The last message in the \u{201c}Team\u{201d} pool was from \u{201c}api\u{201d}."
     ));

@@ -155,14 +155,12 @@ fn run_12_a_listing_with_each_tasks_own_state_posts() {
     let said = words(&turn);
     says_every_task(&said);
     let given = "- Every one of your tasks (read by code, complete: 3; by state: 1 ready, 2 blocked): \u{201c}Tag the release\u{201d} [r1], ready, in pool \u{201c}Release\u{201d}, \u{201c}Sign the build\u{201d} [r2], blocked, in pool \u{201c}Release\u{201d}, \u{201c}Write the release notes\u{201d} [r3], blocked, in pool \u{201c}Release\u{201d}; no other tasks; none of these tasks is stuck; the newest is \u{201c}Tag the release\u{201d}";
-    assert_eq!(super::read_back::against([draft], given, false), None);
+    assert_eq!(super::read_back::against([draft], given), None);
     // A state said of every task, against the listing, still goes back.
     assert!(
         super::read_back::against(
             ["All your tasks are ready: \u{201c}Tag the release\u{201d}, \u{201c}Sign the build\u{201d}."],
-            given,
-            false
-        )
+            given)
         .is_some()
     );
 }
@@ -173,7 +171,7 @@ fn run_12_a_listing_with_each_tasks_own_state_posts() {
 #[test]
 fn run_12_the_newest_messages_writer_is_our_lines() {
     let given = "- Every one of your pools (read by code, complete: 5): \u{201c}Team\u{201d} [r1], 0 tasks, \u{201c}Release\u{201d} [r2], 3 tasks, \u{201c}api \u{b7} all sessions\u{201d} [r3], 0 tasks, \u{201c}web \u{b7} all sessions\u{201d} [r4], 0 tasks, \u{201c}No project \u{b7} all sessions\u{201d} [r5], 0 tasks; no other pools; \u{201c}Team\u{201d}: newest message from \u{201c}api\u{201d}; \u{201c}Team\u{201d} and \u{201c}Release\u{201d} both changed at 1:39 PM today";
-    let against = |text: &str| super::read_back::against([text], given, false);
+    let against = |text: &str| super::read_back::against([text], given);
     assert_eq!(
         against(
             "Your pool \u{201c}Team\u{201d} changed 6 minutes ago, with the newest message from \u{201c}api\u{201d}."

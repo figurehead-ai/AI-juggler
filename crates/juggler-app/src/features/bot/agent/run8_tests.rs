@@ -22,13 +22,11 @@ const CARD: &str = "What AI Juggler holds now (counted by code; say these number
 const TONE: Judge = Judge {
     tone: true,
     fallback: false,
-    act_asked: false,
 };
 
 const FALLBACK: Judge = Judge {
     tone: false,
     fallback: true,
-    act_asked: false,
 };
 
 struct Turn {
@@ -284,13 +282,10 @@ fn run_8_figures_against_our_lines_go_back() {
         Some(Refusal::ReadBack)
     );
     assert!(unread.plain("You have 2 unread notifications.").is_ok());
-    let told = super::super::read_back::against(
-        ["You have 0 unread notifications."],
-        &unread.given,
-        false,
-    )
-    .unwrap()
-    .told();
+    let told =
+        super::super::read_back::against(["You have 0 unread notifications."], &unread.given)
+            .unwrap()
+            .told();
     assert!(told.contains("\u{201c}2 unread\u{201d}"), "{told}");
     let clean = Turn::new("Clean up the processes left behind.", PROCESSES_177, &[]);
     assert_eq!(

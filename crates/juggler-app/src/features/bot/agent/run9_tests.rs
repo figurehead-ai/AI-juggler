@@ -37,7 +37,7 @@ fn run_9_3_the_newest_of_a_kind_that_keeps_no_time() {
     let draft = "The account that changed most recently is \u{201c}team-a,\u{201d} with 15% left of its 5-hour window (85% used), resetting at 5:54 AM today.";
     assert_eq!(turn.plain(draft).err(), Some(Refusal::ReadBack));
     assert!(turn.check_as(&plain(draft), FALLBACK).is_err());
-    let told = super::super::super::read_back::against([draft], &turn.given, false)
+    let told = super::super::super::read_back::against([draft], &turn.given)
         .unwrap()
         .told();
     assert!(

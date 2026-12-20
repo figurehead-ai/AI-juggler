@@ -1,16 +1,10 @@
 //! 0.5.5 J22 (`docs/research/bot-capability-context.md` §2.2, §3.2,
-//! §3.3): the kinds a question names (the one kind registry) and the
-//! capability card's section. 0.5.11 (no keyword routing): no "Asked
-//! about:" line; the model reads the kind from the question.
+//! §3.3): the capability card's section. 0.5.11 (no keyword routing):
+//! nothing here reads the question's kind words; the "Asked about:" line,
+//! the other-kind check and the kinds a question names are gone, and the
+//! model reads the kind from the question.
 
 use crate::features::ai::context::Piece;
-use crate::features::ai::kinds::{self, Kind};
-
-/// The kinds `question` asks about.
-#[must_use]
-pub fn kinds_of(question: &str) -> Vec<Kind> {
-    kinds::asked(&crate::features::bot::check::words(question))
-}
 
 /// The counts' block heading (the gate on slices 2-4: under "say these
 /// numbers as they are" 75 of 253 replies read them out, asked or not).
@@ -49,81 +43,4 @@ pub fn card_piece(card: &[String]) -> Piece {
         items,
         ..Piece::default()
     }
-}
-
-/// 0.5.8: whether `parts` speak of kinds of record (the one kind
-/// registry), every one of them other than those `question` asks about.
-/// A reply naming no kind, or the asked one, stands. A check on the
-/// draft, not a route: the loop and its reads are the same either way.
-#[must_use]
-pub fn speaks_of_other_kinds(
-    parts: &[crate::features::bot::dto::BotWrittenPart],
-    question: &str,
-) -> bool {
-    let words = crate::features::bot::check::words;
-    let asked = kinds::asked(&words(question));
-    if asked.is_empty() {
-        return false;
-    }
-    // Words inside quotation marks are a record's own name or title
-    // ("“Pull request 8 is closed”" is a notification), not what the
-    // reply is about (the gate's German redraft quoted its notifications).
-    let spoken: Vec<kinds::Kind> = parts
-        .iter()
-        .flat_map(|p| kinds::named(&words(&unquoted(&p.text))))
-        .collect();
-    // 0.5.10 (run 10: "What did agents ship this week?" answered with the
-    // pull requests the sessions opened went back): a kind that is about
-    // an asked one (a pull request is a session's, by the kinds' own
-    // `within`) answers it too, as the asked kind's own `within` does.
-    // 0.5.10 (run 11, the reports' briefing loop: "“tidewater-admin” is
-    // moving with 12 of 14 tasks done (86%)" went back twice as another
-    // kind): a project holds its sessions, tasks and pools (its `linked`
-    // rows), so they answer a question about it. Only a project's: another
-    // kind's `linked` rows are what it may cite, not what it holds ("Find
-    // the mac called web." answered with a session still goes back).
-    !spoken.is_empty()
-        && !spoken.iter().any(|k| {
-            asked.contains(k)
-                || asked.iter().any(|a| {
-                    kinds::spec(*a).within.contains(k)
-                        || kinds::spec(*k).within.contains(a)
-                        || (*a == kinds::Kind::Project
-                            && kinds::spec(*k)
-                                .row
-                                .is_some_and(|row| kinds::spec(*a).linked.contains(&row)))
-                })
-        })
-}
-
-/// 0.5.10 (run 11: "Here are your pools by code: - “Team” \[r2\], 0 tasks
-/// …" went back twice as another kind, its lead taken off as an opener):
-/// whether the reply cites a record of a kind `question` asks for. A
-/// reply listing the asked records speaks of them, whatever their counts
-/// name.
-#[must_use]
-pub fn cites_asked(rows: &[crate::features::ai::tools::Row], question: &str) -> bool {
-    let asked = kinds::asked(&crate::features::bot::check::words(question));
-    rows.iter()
-        .any(|r| asked.iter().any(|a| kinds::spec(*a).row == Some(r.kind)))
-}
-
-/// `text` without what its quotation marks hold (“…”, „…“, "…", «…»).
-fn unquoted(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut closing: Option<char> = None;
-    for c in text.chars() {
-        match closing {
-            Some(end) if c == end => closing = None,
-            Some(_) => {}
-            None => match c {
-                '\u{201c}' => closing = Some('\u{201d}'),
-                '\u{201e}' => closing = Some('\u{201c}'),
-                '"' => closing = Some('"'),
-                '\u{ab}' => closing = Some('\u{bb}'),
-                _ => out.push(c),
-            },
-        }
-    }
-    out
 }
