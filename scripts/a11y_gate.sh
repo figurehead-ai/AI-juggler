@@ -32,7 +32,13 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 [ -n "${A11Y_SKIP_SUMMARY:-}" ] || rm -rf "$root/docs/qa/evidence/AJ-E804/axe"
 cd "$root/ui" || exit 2
 # Free disk first (2026-11-21: parallel sessions drove it to 180 MB).
-python3 "$root/scripts/disk_guard.py" "the accessibility gate" || exit 1
+# AIJ_GATE_NO_PYTHON=1: Playwright's image has had no python3 since 1.66,
+# so in it the disk guard and the summary are the caller's (the container
+# script runs both on the host; CI's shards run on fresh runners and skip
+# the summary).
+if [ -z "${AIJ_GATE_NO_PYTHON:-}" ]; then
+  python3 "$root/scripts/disk_guard.py" "the accessibility gate" || exit 1
+fi
 AJ_AXE_GALLERY=1 AJ_A11Y_EVIDENCE=1 pnpm exec playwright test \
   tests/visual/capture.spec.ts \
   tests/visual/keyboard-flows.spec.ts \
@@ -76,7 +82,7 @@ AJ_AXE_GALLERY=1 AJ_A11Y_EVIDENCE=1 pnpm exec playwright test \
   "$@"
 tests=$?
 summary=0
-if [ -z "${A11Y_SKIP_SUMMARY:-}" ]; then
+if [ -z "${A11Y_SKIP_SUMMARY:-}" ] && [ -z "${AIJ_GATE_NO_PYTHON:-}" ]; then
   python3 "$root/scripts/axe_summary.py"
   summary=$?
 fi

@@ -441,7 +441,6 @@
  },
  "src/components/SwitchFlow.tsx": {
   "react(exhaustive-effect-dependencies)": 1,
-  "react(purity)": 1,
   "react(refs)": 3,
   "react(set-state-in-effect)": 2,
   "typescript(consistent-return)": 2,

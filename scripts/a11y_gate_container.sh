@@ -30,6 +30,9 @@ cd "$root" || exit 2
 IMAGE="$(sed -n 's/^IMAGE="\(.*\)"$/\1/p' scripts/visual_gate.sh)"
 [ -n "$IMAGE" ] || { echo "a11y_gate_container: no IMAGE pin in scripts/visual_gate.sh" >&2; exit 2; }
 ./scripts/docker_quiet.sh || exit 1
+# The image has no python3 (since Playwright 1.66): the disk guard runs
+# here, and so does the summary, after the container (AIJ_GATE_NO_PYTHON).
+python3 scripts/disk_guard.py "the accessibility gate" || exit 1
 NAME="aij-a11y-gate-$$"
 bounded() { if command -v timeout >/dev/null 2>&1; then timeout 30 "$@"; else "$@"; fi; }
 pid=""
@@ -41,11 +44,14 @@ docker run --rm --name "$NAME" --label aij.step=a11y-gate --cpus 4 --pull never 
   -v aij-visual-node-modules-amd64:/work/node_modules \
   -v aij-visual-node-modules-amd64:/repo/ui/node_modules \
   -v aij-visual-corepack-amd64:/corepack:ro \
-  -e CI=1 -e A11Y_SKIP_SUMMARY -e AIJ_GATE_LOCAL=1 \
+  -e CI=1 -e A11Y_SKIP_SUMMARY -e AIJ_GATE_LOCAL=1 -e AIJ_GATE_NO_PYTHON=1 \
   "$IMAGE" bash -lc 'scripts/ci/container_pnpm.sh /work/package.json && (cd /work && pnpm install --frozen-lockfile --offline >/dev/null) && mkdir -p target/a11y-gate && { ./scripts/a11y_gate.sh "$@" 2>&1 | tee target/a11y-gate/container.log; exit "${PIPESTATUS[0]}"; }' gate "$@" &
 pid=$!
 wait "$pid"
 rc=$?
 pid=""
 python3 scripts/gate_flaky.py "a11y gate" target/a11y-gate/container.log
+if [ -z "${A11Y_SKIP_SUMMARY:-}" ]; then
+  python3 scripts/axe_summary.py || rc=1
+fi
 exit "$rc"

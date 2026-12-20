@@ -67,6 +67,22 @@ clamps a start position past the target's end instead of panicking. No new
 unsafe, no file, network, process or environment access, no build script.
 """
 
+[[audits.getrandom]]
+who = "claude-opus for AI Juggler"
+criteria = "safe-to-deploy"
+delta = "0.4.3 -> 0.4.4"
+notes = """
+Source diff read (2026-12-20, Dependabot #307; the imported audits stop at
+0.4.3). macOS moves from getentropy to CommonCrypto's CCRandomGenerateBytes
+(the same 16-line backend iOS already used, renamed apple.rs); Redox moves
+to libc::getrandom, QNX and NuttX are added to existing backends; backend
+error constants move into error.rs with distinct codes; the u32/u64
+extern_impl macros are removed; esp_fill_random's signature is corrected;
+libc::INT_MAX becomes c_int::MAX; wasi_p1 treats only 1..=MAX as errors.
+No build-script change, no new dependency beyond r-efi 6 -> 7 (UEFI only),
+no new fs, process or network use.
+"""
+
 [[audits.objc2-uniform-type-identifiers]]
 who = "claude-opus for AI Juggler"
 criteria = "safe-to-deploy"
