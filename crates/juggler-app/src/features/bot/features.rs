@@ -666,19 +666,6 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
     out
 }
 
-/// 0.5.10 (must 69): what posts a report besides its set times, as the
-/// reports' preferences say now, a field's value ("when something
-/// important happens"); none when nothing else does.
-pub(super) fn besides_set_times_what(state: &Arc<AppState>) -> Option<&'static str> {
-    let prefs = state
-        .storage
-        .lock()
-        .ok()
-        .and_then(|storage| crate::features::reports::prefs::read(&storage).ok())
-        .unwrap_or_default();
-    triggers_what(&prefs.triggers)
-}
-
 /// What else posts a report, as the preferences say: `None` when nothing
 /// does.
 const fn triggers_what(t: &crate::features::digest::scheduler::Prefs) -> Option<&'static str> {

@@ -784,38 +784,6 @@ pub fn touched_all(
     out
 }
 
-/// Of `touched`, the actions fitting the records the question names by
-/// their kind (`kinds`: "account", "pool"…): where several share the
-/// word that found them, those whose words name such a kind, when any
-/// do. 0.5.7 (the control run, must 38: "move login to team B" offered
-/// "Move to pool…" beside "Switch account…", both for "move", and the
-/// model picked the pool; "Team B" is an Account).
-#[must_use]
-pub fn fitting(
-    touched: Vec<(&'static Ability, super::seed::Why)>,
-    kinds: &[&str],
-) -> Vec<(&'static Ability, super::seed::Why)> {
-    if kinds.is_empty() {
-        return touched;
-    }
-    let fits = |a: &Ability| {
-        a.words
-            .iter()
-            .any(|w| w.split_whitespace().any(|word| kinds.contains(&word)))
-    };
-    let shared =
-        |why: &super::seed::Why| touched.iter().filter(|(_, other)| other == why).count() > 1;
-    let fitting_of =
-        |why: &super::seed::Why| touched.iter().any(|(a, other)| other == why && fits(a));
-    touched
-        .iter()
-        .filter(|(a, why)| {
-            !matches!(why, super::seed::Why::Word(_)) || !shared(why) || !fitting_of(why) || fits(a)
-        })
-        .cloned()
-        .collect()
-}
-
 /// 0.5.10 (run 12, the coordinator's fixes 3 and 6: "How do I add a
 /// move?" was offered "Move to pool…", "How do I add a pool?" Rename and
 /// Delete, "How do I add a session?" an ended session's menu): for each
@@ -934,74 +902,6 @@ pub fn made_kinds(ability: &Ability) -> Vec<&'static str> {
         .collect()
 }
 
-/// Whether `ability` makes one of `asked`'s kinds.
-#[must_use]
-pub fn makes_asked(ability: &Ability, asked: &[crate::features::ai::kinds::Kind]) -> bool {
-    MAKES
-        .iter()
-        .any(|(key, kinds, _)| *key == ability.key && kinds.iter().any(|k| asked.contains(k)))
-}
-
-/// Words a maker's phrases join with, never what it does.
-const JOINING: [&str; 9] = ["a", "an", "the", "or", "and", "new", "another", "to", "for"];
-
-/// 0.5.10 (run 12, fix 6): the actions that make a kind `question` asks
-/// about, where the question says what one of the action's own phrases
-/// does to it ("How do I add a app?" says "add" of an App, as "add an app
-/// or a profile" does). The kind's data and the action's own words,
-/// short words included (the ranking's content words skip "add", "app"
-/// and "mac"); never a word list of the question's.
-#[must_use]
-pub fn makers_said(
-    question: &str,
-    asked: &[crate::features::ai::kinds::Kind],
-) -> Vec<(&'static Ability, super::seed::Why)> {
-    let said = super::check::words(question);
-    let mut out: Vec<(&'static Ability, super::seed::Why)> = Vec::new();
-    for ability in ABILITIES.iter().filter(|a| makes_asked(a, asked)) {
-        let doing = ability.words.iter().find_map(|phrase| {
-            let words = super::check::words(phrase);
-            let names_kind = words.iter().any(|w| {
-                crate::features::ai::kinds::of_word(w).is_some_and(|k| asked.contains(&k))
-            });
-            names_kind
-                .then(|| {
-                    words.iter().find(|w| {
-                        !JOINING.contains(&w.as_str())
-                            && crate::features::ai::kinds::of_word(w).is_none()
-                            && said.contains(w)
-                    })
-                })
-                .flatten()
-                .cloned()
-        });
-        if let Some(word) = doing {
-            out.push((ability, super::seed::Why::Word(word)));
-        }
-    }
-    out
-}
-
-/// Of `touched`, for a question that ranked an action making a kind it
-/// asks about (`asked`): those actions only, the question being how one
-/// is made, so no record action of the kind stands beside them as a way
-/// to make one ("Move to pool…" for "How do I add a pool?"). Decided by
-/// what the question ranked and the kinds' data, never by its words.
-/// Other questions: `touched`.
-#[must_use]
-pub fn making(
-    touched: Vec<(&'static Ability, super::seed::Why)>,
-    asked: &[crate::features::ai::kinds::Kind],
-) -> Vec<(&'static Ability, super::seed::Why)> {
-    if !touched.iter().any(|(a, _)| makes_asked(a, asked)) {
-        return touched;
-    }
-    touched
-        .into_iter()
-        .filter(|(a, _)| makes_asked(a, asked))
-        .collect()
-}
-
 /// Switch account… and Move to pool…, both touched by "move".
 #[cfg(test)]
 fn continue_and_pool() -> Vec<(&'static Ability, super::seed::Why)> {
@@ -1013,38 +913,23 @@ fn continue_and_pool() -> Vec<(&'static Ability, super::seed::Why)> {
         .collect()
 }
 
+/// 0.5.10 (run 12, fix 6: "How do I add a move?" was offered "Move to
+/// pool…"). 0.5.11 (no keyword routing): no action is cut or put first by
+/// the question's kind words; each line says what it is done on and what
+/// it makes, and the model weighs them.
 #[cfg(test)]
 #[test]
-fn a_move_is_made_with_switch_account_never_move_to_pool() {
-    use crate::features::ai::kinds::Kind;
+fn each_action_says_what_it_is_done_on_and_makes() {
     let both = continue_and_pool();
-    let kept = making(both.clone(), &[Kind::Move]);
-    let labels: Vec<&str> = kept.iter().map(|(a, _)| a.label).collect();
-    assert_eq!(labels, ["Switch account\u{2026}"]);
-    let said = line(&kept).unwrap_or_default();
+    let said = line(&both).unwrap_or_default();
     assert!(said.contains("this is how a move is made"), "{said}");
-    // 0.5.11: what it is done on and what it makes, as fields.
     assert!(said.contains("on=session, makes=moves"), "{said}");
-    let pool = line(&[both[1].clone()]).unwrap_or_default();
-    assert!(pool.contains("on=session, why:"), "{pool}");
-    // Not asked about moves, or no maker ranked: untouched.
-    assert_eq!(making(both.clone(), &[Kind::Pool]).len(), 2);
-    assert_eq!(making(vec![both[1].clone()], &[Kind::Move]).len(), 1);
+    assert!(said.contains("Move to pool"), "both stay: {said}");
     // Every maker is an action of the table.
     for (key, kinds, said) in MAKES {
         assert!(ABILITIES.iter().any(|a| a.key == key), "{key}");
         assert!(!kinds.is_empty() && !said.is_empty(), "{key}");
     }
-}
-
-#[cfg(test)]
-#[test]
-fn a_named_account_keeps_the_account_action() {
-    let both = continue_and_pool();
-    let kept = fitting(both.clone(), &["account"]);
-    assert_eq!(kept.len(), 1);
-    assert_eq!(kept[0].0.key, "session.continue");
-    assert_eq!(fitting(both, &[]).len(), 2);
 }
 
 /// How the smart context's line of actions begins.

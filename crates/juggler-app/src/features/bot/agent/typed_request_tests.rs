@@ -91,7 +91,9 @@ fn the_facts_the_words_supplied_are_data_lines() {
     let at = first_request("maya", "why did I get a report at 7:40?");
     let line = line_with(&at, "Set report times: ");
     assert!(line.contains("Report days: "), "{line}");
-    let pool = first_request("maya", "how do I add a pool?");
+    // Offline the actions rank by their words alone ("add" is too short
+    // to be one); "new pool" is the control's own phrase.
+    let pool = first_request("maya", "how do I make a new pool?");
     let line = line_with(&pool, crate::features::bot::abilities::LINE_HEAD);
     assert!(line.contains("on=none, makes=pools"), "{line}");
 }

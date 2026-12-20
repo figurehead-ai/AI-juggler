@@ -789,14 +789,11 @@ pub fn retrieved(
             covered.extend(read.covered);
             read.lines
         } else {
-            // 0.5.10 (AJ-E3888, must 69): a clock time the question names
-            // about Bot's reports, read against them first.
-            let asked = (topic == "reports")
-                .then(|| super::about_reports::asked_time_line(state, question, now_ms))
-                .flatten();
-            asked
+            // 0.5.11 (no keyword routing): a clock time the question names
+            // is the model's `about_bot` `at`, read against the schedule
+            // as data lines (0.5.10's must 69 wrote a sentence here).
+            lines(state, topic, on_device, now_ms, totals)
                 .into_iter()
-                .chain(lines(state, topic, on_device, now_ms, totals))
                 .map(|line| (Source::Topic, line))
                 .collect()
         };

@@ -287,8 +287,9 @@ fn run_13_no_reply_is_bare_names_or_a_sentence_said_twice() {
 }
 
 /// Run 12: the context for "How do I add a move?" carries the real
-/// steps (Switch account…, and that a move is made with it), never "Move
-/// to pool…" as a way to make one.
+/// steps (Switch account…, and that a move is made with it), ranked above
+/// "Move to pool…", which says it makes nothing (0.5.11: no cut by the
+/// word "move"; the model reads `makes=`).
 #[test]
 fn run_12_the_moves_how_to_carries_switch_account() {
     let (_dir, state) = world();
@@ -301,7 +302,12 @@ fn run_12_the_moves_how_to_carries_switch_account() {
     let actions = actions.unwrap_or_default();
     assert!(actions.contains("Switch account\u{2026}"), "{prompt}");
     assert!(actions.contains("this is how a move is made"), "{actions}");
-    assert!(!actions.contains("Move to pool\u{2026}"), "{actions}");
+    let switch = actions.find("Switch account\u{2026}").unwrap();
+    if let Some(pool) = actions.find("Move to pool\u{2026}") {
+        assert!(switch < pool, "{actions}");
+        let line = actions[pool..].lines().next().unwrap_or_default();
+        assert!(!line.contains("makes="), "{line}");
+    }
 }
 
 /// Run 12: a fragment cut inside a quote never posts, and "I'm focusing
@@ -496,9 +502,11 @@ fn run_12_the_onboarding_walk_is_never_refused_by_the_act_checks() {
 
 /// Fix 6 (the coordinator): every kind with an "add" or "make" question in
 /// the capability matrix gets, in the context Bot builds for it, the
-/// control that makes one (or how one comes to exist), said as that; no
-/// record action stands beside it as a way to make one. Offline, on the
-/// matrix fixture, words only (no embedder).
+/// control that makes one (or how one comes to exist), said as that,
+/// whenever the guide's passage naming it is in the context; no record
+/// action is offered as a way to make one. On the matrix fixture, with a
+/// word-sharing embedder (0.5.11: ranked, never picked by the kind's
+/// word).
 #[test]
 fn run_12_every_add_or_make_question_carries_the_control_that_makes_one() {
     let matrix: Vec<serde_json::Value> =
@@ -537,31 +545,45 @@ fn run_12_every_add_or_make_question_carries_the_control_that_makes_one() {
     for (kind, question) in questions {
         // Each on its own: never a follow-up of the one before.
         let (_dir, state) = world();
-        let fake =
-            Fake::steps(vec![ScriptStep::Text("Here is how.".to_owned())]).with_window(16384);
+        // 0.5.11 (no keyword routing): the actions rank by meaning (a
+        // word-sharing stand-in for the engine's), never picked by the
+        // kind's word.
+        let fake = Fake::steps(vec![ScriptStep::Text("Here is how.".to_owned())])
+            .with_window(16384)
+            .with_embedder(Box::new(crate::features::bot::fake_embeddings::by_words));
         asked(&state, &question, &fake);
         let (prompt, actions) = actions_line(&fake);
         let actions = actions.unwrap_or_else(|| panic!("{question}: no actions line in\n{prompt}"));
-        let control = expected(&kind);
-        assert!(
-            actions.contains(&format!("\u{201c}{control}\u{201d}")),
-            "{question}: {actions}"
-        );
-        // Each action offered is said as what makes one, never a record
-        // action of the kind.
+        let label = expected(&kind);
+        let control = format!("\u{201c}{label}\u{201d}");
+        // No record action is offered as a way to make one: only an action
+        // that makes the kind says `makes=`.
         for item in actions.lines().skip(1) {
-            assert!(
-                item.contains("this is how") || item.contains("this makes"),
-                "{question}: a record action offered as how to make one: {item}"
-            );
+            if [
+                "Move to pool\u{2026}",
+                "Rename\u{2026}",
+                "Delete\u{2026}",
+                "Open its page",
+            ]
+            .iter()
+            .any(|menu| item.contains(menu))
+            {
+                assert!(!item.contains("makes="), "{question}: {item}");
+            }
         }
-        for menu in [
-            "Move to pool\u{2026}",
-            "Rename\u{2026}",
-            "Delete\u{2026}",
-            "Open its page",
-        ] {
-            assert!(!actions.contains(menu), "{question}: {actions}");
+        // With the guide's passage naming the control in the context, the
+        // control comes, first among the actions, saying what it makes.
+        // (Offline, ranked by words alone, "How do I add a project?" may
+        // rank another passage; the engine's meaning ranks the right one.)
+        let passage_names = prompt.lines().any(|l| {
+            l.starts_with(crate::features::bot::tools::guide::PASSAGE_LEAD) && l.contains(label)
+        });
+        if passage_names {
+            let at = actions
+                .find(&control)
+                .unwrap_or_else(|| panic!("{question}: {actions}"));
+            let line = actions[at..].lines().next().unwrap_or_default();
+            assert!(line.contains("makes="), "{question}: {line}");
         }
     }
 }

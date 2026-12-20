@@ -454,7 +454,7 @@ impl Run<'_, '_> {
             self.meaning.as_ref(),
         );
         if let Some(why) = ranked {
-            self.needs_in(sink, &needs, here, &why.said(), false);
+            self.needs_in(sink, &needs, &why.said(), false);
         }
     }
 
@@ -481,11 +481,6 @@ impl Run<'_, '_> {
         let Some(screen) = self.goal.place.screen.clone() else {
             return;
         };
-        let here = seed::Here {
-            screen: Some(&screen),
-            filter: None,
-            holds_selected: false,
-        };
         let Some(own) = seed::sections()
             .into_iter()
             .find(|s| s.screens.iter().any(|on| on.eq_ignore_ascii_case(&screen)))
@@ -500,7 +495,7 @@ impl Run<'_, '_> {
         let why = format!("asked on {screen}, where it is the screen's summary");
         if own.key == count::NEEDS_SECTION.key {
             let needs = count::needing(cx.reads, cx.last_messages);
-            self.needs_in(sink, &needs, here, &why, true);
+            self.needs_in(sink, &needs, &why, true);
         } else if own.key == ready::ACCOUNTS.key {
             self.room_in(sink, &why);
         } else if own.key == ready::MAC.key
@@ -518,24 +513,18 @@ impl Run<'_, '_> {
         &mut self,
         sink: &mut dyn RunSink,
         needs: &[crate::features::bot::dto::BotRowInfo],
-        here: crate::features::bot::seed::Here<'_>,
         why: &str,
         brief: bool,
     ) {
         use crate::features::bot::tools::count;
         let cx = self.cx;
         {
-            // 0.5.7 (the control run, must 11: "what finished today?" read
-            // the needs first and answered "two finished today or
-            // yesterday"): a question the finished section matches by its
-            // own words, and the needs alone don't, gets what finished,
-            // without the needs line.
-            let direct = !brief && self.finished_is_direct(here);
-            let picked: Vec<crate::features::bot::dto::BotRowInfo> = if direct {
-                Vec::new()
-            } else {
-                needs.iter().take(count::NEEDS_HANDLED).cloned().collect()
-            };
+            // 0.5.11 (no keyword routing): the needs and what finished come
+            // together whatever the words say; "finished in the last day: N"
+            // beside the needs answers "what finished today?" (0.5.7's
+            // control run, must 11, cut the needs line by the words).
+            let picked: Vec<crate::features::bot::dto::BotRowInfo> =
+                needs.iter().take(count::NEEDS_HANDLED).cloned().collect();
             let mut handles: Vec<String> = picked.iter().map(|row| self.refs.issue(row)).collect();
             let world = cx.reads.world().ok();
             let now_ms = world.as_ref().map_or(0, |w| w.now_ms);
@@ -576,28 +565,20 @@ impl Run<'_, '_> {
                 self.world.insert(0, line);
                 handles.extend(shipped);
             }
-            match count::finished_line_of(&finished, &finished_handles, now_ms) {
-                Some(done) => self.world.insert(0, format!("{done} (why: {why})")),
-                // Asked what finished, "nothing" is the answer.
-                None if direct => self.world.insert(
-                    0,
-                    format!("Nothing finished in the last day (read by code, why: {why})."),
-                ),
-                None => {}
+            if let Some(done) = count::finished_line_of(&finished, &finished_handles, now_ms) {
+                self.world.insert(0, format!("{done} (why: {why})"));
             }
             handles.extend(finished_handles);
-            if !direct {
-                // 0.5.11 (no keyword routing): how many finished in the
-                // last day, a data line beside the needs, so a question
-                // about what finished is answered by the model, not
-                // routed by its words.
-                let line = format!(
-                    "{said} (why: {why}){}finished in the last day: {}",
-                    crate::features::bot::abilities::ITEM,
-                    finished.len()
-                );
-                self.world.insert(0, line);
-            }
+            // 0.5.11 (no keyword routing): how many finished in the last
+            // day, a data line beside the needs (0 says none did), so a
+            // question about what finished is answered by the model, not
+            // routed by its words.
+            let line = format!(
+                "{said} (why: {why}){}finished in the last day: {}",
+                crate::features::bot::abilities::ITEM,
+                finished.len()
+            );
+            self.world.insert(0, line);
             self.record(
                 sink,
                 StepRecord {
@@ -621,24 +602,6 @@ impl Run<'_, '_> {
         }
     }
 
-    /// Whether the question asks what finished in its own words, and the
-    /// needs alone don't match it ([`count::FINISHED_SECTION`]).
-    fn finished_is_direct(&self, here: crate::features::bot::seed::Here<'_>) -> bool {
-        use crate::features::bot::tools::count;
-        let by_words = |section| {
-            matches!(
-                crate::features::bot::seed::seeded_by(
-                    section,
-                    &self.goal.question,
-                    here,
-                    self.meaning.as_ref()
-                ),
-                Some(crate::features::bot::seed::Why::Word(_))
-            )
-        };
-        by_words(&count::FINISHED_SECTION) && !by_words(&count::NEEDS_ONLY)
-    }
-
     /// 0.5.7 (P3): the actions the question touches, from the app's own
     /// registry ([`crate::features::bot::abilities`]), each with where it
     /// is and whether Bot can do it; nothing when it touches none. The
@@ -655,50 +618,43 @@ impl Run<'_, '_> {
             .ok()
             .map(|w| record_words(&w))
             .unwrap_or_default();
-        let kinds = cx
-            .reads
-            .world()
-            .ok()
-            .map(|w| named_kinds(&w, &self.goal.question))
-            .unwrap_or_default();
-        let mut touched =
+        let touched =
             abilities::touched_all(self.model, &self.goal.question, self.goal.lang, &names);
         // 0.5.10 (AJ-E3888, must 73 on the real model: "how do I add an
         // account" was answered "Switch account… in an ended session's
-        // menu", an action its word "account" alone brought in beside the
-        // guide's passage on Add an app): a question that says an FAQ
-        // question whole is the guide's to answer, so of the actions only
-        // those its passage names stay, before the most are taken.
+        // menu"): with the guide's passage in the context, the actions it
+        // names go first. 0.5.11 (no keyword routing): the passage, found
+        // by search, brings the actions it names by their labels (data
+        // linked to data), then the ones the question ranks; never a cut
+        // by the question's words. Each action says what it is done on
+        // and what it makes (`on=`, `makes=`), and the model weighs them.
         let passage: Vec<&String> = self
             .world
             .iter()
             .filter(|l| l.starts_with(crate::features::bot::tools::guide::PASSAGE_LEAD))
             .collect();
-        if !passage.is_empty()
-            && crate::features::bot::tools::guide::faq::found(
-                &self.goal.question,
-                self.meaning.as_ref(),
-            )
-            .is_some_and(|(_, by)| by == crate::features::bot::tools::guide::faq::By::Phrase)
-        {
-            // 0.5.10 (run 12, fix 6): the control that makes an asked
-            // kind stays, whatever words the passage puts it in.
-            let asked = super::asked::kinds_of(&self.goal.question);
-            touched.retain(|(a, _)| {
-                abilities::makes_asked(a, &asked) || passage.iter().any(|l| l.contains(a.label))
-            });
-        }
-        // 0.5.10 (run 12): a kind of record the question asks about is
-        // made by the actions that make it, never by one sharing its word.
-        let asked = super::asked::kinds_of(&self.goal.question);
-        for (maker, why) in abilities::makers_said(&self.goal.question, &asked) {
-            if !touched.iter().any(|(a, _)| a.key == maker.key) {
-                touched.insert(0, (maker, why));
+        let same = |a: &abilities::Ability, b: &abilities::Ability| {
+            a.key == b.key || (a.label == b.label && a.place == b.place)
+        };
+        let mut ranked: Vec<(&'static abilities::Ability, crate::features::bot::seed::Why)> =
+            Vec::new();
+        for ability in &abilities::ABILITIES {
+            if passage.iter().any(|l| l.contains(ability.label))
+                && !ranked.iter().any(|(b, _)| same(ability, b))
+            {
+                ranked.push((
+                    ability,
+                    crate::features::bot::seed::Why::Named(ability.label.to_owned()),
+                ));
             }
         }
-        let mut touched = abilities::making(touched, &asked);
+        for (ability, why) in touched {
+            if !ranked.iter().any(|(b, _)| same(ability, b)) {
+                ranked.push((ability, why));
+            }
+        }
+        let mut touched = ranked;
         touched.truncate(abilities::MOST);
-        let touched = abilities::fitting(touched, &kinds);
         if let Some(mut line) = abilities::line(&touched) {
             // 0.5.7 (the control run, must 39: "hide alder" had "Showing:"
             // with nothing to pick in the request): its choices, with
@@ -716,18 +672,9 @@ impl Run<'_, '_> {
                     }
                 }
             }
-            // 0.5.7 (the control run, must 39: "hide alder" read the two
-            // Alder accounts first and answered with one's sign-in): an
-            // action the question names by its own word is the answer, so
-            // it leads; one found only by meaning follows the facts.
-            let by_its_word = touched
-                .iter()
-                .any(|(_, why)| matches!(why, crate::features::bot::seed::Why::Word(_)));
-            if by_its_word {
-                self.world.insert(0, line);
-            } else {
-                self.world.push(line);
-            }
+            // 0.5.11 (no keyword routing): its place never depends on how
+            // an action was found; the actions are in score order.
+            self.world.push(line);
             let why: Vec<String> = touched.iter().map(|(a, _)| a.label.to_owned()).collect();
             self.seeded_step(sink, "seeded_abilities", &why.join(", "), &[]);
         }
@@ -1036,31 +983,6 @@ impl Run<'_, '_> {
 /// 0.5.7: the most records talked about that seed the smart context's
 /// world model (the screen's record comes first, beside them).
 const TALKED_SEEDS: usize = 5;
-
-/// The kinds of the records `question` names by their whole name (an
-/// Account "Team B" in "move login to team B"): "account", "pool".
-fn named_kinds(world: &crate::features::bot::world::World, question: &str) -> Vec<&'static str> {
-    let asked = format!(
-        " {} ",
-        question.to_lowercase().replace(['?', '!', ','], " ")
-    );
-    let mut kinds = Vec::new();
-    for (rows, kind) in [(&world.accounts, "account"), (&world.pools, "pool")] {
-        let named = rows.iter().any(|row| {
-            let name = row
-                .title
-                .split(" \u{b7} ")
-                .next()
-                .unwrap_or(&row.title)
-                .to_lowercase();
-            !name.is_empty() && asked.contains(&format!(" {name} "))
-        });
-        if named {
-            kinds.push(kind);
-        }
-    }
-    kinds
-}
 
 /// The words the user's own records are known by: each session's, Account's
 /// and pool's name (a session's without its pasted detail) and tool, and

@@ -474,13 +474,13 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     );
     assert_eq!(end.steps[0].tool.as_deref(), Some("smart_context"));
     // The control run, must 11: what finished, asked in its own words,
-    // gets the finished line without the needs.
+    // gets the finished line. 0.5.11 (no keyword routing): its words never
+    // cut the needs away; whatever ranks comes, with the count as data.
     let fake = Fake::steps(vec![web_asks()]);
     let _ = ask(&goal("what finished today?"), &fake, RunKind::Turn);
     let told = &fake.requests.borrow()[0].prompt;
-    assert!(!told.contains("What needs you now (read by code"), "{told}");
     assert!(
-        told.contains("- Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r1] ("),
+        told.contains("- Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r3] ("),
         "{told}"
     );
     let fake = Fake::steps(vec![web_asks()]);

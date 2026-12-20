@@ -83,20 +83,9 @@ impl super::super::Run<'_, '_> {
         let phrase = faq::found(&self.goal.question, self.meaning.as_ref())
             .is_some_and(|(_, by)| by == faq::By::Phrase);
         let clear = clear_answer(&self.goal.question, self.meaning.as_ref()) || phrase;
-        if phrase {
-            // 0.5.10 (AJ-E3888, must 73 on the real model: "how do I add
-            // an account" was answered with the Accounts' list and room,
-            // which its word "account" brought in): a question that says
-            // an FAQ question whole is about how AI Juggler works, so
-            // records only its words or the walk brought in give way;
-            // the ones on the screen, named or talked about stay.
-            self.world.retain(|l| {
-                crate::features::bot::tools::guide::is_guide_line(l)
-                    || pointed_at(l)
-                    || !(l.contains("[r")
-                        || l.starts_with(crate::features::ai::world::questions::LEAD))
-            });
-        }
+        // 0.5.11 (no keyword routing): a question that says an FAQ
+        // question whole puts the passage first; it never cuts a record
+        // line (0.5.10's must 73 cut them by the phrase).
         // 0.5.10 (AJ-E3872 req. 3, "the live fact wins"): a feature node's
         // facts and Bot's own lines about this user, read now, stay above
         // the guide's general words too (on a 4K row "is it working or
