@@ -256,7 +256,7 @@ impl Refusal {
                 "Your answer said you did or will do something to the user's records that no tool did in this conversation. Leave out that claim and keep the rest; what you do on your own (your reports, your memory) you may say as you were given it."
             }
             Self::Internals => {
-                "Your answer named AI Juggler's internals (a tool, a handle, a field, a state's code or a note on how a line was read). Say it in plain words: a state as the record's own line says it."
+                "Your answer named AI Juggler's internals (a tool, a handle, a field or a state's code). Say it in plain words: a state as the record's own line says it."
             }
             Self::Room => {
                 "Your answer said an account has room while 90% or more of its window is used. Say how much is left and when it resets, and which account the room list in <context> puts first."
@@ -1251,17 +1251,7 @@ fn internals(text: &str) -> bool {
                 .chain(&crate::features::bot::tools::STATE_WORDS)
                 .any(|w| *w == q)
     };
-    // 0.5.11 (the 0.5.110 gate, must 49 and 64): the context's own notes
-    // on how a line was read, from where they are defined.
-    let noted = || {
-        use crate::features::bot::seed::{NOTES, WHY_HEADS};
-        NOTES.iter().any(|n| lower.contains(n))
-            || WHY_HEADS
-                .iter()
-                .any(|head| lower.contains(&format!("why: {head}")))
-    };
     WORDS.iter().any(|w| lower.contains(w))
-        || noted()
         || quoted.iter().any(wire)
         || tool_labels(&lower) >= 2
         || lower
@@ -2248,21 +2238,6 @@ mod tests {
         assert!(internals("I read about_bot for that."));
         assert!(internals("Your session r2 is running."));
         assert!(internals("It came in (why: Home)."));
-        // 0.5.11 (the 0.5.110 gate, must 49 and 64): the context's notes on
-        // how a line was read, from where they are defined; a quoted
-        // record name that holds the words is still a name.
-        for note in crate::features::bot::seed::NOTES {
-            assert!(
-                internals(&format!("I kept it, but it is {note}.")),
-                "{note}"
-            );
-        }
-        let why = crate::features::bot::seed::Why::Word("open".to_owned());
-        assert!(internals(&format!("It came in, why: {}.", why.said())));
-        assert!(!internals(
-            "\u{201c}read by code\u{201d} is the project you named."
-        ));
-        assert!(!internals("I kept that the docs site matters most to you."));
         assert!(!internals("“r2 api” is running."));
         // 0.5.11 (the gate, must 31): a state's wire word quoted alone is
         // internals; a name that holds one among other words stays a name.

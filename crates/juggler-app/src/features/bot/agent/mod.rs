@@ -654,7 +654,7 @@ impl Run<'_, '_> {
         // list) is about the user seeds their own node at full weight.
         let about_user =
             cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
-        // 0.5.11: only the request's order follows it.
+        // 0.5.11: only the request's order and one data line follow it.
         self.aside = cx.kind != RunKind::Sub
             && !about_user
             && sense::clearly_aside(self.model, &goal.question, goal.lang);
@@ -834,11 +834,12 @@ impl Run<'_, '_> {
     )]
     fn request(&self, offered: &[Offered]) -> Result<Request, context::CoreOverflow> {
         let sub = self.cx.kind == RunKind::Sub;
-        // 0.5.11 (the 0.5.110 gate, must 49 and 64: replies said back the
-        // aside turn's own note, "a general question, not about the user's
-        // own work"): an aside turn only moves its goal last (`sections`);
-        // no line says how it was read.
         let mut goal = prompt::goal(&self.goal.question, &self.refs, sub, &self.goal.here);
+        if self.aside {
+            // 0.5.11: what the turn's meaning read, as a data line (the
+            // model still decides what to say and whether to read).
+            goal.insert(1, prompt::ASIDE_READ.to_owned());
+        }
         // Bot v3 §3.1: `<now>` (time, quiet hours, next report) is its own
         // block beside every question; a word list would miss "is it Friday?".
         let this = self.this_computer_line();

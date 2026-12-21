@@ -43,34 +43,14 @@ pub enum Why {
     Named(String),
 }
 
-/// How each [`Why`] is said, before its quoted words.
-pub const WHY_HEADS: [&str; 3] = [
-    "the question says",
-    "the question reads like",
-    "the guide names",
-];
-
-/// 0.5.11 (the 0.5.110 gate, must 49 and 64: "it's a general question,
-/// not tied to your work" said back the aside turn's note): the context's
-/// own notes on how a line was read, never Bot's words to the user. The
-/// answer check sends back a reply that says one, with each [`WHY_HEADS`]
-/// after "why: ". The aside note's words stay here though the note is
-/// gone, as the model said them back.
-pub const NOTES: [&str; 3] = [
-    "read by code",
-    "a general question",
-    "not tied to your work",
-];
-
 impl Why {
     /// The words What Bot looked at shows.
     #[must_use]
     pub fn said(&self) -> String {
-        let [says, reads, names] = WHY_HEADS;
         match self {
-            Self::Word(word) => format!("{says} \u{201c}{word}\u{201d}"),
-            Self::Like(clause) => format!("{reads} \u{201c}{clause}\u{201d}"),
-            Self::Named(label) => format!("{names} \u{201c}{label}\u{201d}"),
+            Self::Word(word) => format!("the question says \u{201c}{word}\u{201d}"),
+            Self::Like(clause) => format!("the question reads like \u{201c}{clause}\u{201d}"),
+            Self::Named(label) => format!("the guide names \u{201c}{label}\u{201d}"),
         }
     }
 }

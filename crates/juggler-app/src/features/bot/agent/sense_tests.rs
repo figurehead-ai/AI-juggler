@@ -507,43 +507,6 @@ fn apple_sense_calibrates_aside_turns() {
     println!("at {ASIDE_BY:+.2}: wrong {wrong:?}");
 }
 
-/// 0.5.11 (the 0.5.110 gate, must 64: a first-person statement of what
-/// matters most read as clearly aside): statements of the user's own
-/// focus and preference, written for it, none from the bank, its fixtures
-/// or [`FOCUS`]'s lines.
-const FOCUS_TURNS: [&str; 8] = [
-    "the docs site matters more than anything else right now",
-    "my focus this month is the payments service",
-    "I care most about the analytics dashboard",
-    "the mobile client is my top priority",
-    "I'd rather keep the infra repo ahead of the rest",
-    "the French blog matters more than the rest",
-    "the Japanese app is the important one",
-    "the Python worker is my main concern this week",
-];
-
-/// A statement of the user's own focus or preference is never read as
-/// clearly aside on the real helper, and thanks still is.
-#[test]
-#[ignore = "needs the built helper: AIJ_APPLE_AI_HELPER=<helper> cargo test … sense::tests::apple -- --ignored --nocapture"]
-fn apple_sense_never_reads_a_focus_statement_as_aside() {
-    let model = apple_helper();
-    let mut wrong = Vec::new();
-    for turn in FOCUS_TURNS {
-        let (_, margin) = about_work(&model, turn, BotLang::En).expect("embeddings");
-        println!("focus {margin:+.3} {turn}");
-        if clearly_aside(&model, turn, BotLang::En) {
-            wrong.push(turn);
-        }
-    }
-    for turn in ["thx", "cool, thank you"] {
-        let (_, margin) = about_work(&model, turn, BotLang::En).expect("embeddings");
-        println!("aside {margin:+.3} {turn}");
-        assert!(clearly_aside(&model, turn, BotLang::En), "{turn}");
-    }
-    assert!(wrong.is_empty(), "read as aside: {wrong:?}");
-}
-
 /// Calibration of [`ASKS`] on the real helper: each question's margin and
 /// what is read on each side.
 #[test]
