@@ -54,6 +54,33 @@ pub struct Verdict {
 }
 
 impl Verdict {
+    /// 0.5.11 (the 0.5.90 gate's row-loss check, must 10 on a session's
+    /// screen: "which account has room" was answered with the first
+    /// Account alone, the room list holding two with room): how many of
+    /// the rows have room, are near or out of their limit, or have no
+    /// reading, in that order, those with none left out ("2 with room and
+    /// 1 near its limit"); `None` with no rows.
+    #[must_use]
+    pub fn tally(&self) -> Option<String> {
+        let count = |status: Status| self.marks.iter().filter(|(s, _)| *s == status).count();
+        let said: Vec<String> = [
+            (count(Status::Room), "with room", "with room"),
+            (count(Status::Near), "near its limit", "near their limits"),
+            (count(Status::Out), "out of usage", "out of usage"),
+            (count(Status::Unread), "with no reading", "with no reading"),
+        ]
+        .into_iter()
+        .filter(|(n, _, _)| *n > 0)
+        .map(|(n, one, many)| format!("{n} {}", if n == 1 { one } else { many }))
+        .collect();
+        let (last, rest) = said.split_last()?;
+        Some(if rest.is_empty() {
+            last.clone()
+        } else {
+            format!("{} and {last}", rest.join(", "))
+        })
+    }
+
     /// D-184 (bank4, maya 33 and 14): the row with the most room, by its
     /// index in [`Self::rows`], when one has it.
     #[must_use]

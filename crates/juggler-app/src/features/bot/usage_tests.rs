@@ -421,6 +421,30 @@ fn one_account_s_usage_is_read_alone() {
     );
 }
 
+/// 0.5.11 (the 0.5.90 gate, must 10): the room line's tally counts the
+/// verdict's own marks, each status once, those with none left out.
+#[test]
+fn the_room_tally_counts_each_status() {
+    let env = sunday();
+    let rows = accounts(&env);
+    let out = room(BotLang::En, &rows, &env.clock);
+    let tally = out.tally().unwrap_or_default();
+    let said = said(&out).join(" ");
+    for (status, word) in [
+        ("has the most room", "with room"),
+        ("near its limit", "near its limit"),
+        ("out of usage", "out of usage"),
+    ] {
+        assert_eq!(
+            said.contains(status),
+            tally.contains(word),
+            "{tally} / {said}"
+        );
+    }
+    assert!(tally.starts_with("1 with room"), "{tally}");
+    assert_eq!(super::Verdict::default().tally(), None);
+}
+
 /// AJ-E3874 (the maintainer's "most usage left" on a reading 12 hours
 /// old): the room claim carries the reading's age, and the model may say
 /// it; a fresh reading says none.

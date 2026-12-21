@@ -323,8 +323,12 @@ pub fn room_line(verdict: &Verdict, handles: &[String], why: &str) -> Option<Str
     // the ranking was one paragraph after six other lines, and the answer
     // credited the Account its own lines led with): one Account a line,
     // the most room first, as every listing is (Bot v3 principle 2).
+    // 0.5.11 (the 0.5.90 gate, must 10 on a session's screen: one Account
+    // named of the two with room): how many have room and how many don't,
+    // counted by code, before the list.
+    let tally = verdict.tally().map_or(String::new(), |t| format!("{t}; "));
     Some(format!(
-        "Accounts' room now (read by code, complete): the most room first, each by the window that limits it (why: {why}){}{}",
+        "Accounts' room now (read by code, complete): {tally}the most room first, each by the window that limits it (why: {why}){}{}",
         super::features::NODE_FACT,
         said.join(super::features::NODE_FACT)
     ))
