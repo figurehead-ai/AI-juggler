@@ -136,6 +136,12 @@ fn list_my_accounts_keeps_every_name() {
 /// off, and no count sentence answers it. 0.5.11 (the gate's 0.5.70 run,
 /// must 51): "the most" of a ranking question brings no list of what
 /// changed lately (that list held the first draft's "newest" to it).
+/// 0.5.11 (CI, macOS VM and Linux, "I couldn't answer that"): the real
+/// draft's "among the 5 pools" is held by no fact here (the fixture has
+/// 4 pools); it stood only on a Mac whose `This Mac` line says "Apple M5"
+/// (the number check reads any digit given), and went back on CI's M1
+/// and on Linux. The draft here says no number, so the run is the same on
+/// every computer.
 #[test]
 fn which_pool_has_the_most_tasks_keeps_a_right_draft() {
     let (_dir, state) = crate::features::bot::real_model_tests::count_state();
@@ -145,7 +151,7 @@ fn which_pool_has_the_most_tasks_keeps_a_right_draft() {
             serde_json::json!({"ref": "tasks", "words": "pools"}),
         ),
         ScriptStep::Text(
-            "The pool \u{201c}Release\u{201d} has the most tasks among the 5 pools, as shown in the records."
+            "The pool \u{201c}Release\u{201d} has the most tasks, as shown in the records."
                 .to_owned(),
         ),
     ]);
@@ -186,6 +192,44 @@ fn which_pool_has_the_most_tasks_keeps_a_right_draft() {
         !said.contains("You made 2 pools"),
         "never the pools' count for a which question: {said}"
     );
+}
+
+/// 0.5.11 (CI's run of the test above: with no embeddings, as on a Mac
+/// without the embedding asset or on Linux, "which pool has the most
+/// tasks" named no record and the context held only the guide's "What
+/// AI Juggler records"): the kinds the question says bring their records
+/// (`world::assemble::kind_records`), so the pools and their tasks are in
+/// the first step's context, and a right draft from them stands. The
+/// fake has no embedder: the run is the same on every computer.
+#[test]
+fn which_pool_has_the_most_tasks_without_embeddings_reads_the_pools_and_tasks() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let fake = Fake::steps(vec![ScriptStep::Text(
+        "The pool \u{201c}Release\u{201d} has the most tasks: 3 of them.".to_owned(),
+    )]);
+    assert!(fake.embedder.is_none(), "no embeddings on this run");
+    let turn = asked(&state, "which pool has the most tasks", &fake);
+    let said = words(&turn);
+    let first = fake.requests.borrow()[0].prompt.clone();
+    let context = first.split("<context>").nth(1).unwrap_or_default();
+    assert!(
+        context.contains("pool \u{201c}Release\u{201d}") && context.contains("3 tasks"),
+        "{context}"
+    );
+    assert!(context.contains("pool \u{201c}Team\u{201d}"), "{context}");
+    assert!(
+        context.contains("task \u{201c}Tag the release\u{201d}"),
+        "{context}"
+    );
+    assert!(
+        context.contains("why: the question says \u{201c}pool\u{201d}"),
+        "{context}"
+    );
+    assert_eq!(
+        said,
+        "The pool \u{201c}Release\u{201d} has the most tasks: 3 of them."
+    );
+    assert_eq!(fake.requests.borrow().len(), 1, "{said}");
 }
 
 /// 65 "My name is Rosa": the plain first answer claimed the name kept
