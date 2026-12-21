@@ -23,12 +23,8 @@
 //! user asks ("Say “remember …” and I'll keep it."). A negated helper
 //! ("I can't stop it", "I didn't change it") claims nothing.
 
-/// Acts on the user's work that no action of the app's registry names
-/// (merge, deploy, send, reply, pause …), as their base form; [`acts`]
-/// reads every form ("stopped", "stopping", "stops"). 0.5.11: the acts the
-/// registries name come from them (`super::act_words`); this list stays
-/// for the rest, which Bot claimed in past runs (run 9's "I have just sent
-/// the reply", row 66's "I created a report for you").
+/// Verbs that act on a record, as their base form; [`acts`] reads every
+/// form ("stopped", "stopping", "stops").
 const ACTS: [&str; 37] = [
     "stop",
     "pause",
@@ -72,7 +68,7 @@ const ACTS: [&str; 37] = [
 /// 0.5.10 (run 12: "This means I’m focusing on web-related reports and
 /// ensuring none are generated." with no tool run): what Bot would be
 /// doing to the user's work standing, said as done or under way ("I'm
-/// focusing on", "I've filtered", "I'm making sure"). Unlike an act,
+/// focusing on", "I've filtered", "I'm making sure"). Unlike [`ACTS`],
 /// said as able ("I can filter …") it only offers, and claims nothing.
 const STANDING: [&str; 19] = [
     "focus",
@@ -125,14 +121,8 @@ const ACTS_DE: [&str; 12] = [
     "löschen",
 ];
 
-/// What a promise may keep: memory is Bot's own, the user's to ask for
-/// (its acts' verbs, `act_words::ActWords::kept`).
-fn keeps(word: &str) -> bool {
-    super::act_words::words()
-        .kept
-        .iter()
-        .any(|keep| word.starts_with(keep.as_str()))
-}
+/// What a promise may keep: memory is Bot's own, the user's to ask for.
+const KEEPS: [&str; 6] = ["keep", "remember", "forget", "note", "save", "know"];
 
 /// What follows "keep" when it promises to watch, not to remember ("I'll
 /// keep an eye on it", "keep track of it"): an act (0.5.7, the control
@@ -215,7 +205,7 @@ fn negated(word: &str) -> bool {
 
 /// `word` is a form of `base` ("stopped", "stops", "changing", "replied").
 fn form_of(word: &str, base: &str) -> bool {
-    if word == base || super::act_words::irregular_past(base).contains(&word) {
+    if word == base {
         return true;
     }
     let Some(rest) = word.strip_prefix(base.trim_end_matches(['e', 'y'])) else {
@@ -230,16 +220,8 @@ fn form_of(word: &str, base: &str) -> bool {
     }
 }
 
-/// `word` acts on a record: a form of an act the app's registry names
-/// (a standing act is [`stands`]'s), or of [`ACTS`], or [`ACTS_DE`].
 fn acts(word: &str) -> bool {
-    super::act_words::words()
-        .app
-        .iter()
-        .filter(|base| !STANDING.contains(&base.as_str()))
-        .any(|base| form_of(word, base))
-        || ACTS.iter().any(|base| form_of(word, base))
-        || ACTS_DE.contains(&word)
+    ACTS.iter().any(|base| form_of(word, base)) || ACTS_DE.contains(&word)
 }
 
 /// `word` is a standing act's form ("focusing", "filtered", "made").
@@ -297,9 +279,7 @@ const SAME_IN_PAST: [&str; 3] = ["set", "quit", "sent"];
 /// report at 9:00 AM", "I post a report every day"): a fact about Bot,
 /// held as any fact is, never an act claimed in this turn.
 fn standing(word: &str) -> bool {
-    (super::act_words::words().is_app(word) || ACTS.contains(&word))
-        && !super::act_words::irregular_past(word).contains(&word)
-        && !SAME_IN_PAST.contains(&word)
+    ACTS.contains(&word) && !SAME_IN_PAST.contains(&word)
 }
 
 /// The phrase of `text` that claims Bot did, is doing or will do an act
@@ -338,7 +318,9 @@ pub fn claimed_act(text: &str) -> Option<String> {
                 && said
                     .get(step + 1)
                     .is_some_and(|after| WATCHES.contains(&after.as_str()));
-            let promised = !german && mood == Mood::Promised && (watches || !keeps(next));
+            let promised = !german
+                && mood == Mood::Promised
+                && (watches || !KEEPS.iter().any(|keep| next.starts_with(keep)));
             let practice = bare && step == at + 1 && mood == Mood::Said && standing(next);
             if (acts(next) && !practice) || promised {
                 return Some(said[at..=step].join(" "));
@@ -352,15 +334,20 @@ pub fn claimed_act(text: &str) -> Option<String> {
     None
 }
 
-/// Bot's own memory act said as done ("kept", "noted", "forgotten"): a
-/// past form of one of its acts' verbs (`act_words::ActWords::kept`).
-fn kept(word: &str) -> bool {
-    super::act_words::words().kept.iter().any(|base| {
-        word != base.as_str()
-            && (super::act_words::irregular_past(base).contains(&word)
-                || (form_of(word, base) && word.ends_with("ed")))
-    })
-}
+/// Bot's own memory acts said as done: after a first-person subject and
+/// its helping words they claim something kept in this turn.
+const KEPT: [&str; 10] = [
+    "noted",
+    "kept",
+    "saved",
+    "remembered",
+    "recorded",
+    "stored",
+    "logged",
+    "forgot",
+    "forgotten",
+    "memorized",
+];
 
 /// 0.5.10 (run 9, 275: "I've also noted your request to be told when an
 /// account has room again" passed: "also" stood between "I've" and
@@ -389,8 +376,10 @@ pub fn claimed_keep(text: &str) -> bool {
             let watches = said
                 .get(step + 1)
                 .is_some_and(|after| WATCHES.contains(&after.as_str()));
-            let promised = mood == Mood::Promised && !watches && keeps(next);
-            return promised || (mood == Mood::Said && kept(next));
+            let promised = mood == Mood::Promised
+                && !watches
+                && KEEPS.iter().any(|keep| next.starts_with(keep));
+            return promised || (mood == Mood::Said && KEPT.contains(&next.as_str()));
         }
         false
     })
@@ -465,6 +454,7 @@ mod tests {
             ("I stopped \u{201c}api\u{201d}.", "i stopped"),
             ("I'll pause it.", "i'll pause"),
             ("I've archived the session.", "i've archived"),
+            ("I have just sent the reply.", "i have just sent"),
             ("I will change the setting.", "i will change"),
             ("I'm going to restart it.", "i'm going to restart"),
             ("I'm stopping it now.", "i'm stopping"),
@@ -472,23 +462,17 @@ mod tests {
             ("I'll let you know when it ends.", "i'll let"),
             // The control run, must 6: a promise to watch is an act.
             ("I'll keep an eye on it.", "i'll keep"),
-            // Done or under way, never practice: past, perfect, helper.
-            ("I just set the reminder.", "i just set"),
-            ("I set it to dark mode.", "i set"),
-            ("I have just sent the reply.", "i have just sent"),
             ("I replied to the session.", "i replied"),
+            // Done or under way, never practice: past, perfect, helper.
             ("I created a report for you.", "i created"),
             ("I've created the pool.", "i've created"),
+            ("I just set the reminder.", "i just set"),
+            ("I set it to dark mode.", "i set"),
+            ("We stopped it.", "we stopped"),
             (
                 "Ich habe die Sitzung gestoppt.",
                 "ich habe die sitzung gestoppt",
             ),
-            ("We stopped it.", "we stopped"),
-            // 0.5.11: the registries' words (`act_words`), with their
-            // forms: "Open its page", "Move to pool…", "Set its app…".
-            ("I've opened its page for you.", "i've opened"),
-            ("I moved it to the pool.", "i moved"),
-            ("I have just removed the app.", "i have just removed"),
         ] {
             assert_eq!(claimed_act(refused).as_deref(), Some(phrase), "{refused}");
         }
@@ -534,32 +518,6 @@ mod tests {
             "I'll call you Sam from now on.",
         ] {
             assert_eq!(super::claimed_standing(passes), None, "{passes}");
-        }
-    }
-
-    /// 0.5.11 (must 64: "I kept the exact words you said" with no
-    /// `remember` run): Bot's own memory acts by its acts' words, said as
-    /// done or promised; its own present, an offer to watch and a
-    /// negation claim nothing.
-    #[test]
-    fn a_memory_kept_is_read_by_bots_own_acts_words() {
-        for claims in [
-            "I kept the exact words you said.",
-            "I've also noted your request.",
-            "I saved that for you.",
-            "I've forgotten it.",
-            "I'll remember that the shop matters most.",
-            "I dropped the nickname.",
-        ] {
-            assert!(super::claimed_keep(claims), "{claims}");
-        }
-        for passes in [
-            "I keep this conversation.",
-            "I'll keep an eye on it.",
-            "I didn't keep anything.",
-            "You can remember this.",
-        ] {
-            assert!(!super::claimed_keep(passes), "{passes}");
         }
     }
 

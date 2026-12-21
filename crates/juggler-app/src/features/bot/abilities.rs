@@ -78,7 +78,6 @@ pub const ABILITIES: [Ability; 78] = [
             "remember a note",
             "keep a nickname for a session",
             "note this down for later",
-            "save this for me",
             // 0.5.11 (the gate, must 64: "the German shop matters most"
             // read the shop's records, and nothing was kept): telling Bot
             // what matters most is a thing to keep (the guide's example).
@@ -90,13 +89,7 @@ pub const ABILITIES: [Ability; 78] = [
         key: "bot.forget",
         label: "forget",
         place: "here: tell me (\u{201c}forget \u{2026}\u{201d}), or on What Bot remembers",
-        // 0.5.11: each way said opens with a word for the act
-        // (`act_words`), so "no longer", not "stop", which is the app's.
-        words: &[
-            "forget a note",
-            "drop a nickname",
-            "no longer remember that",
-        ],
+        words: &["forget a note", "drop a nickname", "stop remembering that"],
         bot_does: true,
     },
     // 0.5.11 (the gate, must 86: "Keep my reports short." was told no
