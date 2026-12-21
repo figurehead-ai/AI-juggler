@@ -1086,6 +1086,7 @@ fn push_new(list: &mut Vec<String>, value: String) {
 /// as data. Nothing leaves; only the repetition does.
 #[must_use]
 pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> {
+    use std::fmt::Write as _;
     if touched.is_empty() {
         return None;
     }
@@ -1138,7 +1139,8 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
     let mut out = format!("{LINE_HEAD} (I only read so far):");
     for item in items {
         out.push_str(ITEM);
-        out.push_str(&format!(
+        let _ = write!(
+            out,
             "\u{201c}{}\u{201d} {} ({}, on={}{}, why: {})",
             item.label,
             item.places.join(", or "),
@@ -1146,7 +1148,7 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
             item.on.join(", "),
             item.rest,
             item.why.join(", ")
-        ));
+        );
     }
     Some(out)
 }
