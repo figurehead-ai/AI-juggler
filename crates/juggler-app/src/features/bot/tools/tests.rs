@@ -1088,7 +1088,7 @@ fn the_needs_line_names_what_waits_on_the_user_never_what_only_works() {
     let line = super::count::needs_line(&fixture, false).unwrap();
     assert_eq!(
         line,
-        "What needs you now (read by code, complete): The session \u{201c}web\u{201d} is waiting on you. The account \u{201c}work\u{201d} runs low."
+        "What needs you now (read by code, complete): The session \u{201c}web\u{201d} is waiting on you. It has waited since 6:48 AM today (12 minutes ago). The account \u{201c}work\u{201d} runs low."
     );
     assert!(!line.contains("api"), "a working session: {line}");
     let calm = Fixture {
@@ -1224,7 +1224,7 @@ fn what_needs_you_says_what_the_asking_session_asks_and_names_a_low_account() {
     };
     assert_eq!(
         super::count::needs_line(&asking, true).unwrap(),
-        "What needs you now (read by code, complete): The session \u{201c}web\u{201d} asks: \u{201c}I drafted the migration. Should I run it on staging first?\u{201d} The account \u{201c}work\u{201d} runs low."
+        "What needs you now (read by code, complete): The session \u{201c}web\u{201d} asks: \u{201c}I drafted the migration. Should I run it on staging first?\u{201d} It has waited since 6:48 AM today (12 minutes ago). The account \u{201c}work\u{201d} runs low."
     );
     let rows = super::count::needs_rows(&asking, true);
     assert_eq!(

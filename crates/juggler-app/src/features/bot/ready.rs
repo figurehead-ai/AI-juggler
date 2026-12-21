@@ -167,6 +167,10 @@ fn spend_lines(facts: &[String], head: &str, why: &str) -> Option<String> {
     ))
 }
 
+/// What shipped's line opens with this (one shared head, read back by the
+/// smart context so it comes in once).
+pub const SHIPPED_HEAD: &str = "Pull requests on Home, newest first, and what shipped (";
+
 /// The pull requests a smart context's What shipped holds at most.
 pub const SHIPPED_MAX: usize = 6;
 
@@ -202,10 +206,13 @@ pub fn shipped_line(
             let at_ms = item.at_ms;
             format!(
                 "\u{201c}{name}\u{201d}{cite}, {}",
+                // 0.5.11 (the 0.5.70 gate, rosa 25: an open pull request
+                // under a "What shipped" head was told as shipped): each
+                // says whether it shipped, under a neutral head.
                 match pr.state.as_deref() {
-                    Some("merged") => "merged",
-                    Some("closed") => "closed without a merge",
-                    _ => "open",
+                    Some("merged") => "merged (shipped)",
+                    Some("closed") => "closed without a merge (not shipped)",
+                    _ => "open (not shipped yet)",
                 }
             ) + &format!(" ({})", super::environment::time_words(at_ms, now_ms))
         })
@@ -228,7 +235,7 @@ pub fn shipped_line(
         said.join(fact)
     };
     Some(format!(
-        "What shipped (pull requests on Home, newest first; why: {why}):{fact}{prs}{fact}commits made while sessions ran, the last {}: {commits}",
+        "{SHIPPED_HEAD}why: {why}):{fact}{prs}{fact}commits made while sessions ran, the last {}: {commits}",
         if days == 1 {
             "day".to_owned()
         } else {
@@ -509,12 +516,12 @@ mod tests {
         ];
         let line = shipped_line(&items, NOW, 7, "asked what shipped", &mut |_, _| None).unwrap();
         assert!(
-            line.starts_with("What shipped (pull requests on Home, newest first; why: asked what shipped):\n  - \u{201c}web PR 57 Fix the login\u{201d}, merged ("),
+            line.starts_with("Pull requests on Home, newest first, and what shipped (why: asked what shipped):\n  - \u{201c}web PR 57 Fix the login\u{201d}, merged (shipped) ("),
             "{line}"
         );
         assert_eq!(line.matches("PR 57").count(), 1, "{line}");
         assert!(
-            line.contains("PR 12 Fix the login\u{201d}, open ("),
+            line.contains("PR 12 Fix the login\u{201d}, open (not shipped yet) ("),
             "{line}"
         );
         assert!(
@@ -562,7 +569,7 @@ mod tests {
         let line = shipped_line(&[item], NOW, 7, "x", &mut |_, _| None).unwrap();
         assert_eq!(
             line,
-            "What shipped (pull requests on Home, newest first; why: x):\n  - none\n  - commits made while sessions ran, the last 7 days: 4"
+            "Pull requests on Home, newest first, and what shipped (why: x):\n  - none\n  - commits made while sessions ran, the last 7 days: 4"
         );
     }
 

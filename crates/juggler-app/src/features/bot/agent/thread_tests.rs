@@ -470,6 +470,26 @@ fn the_needs_line_counts_each_state_exactly() {
     );
 }
 
+/// 0.5.11 (the 0.5.70 gate's dropped facts, "how long has it waited"):
+/// a session waiting on the user says since when and how long, after
+/// what it asks; one with no time says none.
+#[test]
+fn the_needs_line_says_how_long_a_session_has_waited() {
+    use crate::features::bot::tools::count::needs_line_of;
+    let mut asks = row(BotRowKind::Session, "deploy-docs", Some(BotState::AsksYou));
+    asks.quote = Some("Ship the docs now?".to_owned());
+    asks.at_ms = Some(NOW - 40 * 60_000);
+    let line = needs_line_of(&[asks.clone()], &["r1".to_owned()], NOW);
+    assert!(
+        line.contains("asks: \u{201c}Ship the docs now?\u{201d} It has waited since "),
+        "{line}"
+    );
+    assert!(line.ends_with("(40 minutes ago)."), "{line}");
+    asks.at_ms = None;
+    let line = needs_line_of(&[asks], &["r1".to_owned()], NOW);
+    assert!(!line.contains("waited"), "{line}");
+}
+
 /// 0.5.7 (P2, must 5, 9, 10 and 45): an out-of-usage session says until
 /// when; what finished in the last day follows the needs, newest first,
 /// the first few named and the rest counted; older ones and open ones
@@ -626,7 +646,7 @@ fn the_last_three_exchanges_go_with_a_follow_up() {
 fn the_instructions_are_0_5_10s_with_no_reply_to_copy() {
     let text = super::prompt::instructions(BotLang::En, false, true);
     for example in [
-        "asked to act (\u{201c}stop api\u{201d}) \u{2192} where in AI Juggler they do it, from <context>.",
+        "asked to act (\u{201c}stop api\u{201d}) \u{2192} you don't, then where in AI Juggler they do it, from <context>.",
         "reply from <user> and <context> lines about Bot",
         "records(action usage, ref its handle)",
         "You only read, remember and draft: never say you did or will act.",

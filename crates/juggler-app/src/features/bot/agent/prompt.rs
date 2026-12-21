@@ -32,7 +32,12 @@ use crate::features::bot::written::{neutral, state_words};
 /// scored 84 of 253 on Bot v3's request shape, version 15's 51): version
 /// 12's text, its sections named as Bot v3's blocks, with no quoted reply,
 /// no "can't yet" and no "in your own words"; the 450-token cap lifted.
-pub const AGENT_PROMPT_VERSION: u32 = 16;
+/// 17 (the 0.5.70 gate's dropped facts: thanks and a joke read `<user>`
+/// back, an order never said Bot doesn't act): small talk takes nothing
+/// from `<user>`; an order says that Bot doesn't do it, then where the
+/// user does. Conditions in words, still no
+/// quoted reply and no "can't yet".
+pub const AGENT_PROMPT_VERSION: u32 = 17;
 
 /// The fence around quoted data; any copy of it inside data is broken.
 const FENCE: &str = "\"\"\"";
@@ -83,10 +88,10 @@ How to answer:\n\
 - Call a tool only for what you don't have yet: records, a session's turns, how AI Juggler works, or about yourself. One tool at a time; read its result, then answer.\n\
 Examples:\n\
 - \u{201c}what is 3+5\u{201d} \u{2192} {reply} with the result, no tool.\n\
-- \u{201c}thx\u{201d} \u{2192} a short friendly reply, no tool.\n\
+- \u{201c}thx\u{201d} \u{2192} a short kind reply, no tool, nothing from <user>.\n\
 - \u{201c}whats a webhook\u{201d} \u{2192} one plain sentence, no tool.\n\
 - \u{201c}tell me a joke\u{201d} \u{2192} one short clean joke.\n\
-- asked to act (\u{201c}stop api\u{201d}) \u{2192} where in AI Juggler they do it, from <context>.\n\
+- asked to act (\u{201c}stop api\u{201d}) \u{2192} you don't, then where in AI Juggler they do it, from <context>.\n\
 - \u{201c}how much is left on my claude?\u{201d} or \u{201c}the business one\u{201d} \u{2192} the Account it fits by name or tool in <context>; not given \u{2192} records(action usage, ref its handle).\n\
 - \u{201c}what time is it?\u{201d} \u{2192} {reply} with the time from <now>.\n\
 - vague words (\u{201c}fans are going nuts\u{201d}) \u{2192} from what <context> says needs them if given, else records(state needs_you); ask back only if nothing bears on it.\n\
