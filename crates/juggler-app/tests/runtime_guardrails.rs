@@ -438,7 +438,10 @@ fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
     for call in [
         "super::memory::remember_name(",
         "super::memory::remember_lang(",
-        "super::memory::remember(",
+        // 0.5.11: the model's `remember` call carries its kind of memory
+        // and the record it is about, so the turn applies it through
+        // `remember_told` (plain `remember` is its no-kind form).
+        "super::memory::remember_told(",
         "super::memory::forget(",
     ] {
         assert!(apply.contains(call), "it applies through {call}");
@@ -450,6 +453,16 @@ fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
     let memory = file("features/bot/memory.rs");
     let gate = fn_body(&memory, "in_store");
     assert!(gate.contains("memory_writers") && gate.contains(".with_memory("));
+    // The turn's remember writes through that one gate, and the no-kind
+    // form is only that one with no kind.
+    assert!(
+        fn_body(&memory, "remember_told").contains("in_store("),
+        "remember_told writes through in_store"
+    );
+    assert!(
+        fn_body(&memory, "remember").contains("remember_told("),
+        "remember is remember_told with no kind"
+    );
     // AJ-E3871: a setup step the turn drafted is applied there too, as
     // the walk's one note (`setup:user`) through the same gate.
     assert!(apply.contains("super::setup_commands::apply("));
