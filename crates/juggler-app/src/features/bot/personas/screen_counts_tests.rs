@@ -95,6 +95,36 @@ fn bots_pools_are_the_pools_screens() {
     }
 }
 
+/// 0.5.11 (the gate, must 18: "the pool “blog · all sessions” has
+/// multiple sessions" said from its name): a pool's line in the context
+/// says how many sessions its card on Pools counts.
+#[test]
+fn a_pools_line_says_the_sessions_its_card_counts() {
+    for name in ["devon", "sam", "maya"] {
+        let fx = persona(name);
+        let w = world::gather(&fx.state).unwrap();
+        let storage = fx.state.storage.lock().unwrap();
+        let listed: Vec<_> = crate::features::pools::pools_on_screen(&storage)
+            .unwrap()
+            .into_iter()
+            .filter(|p| p.listed)
+            .collect();
+        assert!(!listed.is_empty(), "{name}");
+        for pool in &listed {
+            let key = format!("pool:{}", pool.pool.id);
+            let line = crate::features::ai::world::resolve::resolve(&storage, &w, &key, None)
+                .unwrap_or_else(|| panic!("{name}: {key}"))
+                .line;
+            let said = match pool.members {
+                0 => "holds no sessions".to_owned(),
+                1 => "holds 1 session".to_owned(),
+                n => format!("holds {n} sessions"),
+            };
+            assert!(line.contains(&said), "{name}: {line}");
+        }
+    }
+}
+
 /// The Projects screen's list (`projects_list`, its forgotten mark).
 fn projects_screen(fx: &Fixture) -> u32 {
     let listed = crate::features::projects::list::projects_list_impl(&fx.state)

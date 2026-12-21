@@ -494,6 +494,23 @@ fn pool_line(
             ),
         ));
     }
+    // 0.5.11 (the gate, must 18: "the pool “blog · all sessions” has
+    // multiple sessions, some finished", read from its name and its
+    // project's line): how many sessions its card on Pools counts, as data.
+    if let Some(members) = crate::features::pools::pools_on_screen(storage)
+        .ok()
+        .and_then(|all| all.into_iter().find(|p| p.pool.id == id))
+        .map(|p| p.members)
+    {
+        facts.push((
+            Some(Facet::Pool),
+            match members {
+                0 => "holds no sessions".to_owned(),
+                1 => "holds 1 session".to_owned(),
+                n => format!("holds {n} sessions"),
+            },
+        ));
+    }
     let own = world.pools.iter().find(|p| p.id == id);
     if own.is_some_and(|p| p.made_by_app) {
         facts.push((None, "made by AI Juggler".to_owned()));
