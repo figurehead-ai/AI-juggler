@@ -423,6 +423,35 @@ fn must_35_last_months_numbers_reach_the_context() {
     assert!(prompt.contains("1,290"), "{prompt}");
 }
 
+/// 0.5.11 (the gate, must 79 and 81): what changed lately says each
+/// record's project ("When did my last project change?" told a task's
+/// change as the project's) and that no account keeps a time of change
+/// ("Which account changed most recently?" named the pool listed newest).
+#[test]
+fn must_79_81_what_changed_says_projects_and_untimed_accounts() {
+    let fx = super::fixture("gate").unwrap();
+    for question in [
+        "Which account changed most recently?",
+        "When did my last project change?",
+    ] {
+        let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+        let _ = asked(&fx, "Bot", question, &model);
+        let prompt = model.requests.borrow()[0].prompt.clone();
+        assert!(
+            prompt.contains("What changed lately"),
+            "{question}: {prompt}"
+        );
+        assert!(
+            prompt.contains("no account keeps a time of change"),
+            "{question}: {prompt}"
+        );
+        assert!(
+            prompt.contains("in project \u{201c}api\u{201d}"),
+            "{question}: {prompt}"
+        );
+    }
+}
+
 /// The memory read (`about_bot` memory) a persona's turn gives the model.
 fn memory_read(who: &str) -> String {
     let fx = super::fixture(who).unwrap();

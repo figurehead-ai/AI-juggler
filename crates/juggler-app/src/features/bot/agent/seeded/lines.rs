@@ -21,3 +21,21 @@ pub(super) fn newest_rows(
     };
     timed.into_iter().filter(|(at, _)| *at == top).collect()
 }
+
+/// 0.5.11 (the gate, must 79): a data line for each kind in `kinds`
+/// whose records keep no time of change (none of its rows has one), so
+/// "what changed lately" never reads as every kind's newest change.
+pub(super) fn untimed_kinds(kinds: &[&[crate::features::bot::dto::BotRowInfo]]) -> Vec<String> {
+    kinds
+        .iter()
+        .filter_map(|rows| {
+            let first = rows.first()?;
+            rows.iter().all(|r| r.at_ms.is_none()).then(|| {
+                format!(
+                    "no {} keeps a time of change: AI Juggler records none, so none is in this list",
+                    crate::features::bot::tools::count::kind_noun(first.kind)
+                )
+            })
+        })
+        .collect()
+}

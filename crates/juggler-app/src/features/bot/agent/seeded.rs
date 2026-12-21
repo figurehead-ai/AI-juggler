@@ -47,7 +47,7 @@ mod lines;
 mod passage;
 mod showing;
 mod walk;
-use lines::{newest_rows, quoted};
+use lines::{newest_rows, quoted, untimed_kinds};
 pub(super) use passage::pointed_at;
 use showing::showing_choices;
 
@@ -336,13 +336,28 @@ impl Run<'_, '_> {
                     .state
                     .map(|s| format!(" {}", s.code().replace('_', " ")))
                     .unwrap_or_default();
+                // 0.5.11 (the gate, must 81: "When did my last project
+                // change?" told a task's change as the project's): a
+                // record's project, as its own line says it.
+                let project = row
+                    .project
+                    .as_deref()
+                    .map(|p| format!(" in project {}", quoted(p)))
+                    .unwrap_or_default();
                 format!(
-                    "{} {} [{handle}]{state} since {}",
+                    "{} {} [{handle}]{project}{state} since {}",
                     crate::features::bot::tools::count::kind_noun(row.kind),
                     quoted(&row.title),
                     crate::features::bot::environment::time_words(*at, world.now_ms)
                 )
             })
+            .collect();
+        // 0.5.11 (the gate, must 79: "Which account changed most
+        // recently?" named a pool, the newest change listed): a kind whose
+        // records keep no time of change says so, read from the records.
+        let said: Vec<String> = said
+            .into_iter()
+            .chain(untimed_kinds(&[&world.accounts]))
             .collect();
         // Bot v3 (principle 2): one record a line under the head, never
         // "; "-joined.
