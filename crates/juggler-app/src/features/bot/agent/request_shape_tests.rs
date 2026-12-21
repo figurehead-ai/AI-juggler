@@ -404,6 +404,25 @@ fn no_instruction_example_carries_a_quoted_reply() {
     }
 }
 
+/// The first request `model` is sent for `question`, asked through the
+/// app's own command on a persona fixture.
+fn maya_asked(
+    fx: &crate::features::bot::personas::Fixture,
+    question: &str,
+    model: &Fake,
+) -> crate::features::ai::engine::Request {
+    let input = crate::features::bot::dto::BotAskInput {
+        question: question.to_owned(),
+        scope: None,
+        again: None,
+        refs: Vec::new(),
+        here: None,
+        setup: None,
+    };
+    let _ = crate::features::bot::commands::bot_ask_with(&fx.state, &input, model);
+    model.requests.borrow()[0].clone()
+}
+
 /// 0.5.11 (`docs/design/bot-model-adapters.md`): Apple's model gets its
 /// adapter's examples after the shared instructions; a model with no
 /// adapter gets the shared request unchanged, its tuning room left to
@@ -411,18 +430,7 @@ fn no_instruction_example_carries_a_quoted_reply() {
 #[test]
 fn only_a_model_with_an_adapter_gets_its_examples() {
     let fx = crate::features::bot::personas::fixture("maya").unwrap();
-    let asked = |model: &Fake| {
-        let input = crate::features::bot::dto::BotAskInput {
-            question: "what needs me".to_owned(),
-            scope: None,
-            again: None,
-            refs: Vec::new(),
-            here: None,
-            setup: None,
-        };
-        let _ = crate::features::bot::commands::bot_ask_with(&fx.state, &input, model);
-        model.requests.borrow()[0].instructions.clone()
-    };
+    let asked = |model: &Fake| maya_asked(&fx, "what needs me", model).instructions;
     let apple = asked(&Fake::new());
     assert!(apple.contains(TUNING_HEAD), "{apple}");
     let adapter =
@@ -451,16 +459,7 @@ fn small_talk_keeps_the_user_block_to_who_they_are() {
         let model = Fake::new().with_embedder(Box::new(|text: &str| {
             crate::features::bot::fake_embeddings::aside_or_work(text, &[ASIDE], &[WORK])
         }));
-        let input = crate::features::bot::dto::BotAskInput {
-            question: question.to_owned(),
-            scope: None,
-            again: None,
-            refs: Vec::new(),
-            here: None,
-            setup: None,
-        };
-        let _ = crate::features::bot::commands::bot_ask_with(&fx.state, &input, &model);
-        let prompt = model.requests.borrow()[0].prompt.clone();
+        let prompt = maya_asked(&fx, question, &model).prompt;
         block(&prompt, "<user>", "</user>")
             .unwrap_or_default()
             .to_owned()
