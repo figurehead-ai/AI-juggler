@@ -1055,41 +1055,14 @@ pub fn your_actions(given: &str) -> Vec<String> {
         .collect()
 }
 
-/// One item of [`line()`]'s block: an action as said, and every place it
-/// is, kind it is done on and reason it came, in the order they came.
-struct Item {
-    label: &'static str,
-    who: &'static str,
-    /// What follows `on=` in its fields: the kinds it makes and what
-    /// that is.
-    rest: String,
-    places: Vec<String>,
-    on: Vec<String>,
-    why: Vec<String>,
-}
-
-/// Pushes `value` unless it is there already.
-fn push_new(list: &mut Vec<String>, value: String) {
-    if !list.contains(&value) {
-        list.push(value);
-    }
-}
-
 /// The smart context's block of `touched` actions, one a line under its
 /// head, `None` for none.
-///
-/// 0.5.11 (the gate, must 52: "open it" after an Account was given
-/// "Open its page" three times, the Account's card's and two session
-/// menus', and the reply listed them instead of opening the Account):
-/// actions said the same but for where they are and what they are done
-/// on are one item that names every place and kind, by their own words
-/// as data. Nothing leaves; only the repetition does.
 #[must_use]
 pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> {
     if touched.is_empty() {
         return None;
     }
-    let mut items: Vec<Item> = Vec::new();
+    let mut out = format!("{LINE_HEAD} (I only read so far):");
     for (a, why) in touched {
         let who = if a.bot_does {
             "I can do it for you"
@@ -1105,48 +1078,20 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
         let made = makes(a).map(|m| format!(", {m}")).unwrap_or_default();
         // 0.5.11 (no keyword routing): what it is done on and the kinds
         // it makes, as fields the model weighs against the question.
-        let mut rest = String::new();
+        let mut fields = format!("on={}", target(a));
         for kind in made_kinds(a) {
-            rest.push_str(", makes=");
-            rest.push_str(kind);
+            fields.push_str(", makes=");
+            fields.push_str(kind);
         }
-        rest.push_str(&made);
-        let place = a
-            .place
-            .replace("{computer}", juggler_platform::system::computer_noun().0);
-        let at = items
-            .iter()
-            .position(|i| i.label == a.label && i.who == who && i.rest == rest);
-        let item = if let Some(at) = at {
-            &mut items[at]
-        } else {
-            items.push(Item {
-                label: a.label,
-                who,
-                rest,
-                places: Vec::new(),
-                on: Vec::new(),
-                why: Vec::new(),
-            });
-            let last = items.len() - 1;
-            &mut items[last]
-        };
-        push_new(&mut item.places, place);
-        push_new(&mut item.on, target(a));
-        push_new(&mut item.why, why.said());
-    }
-    let mut out = format!("{LINE_HEAD} (I only read so far):");
-    for item in items {
+        let item = format!(
+            "\u{201c}{}\u{201d} {} ({who}, {fields}{made}, why: {})",
+            a.label,
+            a.place
+                .replace("{computer}", juggler_platform::system::computer_noun().0),
+            why.said()
+        );
         out.push_str(ITEM);
-        out.push_str(&format!(
-            "\u{201c}{}\u{201d} {} ({}, on={}{}, why: {})",
-            item.label,
-            item.places.join(", or "),
-            item.who,
-            item.on.join(", "),
-            item.rest,
-            item.why.join(", ")
-        ));
+        out.push_str(&item);
     }
     Some(out)
 }
@@ -1588,55 +1533,6 @@ mod tests {
         assert!(!super::row_opens(of("bot.remember")));
         let said = super::line(&[(of("session.stop"), why)]).unwrap_or_default();
         assert!(said.contains("the user does it"), "{said}");
-    }
-
-    /// 0.5.11 (the gate, must 52): actions said the same on records of
-    /// two or more kinds are one item that names every place, kind and
-    /// reason; a lone action, and one said otherwise, keep their own.
-    #[test]
-    fn same_actions_are_one_item_naming_every_place() {
-        use super::super::seed::Why;
-        let of = |key: &str| ABILITIES.iter().find(|a| a.key == key).unwrap();
-        let open = Why::Word("open".to_owned());
-        let lone = super::line(&[(of("subscription.open"), open.clone())]).unwrap_or_default();
-        assert_eq!(
-            lone,
-            format!(
-                "{} (I only read so far):{}\u{201c}Open its page\u{201d} on the account's card on Accounts ({}, on=account, why: {})",
-                super::LINE_HEAD,
-                super::ITEM,
-                super::ROW_OPENS,
-                open.said()
-            )
-        );
-        let seen = Why::Like("see an old session".to_owned());
-        let touched = [
-            (of("subscription.open"), open.clone()),
-            (of("session.stop"), open.clone()),
-            (of("session.open"), open.clone()),
-            (of("history.open"), seen.clone()),
-            (of("tool.open"), open.clone()),
-        ];
-        let said = super::line(&touched).unwrap_or_default();
-        let items: Vec<&str> = said.split(super::ITEM).skip(1).collect();
-        assert_eq!(items.len(), 3, "{said}");
-        let opens = items[0];
-        for place in [
-            super::ACCOUNT_CARD,
-            super::SESSION_MENU,
-            super::HISTORY_MENU,
-        ] {
-            assert!(opens.contains(place), "{place}: {opens}");
-        }
-        assert!(opens.contains("on=account, session,"), "{opens}");
-        assert!(
-            opens.contains(&open.said()) && opens.contains(&seen.said()),
-            "{opens}"
-        );
-        assert_eq!(opens.matches("Open its page").count(), 1, "{opens}");
-        // Said otherwise (the user does it, in a tool's menu): its own.
-        assert!(items[1].contains("Stop"), "{said}");
-        assert!(items[2].contains(super::TOOL_MENU) && items[2].contains("the user does it"));
     }
 
     /// 0.5.11: `remember`'s kind of memory is typed once, and each kind
