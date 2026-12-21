@@ -770,6 +770,20 @@ impl Run<'_, '_> {
             .and_then(|facts| ready::spend_line(&facts, why))
         {
             self.world.insert(0, line);
+            // 0.5.11 (the gate, must 35: "last month's per-client numbers
+            // for invoicing" had this month's alone): last month, whole,
+            // beside it, whatever the question's words.
+            if let Some(line) = cx
+                .reads
+                .spend(&crate::features::ai::tools::reads::SpendAsk {
+                    period: crate::features::ai::tools::reads::SpendPeriod::LastMonth,
+                    ..crate::features::ai::tools::reads::SpendAsk::default()
+                })
+                .ok()
+                .and_then(|facts| ready::spend_line_last_month(&facts, why))
+            {
+                self.world.insert(1, line);
+            }
             // The final bank (must 34: "and what did that cost?" after a
             // turn about Birch · Claude got every account's sum, and the
             // answer gave $500 for all): the account talked about last, or

@@ -47,7 +47,10 @@ pub const SHIPPED: Section = Section {
 /// cost?" read usage, and the plan total never reached the prompt).
 pub const SPEND: Section = Section {
     key: "spend",
-    label: "What you pay and spend: plan prices a month, money spent, the cost, the bill, usage worth at list prices",
+    // 0.5.11 (the gate, must 35: "Give me last month's per-client
+    // numbers for invoicing" brought nothing, and Bot said it had no such
+    // figures): invoicing, a client's numbers and last month are its words too.
+    label: "What you pay and spend: plan prices a month, money spent, the cost, the bill, numbers for invoicing each client, this month and last month, usage worth at list prices",
     screens: &[],
 };
 
@@ -129,6 +132,12 @@ pub const SPEND_MAX: usize = 8;
 #[must_use]
 pub fn spend_line(facts: &[String], why: &str) -> Option<String> {
     spend_lines(facts, "What you pay and spend this month", why)
+}
+
+/// [`spend_line`] for last month, whole (0.5.11).
+#[must_use]
+pub fn spend_line_last_month(facts: &[String], why: &str) -> Option<String> {
+    spend_lines(facts, "What you paid and spent last month", why)
 }
 
 /// [`spend_line`] for one Account, `name`, the one talked about.

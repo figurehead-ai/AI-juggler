@@ -397,6 +397,32 @@ fn must_24_the_spend_read_gives_each_plan_price() {
     assert!(result.contains("20"), "{result}");
 }
 
+/// 0.5.11 (the gate, must 35, Priya: "Give me last month's per-client
+/// numbers for invoicing" had an empty context, and Bot said it held no
+/// such figures): the spend section comes in, last month's whole beside
+/// this month's, with November's estimates the fixture records.
+#[test]
+fn must_35_last_months_numbers_reach_the_context() {
+    let fx = super::fixture("priya").unwrap();
+    let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+    let _ = asked(
+        &fx,
+        "Accounts",
+        "Give me last month's per-client numbers for invoicing",
+        &model,
+    );
+    let prompt = model.requests.borrow()[0].prompt.clone();
+    assert!(
+        prompt.contains("What you pay and spend this month"),
+        "{prompt}"
+    );
+    assert!(
+        prompt.contains("What you paid and spent last month"),
+        "{prompt}"
+    );
+    assert!(prompt.contains("1,290"), "{prompt}");
+}
+
 /// The memory read (`about_bot` memory) a persona's turn gives the model.
 fn memory_read(who: &str) -> String {
     let fx = super::fixture(who).unwrap();
