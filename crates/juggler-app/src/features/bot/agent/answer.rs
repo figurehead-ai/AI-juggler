@@ -1227,6 +1227,19 @@ fn plain_words(text: &str, removed: &[String]) -> bool {
     general::plain(text, removed) && !crate::features::bot::check::echoes(text, removed)
 }
 
+/// Whether `text` is Bot's own hedge from its first words ("I cannot
+/// confirm if …", "I'm not sure whether …"): its first-person opener,
+/// then a hedge ([`hedges`]) within its first six words.
+fn hedged_lead(text: &str) -> bool {
+    let lower = text.trim_start().to_lowercase().replace('\u{2019}', "'");
+    let opener: String = lower
+        .split_whitespace()
+        .take(6)
+        .collect::<Vec<_>>()
+        .join(" ");
+    (lower.starts_with("i ") || lower.starts_with("i'm ")) && hedges(&opener)
+}
+
 /// The most rows a list answer shows under its lead sentence.
 pub(super) const LISTED_MAX: usize = 8;
 
@@ -1408,6 +1421,13 @@ pub(super) fn tidied_with(
         // question it is the answer (0.5.9, row 46), and it stays whole.
         if let Some(rest) = super::fields::after_a_disclaimer_lead(&text) {
             text = rest;
+        }
+        // 0.5.11 (the gate's 0.5.60 run, must 74 on three fixtures: "I
+        // cannot confirm if anyone is waiting on the Floor." before the
+        // one waiting): a sentence of Bot's own that opens with a hedge,
+        // before what follows it, is a lead-in too, off in code.
+        if at < last && hedged_lead(&text) {
+            continue;
         }
         // 0.5.7 (the control run, must 24): an opener is left out in code
         // on every draft, its label kept when it names what follows
@@ -2207,6 +2227,29 @@ mod tests {
             said(&[disclaimer])
         );
         assert!(!hedges("I can't find a session named billing."));
+        // 0.5.11 (the gate, must 74): a hedge opening Bot's own sentence
+        // is a lead-in; a hedge later in a sentence of facts isn't.
+        assert!(hedged_lead(
+            "I cannot confirm if anyone is waiting on the Floor."
+        ));
+        assert_eq!(
+            tidied(
+                said(&[
+                    "I cannot confirm if anyone is waiting on the Floor.",
+                    "Two tasks are blocked."
+                ]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&["Two tasks are blocked."])
+        );
+        assert!(hedged_lead("I\u{2019}m not sure whether it finished."));
+        assert!(!hedged_lead(
+            "Work Max has 4% left, but I can't confirm when it resets."
+        ));
+        assert!(!hedged_lead("I found one waiting: checkout-tests."));
         // Its tools, handles and fields are never said; a quoted name is.
         assert!(internals("I read about_bot for that."));
         assert!(internals("Your session r2 is running."));
