@@ -148,3 +148,27 @@ fn a_lookup_stays_inside_the_context_budget() {
     eprintln!("an FAQ line takes {each:?}");
     assert!(each < std::time::Duration::from_millis(5), "{each:?}");
 }
+
+/// 0.5.11 (the gate's 0.5.70 run, must 72: the section's list, where "at
+/// most 3 times in 10 minutes" is, was a chunk of its own and never came):
+/// a question the FAQ answers whole reads its section on past its first
+/// chunk, by either of the section's own questions; the passage stays in
+/// its room.
+#[test]
+fn an_faq_question_reads_its_whole_section() {
+    for asked in [
+        "what does Keep alive do",
+        "Will an app I keep alive start again if it quits?",
+    ] {
+        let said = super::super::passage(asked, None).unwrap();
+        assert!(
+            said.contains("At most 3 times in 10 minutes"),
+            "{asked}: {said}"
+        );
+        assert!(said.contains("off by default"), "{asked}: {said}");
+        assert!(
+            said.chars().count() < super::super::PASSAGE_CHARS * 3 + 200,
+            "{said}"
+        );
+    }
+}

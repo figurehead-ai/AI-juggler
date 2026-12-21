@@ -578,10 +578,8 @@ pub fn passage(
     meaning: Option<&crate::features::bot::meaning::Meaning>,
 ) -> Option<String> {
     let all = chunks();
-    let chosen: Vec<&Chunk> = chosen(question, meaning)
-        .into_iter()
-        .filter_map(|i| all.get(i))
-        .collect();
+    let picked = chosen(question, meaning);
+    let chosen: Vec<&Chunk> = picked.iter().filter_map(|i| all.get(*i)).collect();
     let first = chosen.first()?;
     // 0.5.10 (AJ-E3888, must 72 on the real model: "what does Keep alive
     // do" got the passage's first sentence only, so "off until you turn
@@ -589,15 +587,22 @@ pub fn passage(
     // question that says an FAQ question whole is the guide's to answer,
     // so its passage has three times the room (twice still ended before
     // the section's list, where "at most 3 times in 10 minutes" is).
-    let room = if super::faq::found(question, meaning)
-        .is_some_and(|(_, by)| by == super::faq::By::Phrase)
-    {
+    let whole =
+        super::faq::found(question, meaning).is_some_and(|(_, by)| by == super::faq::By::Phrase);
+    let room = if whole {
         PASSAGE_CHARS * 3
     } else {
         PASSAGE_CHARS
     };
     let first_room = if chosen.len() > 1 { room * 3 / 5 } else { room };
-    let first_said = said(first, first_room);
+    // 0.5.11 (the gate's 0.5.70 run, must 72: a section longer than a
+    // chunk is split, and its list, where "at most 3 times in 10 minutes"
+    // is, was a chunk of its own that never came): a question the guide's
+    // FAQ answers whole reads its section on past the first chunk.
+    let first_said = match picked.first() {
+        Some(at) if whole => said_text(&section_text(all, *at), first_room),
+        _ => said(first, first_room),
+    };
     let mut line = format!(
         "{PASSAGE_LEAD} {} (general, a fact here about this user wins): {first_said}",
         place(first)
@@ -631,7 +636,27 @@ pub fn place(chunk: &Chunk) -> String {
 /// at a sentence end (at a word, with "…", when its first sentence is
 /// longer than that).
 pub(super) fn said(chunk: &Chunk, room: usize) -> String {
-    let text = plain(chunk);
+    said_text(&plain(chunk), room)
+}
+
+/// The plain words of chunk `at` and the chunks after it under the same
+/// page and heading (one section split at [`CHUNK_CHARS`]), in order.
+fn section_text(all: &[Chunk], at: usize) -> String {
+    let Some(first) = all.get(at) else {
+        return String::new();
+    };
+    all.iter()
+        .skip(at)
+        .take_while(|c| c.page == first.page && c.heading == first.heading)
+        .map(plain)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `text` at most `room` characters, cut at a sentence end (at a word,
+/// with "…", when its first sentence is longer than that).
+fn said_text(text: &str, room: usize) -> String {
+    let text = text.to_owned();
     if text.chars().count() <= room {
         return text;
     }
