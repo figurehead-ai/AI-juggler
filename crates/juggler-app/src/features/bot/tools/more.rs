@@ -672,6 +672,10 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
     },
 );
 
+/// `remember`'s refusal of kind name for words about a record: kind name
+/// is the user's own name; their name for a record is kind alias (0.5.11).
+pub(super) const NAME_OF_A_RECORD: &str = "kind name is only the user's own name; their name for the record in about is kind alias: call remember again with kind alias, about its handle and text their words";
+
 /// 0.5.9 (AJ-E3873): the name the user asks to be called, kept under its
 /// one key ([`crate::features::bot::memory::NAME_KEY`]): their own word,
 /// a short label, never a sentence; said back warmly.
@@ -812,7 +816,18 @@ impl TypedTool for Remember {
         // kind says what the call keeps. A name call keeps the name, and
         // its language field is not read.
         if chosen(&args.kind).is_some_and(|kind| kind.eq_ignore_ascii_case("name")) {
-            return kept_name(&args.text, cx);
+            // 0.5.11 (the gate, must 18 and 19 on Apple's model: "remember:
+            // call blog-rss the feed thing" came as kind name, about
+            // blog-rss, was told only that a name is a word or two, and
+            // nothing was kept): a name refused while `about` names a
+            // record is said to be that record's alias.
+            return kept_name(&args.text, cx).map_err(|refused| {
+                if chosen(&args.about).is_some_and(|h| cx.resolve(h).is_ok()) {
+                    ToolError::Refused(NAME_OF_A_RECORD)
+                } else {
+                    refused
+                }
+            });
         }
         if let Some(tag) = chosen(&args.reply_language) {
             return kept_lang(tag, &args.text, cx);
