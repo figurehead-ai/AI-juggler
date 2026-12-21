@@ -8,6 +8,7 @@ pub mod abilities;
 pub mod about;
 pub mod about_reports;
 pub mod accounts;
+pub mod act_words;
 pub mod acting;
 pub mod agent;
 pub mod background;
