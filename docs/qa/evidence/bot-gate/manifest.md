@@ -37,6 +37,64 @@ Apps, where the app shows Grok no reading and lists 9 Apps (a CLI App on
 every signed-in folder is the user's). Its truth sheet now writes the
 usage display's and the Apps list's own reads.
 
+### 0.5.150 and 0.5.160: #311's fifth round, and the mixed scoring
+
+**0.5.150** is #311 at 12708c9c1: round 3 (da95bd39b) plus round 4 and
+round 5.
+- Round 4: same-action merge c3fc2ccc3; aside, focus and leak guard
+  9bfe81482 and c9d7b7e03; style 9c874faee.
+- Round 5: guide plain text 1e6c70492; act words from the registries
+  12708c9c1.
+
+Settled: 80 cases, 16 rows, complaint rows 51 and 54, false 43, unreadable
+41/54. Against 0.5.70: lost 14, 23 and 48; gained 10, 20, 50, 51, 53, 55
+and 83. **It fails the bar: false 43 > 37.**
+
+Against 0.5.110, reply by reply (cases keyed by row, fixture, screen and
+question). Fields used: a case is "worse" when its verdict went from PASS
+to FAIL, or it gained a false mark, or it lost readable; "better" is the
+reverse.
+
+| | Cases | Worse | Better | False gained | False lost |
+|---|---|---|---|---|---|
+| Reply changed | 36 | 9 | 7 | 3 | 3 |
+| Reply identical (scorer variance) | 217 | 28 | 8 | 13 | 2 |
+
+Counted by the verdict alone, with reply and shown rows both identical,
+it is 215 identical cases, 4 worse and 2 better. The whole rise in false
+claims from 32 to 43 is on identical replies. Both scorers agreed on 37
+of the 43; the stricter-value rule added 6.
+
+The changed replies that got worse:
+- 9bfe81482 (no aside note): "thx" answered with a recap on rows 49
+  and 30, in 5 cases, three with a false claim.
+- 1e6c70492: rows 48 (Sam · Accounts) and 23 (Rosa) now say the right
+  facts, but each says one twice (R5).
+- Rows 17 and 37: left to the 0.5.160 run to split between rounds.
+
+**0.5.160** is the candidate the coordinator asked for: round 3 plus only
+1e6c70492. Plain revert commits take the rest out (666c5724e, 0bfcbcb87,
+5ee29f220, 9a0e5d882, d2599d483), and those commits move to the next PR
+(local ref parked/bot-v3-r4-r5-next-pr). It is scored as usual against
+the approved bar.
+
+**The mixed scoring (evidence only; it decides nothing).** Asked by the
+coordinator on 2026-12-21, and put to the maintainer as a possible
+replacement for the fixed 37; not approved. `scripts/qa/bot_gate_mixed.py`:
+- puts main's 0.5.70 replies and the head run's replies on one blind
+  sheet, shuffled with a fixed seed (311), with no version named;
+- puts a case whose reply and shown rows are identical in both runs on
+  the sheet once, counting for both;
+- keeps which run each case came from sealed in sources.json;
+- uses the same rubric, checklists and briefs as a gate run.
+
+The same scorers mark both runs in the same sitting: two blind Sonnet
+scorers per case, the sheet split into parts. Opus settles decisive
+splits; a split that fails either way keeps the stricter value, as in
+every run. `tally` reports each run's cases, rows, complaint rows, false
+and unreadable per half, and the rows lost and gained. This method was
+committed before anyone scored with it.
+
 ### 0.5.110: #311's third round, against 0.5.70, 0.5.80 and 0.5.90
 
 Run 0.5.110 is PR #311 at head da95bd39b, round 3 on 0.5.90:
