@@ -87,6 +87,11 @@ fn the_words_never_cut_or_switch_the_context() {
     let finished = first_request("maya", "what finished today");
     let prompt = &finished.prompt;
     assert!(prompt.contains("finished in the last day: "), "{prompt}");
+    // 0.5.11 (the gate, must 12 on the long-running fixture): how many
+    // failed beside it, 0 saying none did.
+    assert!(prompt.contains("failed now: 0"), "{prompt}");
+    let failed = first_request("devon", "what failed?");
+    assert!(failed.prompt.contains("failed now: 1"), "{}", failed.prompt);
     assert!(
         !prompt.contains("Nothing finished in the last day"),
         "{prompt}"

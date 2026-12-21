@@ -536,10 +536,20 @@ impl Run<'_, '_> {
             // day, a data line beside the needs (0 says none did), so a
             // question about what finished is answered by the model, not
             // routed by its words.
+            // 0.5.11 (the gate, must 12 on the long-running fixture:
+            // "what failed?" with none failed called a finished session
+            // failed): how many failed, a data line beside it (0 says none).
+            let failed = world.as_deref().map_or(0, |w| {
+                w.sessions
+                    .iter()
+                    .chain(&w.tasks)
+                    .filter(|r| r.state == Some(crate::features::bot::dto::BotState::Failed))
+                    .count()
+            });
             let line = format!(
-                "{said} (why: {why}){}finished in the last day: {}",
-                crate::features::bot::abilities::ITEM,
-                finished.len()
+                "{said} (why: {why}){item}finished in the last day: {}{item}failed now: {failed}",
+                finished.len(),
+                item = crate::features::bot::abilities::ITEM,
             );
             self.world.insert(0, line);
             self.record(
