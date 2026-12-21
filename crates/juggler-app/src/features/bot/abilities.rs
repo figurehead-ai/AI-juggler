@@ -79,8 +79,9 @@ pub const ABILITIES: [Ability; 78] = [
             "keep a nickname for a session",
             "note this down for later",
             // 0.5.11 (the gate, must 64: "the German shop matters most"
-            // read the shop's records, and nothing was kept).
-            "the shop matters most",
+            // read the shop's records, and nothing was kept): telling Bot
+            // what matters most is a thing to keep (the guide's example).
+            "this one matters most to me",
         ],
         bot_does: true,
     },
@@ -1214,6 +1215,7 @@ mod tests {
         assert!(!keys("is the feed thing done?").contains(&"bot.remember"));
         assert!(keys("Keep my reports short.").contains(&"bot.reports"));
         assert!(keys("the German shop matters most").contains(&"bot.remember"));
+        assert!(keys("the billing api matters most").contains(&"bot.remember"));
         // One line per label and place.
         let moved = keys("move login to team B");
         assert_eq!(
