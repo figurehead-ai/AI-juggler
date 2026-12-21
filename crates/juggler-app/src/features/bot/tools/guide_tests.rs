@@ -466,6 +466,27 @@ fn a_cut_ends_at_a_sentence() {
     );
 }
 
+/// 0.5.11 (must 48, Sam's Accounts screen): the tool gives a section as
+/// plain sentences, every word kept and no mark left (a sub-heading run
+/// into the text was read as part of the steps).
+#[test]
+fn the_tool_gives_a_section_as_plain_sentences() {
+    let section = search("Add an app", 1).remove(0);
+    let raw = excerpt(&section, "Add an app");
+    let text = super::chunks::plain_text(&raw);
+    for mark in ["##", "**", "](", "\n"] {
+        assert!(!text.contains(mark), "{mark}: {text}");
+    }
+    assert!(text.starts_with("Add an app Choose Add an app"), "{text}");
+    assert!(text.contains("A fresh app starts empty"), "{text}");
+    let words = |t: &str| {
+        t.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .count()
+    };
+    assert_eq!(words(&text), words(&link_texts(&raw)), "{text}");
+}
+
 /// J22's follow-up: each how-to of the capability matrix finds the
 /// section that says how first, by its verb ("add a watch" → "Make a
 /// watch", "add a Mac" → "Pair two Macs", "switch a session" → "Start

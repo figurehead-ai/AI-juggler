@@ -216,8 +216,23 @@ fn chunk(page: &'static str, heading: &str, head: &str, body: &str) -> Chunk {
 /// one, so items read as sentences.
 #[must_use]
 pub fn plain(chunk: &Chunk) -> String {
+    plain_lines(chunk.text.lines().skip(1))
+}
+
+/// 0.5.11 (must 48 on Sam's Accounts screen: `guide` gave the section as
+/// written, its `### Start with your usual settings` run into the text,
+/// and the answer said "sign in using your usual settings" and lost "a
+/// fresh app starts empty"): a guide passage's markdown `text` as plain
+/// sentences, read as [`plain`] reads a chunk, heading line included.
+/// Every word stays; only the marks go.
+#[must_use]
+pub fn plain_text(text: &str) -> String {
+    plain_lines(text.lines())
+}
+
+fn plain_lines<'a>(lines: impl Iterator<Item = &'a str>) -> String {
     let mut out = String::new();
-    for line in chunk.text.lines().skip(1) {
+    for line in lines {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with("```") {
             continue;

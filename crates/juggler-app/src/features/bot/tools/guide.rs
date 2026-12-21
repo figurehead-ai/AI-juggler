@@ -628,7 +628,10 @@ impl TypedTool for Guide {
             .map(|s| Quoted {
                 row: None,
                 by: "guide",
-                text: excerpt(s, &args.query),
+                // 0.5.11: as plain sentences, as the context's passage
+                // gives the guide (must 48: the raw section's sub-heading
+                // ran into the answer).
+                text: chunks::plain_text(&excerpt(s, &args.query)),
             })
             .collect();
         Ok(ToolOutput {
