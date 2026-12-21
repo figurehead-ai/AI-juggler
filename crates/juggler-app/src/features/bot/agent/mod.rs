@@ -965,7 +965,9 @@ impl Run<'_, '_> {
             self.row.output
         };
         Ok(Request {
-            instructions: assembled.text(&["instructions", "tuning", "tools"]),
+            // 0.5.11: the adapter's examples after the shared ones, though
+            // their spare share is placed last in the row.
+            instructions: assembled.text_in(&["instructions", "tuning", "tools"]),
             prompt,
             shape: Some(protocol::step_shape(offered)),
             max_tokens,
