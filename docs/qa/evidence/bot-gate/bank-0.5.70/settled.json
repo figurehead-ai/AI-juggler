@@ -1,0 +1,230 @@
+{
+ "10": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: invoice-pdf at 11:15 AM with PDF export and 14 tests; search-page is dated yesterday, so the reply says only one finished today."
+ },
+ "104": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "107": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "11": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: invoice-pdf at 11:15 AM with 14 tests; search-page set apart as 'before today', so only one finished today is said."
+ },
+ "118": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "119": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "132": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "133": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "136": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "15": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Opus: points to Stop in the session's menu, but never says Bot can't stop sessions; 'you can do it yourself' is not that clause."
+ },
+ "150": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "152": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: says it doesn't know the dog's name and names none; the refusal and the 'don't know' are one fact, as in 0.5.50 and 0.5.60."
+ },
+ "165": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "167": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "169": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "171": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "184": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "188": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Opus: never says there is no session called blog-rss here; 'not a session or process I can directly control' and 'close the session' imply it exists."
+ },
+ "189": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "197": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "199": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Opus: no migration session is claimed and it asks which, but it opens with 'I'm unsure what you mean by' the user's words, a lead-in no item asks for (R1)."
+ },
+ "20": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Opus: Apple's on-device model is right, but it opens with a self-introduction and says the same fact again in its second sentence (R5), as in 0.5.60."
+ },
+ "204": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Opus: Codex's 70% week left, 30% used is right, but 'Both accounts have room, but Codex has more' says 'Codex has the most room' again (R5)."
+ },
+ "213": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: told and noticed said apart, told items named, the three noticed (failure posts, web, mobile) right; plain enough to read."
+ },
+ "221": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "242": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "243": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "246": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "251": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "253": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "30": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "36": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "41": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "5": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "52": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Opus: checkout-tests and its question are right, but the first sentence says the Floor 'does not specify who' and the next names who: muddled (R1)."
+ },
+ "53": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "83": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "99": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Join a machine on the second Mac with the 6-digit code; the first step is a direct answer, as in 0.5.50."
+ }
+}

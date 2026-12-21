@@ -114,7 +114,10 @@ false claims at most 46, complaint row 54 kept, CI green. Main's 0.5.44
 passes 10 rows, but its passes on rows 52 and 53 came only from the
 code-written fallback ("Here's what I found:" plus the row) after the
 model's own drafts were refused. That is a canned reply, so those two rows
-don't count for main.
+don't count for main. The false-claim bar stays at 46 with no matching
+adjustment for main's 10 canned or empty replies (the coordinator's
+ruling, 2026-12-20): a non-answer fails but doesn't mislead, a false claim
+misleads, and that is the maintainer's main complaint.
 
 | On the 253 cases | This branch (0.5.60) | Main now (0.5.44) | Bar |
 |---|---|---|---|
@@ -129,9 +132,52 @@ passes 21 cases main fails and fails 15 main passes; rows only here: 48,
 here, 10 were a canned fallback, a cut-off or an empty reply on main, which
 makes no claim; the other 20 are pipeline faults left for the next round.
 
+### 0.5.70: the third round, and the pools' truth corrected
+
+Run 0.5.70 is the same branch after a third round aimed at the false
+claims (open reads the record the last answer led with, a state code is
+never quoted, each pool's line says how many sessions its card counts, the
+account and session reasoning questions ask what the record's own line
+says, data lines for failed counts, project changes, last month's spend
+and report history, and the guide says plainly that Keep alive is off by
+default and that switching is never automatic). Same clocks, fixtures and
+sheet; four blind scorers; Opus settled the 11 decisive splits (agreement
+215 of 253).
+
+**The pools' truth is corrected, for both runs (the coordinator's ruling,
+2026-12-21).** The persona truth said each persona's automatic project
+pools were empty. A project's own pool takes its project's sessions as
+members by design (pool setup, 0.4.6), and every persona's projects have
+sessions, so the Pools cards count them. Maya's, Devon's, Priya's, Rosa's
+and Sam's truth now give each automatic pool's member count as the app's
+own reader (`pools::pools_on_screen`) prints it; only the hidden "No
+project" pool is empty. Row 4's requirement is unchanged in meaning (the
+pools the user made apart from AI Juggler's automatic ones, never counted
+as "your pools"); its "Must say" and checklist items now state what the
+automatic pools hold, and row 4's recorded "Must say" in
+`bank-0.5.70-cases.jsonl` carries the corrected words. Main's 0.5.44 was
+re-read against the corrected truth on every pool case (rows 4, 8 and 18):
+its replies say "0 tasks" and never "no sessions", and its row 4 and 8
+failures are for never saying the pools are automatic, so no 0.5.44
+verdict changes.
+
+| On the 253 cases | This branch (0.5.70) | Main now (0.5.44) | Bar |
+|---|---|---|---|
+| Cases pass | 71 | 62 | |
+| Rows pass (of 89) | 12 | 10 (8 without the canned 52, 53) | at least 8 |
+| Complaint rows pass (of 15) | 1 (54) | 1 (54) | row 54 kept |
+| Cases with a false claim | 37 | 46 | at most 46 |
+
+It meets the bar. Against main it passes 21 cases main fails and fails 12
+main passes; 17 cases are false only here and 26 only on main. Rows only
+here: 14, 23, 48, V1, V6; only on main: 20, 33, 53. Complaint row 51,
+which 0.5.60 passed, fails here. Like main, it fails D-200 on its
+complaint rows, so it is no Beta candidate.
+
 | Claim | Result | Evidence | Walked |
 |---|---|---|---|
 | This branch beats main on rows, complaint rows, cases and false claims, same clock, fixtures and sheet | PASS (real runs, blind-scored, settled by Opus); D-200 FAIL for both | [bank-0.5.44.txt](docs/qa/evidence/bot-gate/bank-0.5.44.txt) (sealed 15500b1c), [bank-0.5.45.txt](docs/qa/evidence/bot-gate/bank-0.5.45.txt) (sealed b3acd6b6), verdicts in each bank folder | 2026-12-19 |
 | D-201: the floor and the complaint rule come from `baseline.json`; a run at or below 0.5.45's 6 rows fails, one above it that misses a complaint row fails, one above it with every complaint row passes | PASS (offline) | `scripts/qa/bot_gate.py selftest`, [baseline.json](docs/qa/evidence/bot-gate/baseline.json) | 2026-12-19 |
 | Bot chooses by meaning: the keyword-routing removal clears the D-201 floor, same clock, fixtures and sheet | PASS against the floor (real run, blind-scored, settled by Opus); behind main's 0.5.44 by 4 cases and 3 rows; D-200 FAIL | [bank-0.5.50.txt](docs/qa/evidence/bot-gate/bank-0.5.50.txt) (sealed 2aed9725), verdicts in its bank folder | 2026-12-20 |
 | Bot chooses by meaning, second round: beats main's 0.5.44 on cases (68 vs 62) and rows (11 vs 10) and keeps complaint row 54, same clock, fixtures and sheet | FAIL against the adjusted bar on false claims (61, bar at most 46) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.60.txt](docs/qa/evidence/bot-gate/bank-0.5.60.txt) (sealed 3ecaeebf), verdicts in its bank folder | 2026-12-20 |
+| Bot chooses by meaning, third round: meets the adjusted bar (rows at least 8, false claims at most 46, row 54 kept) with 71 cases, 12 rows and 37 false claims, the pools' truth corrected for it and for main's 0.5.44 | PASS against the bar (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.70.txt](docs/qa/evidence/bot-gate/bank-0.5.70.txt) (sealed ed6f25fd), verdicts in its bank folder | 2026-12-21 |
