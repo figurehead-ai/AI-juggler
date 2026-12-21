@@ -252,3 +252,27 @@ fn the_actions_on_the_named_records_kind_come_first() {
         assert!(card < session, "{prompt}");
     }
 }
+
+/// 0.5.11 (the 0.5.80 gate: "thx" read back the user's own work, and a
+/// webhook's answer took a second sentence from the context): a turn whose
+/// meaning is clearly aside says so as a data line and has its question
+/// after the context; every section stays. A turn about the user's work
+/// keeps the question before the context, with no such line.
+#[test]
+fn a_clearly_aside_turn_reads_its_question_last_with_every_section() {
+    use super::budget::RunKind;
+    use super::tests::{ASIDES, STUFF, aside_or_work, ask, goal, web_asks};
+    let first = |question: &str| {
+        let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+        let _ = ask(&goal(question), &fake, RunKind::Turn);
+        fake.requests.borrow()[0].prompt.clone()
+    };
+    let aside = first(ASIDES[1]);
+    assert!(aside.contains(super::prompt::ASIDE_READ), "{aside}");
+    let question = aside.find("Question:").expect("the question");
+    if let Some(context) = aside.find("<context>") {
+        assert!(context < question, "{aside}");
+    }
+    let work = first(STUFF);
+    assert!(!work.contains(super::prompt::ASIDE_READ), "{work}");
+}

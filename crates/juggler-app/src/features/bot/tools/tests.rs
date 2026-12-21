@@ -28,18 +28,6 @@ fn at(mut row: BotRowInfo, ago_min: i64) -> BotRowInfo {
     row
 }
 
-/// How the needs line says the fixture's asking session ("web", 12
-/// minutes before [`NOW`]) has waited, through the code's own clock words
-/// in this computer's zone (CI's is UTC, a Mac's its own).
-pub(crate) fn web_waited() -> String {
-    let at = NOW - 12 * MIN;
-    format!(
-        "It has waited since {} ({}).",
-        crate::features::bot::environment::time_words(at, NOW),
-        crate::features::ai::world::resolve::age_words(NOW, at)
-    )
-}
-
 fn account(id: &str, used: u32) -> BotRowInfo {
     BotRowInfo {
         id: id.to_owned(),
@@ -1099,11 +1087,8 @@ fn the_needs_line_names_what_waits_on_the_user_never_what_only_works() {
     let fixture = Fixture::new();
     let line = super::count::needs_line(&fixture, false).unwrap();
     assert_eq!(
-        line,
-        format!(
-            "What needs you now (read by code, complete): The session \u{201c}web\u{201d} is waiting on you. {} The account \u{201c}work\u{201d} runs low.",
-            web_waited()
-        )
+        line.replace(&crate::features::bot::tests::web_waited(), "{waited}"),
+        "What needs you now (read by code, complete): The session \u{201c}web\u{201d} is waiting on you. {waited} The account \u{201c}work\u{201d} runs low."
     );
     assert!(!line.contains("api"), "a working session: {line}");
     let calm = Fixture {
@@ -1237,12 +1222,10 @@ fn what_needs_you_says_what_the_asking_session_asks_and_names_a_low_account() {
         said: "I drafted the migration. Should I run it on staging first?",
         speaker: "assistant",
     };
+    let line = super::count::needs_line(&asking, true).unwrap();
     assert_eq!(
-        super::count::needs_line(&asking, true).unwrap(),
-        format!(
-            "What needs you now (read by code, complete): The session \u{201c}web\u{201d} asks: \u{201c}I drafted the migration. Should I run it on staging first?\u{201d} {} The account \u{201c}work\u{201d} runs low.",
-            web_waited()
-        )
+        line.replace(&crate::features::bot::tests::web_waited(), "{waited}"),
+        "What needs you now (read by code, complete): The session \u{201c}web\u{201d} asks: \u{201c}I drafted the migration. Should I run it on staging first?\u{201d} {waited} The account \u{201c}work\u{201d} runs low."
     );
     let rows = super::count::needs_rows(&asking, true);
     assert_eq!(

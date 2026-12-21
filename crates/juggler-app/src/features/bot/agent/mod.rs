@@ -463,9 +463,7 @@ struct Run<'a, 'm> {
     protocol: ToolProtocol,
     /// 0.5.11: the answering model's adapter, if any ([`prompt::tuning`]).
     adapter: Option<&'static crate::features::ai::engines::adapters::ModelAdapter>,
-    /// 0.5.11: the turn's meaning is aside ([`sense::about_work`]): the
-    /// question is read last, after `<user>` and the context, never
-    /// without them.
+    /// 0.5.11: the turn's meaning is clearly aside ([`sense::clearly_aside`]).
     aside: bool,
     slice: Option<Slice>,
     slice_steps: u32,
@@ -656,17 +654,10 @@ impl Run<'_, '_> {
         // list) is about the user seeds their own node at full weight.
         let about_user =
             cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
-        // 0.5.11 (the 0.5.80 gate, "thx" on the long-running fixture:
-        // 46 words of the user's own work read back from `<user>`): a
-        // turn whose meaning is clearly aside ([`sense::ASIDE_CLEAR`]),
-        // and not about the user, has its question last, where the model
-        // reads it just before it answers. Every block stays whole; only
-        // their order moves (a question's meaning may add or reorder
-        // context, never cut it).
+        // 0.5.11: only the request's order and one data line follow it.
         self.aside = cx.kind != RunKind::Sub
             && !about_user
-            && sense::about_work(self.model, &goal.question, goal.lang)
-                .is_some_and(|(_, margin)| margin > sense::ASIDE_CLEAR);
+            && sense::clearly_aside(self.model, &goal.question, goal.lang);
         self.world = if goal.context.is_empty() {
             let lines = seeded::smart_context(
                 cx,
@@ -965,30 +956,11 @@ impl Run<'_, '_> {
                 .any(|(section, n)| *n > 0 && results.contains(section))
                 || assembled.dropped.iter().any(|s| results.contains(s)),
         );
-        let sections = [
-            "thread",
-            "you",
-            "here",
-            "now",
-            "goal",
-            "card",
-            "world",
-            "scratchpad",
-            "last_result",
-            "ledger",
-            "earlier_results",
-            "conversation",
-        ];
+        let order = prompt::sections(self.aside);
         let mut prompt = if self.aside {
-            let order: Vec<&str> = sections
-                .iter()
-                .copied()
-                .filter(|s| *s != "goal")
-                .chain(["goal"])
-                .collect();
             assembled.text_in(&order)
         } else {
-            assembled.text(&sections)
+            assembled.text(&order)
         };
         prompt.push_str("\n\nYour next step:");
         let max_tokens = if self.cx.lane.is_some_and(Lane::background) {
@@ -997,8 +969,7 @@ impl Run<'_, '_> {
             self.row.output
         };
         Ok(Request {
-            // 0.5.11: the adapter's examples after the shared ones, though
-            // their spare share is placed last in the row.
+            // 0.5.11: tuning's share is spare, last in the row, read here.
             instructions: assembled.text_in(&["instructions", "tuning", "tools"]),
             prompt,
             shape: Some(protocol::step_shape(offered)),

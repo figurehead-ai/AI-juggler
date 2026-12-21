@@ -18,6 +18,19 @@ use super::world::World;
 
 /// Search's free-text filter of `text` (the look-up's way in for these
 /// tests; Bot's loop never reads a question so).
+/// How the needs line says the tools' fixture's asking session ("web",
+/// 12 minutes before its `NOW`) has waited, through the code's own clock
+/// words in this computer's zone (CI's is UTC, a Mac's its own).
+pub(crate) fn web_waited() -> String {
+    let now = super::tools::tests::NOW;
+    let at = now - 12 * 60_000;
+    format!(
+        "It has waited since {} ({}).",
+        super::environment::time_words(at, now),
+        crate::features::ai::world::resolve::age_words(now, at)
+    )
+}
+
 fn read(text: &str) -> super::question::Reading {
     super::search::read(text).0
 }

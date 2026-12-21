@@ -543,6 +543,33 @@ pub fn ledger_line(
 pub const ASIDE_READ: &str =
     "Read by its meaning: small talk or a general question, not about the user's own work.";
 
+/// The prompt's sections, in the order they are read. On a clearly aside
+/// turn the goal goes last, after the context (0.5.11, the 0.5.80 gate:
+/// "whats a webhook" took a second sentence from the context): every
+/// block stays whole, only the order moves.
+#[must_use]
+pub fn sections(aside: bool) -> Vec<&'static str> {
+    let mut order = vec![
+        "thread",
+        "you",
+        "here",
+        "now",
+        "goal",
+        "card",
+        "world",
+        "scratchpad",
+        "last_result",
+        "ledger",
+        "earlier_results",
+        "conversation",
+    ];
+    if aside {
+        order.retain(|s| *s != "goal");
+        order.push("goal");
+    }
+    order
+}
+
 /// The goal section: the question and its chips as handles.
 #[must_use]
 pub fn goal(question: &str, refs: &RefTable, sub: bool, here: &[String]) -> Vec<String> {

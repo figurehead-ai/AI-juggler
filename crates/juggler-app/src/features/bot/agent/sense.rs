@@ -322,6 +322,14 @@ pub const ASIDE_BY: f32 = 0.0;
 /// them above [`ASIDE_BY`].
 pub const ASIDE_CLEAR: f32 = 0.10;
 
+/// Whether a turn's meaning is clearly aside: nearer [`ASIDE`] than
+/// [`WORK`] by more than [`ASIDE_CLEAR`] (0.5.11, the 0.5.80 gate's
+/// "thx" recaps). Only where the question sits and one data line follow
+/// it, never what goes in.
+pub fn clearly_aside(model: &dyn BotModel, question: &str, lang: BotLang) -> bool {
+    about_work(model, question, lang).is_some_and(|(_, margin)| margin > ASIDE_CLEAR)
+}
+
 /// Whether a turn is about the user's work by its meaning, with its
 /// margin (aside's nearness less work's): `None` when the engine has no
 /// embeddings now, or in another language (the lines are English). It
