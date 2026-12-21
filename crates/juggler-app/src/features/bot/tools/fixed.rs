@@ -422,6 +422,24 @@ impl Records {
         super::count::CountTool.call(&json!({ "of": args.kind, "state": state }), cx)
     }
 
+    /// A status read. 0.5.11 (the gate, must 13 and 19 on Apple's model:
+    /// "is it stuck?" called status with `ref: "blog-rss"`, was handed
+    /// every setting, and said nothing of the session): a status of a
+    /// record the call's `ref` names, no area named, is that record read.
+    fn status(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let read = super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx);
+        let handle = args.handle.trim();
+        if matches!(&read, Err(ToolError::BadArgs { field, .. }) if field == "area")
+            && !handle.is_empty()
+            && cx.resolve(handle).is_ok()
+        {
+            let mut out = super::records::GetRecord.call(&json!({ "ref": handle }), cx)?;
+            out.facts.insert(0, format!("\u{201c}{}\u{201d} is no area of AI Juggler's status; the record it names, read instead:", args.words.trim()));
+            return Ok(out);
+        }
+        in_words(read, &args.words, STATUS_AREAS, cx)
+    }
+
     fn usage(ask: &str, args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
         super::facts::AccountUsage.call(&usage_of(ask, &args.handle), cx)
     }
@@ -507,12 +525,7 @@ impl AgentTool for Records {
                 SETTINGS_AREAS,
                 cx,
             ),
-            "status" => in_words(
-                super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx),
-                &args.words,
-                STATUS_AREAS,
-                cx,
-            ),
+            "status" => Self::status(&args, cx),
             "history" => super::feed::History.call(&json!({ "about": args.handle.trim() }), cx),
             // 0.5.7 (class E): what the user pays and spends; the period in
             // `words`, an Account's or a project's handle in `ref`.
@@ -785,5 +798,48 @@ mod area_tests {
                 "{action}: {head}"
             );
         }
+    }
+
+    /// 0.5.11 (the gate, must 13: "is it stuck?" called status with
+    /// `ref: "blog-rss"` and got every setting): a status of a record the
+    /// `ref` names is that record read; with no record named it stays the
+    /// settings read.
+    #[test]
+    #[allow(
+        clippy::unwrap_used,
+        clippy::indexing_slicing,
+        reason = "a test: a failed step fails the test"
+    )]
+    fn a_status_of_a_named_record_reads_it() {
+        use crate::features::bot::tools::tests::{Fixture, cx, stop};
+        let fixture = Fixture::new();
+        let mut refs = crate::features::ai::tools::RefTable::default();
+        let handle = refs.issue(&fixture.world.sessions[0]);
+        let stop = stop();
+        let registry = crate::features::ai::tools::registry::register_all().unwrap();
+        let records = registry.get("records").unwrap();
+        let out = records
+            .call(
+                &serde_json::json!({"action": "status", "kind": "sessions", "ref": handle, "words": "blog-rss"}),
+                &cx(&fixture, &refs, &stop, true),
+            )
+            .unwrap();
+        assert!(
+            out.facts[0].contains("the record it names, read instead"),
+            "{:?}",
+            out.facts
+        );
+        assert!(
+            !out.facts.iter().any(|f| f.contains("every setting")),
+            "{:?}",
+            out.facts
+        );
+        assert!(
+            out.rows
+                .iter()
+                .any(|r| r.id == fixture.world.sessions[0].id),
+            "{:?}",
+            out.rows
+        );
     }
 }
