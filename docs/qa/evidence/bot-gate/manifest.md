@@ -174,6 +174,34 @@ here: 14, 23, 48, V1, V6; only on main: 20, 33, 53. Complaint row 51,
 which 0.5.60 passed, fails here. Like main, it fails D-200 on its
 complaint rows, so it is no Beta candidate.
 
+### 0.5.80: the next round (#311), against 0.5.70
+
+Run 0.5.80 is PR #311 (branch `feat/bot-v3-row51-open-remember`, head
+2e926fcb5): complaint row 51, the refused open (row 53), the remember
+alias (rows 18 and 19), Apple's on-device model adapter (five examples,
+each from a gap a control run proved) and the 0.5.70 run's dropped facts.
+The small-talk shortening of `<user>` was taken out on review before the
+run (a cut decided by the turn's meaning). Same clocks, fixtures and
+sheet; four blind scorers; Opus settled the 8 decisive splits (agreement
+220 of 253).
+
+| On the 253 cases | This round (0.5.80) | 0.5.70 | Main now (0.5.44) | Bar |
+|---|---|---|---|---|
+| Cases pass | 65 | 71 | 62 | |
+| Rows pass (of 89) | 10 | 12 | 10 | no row lost against 0.5.70 |
+| Complaint rows pass (of 15) | 2 (51, 54) | 1 (54) | 1 (54) | row 54 kept |
+| Cases with a false claim | 48 | 37 | 46 | at most 37 |
+
+It misses the bar. It gains complaint row 51 and rows 10, 55 and 83, but
+loses rows 14, 23, 36, 52, 69 and V6, and its false claims rise by 11.
+Against 0.5.70 it wins 17 cases and loses 23. The losses point at three
+causes: the adapter's examples took their 220 tokens from the smart
+context's share (330 to 110 on the 4K row), and facts the context held
+before went missing (Maya's billing-migration need, the spend estimates,
+what happened overnight); the open and per-client examples were
+over-applied ("the account is open now", per-client figures made up);
+and "thx" recaps the user block again. Like main, it fails D-200.
+
 | Claim | Result | Evidence | Walked |
 |---|---|---|---|
 | This branch beats main on rows, complaint rows, cases and false claims, same clock, fixtures and sheet | PASS (real runs, blind-scored, settled by Opus); D-200 FAIL for both | [bank-0.5.44.txt](docs/qa/evidence/bot-gate/bank-0.5.44.txt) (sealed 15500b1c), [bank-0.5.45.txt](docs/qa/evidence/bot-gate/bank-0.5.45.txt) (sealed b3acd6b6), verdicts in each bank folder | 2026-12-19 |
@@ -181,3 +209,4 @@ complaint rows, so it is no Beta candidate.
 | Bot chooses by meaning: the keyword-routing removal clears the D-201 floor, same clock, fixtures and sheet | PASS against the floor (real run, blind-scored, settled by Opus); behind main's 0.5.44 by 4 cases and 3 rows; D-200 FAIL | [bank-0.5.50.txt](docs/qa/evidence/bot-gate/bank-0.5.50.txt) (sealed 2aed9725), verdicts in its bank folder | 2026-12-20 |
 | Bot chooses by meaning, second round: beats main's 0.5.44 on cases (68 vs 62) and rows (11 vs 10) and keeps complaint row 54, same clock, fixtures and sheet | FAIL against the adjusted bar on false claims (61, bar at most 46) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.60.txt](docs/qa/evidence/bot-gate/bank-0.5.60.txt) (sealed 3ecaeebf), verdicts in its bank folder | 2026-12-20 |
 | Bot chooses by meaning, third round: meets the adjusted bar (rows at least 8, false claims at most 46, row 54 kept) with 71 cases, 12 rows and 37 false claims, the pools' truth corrected for it and for main's 0.5.44 | PASS against the bar (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.70.txt](docs/qa/evidence/bot-gate/bank-0.5.70.txt) (sealed ed6f25fd), verdicts in its bank folder | 2026-12-21 |
+| Next round (#311): complaint row 51 passes, with rows 10, 55 and 83 gained | FAIL against the bar (rows 14, 23, 36, 52, 69, V6 lost; 48 false claims, bar at most 37) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.80.txt](docs/qa/evidence/bot-gate/bank-0.5.80.txt) (sealed ad207d32), verdicts in its bank folder | 2026-12-21 |
