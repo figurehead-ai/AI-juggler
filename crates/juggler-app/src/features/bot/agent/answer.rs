@@ -1285,6 +1285,12 @@ fn tool_labels(lower: &str) -> usize {
 use super::fields::{without_a_narrated_lead, without_fields, without_opener};
 use super::sense::CLARIFY;
 
+/// Whether `text` is quotes alone, no word of its own outside them.
+fn only_quoted(text: &str) -> bool {
+    let (quoted, rest) = crate::features::bot::check::split_quotes(text);
+    !quoted.is_empty() && crate::features::bot::check::words(&rest).is_empty()
+}
+
 /// What the Check step judges a reply's words by.
 #[derive(Clone, Copy, Debug)]
 pub struct Judge {
@@ -1403,10 +1409,18 @@ pub(super) fn tidied_with(
         // on every draft, its label kept when it names what follows
         // ("Your usage this month:"). With the tone checks off the words
         // stand (ruling C).
-        if at == 0 && judge.fallback {
-            text = without_opener(&text);
+        // 0.5.11 (the gate's 0.5.73 run, must 29: "I said in my last
+        // report: “…”" lost its lead and left a bare quote): an opener
+        // whose rest is only a quote stays; it says whose words they are.
+        let opened = if at == 0 && judge.fallback {
+            Some(without_opener(&text))
         } else if at == 0 && judge.tone {
-            text = without_a_narrated_lead(&text);
+            Some(without_a_narrated_lead(&text))
+        } else {
+            None
+        };
+        if let Some(opened) = opened.filter(|o| !only_quoted(o)) {
+            text = opened;
         }
         // 0.5.7 (class E, must 36): a question back with an answer after
         // it in the same sentence: the answer stands.

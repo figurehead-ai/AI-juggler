@@ -306,3 +306,16 @@ fn the_gate_31_a_quoted_wire_state_goes_back() {
     let right = "The session \u{201c}billing-migration\u{201d} has reached its limit.";
     assert!(turn.plain(right).is_ok(), "{:?}", turn.plain(right));
 }
+
+/// 0.5.11 (the gate's 0.5.73 run, must 29 on the long-running fixture,
+/// Apple's draft word for word): Bot quoting what its own last report said
+/// is the answer, never talk of its own steps.
+#[test]
+fn the_gate_29_quoting_its_own_last_report_stands() {
+    let given = "- About you, Bot (reports): The report at 12:30 PM today went out.\n- About you, Bot (reports): The last posted report (12:30 PM today) said: \u{201c}'checkout flow' moved forward on web.\u{201d} \u{201c}Team is near its weekly limit.\u{201d}";
+    let turn = Turn::new("what did you say in your last report", given, &[]);
+    let said = turn.plain("I said in my last report: \u{201c}'checkout flow' moved forward on web.\u{201d} \u{201c}Team is near its weekly limit.\u{201d}");
+    assert!(said.is_ok(), "{said:?}");
+    let said = turn.plain("My last report, at 12:30 PM today, said that \u{201c}checkout flow\u{201d} moved forward on web and that Team is near its weekly limit.");
+    assert!(said.is_ok(), "{said:?}");
+}

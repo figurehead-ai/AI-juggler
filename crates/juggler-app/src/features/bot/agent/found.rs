@@ -50,6 +50,16 @@ const LEAD: &[&str] = &[
 /// what I found: “Grok”." (run 13) says no fact about them.
 fn bare_names(text: &str) -> bool {
     let segments = quote_segments(text);
+    // 0.5.11 (the gate's 0.5.73 run, must 29: Bot quoting its own last
+    // report, "“Team is near its weekly limit.”", was dropped as a bare
+    // name): a quote holding a whole sentence is something said.
+    if segments
+        .iter()
+        .filter_map(|(quoted, _)| quoted.as_deref())
+        .any(said_sentence)
+    {
+        return false;
+    }
     let named = segments.iter().any(|(quoted, _)| quoted.is_some());
     let own = segments
         .iter()
@@ -57,6 +67,13 @@ fn bare_names(text: &str) -> bool {
         .collect::<Vec<_>>()
         .join(" ");
     named && words(&own).iter().all(|w| LEAD.contains(&w.as_str()))
+}
+
+/// Whether a quote holds a whole sentence: three words or more, ended by
+/// its own stop.
+fn said_sentence(quoted: &str) -> bool {
+    let quoted = quoted.trim();
+    quoted.ends_with(['.', '!', '?']) && words(quoted).len() >= 3
 }
 
 /// Whether `texts` say nothing but a lead-in ("Here's what I found:",
@@ -93,6 +110,14 @@ mod tests {
         ]));
         assert!(lead_in_only([
             "Das habe ich gefunden: \u{201e}A\u{201c} und \u{201e}B\u{201c}."
+        ]));
+        // 0.5.11 (the gate's 0.5.73 run, must 29): a quoted sentence is
+        // something said, never a bare name.
+        assert!(!lead_in_only([
+            "\u{201c}Team is near its weekly limit.\u{201d}"
+        ]));
+        assert!(!lead_in_only([
+            "Here's what I found: \u{201c}The deploy finished at noon.\u{201d}"
         ]));
         assert!(!lead_in_only(["\u{201c}web\u{201d} is working."]));
         assert!(!lead_in_only(["The newest is \u{201c}api\u{201d}."]));
