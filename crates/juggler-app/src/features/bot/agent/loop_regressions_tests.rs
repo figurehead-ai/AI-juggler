@@ -132,8 +132,10 @@ fn list_my_accounts_keeps_every_name() {
 
 /// 220 "which pool has the most tasks": two right drafts went back
 /// (unlisted, then hedge for "as shown in the records") and the turn
-/// ended on the pools' count. Now the second stands, its source clause
-/// off, and no count sentence answers it.
+/// ended on the pools' count. Now the draft stands, its source clause
+/// off, and no count sentence answers it. 0.5.11 (the gate's 0.5.70 run,
+/// must 51): "the most" of a ranking question brings no list of what
+/// changed lately (that list held the first draft's "newest" to it).
 #[test]
 fn which_pool_has_the_most_tasks_keeps_a_right_draft() {
     let (_dir, state) = crate::features::bot::real_model_tests::count_state();
@@ -143,17 +145,19 @@ fn which_pool_has_the_most_tasks_keeps_a_right_draft() {
             serde_json::json!({"ref": "tasks", "words": "pools"}),
         ),
         ScriptStep::Text(
-            "I have 5 pools, and the newest one is \u{201c}Release.\u{201d} It has 3 tasks, more than any other pool."
-                .to_owned(),
-        ),
-        ScriptStep::Text(
-            "{\"answer\":[{\"about_their_work\":true,\"sentences\":[{\"refs\":[\"r2\"],\"text\":\"The pool \u{201c}Release\u{201d} has the most tasks among the 5 pools, as shown in the records [r2].\"}]}]}"
+            "The pool \u{201c}Release\u{201d} has the most tasks among the 5 pools, as shown in the records."
                 .to_owned(),
         ),
     ]);
     let turn = asked(&state, "which pool has the most tasks", &fake);
     let said = words(&turn);
-    assert_eq!(turn.outcome, BotOutcome::Answered, "{said} {turn:?}");
+    assert!(
+        !fake.requests.borrow()[0]
+            .prompt
+            .contains("What changed lately"),
+        "{}",
+        fake.requests.borrow()[0].prompt
+    );
     assert!(said.contains("Release"), "{said}");
     assert!(!said.contains("as shown in the records"), "{said}");
     assert!(

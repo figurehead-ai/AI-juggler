@@ -312,9 +312,14 @@ pub fn room_line(verdict: &Verdict, handles: &[String], why: &str) -> Option<Str
             said
         })
         .collect();
+    // 0.5.11 (the gate's 0.5.70 run, must 51 on the long-running fixture:
+    // the ranking was one paragraph after six other lines, and the answer
+    // credited the Account its own lines led with): one Account a line,
+    // the most room first, as every listing is (Bot v3 principle 2).
     Some(format!(
-        "Accounts' room now (read by code, complete): {} (why: {why})",
-        said.join(" ")
+        "Accounts' room now (read by code, complete): the most room first, each by the window that limits it (why: {why}){}{}",
+        super::features::NODE_FACT,
+        said.join(super::features::NODE_FACT)
     ))
 }
 
@@ -414,7 +419,7 @@ mod tests {
         assert_eq!(
             room_line(&verdict, &["r2".to_owned()], "asked").as_deref(),
             Some(
-                "Accounts' room now (read by code, complete): \u{201c}Work Max\u{201d} has 60% left (Claude). [r2] (why: asked)"
+                "Accounts' room now (read by code, complete): the most room first, each by the window that limits it (why: asked)\n  - \u{201c}Work Max\u{201d} has 60% left (Claude). [r2]"
             )
         );
         assert_eq!(tool_word("codex").as_deref(), Some("Codex"));
@@ -434,7 +439,7 @@ mod tests {
         assert_eq!(
             room_line(&verdict, &["r1".to_owned(), "r2".to_owned()], "asked").as_deref(),
             Some(
-                "Accounts' room now (read by code, complete): \u{201c}work\u{201d} (lower-case w, not \u{201c}Work\u{201d}) is out of usage: 0% of its weekly window is left. [r1] \u{201c}Work\u{201d} (capital W, not \u{201c}work\u{201d}) has no usage reading. [r2] (why: asked)"
+                "Accounts' room now (read by code, complete): the most room first, each by the window that limits it (why: asked)\n  - \u{201c}work\u{201d} (lower-case w, not \u{201c}Work\u{201d}) is out of usage: 0% of its weekly window is left. [r1]\n  - \u{201c}Work\u{201d} (capital W, not \u{201c}work\u{201d}) has no usage reading. [r2]"
             )
         );
         assert_eq!(tool_word("gemini-cli").as_deref(), Some("Gemini"));

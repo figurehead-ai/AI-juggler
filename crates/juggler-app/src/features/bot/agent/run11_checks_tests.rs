@@ -268,6 +268,14 @@ fn the_gate_53_a_denied_open_goes_back_when_its_row_opens_it() {
             .err(),
         Some(Refusal::Opens)
     );
+    // 0.5.11 (the gate's 0.5.70 run, must 53 on Bot, Apple's draft word
+    // for word): the denial led a longer answer and was tidied away as a
+    // lead before the check read it; it is read on the draft as written.
+    assert_eq!(
+        turn.plain("I cannot directly open \u{201c}Personal Max\u{201d} because it is an account, and I cannot directly open accounts in AI Juggler. However, you can open its page on the account's card in the Accounts section. Alternatively, you can open its page in an ended session's menu on History.")
+            .err(),
+        Some(Refusal::Opens)
+    );
     let right = "Here is \u{201c}Personal Max\u{201d}: one click on its row under this answer opens its page.";
     assert!(turn.plain(right).is_ok(), "{:?}", turn.plain(right));
     let plain = "- Account \u{201c}Personal Max\u{201d} [r1], 62% left of its weekly window now (38% used), resets in 3 days (why: named in your question)";
