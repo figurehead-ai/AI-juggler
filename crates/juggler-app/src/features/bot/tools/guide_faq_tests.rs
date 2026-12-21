@@ -75,6 +75,13 @@ fn an_entry_is_found_by_phrase_meaning_or_words() {
     // page says it on an engine without embeddings.
     let (at, _) = found("can work move to my other account automatically?", None).unwrap();
     assert_eq!(entries()[at].page, "switching");
+    // 0.5.11 (the gate, must 89: "what's in a report" said the guide's
+    // example window as the user's): the section's opening answers it.
+    let (at, by) = found("what's in a report", None).unwrap();
+    assert_eq!(
+        (entries()[at].page, entries()[at].heading.as_str(), by),
+        ("home-feed", "Bot reports", By::Phrase)
+    );
     let meaning = Meaning::of_margins(&[])
         .with_faq(entry_of("How do switches work?"), 0.31)
         .with_faq(entry_of("What is a pool?"), 0.12);

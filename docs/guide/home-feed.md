@@ -87,7 +87,7 @@ filter, and the feed opens on All.
 
 ## Bot reports
 
-<!-- asks: When is the next report? | Can I get fewer reports? | Why did a report come outside my report times? | How do I change when the Bot reports arrive? -->
+<!-- asks: When is the next report? | What's in a report? | Can I get fewer reports? | Why did a report come outside my report times? | How do I change when the Bot reports arrive? -->
 <!-- 0.5.5: lands with ADR-0042 -->
 
 A Bot report is one post that sums up, across every account, app and
@@ -119,8 +119,9 @@ what it waits for, for example "No report yet. The next one comes at
 (reports turned off, the battery low, the model still getting ready) with
 a button to the setting that changes it.
 
-**What a report says:** it opens with its window in your time, "From 3 PM
-to 8 PM today", then one group a project: needs-you projects first, then
+**What a report says:** it opens with the hours it covers, in your time
+(for example "From 3 PM to 8 PM today", only an example, never a set
+window), then one group a project: needs-you projects first, then
 the projects you care about, then the most changed. A session with no
 project sits under its app ("Codex, no project"). Every session counts the
 same, in desktop apps and terminals alike. Each group says where the
