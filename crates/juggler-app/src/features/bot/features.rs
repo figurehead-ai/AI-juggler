@@ -72,6 +72,11 @@ pub const REPORTS: Feature = Feature {
         if let Some(schedule) = report_schedule(state) {
             facts.extend(schedule_lines(Some(&schedule)));
         }
+        // 0.5.11 (the gate, must 29): the reports written so far.
+        let newest = super::about_reports::newest_line(state, now_ms);
+        if !newest.is_empty() {
+            facts.push(newest);
+        }
         facts
     },
 };

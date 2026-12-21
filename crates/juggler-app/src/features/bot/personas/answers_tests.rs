@@ -452,6 +452,23 @@ fn must_79_81_what_changed_says_projects_and_untimed_accounts() {
     }
 }
 
+/// 0.5.11 (the gate, must 29: "what did you say in your last report"):
+/// Bot's reports node says the reports written so far, none for Sam, the
+/// 12:30 PM one on the long-running fixture.
+#[test]
+fn must_29_the_reports_node_says_the_reports_written() {
+    for (who, want) in [
+        ("sam", "No report has been posted yet"),
+        ("longrun", "12:30 PM"),
+    ] {
+        let fx = super::fixture(who).unwrap();
+        let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+        let _ = asked(&fx, "Bot", "what did you say in your last report", &model);
+        let prompt = model.requests.borrow()[0].prompt.clone();
+        assert!(prompt.contains(want), "{who}: {prompt}");
+    }
+}
+
 /// The memory read (`about_bot` memory) a persona's turn gives the model.
 fn memory_read(who: &str) -> String {
     let fx = super::fixture(who).unwrap();

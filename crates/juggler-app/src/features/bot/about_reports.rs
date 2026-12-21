@@ -98,6 +98,24 @@ fn the_verdict_says_whether_reports_work_and_why() {
     );
 }
 
+/// 0.5.11 (the gate's 0.5.60 run, must 29: "what did you say in your
+/// last report" was "I didn't say anything in my last report" with none
+/// written, and a denial beside the long-running fixture's 12:30 PM one):
+/// the reports' history in one data line, for Bot's reports node: none
+/// posted yet, or whether the newest went out and when.
+#[must_use]
+pub fn newest_line(state: &Arc<AppState>, now_ms: i64) -> String {
+    let mut out = Vec::new();
+    history_lines(state, now_ms, &mut out);
+    out.first()
+        .map(|line| {
+            line.trim_start_matches("- ")
+                .trim_end_matches('.')
+                .to_owned()
+        })
+        .unwrap_or_default()
+}
+
 /// The reports' history and the next one, at `now_ms`.
 pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) {
     let time = |at: i64| super::environment::time_words(at, now_ms);
