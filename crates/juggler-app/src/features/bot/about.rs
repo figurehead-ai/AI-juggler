@@ -759,7 +759,7 @@ pub fn topics_meant(
 /// The `about_bot` lines a question's words bring into the step's
 /// context, each with why it came in. Bot v3 §3.4: a question whose
 /// meaning is about the user (`about_user`, by embeddings, never a word
-/// list) brings Bot's memory topic in too, first: what they told Bot and
+/// list) brings Bot's memory topic in too, after the question's own: what they told Bot and
 /// what it noticed. 0.5.11: with the world-model keys of the memories the
 /// memory topic says ([`MemoryRead::covered`]), so the smart context's walk
 /// says none of them again (one fact, one slot).
@@ -775,8 +775,11 @@ pub fn retrieved(
     let mut out = Vec::new();
     let mut covered = Vec::new();
     let mut topics = topics_meant(question, meaning);
+    // 0.5.11 (the gate's 0.5.70 run, must 26, 29 and 73: the memory topic,
+    // 7 to 30 lines, went first, ahead of the lines that answer): it comes
+    // after the question's own topics.
     if about_user && !topics.contains(&"memory") {
-        topics.insert(0, "memory");
+        topics.push("memory");
     }
     // The map of the user's work comes in only when the question is about
     // what Bot keeps (privacy's meaning, "what it reads and keeps"), not
@@ -870,6 +873,28 @@ mod tests {
         assert!(topics_matched("How many pools are there?").is_empty());
         assert!(topics_matched("what is 3+5").is_empty());
         assert!(topics_matched("what time is it").is_empty());
+    }
+
+    /// 0.5.11 (the gate's 0.5.70 run, must 29: Bot's whole memory went
+    /// first, ahead of the reports' lines that answer): a turn about the
+    /// user brings the memory topic after the question's own topics.
+    #[test]
+    fn the_memory_topic_follows_the_questions_own() {
+        #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+        let (_dir, state) = crate::features::bot::tests::state();
+        let totals = [("account", 3), ("session", 2)];
+        let (lines, _) = super::retrieved(
+            &state,
+            "When do Bot reports come?",
+            (true, true),
+            0,
+            &totals,
+            None,
+        );
+        let at = |tag: &str| lines.iter().position(|l| l.contains(tag));
+        let (reports, memory) = (at("(reports)"), at("(memory)"));
+        assert!(reports.is_some() && memory.is_some(), "{lines:?}");
+        assert!(reports < memory, "{lines:?}");
     }
 
     /// Bot v3 (the maintainer's "I have no memory of what you've done",
