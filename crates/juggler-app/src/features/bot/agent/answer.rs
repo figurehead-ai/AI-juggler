@@ -1251,17 +1251,8 @@ fn internals(text: &str) -> bool {
                 .chain(&crate::features::bot::tools::STATE_WORDS)
                 .any(|w| *w == q)
     };
-    // 0.5.11 (the 0.5.110 gate, must 49 and 64): the context's own notes
-    // on how a line was read, from where they are defined.
-    let noted = || {
-        use crate::features::bot::seed::{NOTES, WHY_HEADS};
-        NOTES.iter().any(|n| lower.contains(n))
-            || WHY_HEADS
-                .iter()
-                .any(|head| lower.contains(&format!("why: {head}")))
-    };
     WORDS.iter().any(|w| lower.contains(w))
-        || noted()
+        || crate::features::bot::seed::says_a_note(&lower)
         || quoted.iter().any(wire)
         || tool_labels(&lower) >= 2
         || lower

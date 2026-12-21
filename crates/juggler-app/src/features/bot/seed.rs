@@ -62,6 +62,16 @@ pub const NOTES: [&str; 3] = [
     "not tied to your work",
 ];
 
+/// Whether `lower` (a reply's words outside quotes, lower case) says one
+/// of the context's [`NOTES`], or a [`WHY_HEADS`] after "why: ".
+#[must_use]
+pub fn says_a_note(lower: &str) -> bool {
+    NOTES.iter().any(|note| lower.contains(note))
+        || WHY_HEADS
+            .iter()
+            .any(|head| lower.contains(&format!("why: {head}")))
+}
+
 impl Why {
     /// The words What Bot looked at shows.
     #[must_use]
