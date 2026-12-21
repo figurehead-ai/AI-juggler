@@ -130,6 +130,19 @@ pub(super) fn denies_reach(lower: &str) -> bool {
     })
 }
 
+/// Whether `text` is Bot's own hedge from its first words ("I cannot
+/// confirm if …", "I'm not sure whether …"): its first-person opener,
+/// then a hedge ([`hedges`]) within its first six words.
+pub(super) fn hedged_lead(text: &str) -> bool {
+    let lower = text.trim_start().to_lowercase().replace('\u{2019}', "'");
+    let opener: String = lower
+        .split_whitespace()
+        .take(6)
+        .collect::<Vec<_>>()
+        .join(" ");
+    (lower.starts_with("i ") || lower.starts_with("i'm ")) && hedges(&opener)
+}
+
 /// 0.5.11 (the gate, must 52 and 53: "I cannot directly open the
 /// account", "I cannot open the account page"): Bot saying it can't open
 /// something, read by word classes (I, a negation within two words,

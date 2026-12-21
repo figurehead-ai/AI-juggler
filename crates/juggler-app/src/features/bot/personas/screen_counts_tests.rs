@@ -112,9 +112,9 @@ fn a_pools_line_says_the_sessions_its_card_counts() {
         assert!(!listed.is_empty(), "{name}");
         for pool in &listed {
             let key = format!("pool:{}", pool.pool.id);
-            let line = crate::features::ai::world::resolve::resolve(&storage, &w, &key, None)
-                .unwrap_or_else(|| panic!("{name}: {key}"))
-                .line;
+            let resolved = crate::features::ai::world::resolve::resolve(&storage, &w, &key, None);
+            assert!(resolved.is_some(), "{name}: {key}");
+            let line = resolved.unwrap().line;
             let said = match pool.members {
                 0 => "holds no sessions".to_owned(),
                 1 => "holds 1 session".to_owned(),

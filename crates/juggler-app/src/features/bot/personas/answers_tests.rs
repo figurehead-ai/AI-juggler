@@ -540,9 +540,16 @@ fn memory_lines_are_labelled_by_where_they_came_from() {
     let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
     let _ = asked(&fx, "Reports", "is it working or what?", &model);
     let told = model.requests.borrow()[0].prompt.clone();
+    // 0.5.11 (must 29): the reports' verdict is a line of the Bot reports
+    // node, said once, so the topic's copy of it may go.
     assert!(
         told.contains("About you, Bot (reports): Reports are")
-            || told.contains("About you, Bot (reports): No report has been posted yet."),
+            || told.contains("About you, Bot (reports): No report has been posted yet.")
+            || told.contains("  - Reports are mostly working"),
+        "{told}"
+    );
+    assert!(
+        told.contains("About you, Bot (reports): The report at"),
         "{told}"
     );
     assert!(!told.contains("How Bot works (reports)"), "{told}");

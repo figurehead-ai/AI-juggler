@@ -14,6 +14,7 @@
 use serde::Deserialize;
 
 use crate::features::ai::tools::{RefTable, Row};
+use crate::features::bot::abilities;
 #[cfg(test)]
 use crate::features::bot::count;
 use crate::features::bot::dto::{BotRowKind, BotWrittenPart};
@@ -26,6 +27,7 @@ pub use super::counted::count_spoken;
 #[cfg(test)]
 use super::counted::miscounted;
 use super::counted::{counts_said, miscounted_in, state_key, states_a_count};
+use super::disclaims::hedged_lead;
 pub(super) use super::disclaims::hedges;
 
 #[path = "called.rs"]
@@ -949,14 +951,9 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // 0.5.11 (the gate, must 52 and 53): "I cannot directly open the
     // account" while the actions given say the row under the answer opens
     // it. A tone send-back, once: the fallback keeps the draft.
-    if judge.tone
-        && cx
-            .given
-            .contains(crate::features::bot::abilities::ROW_OPENS)
-        && sentences
-            .iter()
-            .any(|(t, _)| super::disclaims::denies_opening(&t.to_lowercase()))
-    {
+    let denied =
+        |(t, _): &(String, Vec<String>)| super::disclaims::denies_opening(&t.to_lowercase());
+    if judge.tone && cx.given.contains(abilities::ROW_OPENS) && sentences.iter().any(denied) {
         return Err(Refusal::Opens);
     }
     if super::read_back::against(sentences.iter().map(|(t, _)| t.as_str()), cx.given).is_some() {
@@ -1225,19 +1222,6 @@ fn claims_memory_change(text: &str) -> bool {
 /// removed.
 fn plain_words(text: &str, removed: &[String]) -> bool {
     general::plain(text, removed) && !crate::features::bot::check::echoes(text, removed)
-}
-
-/// Whether `text` is Bot's own hedge from its first words ("I cannot
-/// confirm if …", "I'm not sure whether …"): its first-person opener,
-/// then a hedge ([`hedges`]) within its first six words.
-fn hedged_lead(text: &str) -> bool {
-    let lower = text.trim_start().to_lowercase().replace('\u{2019}', "'");
-    let opener: String = lower
-        .split_whitespace()
-        .take(6)
-        .collect::<Vec<_>>()
-        .join(" ");
-    (lower.starts_with("i ") || lower.starts_with("i'm ")) && hedges(&opener)
 }
 
 /// The most rows a list answer shows under its lead sentence.
