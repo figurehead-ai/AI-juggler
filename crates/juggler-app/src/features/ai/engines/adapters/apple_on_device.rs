@@ -6,7 +6,10 @@
 //! while a targeted gate run shows its row passing with it and failing
 //! without, with no new false claim (the per-client, remember and
 //! none-posted examples showed nothing, and the per-client one led to
-//! invented figures).
+//! invented figures). The change-time example (must 79) went after the
+//! 0.5.90 gate: row 79 on the gate's fixture passed without it, on the
+//! long-running fixture failed with it, and replayed on the recorded
+//! requests it turned rows 69 (Maya) and V6 from passing to failing.
 
 use super::ModelAdapter;
 
@@ -20,9 +23,5 @@ pub const ADAPTER: ModelAdapter = ModelAdapter {
         // 0.5.11's targeted runs (0.5.81 against 0.5.82, no adapter): row
         // 52 passed with it and failed without.
         "asked to open or show a record \u{2192} name it and say the row under your answer opens its page on a click; it isn't open until they click.",
-        // Must 79 (long-running fixture): "keeps no time of change for
-        // any account" was given; the answer named a pool as the account.
-        // 0.5.11's targeted runs: row 79 passed with it, failed without.
-        "which record of a kind changed last, when <context> says that kind keeps no time of change \u{2192} say so; never name another kind's record.",
     ],
 };
