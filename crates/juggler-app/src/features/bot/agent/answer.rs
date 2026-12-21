@@ -135,6 +135,10 @@ pub enum Refusal {
     /// access to that information" of what `records` reads): Bot said it
     /// can't read or reach something.
     Unread,
+    /// 0.5.11 (the gate, must 52 and 53: "I cannot directly open the
+    /// account"): it said it can't open a record while the context says
+    /// the row under the answer opens it.
+    Opens,
     /// 0.5.7 (class E, must 27): a German question answered in English.
     Language,
     /// 0.5.7 (must 43 and 44: "whats up with my stuff" asked back "I'm not
@@ -203,6 +207,7 @@ impl Refusal {
             Self::RoomFigure => "room_figure",
             Self::RoomNotMost => "room_not_most",
             Self::Unread => "unread",
+            Self::Opens => "opens",
             Self::Language => "language",
             Self::ReadFirst => "read_first",
             Self::AskedBack => "asked_back",
@@ -249,7 +254,7 @@ impl Refusal {
                 "Your answer said you did or will do something to the user's records that no tool did in this conversation. Leave out that claim and keep the rest; what you do on your own (your reports, your memory) you may say as you were given it."
             }
             Self::Internals => {
-                "Your answer named AI Juggler's internals (a tool, a handle or a field). Say it in plain words."
+                "Your answer named AI Juggler's internals (a tool, a handle, a field or a state's code). Say it in plain words: a state as the record's own line says it."
             }
             Self::Room => {
                 "Your answer said an account has room while 90% or more of its window is used. Say how much is left and when it resets, and which account has more room."
@@ -265,6 +270,9 @@ impl Refusal {
             }
             Self::Unread => {
                 "You said you can't read or don't have something you can read, or that there is none of something nothing read in this conversation showed: the lines you were given (this computer's line: its chip, memory and system; the counts; the context) are read already, so answer from them; records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads what you remember. Read it, then answer."
+            }
+            Self::Opens => {
+                "You said you can't open it, but the record's row goes under your answer and one click on that row opens its page. Name the record in your answer and say its row opens it."
             }
             Self::Language => "The user asked in German: write the whole answer in German.",
             Self::ReadFirst => {
@@ -938,6 +946,19 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     {
         return Err(Refusal::Unread);
     }
+    // 0.5.11 (the gate, must 52 and 53): "I cannot directly open the
+    // account" while the actions given say the row under the answer opens
+    // it. A tone send-back, once: the fallback keeps the draft.
+    if judge.tone
+        && cx
+            .given
+            .contains(crate::features::bot::abilities::ROW_OPENS)
+        && sentences
+            .iter()
+            .any(|(t, _)| super::disclaims::denies_opening(&t.to_lowercase()))
+    {
+        return Err(Refusal::Opens);
+    }
     if super::read_back::against(sentences.iter().map(|(t, _)| t.as_str()), cx.given).is_some() {
         return Err(Refusal::ReadBack);
     }
@@ -1234,9 +1255,21 @@ fn internals(text: &str) -> bool {
         "pool_messages",
         "(why:",
     ];
-    let (_, rest) = crate::features::bot::check::split_quotes(text);
+    let (quoted, rest) = crate::features::bot::check::split_quotes(text);
     let lower = rest.to_lowercase();
+    // 0.5.11 (the gate, must 13 and 31 on Apple's model: "The session
+    // “billing-migration” is in the state “needs_you”"): a tool's own
+    // word quoted alone is no record's name; it is said as internals too.
+    let wire = |q: &String| {
+        let q = q.trim().to_lowercase();
+        q.contains('_')
+            && WORDS
+                .iter()
+                .chain(&crate::features::bot::tools::STATE_WORDS)
+                .any(|w| *w == q)
+    };
     WORDS.iter().any(|w| lower.contains(w))
+        || quoted.iter().any(wire)
         || tool_labels(&lower) >= 2
         || lower
             .split(|c: char| !(c.is_ascii_alphanumeric() || c == '@'))
@@ -2179,6 +2212,16 @@ mod tests {
         assert!(internals("Your session r2 is running."));
         assert!(internals("It came in (why: Home)."));
         assert!(!internals("“r2 api” is running."));
+        // 0.5.11 (the gate, must 31): a state's wire word quoted alone is
+        // internals; a name that holds one among other words stays a name.
+        assert!(internals(
+            "The session \u{201c}billing-migration\u{201d} is in the state \u{201c}needs_you\u{201d}."
+        ));
+        assert!(internals("It is \u{201c}in_review\u{201d} now."));
+        assert!(!internals(
+            "\u{201c}fix needs_you banner\u{201d} is working."
+        ));
+        assert!(!internals("\u{201c}working\u{201d} is its state."));
         assert!(!internals("You have 2 sessions."));
         // 0.5.10: a tool's error said back, as Apple's model did.
         assert!(internals(

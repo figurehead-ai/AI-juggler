@@ -760,9 +760,26 @@ pub fn touched_all(
             .get(ability.key)
             .copied()
             .filter(|n| *n >= MEANING_ONLY_FLOOR && *n >= best - NEAR_BAND);
+        // 0.5.11 (the gate, must 18 and 19: "remember: call blog-rss the
+        // feed thing" brought no remember, the rest of its words covering
+        // nothing, and the note was never kept): one of Bot's own acts
+        // comes in when the question says its label's word. Only added to
+        // what the model sees; it still chooses.
+        let by_label = ability.bot_does
+            && matches!(
+                super::seed::relevance_in(ability.label, question, &[]),
+                Some(super::seed::Match {
+                    why: super::seed::Why::Word(_),
+                    ..
+                })
+            );
         let why = match (&by_words, by_meaning) {
             (Some(m), _) if m.score >= WORDS_COVER => Some((m.score, m.why.clone())),
             (_, Some(n)) => Some((n, super::seed::Why::Like(ability.words[0].to_owned()))),
+            _ if by_label => Some((
+                WORDS_COVER,
+                super::seed::Why::Word(ability.label.to_owned()),
+            )),
             _ => None,
         };
         if let Some((score, why)) = why {
@@ -900,18 +917,41 @@ pub fn target(ability: &Ability) -> String {
     if ability.place == TOOL_MENU {
         return "tool".to_owned();
     }
+    place_kind(ability).map_or_else(
+        || "none".to_owned(),
+        |kind| {
+            crate::features::ai::kinds::spec(kind)
+                .noun(1, crate::features::bot::dto::BotLang::En)
+                .to_lowercase()
+        },
+    )
+}
+
+/// The kind of record `ability` is done on, by its place; `None` for a
+/// screen's control, Bot's own act or a tool's menu.
+fn place_kind(ability: &Ability) -> Option<crate::features::ai::kinds::Kind> {
     PLACE_ON
         .iter()
         .find(|(place, _)| *place == ability.place)
         .and_then(|(_, kind)| *kind)
-        .map_or_else(
-            || "none".to_owned(),
-            |kind| {
-                crate::features::ai::kinds::spec(kind)
-                    .noun(1, crate::features::bot::dto::BotLang::En)
-                    .to_lowercase()
-            },
-        )
+}
+
+/// What an action that opens a record's page is, said beside it: one
+/// click on the record's row under Bot's answer opens that page.
+pub const ROW_OPENS: &str = "my answer shows its row, and one click on that row opens it";
+
+/// 0.5.11 (the gate, must 52 and 53: "open my personal max" was given
+/// "Open its page" as something only the user does, and Bot said it
+/// couldn't open it): whether `ability` opens a record of a kind Bot's
+/// answers show as rows, so the row under the answer opens it too.
+#[must_use]
+pub fn row_opens(ability: &Ability) -> bool {
+    ability
+        .key
+        .rsplit_once('.')
+        .is_some_and(|(_, act)| act == "open")
+        && place_kind(ability)
+            .is_some_and(|kind| crate::features::ai::kinds::spec(kind).row.is_some())
 }
 
 /// 0.5.11: the kinds `ability` makes ([`MAKES`]), by their count keys
@@ -1009,6 +1049,8 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
     for (a, why) in touched {
         let who = if a.bot_does {
             "I can do it for you"
+        } else if row_opens(a) {
+            ROW_OPENS
         } else {
             // 0.5.7 (the control run, must 23: "(you do it; I can't
             // yet)" opened a how-to answer with "I can't pair the Mac
@@ -1148,6 +1190,11 @@ mod tests {
         assert_eq!(keys("hide alder"), ["screen.home-showing"]);
         assert!(keys("move login to team B").contains(&"session.continue"));
         assert_eq!(keys("forget that").first(), Some(&"bot.forget"));
+        // 0.5.11 (the gate, must 18 and 19): Bot's own act by its word,
+        // however many other words the question has.
+        assert!(keys("remember: call blog-rss the feed thing").contains(&"bot.remember"));
+        assert!(keys("please forget what I said about the stripe tests").contains(&"bot.forget"));
+        assert!(!keys("is the feed thing done?").contains(&"bot.remember"));
         // One line per label and place.
         let moved = keys("move login to team B");
         assert_eq!(
@@ -1437,6 +1484,31 @@ mod tests {
         assert_eq!(first("tool"), "tool");
         assert_eq!(on("bot.remember"), "none");
         assert_eq!(first("screen"), "none");
+    }
+
+    /// 0.5.11 (the gate, must 52 and 53): an action that opens a record
+    /// Bot's answers show as a row says the row under the answer opens
+    /// it; one on a kind with no row (a process) is still the user's.
+    #[test]
+    fn an_open_says_the_answers_row_opens_it() {
+        let why = super::super::seed::Why::Word("open".to_owned());
+        let of = |key: &str| ABILITIES.iter().find(|a| a.key == key).unwrap();
+        for key in [
+            "subscription.open",
+            "session.open",
+            "history.open",
+            "pool.open",
+        ] {
+            assert!(super::row_opens(of(key)), "{key}");
+            let said = super::line(&[(of(key), why.clone())]).unwrap_or_default();
+            assert!(said.contains(super::ROW_OPENS), "{key}: {said}");
+            assert!(!said.contains("the user does it"), "{key}: {said}");
+        }
+        assert!(!super::row_opens(of("this-mac.open")));
+        assert!(!super::row_opens(of("session.stop")));
+        assert!(!super::row_opens(of("bot.remember")));
+        let said = super::line(&[(of("session.stop"), why)]).unwrap_or_default();
+        assert!(said.contains("the user does it"), "{said}");
     }
 
     /// 0.5.11: `remember`'s kind of memory is typed once, and each kind
