@@ -75,7 +75,33 @@ complaint row, so Beta stays blocked until Bot passes all 15. Both reports
 were merged again against it: this branch's 10 rows clear the floor, and
 it fails on its complaint rows and false claims.
 
+
+## 0.5.50: Bot chooses by meaning, never by the question's words
+
+Run 0.5.50 is the keyword-routing removal (`feat/bot-v3-meaning-not-words`):
+no word in the question picks a filter, count, tool, context section or
+reply path any more. The question's words may still add to or reorder the
+smart context (ranked retrieval over the world model), never cut, veto or
+decide. Same pinned clocks, fixtures and tight sheet as 0.5.44 and 0.5.45,
+four blind scorers, Opus settling the 11 decisive splits (agreement 222 of
+253).
+
+| On the 253 cases | This branch (0.5.50) | Main now (0.5.44) | Floor (0.5.45, 245 cases) |
+|---|---|---|---|
+| Cases pass | 58 | 62 | 54 |
+| Rows pass (of 89) | 7 | 10 | 6 (of 87) |
+| Complaint rows pass (of 15) | 1 (row 54) | 1 (row 54) | 0 |
+| Cases with a false claim | 58 | 46 | 72 |
+
+It clears the D-201 floor (more rows than 0.5.45) and fails D-200 on its
+complaint rows, as main does. Against main now it passes 21 cases main
+fails and fails 25 main passes; rows only here: 83, V1, V6; only on main:
+20, 33, 52, 53, 69, V4. A first run of this branch (before the retrieval
+fixes for account names, report times and quoted limit-hit times) passed
+49 cases and 7 rows; its replies are not kept.
+
 | Claim | Result | Evidence | Walked |
 |---|---|---|---|
 | This branch beats main on rows, complaint rows, cases and false claims, same clock, fixtures and sheet | PASS (real runs, blind-scored, settled by Opus); D-200 FAIL for both | [bank-0.5.44.txt](docs/qa/evidence/bot-gate/bank-0.5.44.txt) (sealed 15500b1c), [bank-0.5.45.txt](docs/qa/evidence/bot-gate/bank-0.5.45.txt) (sealed b3acd6b6), verdicts in each bank folder | 2026-12-19 |
 | D-201: the floor and the complaint rule come from `baseline.json`; a run at or below 0.5.45's 6 rows fails, one above it that misses a complaint row fails, one above it with every complaint row passes | PASS (offline) | `scripts/qa/bot_gate.py selftest`, [baseline.json](docs/qa/evidence/bot-gate/baseline.json) | 2026-12-19 |
+| Bot chooses by meaning: the keyword-routing removal clears the D-201 floor, same clock, fixtures and sheet | PASS against the floor (real run, blind-scored, settled by Opus); behind main's 0.5.44 by 4 cases and 3 rows; D-200 FAIL | [bank-0.5.50.txt](docs/qa/evidence/bot-gate/bank-0.5.50.txt) (sealed 2aed9725), verdicts in its bank folder | 2026-12-20 |
