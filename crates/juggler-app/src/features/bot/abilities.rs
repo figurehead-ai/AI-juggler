@@ -68,7 +68,7 @@ const fn act(
 }
 
 /// Every action, the registry's order.
-pub const ABILITIES: [Ability; 77] = [
+pub const ABILITIES: [Ability; 78] = [
     // Bot's own acts: it keeps and forgets what the user tells it.
     Ability {
         key: "bot.remember",
@@ -86,6 +86,20 @@ pub const ABILITIES: [Ability; 77] = [
         label: "forget",
         place: "here: tell me (\u{201c}forget \u{2026}\u{201d}), or on What Bot remembers",
         words: &["forget a note", "drop a nickname", "stop remembering that"],
+        bot_does: true,
+    },
+    // 0.5.11 (the gate, must 86: "Keep my reports short." was told no
+    // setting does it, while Bot drafts a reports card for it, guide: How
+    // Bot reports).
+    Ability {
+        key: "bot.reports",
+        label: "change how Bot reports",
+        place: "here: tell me (\u{201c}keep my reports short\u{201d}), and I offer it on a card you save",
+        words: &[
+            "keep my reports short",
+            "only report about one project",
+            "more on failures in my reports",
+        ],
         bot_does: true,
     },
     // An ended session (History).
@@ -1195,6 +1209,7 @@ mod tests {
         assert!(keys("remember: call blog-rss the feed thing").contains(&"bot.remember"));
         assert!(keys("please forget what I said about the stripe tests").contains(&"bot.forget"));
         assert!(!keys("is the feed thing done?").contains(&"bot.remember"));
+        assert!(keys("Keep my reports short.").contains(&"bot.reports"));
         // One line per label and place.
         let moved = keys("move login to team B");
         assert_eq!(
