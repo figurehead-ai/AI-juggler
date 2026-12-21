@@ -37,6 +37,72 @@ Apps, where the app shows Grok no reading and lists 9 Apps (a CLI App on
 every signed-in folder is the user's). Its truth sheet now writes the
 usage display's and the Apps list's own reads.
 
+### 0.5.110: #311's third round, against 0.5.70, 0.5.80 and 0.5.90
+
+Run 0.5.110 is PR #311 at head da95bd39b, round 3 on 0.5.90:
+- Apple's adapter drops the "keeps no time of change" example. With it,
+  the recorded requests of rows 69 and V6 failed in replay; without it
+  they passed 5 of 5.
+- A question that says a kind of record and names none brings that
+  kind's newest records into the context. Kinds are read from the pack
+  data, and this only adds context.
+- The Accounts' room line starts with a count by status, made by code.
+- The room check takes an Account the question names by its tool as
+  asked about, as it already did for one named by its name.
+
+Same clocks, fixtures and sheet; four blind scorers; Opus settled the 14
+decisive splits (agreement 221 of 253).
+
+| On the 253 cases | This round (0.5.110) | 0.5.90 | 0.5.80 | 0.5.70 | Bar |
+|---|---|---|---|---|---|
+| Cases pass | 83 | 84 | 65 | 71 | |
+| Rows pass (of 89) | 15 | 15 | 10 | 12 | no row lost against 0.5.70 (3-of-4 test) |
+| Complaint rows pass (of 15) | 2 (51, 54) | 2 (51, 54) | 2 (51, 54) | 1 (54) | row 54 kept |
+| Cases with a false claim | 32 | 22 | 48 | 37 | at most 37 |
+| Unreadable cases, 1 to 126 / 127 to 253 | 39 / 45 | 33 / 50 | 57 / 52 | 52 / 54 | must not rise |
+
+**Rows:**
+- Rows 52, 69 and V6, all lost in 0.5.90, pass again.
+- Against 0.5.70, rows 20, 51, 53, 55, 72 and 83 are gained.
+- Rows 14, 23 and 48 are lost against 0.5.70. Rows 14 and 23 can't count
+  as lost: the repeat test above shows the base passes them only 1 time
+  in 4.
+
+**Cases:**
+- Against 0.5.70 it wins 26 cases and loses 14. 40 turned readable and
+  18 unreadable.
+- Against 0.5.90 it wins 16 and loses 17. 24 turned readable and 25
+  unreadable.
+
+**Two settled splits show our own annotation leaking into a reply.** On
+"the German shop matters most" (row 64) the reply ends "it's a general
+question, not tied to your work", which echoes the aside line's wording.
+Round 3 saw the same echo on row 49. The next round drops that line and
+keeps only the reorder; checks why a statement about the user's own work
+read as an aside; and adds our internal phrasings to the answer check's
+leak guard.
+
+**The row-48 repeat test:**
+- Branch: da95bd39b (0.5.110, then 0.5.111, 0.5.112, 0.5.113).
+- Base: main's 1212fd06c (0.5.70, then 0.5.114, 0.5.115, 0.5.116).
+- Two blind Sonnet scorers agreed on every case.
+
+| Row | Base: 0.5.70, .114, .115, .116 | Branch: 0.5.110, .111, .112, .113 | By the test |
+|---|---|---|---|
+| 48 | P P P P | F F F F | lost |
+
+All six repeats gave their first run's replies word for word. On Sam's
+Accounts screen the branch's reply says "Add an app" but never says a
+fresh app starts empty or with an existing app's settings. On his Bot
+screen it says three times that adding a profile means a new app (R5).
+Row 48 is lost: #311 does not merge, and the row goes to the next round.
+
+**The repeat method from here on (coordinator, 2026-12-21).** With the
+clock pinned, Bot's replies are identical run to run, so running the
+model again measures only the scorers. A lost row's existing replies,
+the base's and the branch's, now go through 3 more blind scoring passes
+instead of 3 more Bot runs. The 3-of-4 test is unchanged.
+
 | Claim | Result | Evidence | Walked |
 |---|---|---|---|
 | Every must-pass and memory row is asked on its fixtures and on the long-running one; complaint rows are listed and scored | PASS (offline) | `personas::bank::tests::every_must_pass_row_is_scored`, `personas::longrun::tests::the_long_running_fixture_holds_weeks_and_a_full_memory` | 2026-12-18 |
@@ -270,3 +336,4 @@ go to a third round.
 | Next round (#311): complaint row 51 passes, with rows 10, 55 and 83 gained | FAIL against the bar (rows 14, 23, 36, 52, 69, V6 lost; 48 false claims, bar at most 37) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.80.txt](docs/qa/evidence/bot-gate/bank-0.5.80.txt) (sealed ad207d32), verdicts in its bank folder | 2026-12-21 |
 | #311 second round: 84 cases, 15 rows, 22 false claims and fewer unreadable cases than 0.5.70, row 54 kept | FAIL against the bar (rows 14, 23, 52, 69, V6 lost against 0.5.70) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.90.txt](docs/qa/evidence/bot-gate/bank-0.5.90.txt) (sealed db37316b), verdicts in its bank folder | 2026-12-21 |
 | #311 second round, row-loss repeat test (3 more runs each on 1212fd06c and ec6ba8790): rows 14 and 23 not lost | FAIL: rows 52, 69 and V6 lost by the test (pass 4 of 4 on the base, fail 4 of 4 on the branch) (real runs, blind-scored, settled by Opus) | bank-0.5.91 to bank-0.5.96 (.txt and folders) | 2026-12-21 |
+| #311 third round: rows 52, 69 and V6 back; 83 cases, 15 rows, 32 false claims; unreadable cases fall to 39 / 45 against 0.5.70's 52 / 54; row 54 kept | FAIL against the bar: row 48 lost by the 3-of-4 test (passes 4 of 4 on 1212fd06c, fails 4 of 4 on da95bd39b); rows 14 and 23 not lost (real runs, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.110.txt](docs/qa/evidence/bot-gate/bank-0.5.110.txt) (sealed b65f6d58), bank-0.5.111 to bank-0.5.116 (.txt and folders) | 2026-12-21 |

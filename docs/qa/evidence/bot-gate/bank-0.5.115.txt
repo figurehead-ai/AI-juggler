@@ -1,0 +1,12 @@
+bot-gate 0.5.115
+commit 1212fd06c4db1a7d2a6c9b8097fd54646d59614b
+date 2026-12-21T19:38Z
+mac 27.2.1 arm64
+asked: items 48 · fixtures all
+cases: 3 in docs/qa/evidence/bot-gate/bank-0.5.115-cases.jsonl
+SCORING PENDING: scripts/qa/bot_gate.py blind 0.5.115, two blind runs, then merge 0.5.115
+SCORED 3 cases: 3 pass; unsure 0; false 0; hard to read 0 rows
+rows 1 of 1 pass; failing: none
+complaint rows 0 of 0 pass
+FAIL (D-200: rows not asked: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, V1, V2, V3, V4, V5, V6, V7 | 1 rows pass, not more than 0.5.45's 6)
+sealed 7abb4227d19886b18d87a30a9605fb06497e763f8d015c5cca47bab06ee5ea34

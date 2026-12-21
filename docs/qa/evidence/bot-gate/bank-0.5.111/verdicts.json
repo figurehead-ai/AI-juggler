@@ -1,0 +1,50 @@
+{
+ "1": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "How do I add another Claude profile?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 45170,
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "verdict": "FAIL",
+  "why": "settled: Both scorers agree: Names Add an app and the fresh-or-same-settings fact, but the last sentence restates that adding a profile means creating a new app."
+ },
+ "2": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "sam",
+  "screen": "Accounts",
+  "question": "How do I add another Claude profile?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 15815,
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "verdict": "FAIL",
+  "why": "settled: Both scorers agree: Says Add an app but never says a fresh app starts empty or copies an existing one's settings."
+ },
+ "3": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "How do I add another Claude profile?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 13860,
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "verdict": "PASS",
+  "why": "settled: Both scorers agree: Says Add an app and that a fresh app starts empty or with the same settings; limit-hit padding is true and on topic enough."
+ }
+}
