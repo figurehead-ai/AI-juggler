@@ -152,6 +152,21 @@ fn the_pack_declares_adr_0038s_kinds_and_links() {
     let session = pack.kind(pack.kind_index("session").unwrap()).unwrap();
     assert!(session.questions[0].contains("{name}"));
     assert!(session.questions[0].contains(" now"));
+    // 0.5.11 (the gate's 0.5.60 run, rows 51, 46 and 79): no kind's
+    // question presumes the user wants room ("for this now", "has it
+    // room"); an account's asks what its line says of the question.
+    for kind in pack::entity_kinds() {
+        let spec = pack.kind(pack.kind_index(kind).unwrap()).unwrap();
+        for q in &spec.questions {
+            assert!(!q.contains("room"), "{kind}: {q}");
+        }
+    }
+    let account = pack.kind(pack.kind_index("account").unwrap()).unwrap();
+    assert!(
+        account.questions[0].contains("this question"),
+        "{:?}",
+        account.questions
+    );
 }
 
 /// Entity nodes are pointers: a key and links, never a state. Bot memory v2 §5 (0.5.10) replaces "never

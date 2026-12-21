@@ -148,8 +148,13 @@ pub const KINDS: &[NodeKind] = &[
             Walk::inward("uses_account", 1, 4),
             Walk::inward("about", 1, 3),
         ],
+        // 0.5.11 (the gate's 0.5.60 run, rows 51, 46 and 79: "Does Work Max
+        // have room for this now?" was answered to questions that asked
+        // nothing of room, "Team has no room for this now", and pulled a
+        // room question to another account): what its line says of the
+        // question asked.
         questions: &[
-            "Does {name} have room for this now?",
+            "What does {name}'s own line say that bears on this question?",
             "Which sessions run on {name} now?",
         ],
         ..NodeKind::entity("account", "Account id", "accounts").words(
@@ -179,7 +184,7 @@ pub const KINDS: &[NodeKind] = &[
             // 0.5.10 (run 8, case 218: the options' "stuck" was said of
             // a session that asks the user): no states offered.
             "What state is {name} in now, by its record?",
-            "Which Account does {name} run on, and has it room?",
+            "Which Account does {name} run on, by its record?",
         ],
         name_head: true,
         ..NodeKind::entity("session", "session id", "sessions").words(
