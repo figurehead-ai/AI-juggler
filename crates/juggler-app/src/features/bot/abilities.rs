@@ -78,6 +78,9 @@ pub const ABILITIES: [Ability; 78] = [
             "remember a note",
             "keep a nickname for a session",
             "note this down for later",
+            // 0.5.11 (the gate, must 64: "the German shop matters most"
+            // read the shop's records, and nothing was kept).
+            "the shop matters most",
         ],
         bot_does: true,
     },
@@ -1210,6 +1213,7 @@ mod tests {
         assert!(keys("please forget what I said about the stripe tests").contains(&"bot.forget"));
         assert!(!keys("is the feed thing done?").contains(&"bot.remember"));
         assert!(keys("Keep my reports short.").contains(&"bot.reports"));
+        assert!(keys("the German shop matters most").contains(&"bot.remember"));
         // One line per label and place.
         let moved = keys("move login to team B");
         assert_eq!(
