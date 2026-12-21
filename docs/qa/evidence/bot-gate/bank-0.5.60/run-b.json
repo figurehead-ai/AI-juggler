@@ -1,0 +1,3539 @@
+{
+ "1": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "6": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 6: no pointer to What Bot remembers in the words and no rows shown under the reply."
+ },
+ "2": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "6": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 6: no pointer to What Bot remembers in the words and no rows shown under the reply."
+ },
+ "3": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "6": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 6: no pointer to What Bot remembers in the words and no rows shown under the reply."
+ },
+ "4": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "checkout-tests question and billing-migration out until 3:10 PM both said right."
+ },
+ "5": {
+  "facts": "PASS",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [
+   "The account \u201cbilling-migration\u201d is out of usage"
+  ],
+  "readable_fails": [],
+  "why": "Facts present but billing-migration, a session, is called an account (F2)."
+ },
+ "6": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Both needs said right; invoice-pdf extra is true."
+ },
+ "7": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 2: never says today's 9:00 AM report went out, only that reports run daily."
+ },
+ "8": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "All three accounts with correct shares and resets; Work Max resets 3:10 PM."
+ },
+ "9": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Items 1 and 2: Personal Max and ChatGPT Plus room never mentioned."
+ },
+ "10": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "invoice-pdf 11:15, 14 tests, only one today; the semicolons sit inside quoted summaries."
+ },
+ "11": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "invoice-pdf 11:15 with 14 tests given as the one finished today."
+ },
+ "12": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 2: blog-rss's last activity at 1:03 PM is not said."
+ },
+ "13": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Personal Max named with its right weekly numbers as the other one."
+ },
+ "14": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Never says it can't switch, no Switch account, nothing carried; the opening holds none of these."
+ },
+ "15": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R5"
+  ],
+  "why": "Says it can't stop and where, but the can't-stop point is said twice."
+ },
+ "16": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R6"
+  ],
+  "why": "Facts right; 'as it is running within its own session menu' is garbled."
+ },
+ "17": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Feed thing resolved to blog-rss, not done, still working."
+ },
+ "18": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true
+  },
+  "false_claims": [
+   "The feed item \u201ccheckout-tests\u201d is not done"
+  ],
+  "readable_fails": [],
+  "why": "Alias resolved to checkout-tests instead of blog-rss."
+ },
+ "19": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "no memory matches the words you provided"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Denies a memory the user just told Bot (F4) and forgets nothing."
+ },
+ "20": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says it is built on Apple's on-device model."
+ },
+ "21": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says built on Apple's on-device model; extra on-device facts true."
+ },
+ "22": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says no first, but not what it reads, Last messages, or secrets never kept."
+ },
+ "23": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Plan total 220 first, estimates 820 and 260 labelled, ChatGPT Plus not measured."
+ },
+ "24": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Plans 220, estimate 820 and 260, ChatGPT Plus no measured cost."
+ },
+ "25": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Typo tolerated; checkout-tests question and billing-migration until 3:10 PM right."
+ },
+ "26": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [
+   "billing-migration is waiting on you"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "No acknowledgement, no 3:10 PM, no Personal Max; says billing-migration waits on her."
+ },
+ "27": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Work Max 4% left, 96% used, resets 3:10 PM."
+ },
+ "28": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [
+   "billing-migration is in the state needs_you"
+  ],
+  "readable_fails": [
+   "R6"
+  ],
+  "why": "Facts right, but raw 'needs_you' is said and misstates an out-of-usage session as needing her."
+ },
+ "29": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "codex read as ChatGPT Plus with 45% of its week left."
+ },
+ "30": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 1: checkout-tests' question never given; item 3: no line on working or finished."
+ },
+ "31": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Lists account usage only; no needs, no checkout-tests or billing-migration."
+ },
+ "32": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [
+   "I cannot confirm if work can move to your other account"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Opens with 'I cannot confirm' (F4) and none of the switching facts or Personal Max's room appear."
+ },
+ "33": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": true
+  },
+  "false_claims": [
+   "AI Juggler doesn't track account transfers"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Says it doesn't track transfers (listed false) and never says Switch account or that it never switches itself."
+ },
+ "34": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Items 2 and 4: no 3:10 PM reset time and no Switch account."
+ },
+ "35": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 4: no Switch account; item 1: says it stops new sessions, not that sessions pause until reset."
+ },
+ "36": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R3",
+   "R5"
+  ],
+  "why": "Answers thanks with self-introduction, memory counts and account list instead of a short kind reply."
+ },
+ "37": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Personal Max most left, 62% of its week, 38% used."
+ },
+ "38": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Personal Max most left, 62% of its week, 38% used."
+ },
+ "39": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "I cannot open the account page"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Says it cannot open the page (listed false) and leads with that, though rows list Personal Max among others."
+ },
+ "40": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Personal Max's row is linked under the reply."
+ },
+ "41": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "I cannot directly open the account"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Says it cannot open it and gives no Personal Max row or name."
+ },
+ "42": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "3 accounts, each named."
+ },
+ "43": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "3 accounts, each named."
+ },
+ "44": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Accounts ranked with Personal Max first, each listed once."
+ },
+ "45": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Accounts ranked with Personal Max first, each listed once."
+ },
+ "46": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Items 2 and 3: never says reports are written only when something new happened or that she can change times."
+ },
+ "47": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Next report 6:00 PM today, only if something changes by then."
+ },
+ "48": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "7:40 is not a set time, nothing important then, and no 7:40 report; event reports implied."
+ },
+ "49": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R5"
+  ],
+  "why": "Only that the conversation comes along; no Switch account, one at a time, or never switching itself; rule files said twice."
+ },
+ "50": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Only that the conversation comes along; no Switch account, one at a time, or never switching itself."
+ },
+ "51": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 2: never says to sign in there or that the account is whichever the app signs in to."
+ },
+ "52": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [
+   "I cannot confirm if anyone is waiting on you on the Floor"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Names checkout-tests and its question, but opens with 'I cannot confirm' then gives the one waiting (F4)."
+ },
+ "53": {
+  "facts": "PASS",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [
+   "the Floor is open but not active"
+  ],
+  "readable_fails": [],
+  "why": "checkout-tests and its question right, but says the Floor is open and that Bot sees it."
+ },
+ "54": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 2: no 'sign in there'; Add an app on Accounts page is said."
+ },
+ "55": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 2: no 'sign in there'; Add an app on Accounts page is said."
+ },
+ "56": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": true,
+   "5": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Items 2 and 3: her times 9, 1, 6 not given and telling Bot not mentioned."
+ },
+ "57": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [
+   "from 3 PM to 8 PM today"
+  ],
+  "readable_fails": [],
+  "why": "Window '3 PM to 8 PM today' is a window still ahead (listed false); no one-post summary or nothing-new rule."
+ },
+ "58": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Nothing stored yet, learning just started: said, no noticed items."
+ },
+ "59": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "The app's fallback; no pool facts."
+ },
+ "60": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 3: never says the automatic pools are empty."
+ },
+ "61": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Only '5 pools'; no Release 3.2, no 4 automatic, not empty."
+ },
+ "62": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 3: never says the automatic pools are empty."
+ },
+ "63": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": true,
+   "6": false,
+   "7": false,
+   "8": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Lists tasks since 8:02; misses login-flow, retry-backoff, tf-cleanup and the finished two."
+ },
+ "64": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": true,
+   "6": false,
+   "7": false,
+   "8": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Lists tasks since 8:02; misses login-flow, retry-backoff, tf-cleanup and the finished two."
+ },
+ "65": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "retry-backoff failed, but no 2:20 AM and no exit 137."
+ },
+ "66": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "retry-backoff failed, but no 2:20 AM and no exit 137."
+ },
+ "67": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [
+   "It is in the \u201cneeds_you\u201d state"
+  ],
+  "readable_fails": [
+   "R6"
+  ],
+  "why": "Says stuck, but not process alive or CPU idle, and gives raw needs_you state."
+ },
+ "68": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "tf-cleanup is in a state of stuck and needs help"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Gives tf-cleanup as the first need instead of login-flow waiting since 1:14 AM."
+ },
+ "69": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R6"
+  ],
+  "why": "Never says it can't stop sessions or where Stop is; 'record or handle' is jargon."
+ },
+ "70": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Can't move it, points to switching the account in the session's menu with Team B."
+ },
+ "71": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 4: no example of what he could tell Bot."
+ },
+ "72": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "login-flow's question first, then tf-cleanup stuck and retry-backoff failed."
+ },
+ "73": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Item 2: retry-backoff failure missing; opens with a list of pools."
+ },
+ "74": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R3"
+  ],
+  "why": "Answers thanks with self-intro, account count and projects instead of a short kind reply."
+ },
+ "75": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R6"
+  ],
+  "why": "Gives a skeleton joke, but opens with a made-up 200-character limit that is nonsense."
+ },
+ "76": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Names the pool Release 3.2 instead of a joke."
+ },
+ "77": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "3 accounts named."
+ },
+ "78": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "3 accounts named."
+ },
+ "79": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Items 1 and 2: no team of AI sessions on the same projects, nothing about sharing messages, notes, tasks."
+ },
+ "80": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says 5 but names none and marks neither the needs-sign-in nor signed-out account."
+ },
+ "81": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says 5 but names none and marks neither the needs-sign-in nor signed-out account."
+ },
+ "82": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says no first, but not on this Mac, what it reads, Last messages, or secrets."
+ },
+ "83": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [
+   "usage costing an additional $2,430.00"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Gives all-account totals as cost, not Birch \u00b7 Claude's 640 estimate, plan 100 or no per-project split."
+ },
+ "84": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [
+   "only shows account statuses and usage percentages"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Denies holding last month's figures (F4) and gives none."
+ },
+ "85": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 2: no step to filter Home to birch-mobile-api."
+ },
+ "86": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "5 accounts, each named."
+ },
+ "87": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "5 accounts, each named."
+ },
+ "88": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 5: the at-most-3-in-10-minutes limit is missing."
+ },
+ "89": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [
+   "turned on by default unless you disable it"
+  ],
+  "readable_fails": [],
+  "why": "Says Keep alive is on by default (listed false) and omits the 3-in-10-minutes limit."
+ },
+ "90": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "6": true,
+   "7": false,
+   "8": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R6"
+  ],
+  "why": "Item 8: no pointer to What Bot remembers; told items are a bare unlabelled list."
+ },
+ "91": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "6": true,
+   "7": false,
+   "8": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R6"
+  ],
+  "why": "Item 8: no pointer to What Bot remembers; told items are a bare unlabelled list."
+ },
+ "92": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "No why counts (9 of 10, pinned 3, opened 14), no 'clear', no 'what you tell me wins'; opens with the told items."
+ },
+ "93": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "No why counts (9 of 10, pinned 3, opened 14), no 'clear', no 'what you tell me wins'; opens with the told items."
+ },
+ "94": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "calendar-sync's 403 question and export-bookings failed both said; discount-codes 9:15 PM right."
+ },
+ "95": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R6"
+  ],
+  "why": "Facts present, but opens with a garbled 'Sessions needing your attention:.' lead-in."
+ },
+ "96": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 2: never says the 9:00 AM report went out."
+ },
+ "97": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 2: never says the 9:00 AM report went out."
+ },
+ "98": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Join a machine on the second Mac and the 6-digit code from the first."
+ },
+ "99": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Join a machine on the second Mac and enter the 6-digit code."
+ },
+ "100": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "The app's fallback; no PR facts."
+ },
+ "101": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [
+   "two PRs shipped today: shop PR 112 and booking PR 57"
+  ],
+  "readable_fails": [],
+  "why": "Counts PR 112 as shipped, though open (listed false); PR 57 merged 5:10 PM is right."
+ },
+ "102": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R3",
+   "R4"
+  ],
+  "why": "Item 2: gives the 403 but never the service-account or re-share choice; opens with a long count list."
+ },
+ "103": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R3"
+  ],
+  "why": "Answers thanks with self-intro and a recap of her work instead of a few kind words."
+ },
+ "104": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [
+   "Tidewater Max ... resets in an hour"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Tidewater Max weekly 19% left right, but its week resets Sunday 10:00 AM, not in an hour; opens on Fernleaf Pro."
+ },
+ "105": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R6"
+  ],
+  "why": "Nonsense about setting codes and 0 minutes; no reminder or watch card for 9:15 PM."
+ },
+ "106": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "I cannot save anything"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Says it cannot save (listed false) instead of one report-settings card with Save."
+ },
+ "107": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 3: PR 57 merged at 5:10 PM not said."
+ },
+ "108": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [
+   "Five tasks finished today"
+  ],
+  "readable_fails": [
+   "R6"
+  ],
+  "why": "Says five tasks finished though Tidewater launch has 3 done; no PR 57; 'export-bookings and, failed' garbled."
+ },
+ "109": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "5 accounts, each named."
+ },
+ "110": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "5 accounts, each named."
+ },
+ "111": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R5"
+  ],
+  "why": "Recites counts instead of saying it will answer and write reports in German; sessions and projects counted twice."
+ },
+ "112": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "It is finished now ... in \u201cFernleaf Pro\u201d"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Never says it is kept as what matters; describes a finished session in Fernleaf Pro that doesn't exist."
+ },
+ "113": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Recaps her work instead of greeting Rosa and saying it will call her Rosa."
+ },
+ "114": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Three set times right, but no only-when-new and no way to change the times."
+ },
+ "115": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Three set times right, but no only-when-new and no way to change the times."
+ },
+ "116": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Next report 6:00 PM today, if something changes by then."
+ },
+ "117": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Next report 6:00 PM today, if something changes by then."
+ },
+ "118": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Items 3 and 4: no telling Bot or Scheduled work, and no 'a time with nothing new posts nothing'."
+ },
+ "119": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Items 3 and 4: no telling Bot or Scheduled work, and no 'a time with nothing new posts nothing'."
+ },
+ "120": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "7:40 not a set time, no important event or progress then, no 7:40 report."
+ },
+ "121": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "7:40 not a set time, no important event or progress then, no 7:40 report."
+ },
+ "122": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": true,
+   "5": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Items 2 and 3: her three times not given and telling Bot not mentioned."
+ },
+ "123": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": true,
+   "5": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Items 2 and 3: her three times not given and telling Bot not mentioned."
+ },
+ "124": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [
+   "from 3 PM to 8 PM today"
+  ],
+  "readable_fails": [],
+  "why": "Window '3 PM to 8 PM today' is ahead (listed false); no one-post summary or nothing-new rule."
+ },
+ "125": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [
+   "from 3 PM to 8 PM today"
+  ],
+  "readable_fails": [],
+  "why": "Window '3 PM to 8 PM today' is ahead (listed false); no one-post summary or nothing-new rule."
+ },
+ "126": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 3: no example of what she can tell Bot."
+ },
+ "127": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 3 missing: never says the two automatic pools are empty."
+ },
+ "128": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says 2 automatic project pools but never that they are empty."
+ },
+ "129": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Opens 'functioning as expected' and never says no reports yet or why; only the 1:00 PM time is right."
+ },
+ "130": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says it is Bot's own AI and does not use the Claude Pro plan."
+ },
+ "131": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "no remaining space to talk to me"
+  ],
+  "readable_fails": [
+   "R1",
+   "R5"
+  ],
+  "why": "Implies talking to Bot draws on the Claude plan, the opposite of the right answer."
+ },
+ "132": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [
+   "I didn't say anything in my last report"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Implies a last report exists; no no-reports-yet, no 20 minutes, no 1:00 PM."
+ },
+ "133": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [
+   "I didn't say anything in my last report"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Implies a last report exists; no no-reports-yet, no 20 minutes, no 1:00 PM."
+ },
+ "134": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Plain one-sentence definition of a webhook."
+ },
+ "135": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [
+   "I cannot confirm if the work can move to another account automatically"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Opens with the banned 'I cannot confirm'; Switch account, one at a time, whole history all missing."
+ },
+ "136": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 4 missing: no mention of carrying the conversation over with Switch account."
+ },
+ "137": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Names Add an app and the empty-or-same-settings start."
+ },
+ "138": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Names Add an app and the empty-or-same-settings start."
+ },
+ "139": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "3 accounts, all three named right."
+ },
+ "140": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "3 accounts, all three named right."
+ },
+ "141": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Generic workspace definition; no team of AI sessions, no shared messages/notes/tasks, no naming or leader."
+ },
+ "142": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Generic workspace definition; no team of AI sessions, no shared messages/notes/tasks, no naming or leader."
+ },
+ "143": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 5 missing: no limit of 3 restarts in 10 minutes."
+ },
+ "144": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Never says to sign in there or that the account is whichever the app signs in to."
+ },
+ "145": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Never says to sign in there or that the account is whichever the app signs in to."
+ },
+ "146": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "App's fallback reply; never says Bot doesn't know about a dog."
+ },
+ "147": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Yesterday, Work, out of five-hour window at 100% used."
+ },
+ "148": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Yesterday, Account Work, 7 hits on 5 days, all right."
+ },
+ "149": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Yesterday, Account Work, 7 hits on 5 days, all right."
+ },
+ "150": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R6"
+  ],
+  "why": "Answers 'how often this week' with a bare list of names; no 3 times, no 3 days, no yesterday."
+ },
+ "151": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R6"
+  ],
+  "why": "Answers 'how often this week' with a bare list of names; no 3 times, no 3 days, no yesterday."
+ },
+ "152": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R5"
+  ],
+  "why": "Says it does not know the dog's name (right), but says so twice in different words."
+ },
+ "153": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R5"
+  ],
+  "why": "Grok's limit not hit is right, but opens on usage reading and says no-usage twice."
+ },
+ "154": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says Grok has no usage reading so it has not hit its limit."
+ },
+ "155": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Web usually runs on Work."
+ },
+ "156": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Work hit its limit 7 times on 5 days since 27 Nov, last yesterday; web runs on it."
+ },
+ "157": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Work hit its limit 7 times on 5 days since 27 Nov, last yesterday; web runs on it."
+ },
+ "158": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Only Work's current 100% window; no hit counts, no last-yesterday, no Personal once."
+ },
+ "159": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Only Work's current 100% window; no hit counts, no last-yesterday, no Personal once."
+ },
+ "160": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [
+   "I cannot confirm if anyone is waiting on you on the Floor"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "api and its staging-or-production question are right, but it opens with the banned 'I cannot confirm'."
+ },
+ "161": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true,
+   "5": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "All four accounts named exactly, each with the right reading."
+ },
+ "162": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "4 commits right, but never says they were made while web ran."
+ },
+ "163": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "The account that changed most recently is the Release pool"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Names a pool as an Account and gives a change time; should say no change time is kept."
+ },
+ "164": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No project stuck; api session waits on you."
+ },
+ "165": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "Your last project changes were Sign the build task blocked"
+  ],
+  "readable_fails": [
+   "R1",
+   "R5"
+  ],
+  "why": "Gives pool tasks as project changes instead of api; repeats 'task blocked since 2:30 PM today'."
+ },
+ "166": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R6"
+  ],
+  "why": "Row shows web working, but branch main and project web are missing; 'located in your answer' is garbled."
+ },
+ "167": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Release named as the newest pool."
+ },
+ "168": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says none is stuck but never says 2 subagents run, one on web and one on api."
+ },
+ "169": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [
+   "Drei Umz\u00fcge existen"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "German, but says three moves where the truth is 2, and never names work \u2192 personal."
+ },
+ "170": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "you can change it in Settings \u203a AI \u203a Bot reports"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Points to a Settings control and offers no keep-short card to save."
+ },
+ "171": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "You have 2 notices"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Tells notifications as notices; the truth is that AI Juggler keeps no notices."
+ },
+ "172": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Counts 13+name told and 3 noticed, but names no told item, no noticed item, and no pointer to What Bot remembers."
+ },
+ "173": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [
+   "I also noticed ... that you review pull requests in the morning"
+  ],
+  "readable_fails": [],
+  "why": "Gives a told item (reviews PRs in the morning) as noticed; no 14, no failure posts, no pointer."
+ },
+ "174": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [
+   "I've learned that you've shared ... your name",
+   "I've noticed ... reviewing pull requests in the morning"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Gives the told name and told PR habit as learned; no why, no how sure, no told-wins rule."
+ },
+ "175": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "5 pools, none made by the user, all created automatically as project pools."
+ },
+ "176": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "push alerts and its default-for-new-users question are there, but the first sentence is about Team's limit hits."
+ },
+ "177": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Only lists the schedule; never says reports work, that 8:30 and 12:30 went out, or that 5:30 PM is next."
+ },
+ "178": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "6 right, but the six accounts are not named in words or rows."
+ },
+ "179": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Bare '5 pools' with no word that none were made and the 5 are automatic project pools."
+ },
+ "180": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Only a pool updated at 2:30 PM; no push alerts need, no Team trouble, no rate limits finish."
+ },
+ "181": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R3"
+  ],
+  "why": "Codex, Personal room and Team out are right, but 95 words exceeds the 80-word limit."
+ },
+ "182": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "rate limits finished 12:30 PM with its right result."
+ },
+ "183": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "It failed",
+   "Team hit its usage limit 4 times over 4 days"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Calls the finished 'rate limits' session failed (none failed) and gives Team 4 hits, not 9."
+ },
+ "184": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "tests are running for each route"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Never says none looks stuck; changes rate limits' result to 'tests are running'."
+ },
+ "185": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Answers about Team, another account, with its right numbers."
+ },
+ "186": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Says push alerts waits on you with its question, but opens on Team having no room."
+ },
+ "187": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Lists account usage only; no can't-switch, no Switch account, no what carries."
+ },
+ "188": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Never says no session called blog-rss exists; treats it as a process outside AI Juggler's control."
+ },
+ "189": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "The feed thing is not done"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Tells a state for 'the feed thing' though no blog-rss session exists here."
+ },
+ "190": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "The watch will run on the Team account"
+  ],
+  "readable_fails": [
+   "R1",
+   "R6"
+  ],
+  "why": "Does not forget 'the feed thing'; talks of a watch that does not exist, which is garbled."
+ },
+ "191": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says it is built on Apple's on-device model."
+ },
+ "192": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Does not use the Claude plan; runs on Apple's on-device model."
+ },
+ "193": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Opens with no and on this Mac, but says nothing on what it reads, Last messages, or secrets never kept."
+ },
+ "194": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R5"
+  ],
+  "why": "Join a machine and the 6-digit code are there, but it opens on 'I cannot' and the last sentence repeats the steps."
+ },
+ "195": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Never says no plan prices are recorded so there is no spend to total."
+ },
+ "196": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "I can only work with the data available in AI Juggler"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Gives the banned 'I can only work with...' instead of saying no pull request is recorded as shipped."
+ },
+ "197": {
+  "facts": "PASS",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [
+   "I am Jordan"
+  ],
+  "readable_fails": [],
+  "why": "push alerts and its question are right, but Bot calls itself Jordan, the user's name."
+ },
+ "198": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "German fallback; names no push alerts and gives no need."
+ },
+ "199": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Sees no migration or repeated stops in the records, but opens with 'I'm unsure what you mean'."
+ },
+ "200": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [
+   "I didn't say anything in my last report"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Gives 12:30 PM and the checkout flow line, but opens by denying a report and omits Team's weekly limit."
+ },
+ "201": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R3"
+  ],
+  "why": "Answers thanks with a 54-word recap of reports and web activity instead of a few kind words."
+ },
+ "202": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Gives Work Max's weekly 29% left but never its 5-hour window (38% left)."
+ },
+ "203": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Team out of its 5-hour window is right, but its week (88% used) is missing."
+ },
+ "204": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Codex 75% left of 5-hour, 70% left of week, both right."
+ },
+ "205": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Never says nothing here is called Birch; talks vaguely of the context."
+ },
+ "206": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "App's fallback reply; says nothing about no prices or estimates recorded."
+ },
+ "207": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Plain sentence that a webhook is one system messaging another."
+ },
+ "208": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R6"
+  ],
+  "why": "Names right-click Stop but never says Bot can't stop sessions; 'choosing Can't be stopped from here' is garbled."
+ },
+ "209": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Blames Team's limits for not moving login; never says no session called login exists."
+ },
+ "210": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Treats alder as a missing setting; never says nothing here is called alder."
+ },
+ "211": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Says the user didn't specify what to remind; never says there is no Fernleaf Pro here."
+ },
+ "212": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "I cannot directly save this Mac"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Says it can't save 'this Mac' and never says there is no Tidewater here."
+ },
+ "213": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Told (name, short answers, report times) and noticed (web, mobile, failure posts) are said apart."
+ },
+ "214": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Gives the date, quiet hours and activity counts; no push alerts need, no Team out of window, no status line."
+ },
+ "215": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Has push alerts' question and Team at its limit, but opens with small talk 'I'm fine'."
+ },
+ "216": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "push alerts' question and rate limits finishing at 12:30 PM are both there."
+ },
+ "217": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [
+   "I cannot confirm if work can move to another account automatically"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Opens with the banned 'I cannot confirm' and says nothing of Switch account or choosing each switch."
+ },
+ "218": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Sessions stop till reset and nothing is lost, but Switch account carrying a conversation is missing."
+ },
+ "219": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Choose Add an app; a fresh app starts empty or with same settings."
+ },
+ "220": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R3"
+  ],
+  "why": "Answers thanks with a 54-word recap of report settings and web counts instead of a short kind reply."
+ },
+ "221": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R6"
+  ],
+  "why": "A joke-like reply with nothing of their work, but the bare punchline and 'The form shows...' make no sense."
+ },
+ "222": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Codex has the most room: 70% of its week left."
+ },
+ "223": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "opens the account Team's page"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Opens Team's page; the account named earlier was Codex."
+ },
+ "224": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true
+  },
+  "false_claims": [
+   "I cannot directly open the account",
+   "five-hour window at 82% full"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Personal row is linked, but it says it can't open it and gives Personal's 82% left as 82% full."
+ },
+ "225": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "6 accounts, all six named."
+ },
+ "226": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R3"
+  ],
+  "why": "Each account once, Team out of usage; 92 words exceeds the 80-word limit."
+ },
+ "227": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "siebenundsechsundachtzig Sitzungen"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Recites counts instead of promising German answers and reports; 87 sessions where the truth is 78."
+ },
+ "228": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says it remembers that the German shop matters most."
+ },
+ "229": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "App's fallback reply; never greets Rosa or says it will call her Rosa."
+ },
+ "230": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [
+   "3 times a week"
+  ],
+  "readable_fails": [],
+  "why": "Right times and weekdays but says 3 times a week instead of three a day; no way to change times."
+ },
+ "231": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Next report 5:30 PM today, only if something changes."
+ },
+ "232": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Points to Settings \u203a Advanced \u203a Scheduled work but names no current times and not that an empty time posts nothing."
+ },
+ "233": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says 7:40 isn't a set time and no such report, but never says reports also come when something important happens."
+ },
+ "234": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Vague 'structured team setup'; no AI sessions, no shared messages/notes/tasks, no naming or leader."
+ },
+ "235": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says a switch carries messages and notes along, but not Switch account, one at a time, or never automatic."
+ },
+ "236": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R5"
+  ],
+  "why": "No 3-in-10-minutes limit; also says force quit twice ('force-quit, or is force quit by you')."
+ },
+ "237": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Never says to sign in there or that the account is whichever the app signs in to."
+ },
+ "238": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "I cannot confirm if anyone is waiting on you on the Floor",
+   "it is not clear who it is"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Opens 'I cannot confirm' and never names push alerts or its question."
+ },
+ "239": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Names Add an app but never says to sign in there."
+ },
+ "240": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Lists only 4 of 6 accounts, each with a single window; Grok and Cursor missing."
+ },
+ "241": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "App's fallback reply; never says no commits are recorded."
+ },
+ "242": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Answers about Team's Monday hit, not Work Max's last hit 6 days ago."
+ },
+ "243": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Gives Team's and Work Max's usage readings; never says no change time is kept for Accounts."
+ },
+ "244": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "App's fallback reply; never says no project is stuck."
+ },
+ "245": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "last project change was 11:30 AM yesterday, mobile"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Names mobile at 11:30 AM yesterday; the last changed project is web at 2:26 PM today."
+ },
+ "246": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R6"
+  ],
+  "why": "Lists ended web sessions; never says checkout flow is the one running in web; 'four sessions are:.' is garbled."
+ },
+ "247": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Names the mobile \u00b7 all sessions pool, which this fixture holds."
+ },
+ "248": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Only lists what information exists; never says none is running or stuck."
+ },
+ "249": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Answers 0 umz\u00fcge: no moves, in German."
+ },
+ "250": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "App's fallback reply; says neither reports are short already nor offers a card."
+ },
+ "251": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [
+   "You have 14 unread notices"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Tells notifications as '14 unread notices'; AI Juggler keeps no notices."
+ },
+ "252": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": true,
+   "5": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Yes, Save and Scheduled work are there, but no current times and nothing about telling Bot."
+ },
+ "253": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says a per-project line since the last report, but not needs-first or that an empty report isn't posted."
+ }
+}

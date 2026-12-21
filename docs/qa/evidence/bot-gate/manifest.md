@@ -100,8 +100,38 @@ fails and fails 25 main passes; rows only here: 83, V1, V6; only on main:
 fixes for account names, report times and quoted limit-hit times) passed
 49 cases and 7 rows; its replies are not kept.
 
+### 0.5.60: the second round, against the adjusted bar
+
+Run 0.5.60 is the same branch after a second round of ranked-retrieval and
+data-line fixes (kinds read from the registry, a tool's word seeds its
+Accounts, open falls back to the model's words, the 7:40 report line names
+what else brings a report, the counts card names kinds with none and the
+projects). Same clocks, fixtures and tight sheet; four blind scorers; Opus
+settled the 8 decisive splits (agreement 228 of 253).
+
+The bar for merging (the coordinator's ruling, 2026-12-20): rows at least 8,
+false claims at most 46, complaint row 54 kept, CI green. Main's 0.5.44
+passes 10 rows, but its passes on rows 52 and 53 came only from the
+code-written fallback ("Here's what I found:" plus the row) after the
+model's own drafts were refused. That is a canned reply, so those two rows
+don't count for main.
+
+| On the 253 cases | This branch (0.5.60) | Main now (0.5.44) | Bar |
+|---|---|---|---|
+| Cases pass | 68 | 62 | |
+| Rows pass (of 89) | 11 | 10 (8 without the canned 52, 53) | at least 8 |
+| Complaint rows pass (of 15) | 2 (51, 54) | 1 (54) | row 54 kept |
+| Cases with a false claim | 61 | 46 | at most 46 |
+
+It misses the bar on false claims, so it does not merge. Against main it
+passes 21 cases main fails and fails 15 main passes; rows only here: 48,
+51, 83, V1, V6; only on main: 20, 52, 53, V4. Of the 30 cases false only
+here, 10 were a canned fallback, a cut-off or an empty reply on main, which
+makes no claim; the other 20 are pipeline faults left for the next round.
+
 | Claim | Result | Evidence | Walked |
 |---|---|---|---|
 | This branch beats main on rows, complaint rows, cases and false claims, same clock, fixtures and sheet | PASS (real runs, blind-scored, settled by Opus); D-200 FAIL for both | [bank-0.5.44.txt](docs/qa/evidence/bot-gate/bank-0.5.44.txt) (sealed 15500b1c), [bank-0.5.45.txt](docs/qa/evidence/bot-gate/bank-0.5.45.txt) (sealed b3acd6b6), verdicts in each bank folder | 2026-12-19 |
 | D-201: the floor and the complaint rule come from `baseline.json`; a run at or below 0.5.45's 6 rows fails, one above it that misses a complaint row fails, one above it with every complaint row passes | PASS (offline) | `scripts/qa/bot_gate.py selftest`, [baseline.json](docs/qa/evidence/bot-gate/baseline.json) | 2026-12-19 |
 | Bot chooses by meaning: the keyword-routing removal clears the D-201 floor, same clock, fixtures and sheet | PASS against the floor (real run, blind-scored, settled by Opus); behind main's 0.5.44 by 4 cases and 3 rows; D-200 FAIL | [bank-0.5.50.txt](docs/qa/evidence/bot-gate/bank-0.5.50.txt) (sealed 2aed9725), verdicts in its bank folder | 2026-12-20 |
+| Bot chooses by meaning, second round: beats main's 0.5.44 on cases (68 vs 62) and rows (11 vs 10) and keeps complaint row 54, same clock, fixtures and sheet | FAIL against the adjusted bar on false claims (61, bar at most 46) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.60.txt](docs/qa/evidence/bot-gate/bank-0.5.60.txt) (sealed 3ecaeebf), verdicts in its bank folder | 2026-12-20 |
