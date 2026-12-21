@@ -298,9 +298,31 @@ pub const WORK: Anchors = Anchors {
     ],
 };
 
-/// The turn's meaning against [`ASIDE`] and [`WORK`], in their own
-/// embedding.
-const TURN: [Anchors; 2] = [ASIDE, WORK];
+/// 0.5.11 (the 0.5.110 gate, must 64: a short statement of what matters
+/// most to the user, a name in it, read nearer [`ASIDE`]'s general
+/// questions than [`WORK`]'s, all of them questions): the user saying
+/// what of their own work they care about, held as work against
+/// [`ASIDE`]. Written for it, none from the bank or its fixtures.
+/// Measured on macOS's embedding through the real helper (`sense_tests`):
+/// eight focus statements written for the test read -0.10 to -0.35 (two
+/// of them +0.01 and +0.08 without these lines); thanks still read
+/// +0.14 to +0.28 and "what is 17 + 25" +0.18, while "hey bot" and "who
+/// wrote pride and prejudice" fell under [`ASIDE_CLEAR`] (+0.08, +0.06).
+/// Each line was picked one by one for moving focus without moving
+/// thanks: a line like "This project counts the most for me." took
+/// "thx" to -0.03.
+pub const FOCUS: Anchors = Anchors {
+    key: "focus",
+    lines: &[
+        "The landing page project matters to me more than the others.",
+        "The client work comes before everything else.",
+        "Among my projects, the CLI is the one I watch closest.",
+    ],
+};
+
+/// The turn's meaning against [`ASIDE`], [`WORK`] and [`FOCUS`], in their
+/// own embedding.
+const TURN: [Anchors; 3] = [ASIDE, WORK, FOCUS];
 
 /// How much nearer to [`ASIDE`] than to [`WORK`] a turn is read as aside.
 /// Calibrated on macOS's embedding through the real helper (`sense_tests`,
@@ -324,14 +346,14 @@ pub const ASIDE_CLEAR: f32 = 0.10;
 
 /// Whether a turn's meaning is clearly aside: nearer [`ASIDE`] than
 /// [`WORK`] by more than [`ASIDE_CLEAR`] (0.5.11, the 0.5.80 gate's
-/// "thx" recaps). Only where the question sits and one data line follow
-/// it, never what goes in.
+/// "thx" recaps). Only where the question sits follows it, never what
+/// goes in.
 pub fn clearly_aside(model: &dyn BotModel, question: &str, lang: BotLang) -> bool {
     about_work(model, question, lang).is_some_and(|(_, margin)| margin > ASIDE_CLEAR)
 }
 
 /// Whether a turn is about the user's work by its meaning, with its
-/// margin (aside's nearness less work's): `None` when the engine has no
+/// margin (aside's nearness less the nearer of work's and focus's): `None` when the engine has no
 /// embeddings now, or in another language (the lines are English). It
 /// only decides what goes into the context; the turn always runs the
 /// model's loop.
@@ -346,7 +368,8 @@ pub fn about_work(model: &dyn BotModel, turn: &str, lang: BotLang) -> Option<(bo
     )?;
     let near = near.of.into_iter().next()?;
     let (aside, work) = (near.get("aside")?, near.get("work")?);
-    let margin = aside - work;
+    let focus = near.get("focus").copied().unwrap_or(f32::MIN);
+    let margin = aside - work.max(focus);
     Some((margin <= ASIDE_BY, margin))
 }
 
