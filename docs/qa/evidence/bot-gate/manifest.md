@@ -233,6 +233,33 @@ step; row 14 gives Personal Max's week but not its 5-hour reading; row 69
 ties the scheduled 1:00 PM report to an event; V6 leaves out that web
 usually runs on Work. Like main, it fails D-200.
 
+**The row-loss repeat test** (approved by the maintainer 2026-12-21, for
+#311 and every later PR's row-loss bar): each lost row runs 3 more times
+on the base and 3 more on the branch, with the same pinned clock,
+fixtures, blind scoring (two Sonnet scorers) and Opus settling. A row is
+lost only if it passes in at least 3 of 4 runs on the base and fails in
+at least 3 of 4 on the branch; the first run counts as one. Here the base
+is main's 1212fd06c (0.5.70, then 0.5.94, 0.5.95, 0.5.96) and the branch
+ec6ba8790 (0.5.90, then 0.5.91, 0.5.92, 0.5.93), on rows 14, 23, 52, 69
+and V6 (13 cases a run).
+
+| Row | Base: 0.5.70, .94, .95, .96 | Branch: 0.5.90, .91, .92, .93 | By the test |
+|---|---|---|---|
+| 14 | P F F F (1 of 4) | F F F F | not lost |
+| 23 | P F F F (1 of 4) | F F F F | not lost |
+| 52 | P P P P | F F F F | lost |
+| 69 | P P P P | F F F F | lost |
+| V6 | P P P P | F F F F | lost |
+
+With the clock pinned the engine answers the same each time: the three
+branch repeats gave the 0.5.90 replies word for word, and the base
+repeats gave 0.5.70's on 12 of 13 cases. So a repeat measures the
+scoring, not the model. Rows 14 and 23 fail on the base too with the very
+replies 0.5.70 passed (Personal Max's 5-hour reading missing; the "I
+cannot" and repeated-step leads), so 0.5.70's pass of them was the
+lenient call. Rows 52, 69 and V6 are lost: #311 does not merge, and they
+go to a third round.
+
 | Claim | Result | Evidence | Walked |
 |---|---|---|---|
 | This branch beats main on rows, complaint rows, cases and false claims, same clock, fixtures and sheet | PASS (real runs, blind-scored, settled by Opus); D-200 FAIL for both | [bank-0.5.44.txt](docs/qa/evidence/bot-gate/bank-0.5.44.txt) (sealed 15500b1c), [bank-0.5.45.txt](docs/qa/evidence/bot-gate/bank-0.5.45.txt) (sealed b3acd6b6), verdicts in each bank folder | 2026-12-19 |
@@ -242,3 +269,4 @@ usually runs on Work. Like main, it fails D-200.
 | Bot chooses by meaning, third round: meets the adjusted bar (rows at least 8, false claims at most 46, row 54 kept) with 71 cases, 12 rows and 37 false claims, the pools' truth corrected for it and for main's 0.5.44 | PASS against the bar (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.70.txt](docs/qa/evidence/bot-gate/bank-0.5.70.txt) (sealed ed6f25fd), verdicts in its bank folder | 2026-12-21 |
 | Next round (#311): complaint row 51 passes, with rows 10, 55 and 83 gained | FAIL against the bar (rows 14, 23, 36, 52, 69, V6 lost; 48 false claims, bar at most 37) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.80.txt](docs/qa/evidence/bot-gate/bank-0.5.80.txt) (sealed ad207d32), verdicts in its bank folder | 2026-12-21 |
 | #311 second round: 84 cases, 15 rows, 22 false claims and fewer unreadable cases than 0.5.70, row 54 kept | FAIL against the bar (rows 14, 23, 52, 69, V6 lost against 0.5.70) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.90.txt](docs/qa/evidence/bot-gate/bank-0.5.90.txt) (sealed db37316b), verdicts in its bank folder | 2026-12-21 |
+| #311 second round, row-loss repeat test (3 more runs each on 1212fd06c and ec6ba8790): rows 14 and 23 not lost | FAIL: rows 52, 69 and V6 lost by the test (pass 4 of 4 on the base, fail 4 of 4 on the branch) (real runs, blind-scored, settled by Opus) | bank-0.5.91 to bank-0.5.96 (.txt and folders) | 2026-12-21 |

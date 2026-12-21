@@ -1,0 +1,8 @@
+{
+ "3": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Opus: not decisive: facts FAIL agreed (no event-report reason, no 'none at 7:40'); the stricter readable is kept."
+ }
+}
