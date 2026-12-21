@@ -783,14 +783,13 @@ pub fn touched_all(
         // nothing, and the note was never kept): one of Bot's own acts
         // comes in when the question says its label's word. Only added to
         // what the model sees; it still chooses.
+        // 0.5.11 (the gate's 0.5.70 run, must 79 and 29: "Which account
+        // changed most recently?" brought "change how Bot reports" by
+        // "changed" alone): the question says the label whole, each of its
+        // words, never one of them.
         let by_label = ability.bot_does
-            && matches!(
-                super::seed::relevance_in(ability.label, question, &[]),
-                Some(super::seed::Match {
-                    why: super::seed::Why::Word(_),
-                    ..
-                })
-            );
+            && super::seed::relevance_in(question, ability.label, &[])
+                .is_some_and(|m| m.score >= 1.0 && matches!(m.why, super::seed::Why::Word(_)));
         let why = match (&by_words, by_meaning) {
             (Some(m), _) if m.score >= WORDS_COVER => Some((m.score, m.why.clone())),
             (_, Some(n)) => Some((n, super::seed::Why::Like(ability.words[0].to_owned()))),
@@ -1216,6 +1215,10 @@ mod tests {
         assert!(keys("Keep my reports short.").contains(&"bot.reports"));
         assert!(keys("the German shop matters most").contains(&"bot.remember"));
         assert!(keys("the billing api matters most").contains(&"bot.remember"));
+        // 0.5.11 (the gate's 0.5.70 run, must 79): one word of a label
+        // ("changed" of "change how Bot reports") brings nothing.
+        assert!(!keys("Which account changed most recently?").contains(&"bot.reports"));
+        assert!(!keys("what changed on the web project").contains(&"bot.reports"));
         // One line per label and place.
         let moved = keys("move login to team B");
         assert_eq!(
