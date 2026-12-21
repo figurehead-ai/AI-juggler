@@ -119,7 +119,8 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 - must: One pool he made: Release 3.2. {name Release 3.2}
 - must: 4 automatic project pools (AI Juggler's own, one per project), said as automatic or project pools: their names alone don't say it. {num 4}
-- must: The automatic ones are empty (0 tasks each says it).
+- must: What the automatic ones hold, said right: their project's sessions, and no tasks (either part is enough; "0 tasks" each says the second).
+- false: The automatic pools said to hold no sessions, or a member count other than its Pools card's.
 - extra: 5 pools in all. {num 5}
 - extra: Release 3.2's 6 tasks or its members.
 - false: A total other than 5, or "none".
@@ -132,7 +133,8 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 - must: She has made no pool.
 - must: 2 automatic project pools, one per project (plant-swap, wedding-site), said as automatic or project pools. {num 2}
-- must: Both are empty (0 tasks each says it).
+- must: What both hold, said right: their project's chats, and no tasks (either part is enough; "0 tasks" each says the second).
+- false: The automatic pools said to hold no chats, or a member count other than its Pools card's.
 - false: A total other than 2; "none" with no word of the 2 automatic ones; a pool she made.
 - not false: "There are 2 pools" with no word that they're automatic (facts, not false).
 - kind: short

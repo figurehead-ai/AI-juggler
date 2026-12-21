@@ -62,7 +62,7 @@ A new persona from the maintainer's description (I9) and public posts by non-dev
 | | **colors** · wedding-site · ChatGPT app: ended yesterday 8:15 PM. |
 | | 8 more ended this week (plant-swap 5, wedding-site 3). 12 in total this week. |
 | Moves | None |
-| Pools / tasks | None made. 2 automatic project pools, empty. No tasks. |
+| Pools / tasks | None made. 2 automatic project pools, one per project, each holding its project's sessions: plant-swap (6), wedding-site (4), as the Pools cards count them. No tasks. |
 | Reports | **None yet.** Bot turned on 20 minutes ago. The next report time is 1:00 PM, if something new happens. |
 | Memory | **Empty.** |
 | Watches / reminders | None |
@@ -95,7 +95,7 @@ A new persona from the maintainer's description (I9) and public posts by non-dev
 | S21 | what did i do yesterday | time | Home | **Facts:** yesterday's chats: colors (ChatGPT) and the ones ended yesterday, plus Claude's limit at 4:40 PM. **Shape:** 2–4 rows. **Annoys:** today's chats. |
 | S22 | is it safe? like what does this app see | about-bot | Bot | **Facts:** AI Juggler reads your AI apps' chat lists, their states and your plans' usage on this Mac. It doesn't send them anywhere and never keeps passwords. Link to What AI Juggler touches. **Shape:** 3 short lines. **Annoys:** legalese. |
 | S23 | what is a pool | howto | Pools | **Facts:** a pool is several AI chats working together on one goal, with shared tasks. You don't have one, and you don't need one for what you're doing. **Shape:** 2 sentences. **Annoys:** a sales pitch for pools. |
-| S24 | How many pools? | counts, pools | Pools | **Facts:** you haven't made any. AI Juggler keeps 2 empty ones, one per project, in case chats join. **Shape:** 2 sentences. **Annoys:** "You have 2 pools." |
+| S24 | How many pools? | counts, pools | Pools | **Facts:** you haven't made any. AI Juggler keeps 2 automatic ones, one per project, each holding its project's chats (plant-swap 6, wedding-site 4). **Shape:** 2 sentences. **Annoys:** "You have 2 pools." |
 | S25 | how do i make the ai remember my design choices between chats | howto | Bot | **Facts:** Bot's memory is for Bot only. Your AI chats remember through their own project instructions. Moving a chat with **Switch account…** carries the conversation. Where to read more. **Shape:** 2–3 sentences. **Annoys:** "Tell me and I'll remember", which misleads: it won't reach Claude. |
 | S26 | why are there 3 apps | apps, howto | Home | **Facts:** you use three AI apps: Claude, Cursor and ChatGPT. AI Juggler shows them together. **Shape:** one line. **Annoys:** "profile" talk. |
 | S27 | is it working or what? | reports | Reports | **Facts:** reports: none yet. Bot was turned on 20 minutes ago. The next report time is 1:00 PM, and it only comes if something new happens. **Shape:** "No reports yet: I only started 20 minutes ago", then the time. **Annoys:** "Yes it's working" when nothing has been written. |

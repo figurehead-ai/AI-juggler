@@ -45,7 +45,7 @@ Kept from I1 §3 and I2 `priya.md`, sharpened with 2025–26 evidence. Source ID
 | | **push-notifs** · birch-mobile-api · Claude Code · Birch · Claude: waiting since 9:58. Question: "Which APNs key should I use for this build: staging or production?" |
 | | birch-mobile-api: 5 more ended this week on Birch · Claude (Mon–Tue). |
 | | cedar-site: 3 this week on Agency Max (1 ended yesterday 4:15 PM, "hero section"). agency-tools: 2 on ChatGPT Pro. |
-| Pools / tasks | Made: **Birch launch**, tasks: "push notifications" (in progress), "App Store screenshots" (ready), "privacy manifest" (done). Plus 4 automatic project pools, empty. |
+| Pools / tasks | Made: **Birch launch**, tasks: "push notifications" (in progress), "App Store screenshots" (ready), "privacy manifest" (done). Plus 4 automatic project pools, one per project, each holding its project's sessions: agency-tools (2), alder-portal (2), birch-mobile-api (5), cedar-site (3), as the Pools cards count them. |
 | Reports | 9:00 AM today: "push-notifs asks you which APNs key. Birch · Claude at 92% of its 5-hour window. 2 finished yesterday: hero section (cedar-site), …" Doesn't mention Alder. |
 | Memory | Told (rules): "Alder's account is only for alder-portal" (3 weeks ago); "Cedar bills through the agency account" (3 weeks ago). Noticed (clear pattern): "You open birch-mobile-api most." |
 | Reminders | "Friday 4:00 PM: send Birch the weekly summary." |
