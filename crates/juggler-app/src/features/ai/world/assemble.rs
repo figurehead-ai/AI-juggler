@@ -883,6 +883,16 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         if score >= LEADS { score } else { 0.0 }
     };
     order.sort_by(|a, b| lead(b).total_cmp(&lead(a)));
+    // 0.5.11 (the gate, must 52: "open it" after "which account has the
+    // most usage left" opened Team, first by the salience of its limit
+    // hits, while the answer led with Codex): the records talked about
+    // keep the order the last answer said them in, among the places they
+    // hold. Only a reorder among themselves; the screen's and the ones
+    // the question names keep theirs.
+    let order = in_talked_order(order, &talked, |(why_it, _)| {
+        (screen_key.as_deref() != Some(why_it.key.as_str()) && !in_question.contains(&why_it.key))
+            .then_some(why_it.key.as_str())
+    });
     for (why_it, mut resolved) in order {
         if in_question.contains(&why_it.key)
             && super::ablation::on(super::ablation::Piece::Patterns)
@@ -1043,6 +1053,52 @@ fn item(resolved: &Resolved, why_it: &ops::Why, seed: Option<&str>) -> BotWorldI
         ),
         memory: resolved.plain == Plain::Memory,
     }
+}
+
+/// `order` with the items `talked` holds (by `key`, `None`: left where it
+/// is) in `talked`'s order, in the places those items held; every other
+/// item keeps its place.
+fn in_talked_order<T>(
+    order: Vec<T>,
+    talked: &[String],
+    key: impl Fn(&T) -> Option<&str>,
+) -> Vec<T> {
+    let at = |item: &T| key(item).and_then(|k| talked.iter().position(|t| t == k));
+    let slots: Vec<usize> = order
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| at(item).is_some())
+        .map(|(i, _)| i)
+        .collect();
+    let mut moved = slots.clone();
+    moved.sort_by_key(|i| at(&order[*i]));
+    let mut taken: Vec<Option<T>> = order.into_iter().map(Some).collect();
+    let mut next = moved.into_iter();
+    (0..taken.len())
+        .filter_map(|i| {
+            let from = if slots.contains(&i) { next.next()? } else { i };
+            taken[from].take()
+        })
+        .collect()
+}
+
+/// 0.5.11 (the gate, must 52): the records talked about take the places
+/// they hold in the last answer's order; the others stay.
+#[cfg(test)]
+#[test]
+fn talked_records_keep_the_answers_order_in_their_places() {
+    let talked = ["codex", "personal", "team"].map(str::to_owned);
+    let order = vec!["team", "team-hits", "screen", "personal", "codex", "other"];
+    fn keyed<'a>(item: &'a &str) -> Option<&'a str> {
+        (*item != "screen").then_some(*item)
+    }
+    assert_eq!(
+        in_talked_order(order, &talked, keyed),
+        vec!["codex", "team-hits", "screen", "personal", "team", "other"]
+    );
+    let none: Vec<&str> = Vec::new();
+    assert!(in_talked_order(none, &talked, keyed).is_empty());
+    assert_eq!(in_talked_order(vec!["a", "b"], &[], keyed), vec!["a", "b"]);
 }
 
 /// The coordinator, must 38: "move login to team B" names the session
