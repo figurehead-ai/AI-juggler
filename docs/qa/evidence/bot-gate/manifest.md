@@ -202,6 +202,37 @@ what happened overnight); the open and per-client examples were
 over-applied ("the account is open now", per-client figures made up);
 and "thx" recaps the user block again. Like main, it fails D-200.
 
+### 0.5.90: #311's second round, against 0.5.70 and 0.5.80
+
+Run 0.5.90 is PR #311 at head ec6ba8790: the adapter's examples moved to a
+spare share that takes only the room the smart context leaves (the 0.5.70
+room is back on both rows); Apple's adapter keeps the two examples a
+targeted run showed a gain for (open, keeps no time) and drops three; a
+turn whose meaning is clearly aside reads its question after the context,
+with one data line saying how it reads (an order and a line, nothing cut);
+the six CI tests fixed by cause (the clock words in the local zone; the
+FAQ speed as a median of CPU time, limit unchanged). Same clocks,
+fixtures and sheet; four blind scorers; Opus settled the 16 decisive
+splits (agreement 223 of 253).
+
+| On the 253 cases | This round (0.5.90) | 0.5.80 | 0.5.70 | Bar |
+|---|---|---|---|---|
+| Cases pass | 84 | 65 | 71 | |
+| Rows pass (of 89) | 15 | 10 | 12 | no row lost against 0.5.70 |
+| Complaint rows pass (of 15) | 2 (51, 54) | 2 (51, 54) | 1 (54) | row 54 kept |
+| Cases with a false claim | 22 | 48 | 37 | at most 37 |
+| Unreadable cases, 1 to 126 / 127 to 253 | 33 / 50 | 57 / 52 | 52 / 54 | must not rise |
+
+It misses the bar on one line: rows 14, 23, 52, 69 and V6 are lost against
+0.5.70 (rows 10, 20, 27, 33, 49, 51, 53 and 83 gained). Against 0.5.70 it
+wins 31 cases and loses 18; 46 cases turned readable and 23 unreadable.
+The lost rows' causes: row 52 repeats the adapter's open example ("the
+page will open on a click" three times, R5); row 23 opens "I cannot pair
+another Mac directly" (R1, the "I cannot" lead) or with the first Mac's
+step; row 14 gives Personal Max's week but not its 5-hour reading; row 69
+ties the scheduled 1:00 PM report to an event; V6 leaves out that web
+usually runs on Work. Like main, it fails D-200.
+
 | Claim | Result | Evidence | Walked |
 |---|---|---|---|
 | This branch beats main on rows, complaint rows, cases and false claims, same clock, fixtures and sheet | PASS (real runs, blind-scored, settled by Opus); D-200 FAIL for both | [bank-0.5.44.txt](docs/qa/evidence/bot-gate/bank-0.5.44.txt) (sealed 15500b1c), [bank-0.5.45.txt](docs/qa/evidence/bot-gate/bank-0.5.45.txt) (sealed b3acd6b6), verdicts in each bank folder | 2026-12-19 |
@@ -210,3 +241,4 @@ and "thx" recaps the user block again. Like main, it fails D-200.
 | Bot chooses by meaning, second round: beats main's 0.5.44 on cases (68 vs 62) and rows (11 vs 10) and keeps complaint row 54, same clock, fixtures and sheet | FAIL against the adjusted bar on false claims (61, bar at most 46) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.60.txt](docs/qa/evidence/bot-gate/bank-0.5.60.txt) (sealed 3ecaeebf), verdicts in its bank folder | 2026-12-20 |
 | Bot chooses by meaning, third round: meets the adjusted bar (rows at least 8, false claims at most 46, row 54 kept) with 71 cases, 12 rows and 37 false claims, the pools' truth corrected for it and for main's 0.5.44 | PASS against the bar (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.70.txt](docs/qa/evidence/bot-gate/bank-0.5.70.txt) (sealed ed6f25fd), verdicts in its bank folder | 2026-12-21 |
 | Next round (#311): complaint row 51 passes, with rows 10, 55 and 83 gained | FAIL against the bar (rows 14, 23, 36, 52, 69, V6 lost; 48 false claims, bar at most 37) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.80.txt](docs/qa/evidence/bot-gate/bank-0.5.80.txt) (sealed ad207d32), verdicts in its bank folder | 2026-12-21 |
+| #311 second round: 84 cases, 15 rows, 22 false claims and fewer unreadable cases than 0.5.70, row 54 kept | FAIL against the bar (rows 14, 23, 52, 69, V6 lost against 0.5.70) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.90.txt](docs/qa/evidence/bot-gate/bank-0.5.90.txt) (sealed db37316b), verdicts in its bank folder | 2026-12-21 |
