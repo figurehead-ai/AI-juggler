@@ -134,7 +134,9 @@ const fn elastic(section: &'static str, drop: u8, tokens: u32) -> Share {
 /// 0.5.10's again, 770 (they measured 84 of 253 on the gate against 51
 /// for slice 3's 450-token text); their room comes from the smart
 /// context's least share (on a first step it still takes every token
-/// the others leave).
+/// the others leave). 0.5.11 (`docs/design/bot-model-adapters.md`): a
+/// model's adapter examples (`tuning`, 220) take theirs from it too, and
+/// a model with none leaves that room to the smart context.
 pub const BOT_STEP: [BudgetRow; 2] = [
     BudgetRow {
         name: "bot_step",
@@ -145,11 +147,12 @@ pub const BOT_STEP: [BudgetRow; 2] = [
             core("here", 120),
             core("now", 40),
             core("instructions", 770),
+            core("tuning", 220),
             core("tools", 350),
             core("card", 200),
             core("goal", 200),
             core("scratchpad", 60),
-            elastic("world", 4, 330),
+            elastic("world", 4, 110),
             droppable("last_result", 5, 720),
             droppable("ledger", 3, 130),
             droppable("earlier_results", 2, 100),
@@ -167,11 +170,12 @@ pub const BOT_STEP: [BudgetRow; 2] = [
             core("here", 300),
             core("now", 60),
             core("instructions", 770),
+            core("tuning", 220),
             core("tools", 650),
             core("card", 350),
             core("goal", 300),
             core("scratchpad", 200),
-            elastic("world", 4, 630),
+            elastic("world", 4, 410),
             droppable("last_result", 5, 2290),
             droppable("ledger", 3, 400),
             droppable("earlier_results", 2, 500),

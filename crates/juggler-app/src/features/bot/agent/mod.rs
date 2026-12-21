@@ -461,6 +461,9 @@ struct Run<'a, 'm> {
     draft: Option<ConfirmDraft>,
     sub_records: Vec<(crate::features::ai::tools::RefKind, String)>,
     protocol: ToolProtocol,
+    /// 0.5.11 (`docs/design/bot-model-adapters.md`): the answering
+    /// model's adapter, if it has one: its examples beside the shared.
+    adapter: Option<&'static crate::features::ai::engines::adapters::ModelAdapter>,
     slice: Option<Slice>,
     slice_steps: u32,
     slice_started: Instant,
@@ -554,6 +557,9 @@ pub fn run_from(
         draft: None,
         sub_records: Vec::new(),
         protocol: model.tool_protocol(),
+        adapter: crate::features::ai::engines::adapters::for_model(
+            model.status().model_id.as_deref(),
+        ),
         slice,
         slice_steps: 0,
         slice_started: Instant::now(),
@@ -879,6 +885,17 @@ impl Run<'_, '_> {
                 )],
                 ..Piece::default()
             },
+            // 0.5.11: the answering model's adapter examples, after the
+            // shared instructions; none for a model without one.
+            Piece {
+                section: "tuning",
+                heading: self.adapter.map(|_| "More examples:".to_owned()),
+                items: self
+                    .adapter
+                    .map(|a| a.examples.iter().map(|e| format!("- {e}")).collect())
+                    .unwrap_or_default(),
+                ..Piece::default()
+            },
             Piece {
                 section: "tools",
                 heading: Some("Tools you may call this step:".to_owned()),
@@ -959,7 +976,7 @@ impl Run<'_, '_> {
             self.row.output
         };
         Ok(Request {
-            instructions: assembled.text(&["instructions", "tools"]),
+            instructions: assembled.text(&["instructions", "tuning", "tools"]),
             prompt,
             shape: Some(protocol::step_shape(offered)),
             max_tokens,
