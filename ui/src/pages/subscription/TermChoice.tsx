@@ -25,7 +25,7 @@ import { SELECTED_CARD } from "../../components/controls/selected";
 
 /** The value chosen already: of renewal dates (`YYYY-MM-DD`), the
  * later, read after the other renewed; none for a plan or a fee. */
-export function preferredValue(choice: TermChoiceInfo): string | null {
+function preferredValue(choice: TermChoiceInfo): string | null {
   if (choice.term !== "renewal" || choice.options.length < 2) return null;
   return choice.options.map((option) => option.value).reduce((a, b) => (b > a ? b : a));
 }

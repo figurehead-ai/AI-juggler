@@ -171,7 +171,7 @@ jobs:
       # before; a build that names none is Dev's.
       AIJ_EDITION: ${{ matrix.edition }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.REF }}
           fetch-depth: 0
@@ -350,14 +350,14 @@ jobs:
 
       - name: Keep the SBOMs for the release
         if: matrix.edition == 'main' && matrix.arch == 'aarch64-apple-darwin'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-sbom
           path: ${{ runner.temp }}/sbom/
           retention-days: 7
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compiled-${{ matrix.edition }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/compiled/
@@ -390,7 +390,7 @@ jobs:
       # Nightly failed on exactly that: "shows 0.5.11, ships as 0.5.0").
       AIJ_EXPECT_VERSION: ${{ inputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.REF }}
           persist-credentials: false
@@ -421,7 +421,7 @@ jobs:
           fi
           cargo tauri icon "$source" --output "$RUNNER_TEMP/icons"
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: compiled-${{ matrix.edition }}-*
           path: ${{ runner.temp }}/compiled/
@@ -470,7 +470,7 @@ jobs:
           (cd "$bundle" && tar -cf "$out/app.tar" ./*.app)
           tar -tf "$out/app.tar" | sed -n 1,3p
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-${{ matrix.edition }}
           path: ${{ runner.temp }}/unsigned/
@@ -506,7 +506,7 @@ jobs:
       PREFIX: ${{ matrix.prefix }}
     steps:
       # The signing scripts only, from the commit being released.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.REF }}
           persist-credentials: false
@@ -522,7 +522,7 @@ jobs:
             scripts/install_tauri_cli.sh
           sparse-checkout-cone-mode: false
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: unsigned-${{ matrix.edition }}
           path: ${{ runner.temp }}/unsigned/
@@ -547,7 +547,7 @@ jobs:
         run: ./scripts/sign_macos.sh "$RUNNER_TEMP/unsigned/app.tar" "$RUNNER_TEMP/assets"
 
       # The caller publishes these (nightly.yml).
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.edition }}
           path: ${{ runner.temp }}/assets/
@@ -578,7 +578,7 @@ jobs:
       PREFIX: ${{ matrix.prefix }}
     steps:
       # The signing scripts only, from the commit being released.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.REF }}
           persist-credentials: false
@@ -594,7 +594,7 @@ jobs:
             scripts/install_tauri_cli.sh
           sparse-checkout-cone-mode: false
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: unsigned-${{ matrix.edition }}
           path: ${{ runner.temp }}/unsigned/
@@ -607,7 +607,7 @@ jobs:
           REHEARSAL: "1"
         run: ./scripts/sign_macos.sh "$RUNNER_TEMP/unsigned/app.tar" "$RUNNER_TEMP/assets"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rehearsal-${{ matrix.edition }}
           path: ${{ runner.temp }}/assets/
