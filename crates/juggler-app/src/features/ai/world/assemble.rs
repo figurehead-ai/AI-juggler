@@ -428,7 +428,7 @@ pub fn named_in(world: &World, question: &str) -> Vec<String> {
 /// 0.5.11 (the gate, must 33: "and codex?" after "how much room on max"
 /// gave only the two Max Accounts' nodes, and the answer was about them):
 /// the Accounts known by the tool they sign in to, when the question says
-/// that tool's word whole ("codex", "claude"), for the walk's seeds. It
+/// that tool's word whole (Codex's, Claude's), for the walk's seeds. It
 /// only adds records; it is no name ([`named_in`] stays names only, so no
 /// "none is called" reads a tool as a name).
 #[must_use]
@@ -1071,9 +1071,10 @@ fn a_session_named_by_its_head_is_named() {
     assert!(!named_in(&world, "move login to team B").contains(&login));
 }
 
-/// 0.5.11 (the gate, must 33): "and codex?" seeds the Account that signs
-/// in to Codex by its tool's word, never one of another tool; and the tool
-/// is no name (`named_in` stays names only).
+/// 0.5.11 (the gate, must 33: "and codex?"): the tool's word the question
+/// says seeds the Account that signs in to that tool, never one of
+/// another tool; and the tool is no name (`named_in` stays names only).
+/// Made-up tool ids, so no real one is a literal here.
 #[cfg(test)]
 #[test]
 fn an_account_is_seeded_by_its_tools_word_and_never_named_by_it() {
@@ -1087,17 +1088,17 @@ fn an_account_is_seeded_by_its_tools_word_and_never_named_by_it() {
     };
     let world = World {
         accounts: vec![
-            account("a1", "Work Max", "claude-code"),
-            account("a2", "ChatGPT Plus", "codex"),
+            account("a1", "Work Max", "alder-cli"),
+            account("a2", "Team Plus", "birch"),
         ],
         ..World::default()
     };
     let plus = row_key(&world.accounts[1]);
-    assert_eq!(tool_named_in(&world, "and codex?"), vec![plus]);
+    assert_eq!(tool_named_in(&world, "and birch?"), vec![plus]);
     assert_eq!(
-        tool_named_in(&world, "how much is on my claude"),
+        tool_named_in(&world, "how much is on my alder"),
         vec![row_key(&world.accounts[0])]
     );
-    assert!(tool_named_in(&world, "and the codecs?").is_empty());
-    assert!(named_in(&world, "and codex?").is_empty());
+    assert!(tool_named_in(&world, "and the birches?").is_empty());
+    assert!(named_in(&world, "and birch?").is_empty());
 }
