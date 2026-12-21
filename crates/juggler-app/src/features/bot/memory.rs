@@ -258,14 +258,57 @@ fn told(
     }
 }
 
+/// The kind of memory the model's `remember` call keeps (0.5.11: its
+/// typed field, never a cue word). Bot memory v2 §4: typed once here, so
+/// no code matches the words; [`Slot::word`] is what is stored and what
+/// the tool offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slot {
+    /// The user's own name for the record it is about.
+    Alias,
+    /// The record it is about matters most.
+    Focus,
+    /// Anything else the user said.
+    Note,
+}
+
+impl Slot {
+    /// Every kind, the tool's order.
+    pub const ALL: [Self; 3] = [Self::Alias, Self::Focus, Self::Note];
+
+    /// Its word, as stored (the record's `slot`) and as the tool offers it.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Alias => "alias",
+            Self::Focus => "focus",
+            Self::Note => "note",
+        }
+    }
+
+    /// The kind `word` says (any case), none for any other word.
+    #[must_use]
+    pub fn of(word: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|slot| slot.word().eq_ignore_ascii_case(word.trim()))
+    }
+
+    /// Whether it needs the record it is about (an alias or a focus).
+    #[must_use]
+    pub const fn needs_about(self) -> bool {
+        !matches!(self, Self::Note)
+    }
+}
+
 /// 0.5.11 (no keyword routing): what the model's `remember` call said a
 /// memory is, its `kind` (`alias`, `focus` or `note`) and the record its
 /// `about` names. Without them the memory is a note: no cue word ("call
 /// X Y", "X matters most") makes it an alias or a focus.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Told<'a> {
-    /// `alias`, `focus` or `note`; none: a note.
-    pub slot: Option<&'a str>,
+    /// The model's kind of memory; none: a note.
+    pub slot: Option<Slot>,
     /// The record it is about (an alias's or a focus's).
     pub about: Option<&'a crate::features::ai::tools::Issued>,
 }
@@ -330,12 +373,12 @@ fn record_for(words: &str, by: Told<'_>, turn: &str, now_ms: i64) -> NewRecord {
             .trim(),
     );
     match (by.slot, by.named()) {
-        (Some("alias"), Some(named)) => {
+        (Some(Slot::Alias), Some(named)) => {
             if let Some(label) = label {
                 return alias(&named, label);
             }
         }
-        (Some("focus"), Some(named)) => {
+        (Some(Slot::Focus), Some(named)) => {
             if let Some(record) = focus(&named) {
                 return record;
             }
@@ -746,7 +789,7 @@ pub(crate) fn remember_about(
 ) -> AppResult<Option<BotMemoryInfo>> {
     let about = about_record(world, name);
     let told = Told {
-        slot: Some(kind),
+        slot: Slot::of(kind),
         about: Some(&about),
     };
     remember_told(state, world, words, told, turn)
@@ -783,7 +826,7 @@ pub(crate) fn remember_alias_in(
 ) -> AppResult<Option<BotMemoryInfo>> {
     let about = about_record(world, name);
     let told = Told {
-        slot: Some("alias"),
+        slot: Some(Slot::Alias),
         about: Some(&about),
     };
     told_linked_in(storage, writer, world, (alias, told), turn, None)

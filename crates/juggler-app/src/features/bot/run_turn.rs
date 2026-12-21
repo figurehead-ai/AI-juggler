@@ -484,17 +484,20 @@ fn remembered_key(
         } => Some(super::memory::key_for_told(
             world,
             text,
-            told(about.as_ref(), slot.as_deref()),
+            told(
+                about.as_ref(),
+                slot.as_deref().and_then(super::memory::Slot::of),
+            ),
         )),
         _ => None,
     }
 }
 
 /// What the model's `remember` call said the memory is (0.5.11).
-const fn told<'a>(
-    about: Option<&'a crate::features::ai::tools::Issued>,
-    slot: Option<&'a str>,
-) -> super::memory::Told<'a> {
+const fn told(
+    about: Option<&crate::features::ai::tools::Issued>,
+    slot: Option<super::memory::Slot>,
+) -> super::memory::Told<'_> {
     super::memory::Told { slot, about }
 }
 
@@ -524,7 +527,10 @@ fn kept_memory(
             state,
             world,
             text,
-            told(about.as_ref(), slot.as_deref()),
+            told(
+                about.as_ref(),
+                slot.as_deref().and_then(super::memory::Slot::of),
+            ),
             turn,
         ),
         Some(ConfirmDraft::Forget { key, .. }) => {

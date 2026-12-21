@@ -13,6 +13,7 @@ use crate::features::ai::tools::{
     given, line_quote, shape, within,
 };
 use crate::features::bot::dto::BotRowKind;
+use crate::features::bot::memory::Slot;
 
 /// `session_turns`' arguments.
 #[derive(Debug, Deserialize)]
@@ -633,6 +634,16 @@ fn chosen(text: &str) -> Option<&str> {
     given(text).filter(|t| !NOTHING.iter().any(|n| t.eq_ignore_ascii_case(n)))
 }
 
+/// `remember`'s kinds: none, the user's name, and each kind of memory
+/// ([`Slot`]).
+const REMEMBER_KINDS: [&str; 5] = [
+    NOTHING[0],
+    "name",
+    Slot::Alias.word(),
+    Slot::Focus.word(),
+    Slot::Note.word(),
+];
+
 const REMEMBER: ToolSpec = ToolSpec::draft(
     "remember",
     "The user says something about themselves (name, how they like answers or work) or asks you to remember something: call it first with their exact words, then say what you kept. kind=name only for their name. reply_language only if they named the answers' language. Name and language: two calls.",
@@ -649,7 +660,7 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
                 (
                     "kind",
                     "name: text is only their name; alias: text is their name for the record in about; focus: the record in about matters most; note: anything else; or none.",
-                    shape::one_of("Kind", &["none", "name", "alias", "focus", "note"]),
+                    shape::one_of("Kind", &REMEMBER_KINDS),
                 ),
                 (
                     "reply_language",
@@ -824,10 +835,8 @@ impl TypedTool for Remember {
         let about = chosen(&args.about).and_then(|h| cx.resolve(h).ok());
         // 0.5.11 (no keyword routing): the model's own kind of memory; an
         // alias or a focus needs the record it is about.
-        let slot = chosen(&args.kind)
-            .map(str::to_lowercase)
-            .filter(|k| matches!(k.as_str(), "alias" | "focus" | "note"));
-        if slot.as_deref().is_some_and(|k| k != "note") && about.is_none() {
+        let slot = chosen(&args.kind).and_then(Slot::of);
+        if slot.is_some_and(Slot::needs_about) && about.is_none() {
             return Err(ToolError::Refused(
                 "kind alias or focus needs about: the handle of the record it is about",
             ));
@@ -835,7 +844,7 @@ impl TypedTool for Remember {
         // The fact, in Bot's words to the user: "keep in mind that I like
         // short answers" keeps "You like short answers"; an alias is kept
         // as the user said it.
-        let fact = if slot.as_deref() == Some("alias") {
+        let fact = if slot == Some(Slot::Alias) {
             args.text.trim().to_owned()
         } else {
             crate::features::bot::memory::fact_of(&args.text)
@@ -847,7 +856,7 @@ impl TypedTool for Remember {
                 about,
                 name: None,
                 reply_language: None,
-                slot,
+                slot: slot.map(|slot| slot.word().to_owned()),
             },
             "remembered",
             // 0.5.7 (control run, must 19: "I'll remember that call blog-rss

@@ -105,6 +105,8 @@ ALLOWED = (
     # 0.5.6: the fact a "keep in mind …" keeps, in Bot's words (pure).
     "crate::features::bot::memory::fact_of",
     "crate::features::bot::memory::asks_to_keep",
+    # 0.5.11: `remember`'s typed kind of memory (a plain enum, no read).
+    "crate::features::bot::memory::Slot",
     # 0.5.6: the smart context's seeding: a section's label against the
     # question's words and where the user is (pure, no read).
     "crate::features::bot::seed",

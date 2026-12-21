@@ -872,22 +872,46 @@ pub fn makes(ability: &Ability) -> Option<&'static str> {
         .map(|(_, _, said)| *said)
 }
 
+/// Each place an action is found and the kind of record it is done on
+/// there, the kind registry's own (`ai::kinds`; the entity model's: the
+/// Apps page's menu is an App's, the Accounts page's card an Account's);
+/// none for a tool's menu, which no registered kind is. Bot memory v2
+/// §4: the place is the action's own data and the kind's word is read
+/// from the registry, so no kind name is matched.
+const PLACE_ON: [(&str, Option<crate::features::ai::kinds::Kind>); 8] = {
+    use crate::features::ai::kinds::Kind;
+    [
+        (SESSION_MENU, Some(Kind::Session)),
+        (HISTORY_MENU, Some(Kind::Session)),
+        (CONVERSATION_MENU, Some(Kind::Session)),
+        (APP_MENU, Some(Kind::App)),
+        (ACCOUNT_CARD, Some(Kind::Account)),
+        (THIS_MAC_ROW, Some(Kind::Process)),
+        (PROJECT_MENU, Some(Kind::Project)),
+        (POOL_CARD, Some(Kind::Pool)),
+    ]
+};
+
 /// 0.5.11 (no keyword routing): the kind of record `ability` is done
-/// on, by its menu (its key's item kind, the registry's): `none` for a
-/// control of a screen or Bot's own act.
+/// on, by where it is (the place table above, its registry noun): `tool` in a
+/// tool's menu, `none` for a control of a screen or Bot's own act.
 #[must_use]
-pub fn target(ability: &Ability) -> &'static str {
-    let menu = ability.key.split_once('.').map_or("", |(menu, _)| menu);
-    match menu {
-        "session" | "conversation" | "history" => "session",
-        // The registry's `account` menu is an App's; its `subscription`
-        // card is an Account's (the entity model's names).
-        "account" => "app",
-        "subscription" => "account",
-        "this-mac" => "process",
-        "project" | "pool" | "tool" => menu,
-        _ => "none",
+pub fn target(ability: &Ability) -> String {
+    if ability.place == TOOL_MENU {
+        return "tool".to_owned();
     }
+    PLACE_ON
+        .iter()
+        .find(|(place, _)| *place == ability.place)
+        .and_then(|(_, kind)| *kind)
+        .map_or_else(
+            || "none".to_owned(),
+            |kind| {
+                crate::features::ai::kinds::spec(kind)
+                    .noun(1, crate::features::bot::dto::BotLang::En)
+                    .to_lowercase()
+            },
+        )
 }
 
 /// 0.5.11: the kinds `ability` makes ([`MAKES`]), by their count keys
@@ -1380,5 +1404,52 @@ mod tests {
         }
         let wants = CALIBRATION.iter().filter(|c| c.1.is_some()).count();
         println!("as run: hit {hit}/{wants} · noise {noise} · negatives seeded {neg}");
+    }
+
+    /// 0.5.11 (Bot memory v2 §4, kinds are data): what an action is done
+    /// on comes from where it is and the kind registry's noun, never a
+    /// match of menu names; the entity model's split stays (the Apps
+    /// page's menu is an App's, the Accounts page's card an Account's).
+    #[test]
+    fn each_action_is_done_on_the_kind_its_place_holds() {
+        let on = |key: &str| {
+            ABILITIES
+                .iter()
+                .find(|a| a.key == key)
+                .map(super::target)
+                .unwrap_or_default()
+        };
+        let first = |menu: &str| {
+            ABILITIES
+                .iter()
+                .find(|a| a.key.split_once('.').is_some_and(|(m, _)| m == menu))
+                .map(super::target)
+                .unwrap_or_default()
+        };
+        assert_eq!(first("session"), "session");
+        assert_eq!(first("history"), "session");
+        assert_eq!(first("conversation"), "session");
+        assert_eq!(first("account"), "app");
+        assert_eq!(first("subscription"), "account");
+        assert_eq!(first("this-mac"), "process");
+        assert_eq!(first("project"), "project");
+        assert_eq!(first("pool"), "pool");
+        assert_eq!(first("tool"), "tool");
+        assert_eq!(on("bot.remember"), "none");
+        assert_eq!(first("screen"), "none");
+    }
+
+    /// 0.5.11: `remember`'s kind of memory is typed once, and each kind
+    /// reads back from its own word in any case.
+    #[test]
+    fn each_kind_of_memory_reads_back_from_its_word() {
+        use crate::features::bot::memory::Slot;
+        for slot in Slot::ALL {
+            assert_eq!(Slot::of(slot.word()), Some(slot));
+            assert_eq!(Slot::of(&slot.word().to_uppercase()), Some(slot));
+        }
+        assert_eq!(Slot::of("name"), None);
+        assert!(Slot::Alias.needs_about() && Slot::Focus.needs_about());
+        assert!(!Slot::Note.needs_about());
     }
 }
