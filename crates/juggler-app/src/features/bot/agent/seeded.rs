@@ -192,6 +192,23 @@ impl Run<'_, '_> {
         }
     }
 
+    /// 0.5.11 (the 0.5.70 gate's dropped facts: "thx" and "tell me a
+    /// joke" read the whole `<user>` block back, a count or name the
+    /// answer check then refused): a turn whose meaning is aside
+    /// ([`super::sense::about_work`]) and not about the user keeps the
+    /// block shortened to who the user is ([`crate::features::bot::user_card::who`]),
+    /// never stripped (§3.4). No embeddings: the block stays whole.
+    pub(super) fn short_card(&mut self, about_user: bool) {
+        if about_user || self.you.is_empty() {
+            return;
+        }
+        if super::sense::about_work(self.model, &self.goal.question, self.goal.lang)
+            .is_some_and(|(work, _)| !work)
+        {
+            self.you = crate::features::bot::user_card::who(&self.you);
+        }
+    }
+
     /// 0.5.9 (AJ-E3872 req. 2): AI Juggler's own features as world-model
     /// nodes, each that ranks for the question (by its meaning and words,
     /// like every section) with its live facts, read through `status_read`

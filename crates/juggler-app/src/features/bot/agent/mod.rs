@@ -647,11 +647,12 @@ impl Run<'_, '_> {
         if cx.kind != RunKind::Sub {
             self.now_facts = cx.reads.now_facts();
         }
+        // Bot v3 §3.4: a question whose meaning (embeddings, never a word
+        // list) is about the user seeds their own node at full weight.
+        let about_user =
+            cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
+        self.short_card(about_user);
         self.world = if goal.context.is_empty() {
-            // Bot v3 §3.4: a question whose meaning (embeddings, never a word
-            // list) is about the user seeds their own node at full weight.
-            let about_user =
-                cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
             let lines = seeded::smart_context(
                 cx,
                 goal,
