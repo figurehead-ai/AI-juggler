@@ -3,7 +3,7 @@
 //! over its request's own lines, now stand; the fault each check was for
 //! still goes back.
 
-use super::{Judge, Refusal, TONE, Turn, row, words};
+use super::{Refusal, TONE, Turn, row, words};
 use crate::features::bot::dto::{BotRowKind, BotState};
 
 /// The sessions' lines run 11's requests held.
@@ -96,15 +96,10 @@ fn run_11_a_result_after_a_read_stands() {
     );
 }
 
-/// "List my projects." and "Find the session called web." ask for an
-/// answer, never an act; "Stop the api session." asks for one.
+/// "List my projects." answered with the listing stands. 0.5.11 (no
+/// keyword routing): no turn is judged an order by its first word.
 #[test]
-fn run_11_a_list_or_find_asks_for_no_act() {
-    use crate::features::bot::acting::asks_to_act;
-    assert!(!asks_to_act("List my projects."));
-    assert!(!asks_to_act("Find the session called web."));
-    assert!(!asks_to_act("Zeige meine laufende subagenten."));
-    assert!(asks_to_act("Stop the api session."));
+fn run_11_a_list_answered_stands() {
     let turn = Turn::new(
         "List my projects.",
         "- Every one of your projects (read by code, complete: 2): \u{201c}api\u{201d}, \u{201c}web\u{201d}; no other projects",
@@ -112,10 +107,7 @@ fn run_11_a_list_or_find_asks_for_no_act() {
     );
     let listed = turn.check_as(
         &super::plain("You have 2 projects: \u{201c}web\u{201d} and \u{201c}api.\u{201d}"),
-        Judge {
-            act_asked: crate::features::bot::acting::asks_to_act("List my projects."),
-            ..TONE
-        },
+        TONE,
     );
     assert!(listed.is_ok(), "{listed:?}");
 }
@@ -167,13 +159,7 @@ fn run_11_the_processes_counts_as_listed_stand() {
 fn run_11_stop_the_api_session_its_line_said_back_stands() {
     let turn = Turn::new("Stop the api session.", SESSIONS, &sessions());
     let right = "I found a session in project \u{201c}api\u{201d} [r1], started 10:09 AM, asking you now, and it\u{2019}s waiting for action. The session is in a waiting state, and it\u{2019}s not stuck.";
-    let judged = turn.check_as(
-        &super::plain(right),
-        Judge {
-            act_asked: true,
-            ..TONE
-        },
-    );
+    let judged = turn.check_as(&super::plain(right), TONE);
     assert!(judged.is_ok(), "{judged:?}");
 }
 
@@ -262,5 +248,53 @@ fn run_11_168_a_read_notification_said_unread() {
         Err(Refusal::ReadBack)
     ));
     let right = "You have 2 unread notifications: \u{201c}team-a is almost out of room\u{201d} and \u{201c}web finished its turn\u{201d}.";
+    assert!(turn.plain(right).is_ok(), "{:?}", turn.plain(right));
+}
+
+/// 0.5.11 (the gate, must 52 and 53, Apple's drafts word for word): "I
+/// cannot directly open the account" goes back when the actions given say
+/// the row under the answer opens it; naming the record and its row
+/// stands. Without that line, the same draft isn't held to it.
+#[test]
+fn the_gate_53_a_denied_open_goes_back_when_its_row_opens_it() {
+    let opens = format!(
+        "- Account \u{201c}Personal Max\u{201d} [r1], 62% left of its weekly window now (38% used), resets in 3 days (why: named in your question)\n- What the user can do for this in AI Juggler (I only read so far):\n  - \u{201c}Open its page\u{201d} on the account's card on Accounts ({}, on=account, why: the question says \u{201c}open\u{201d})",
+        crate::features::bot::abilities::ROW_OPENS
+    );
+    let rows = [row(BotRowKind::Account, "Personal Max", None)];
+    let turn = Turn::new("open my personal max", &opens, &rows);
+    assert_eq!(
+        turn.plain("I cannot directly open the account, but you can open its page on the account's card on Accounts.")
+            .err(),
+        Some(Refusal::Opens)
+    );
+    let right = "Here is \u{201c}Personal Max\u{201d}: one click on its row under this answer opens its page.";
+    assert!(turn.plain(right).is_ok(), "{:?}", turn.plain(right));
+    let plain = "- Account \u{201c}Personal Max\u{201d} [r1], 62% left of its weekly window now (38% used), resets in 3 days (why: named in your question)";
+    let turn = Turn::new("open my personal max", plain, &rows);
+    assert_ne!(
+        turn.plain("I cannot open that page.").err(),
+        Some(Refusal::Opens)
+    );
+}
+
+/// 0.5.11 (the gate, must 31: "The session “billing-migration” is in
+/// the state “needs_you”"): a state's wire word, quoted, goes back as
+/// internals; the state in the record's own words stands.
+#[test]
+fn the_gate_31_a_quoted_wire_state_goes_back() {
+    let given = "- session \u{201c}billing-migration\u{201d} [r1], reached its limit now, in \u{201c}Work Max\u{201d} (why: on your screen)";
+    let rows = [row(
+        BotRowKind::Session,
+        "billing-migration",
+        Some(BotState::Limit),
+    )];
+    let turn = Turn::new("how much room on work max", given, &rows);
+    assert_eq!(
+        turn.plain("The session \u{201c}billing-migration\u{201d} is in the state \u{201c}needs_you\u{201d}.")
+            .err(),
+        Some(Refusal::Internals)
+    );
+    let right = "The session \u{201c}billing-migration\u{201d} has reached its limit.";
     assert!(turn.plain(right).is_ok(), "{:?}", turn.plain(right));
 }

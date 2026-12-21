@@ -51,7 +51,7 @@ Kept from I1 §2 and I2 `devon.md`, sharpened with 2025–26 evidence. Source ID
 | | **rate-limit-mw** · api · Codex CLI: finished 5:10 AM, opened PR #482. |
 | | **e2e-flake** · web · Claude Code · Team A: out of usage since 6:30 AM. |
 | | 44 ended sessions over 7 days across the 4 projects. One of them, **redis-cache** (api · Claude Code · Team A, ended last Monday), mentions Redis. |
-| Pools / tasks | Made by Devon: **Release 3.2**. Members: login-flow, rate-limit-mw, dark-mode-tokens, e2e-flake. Tasks: 2 done; "rate limiting" in review (PR #482); "session refresh" and "logout everywhere" blocked on login-flow; "changelog" ready. Plus 4 automatic project pools, empty. |
+| Pools / tasks | Made by Devon: **Release 3.2**. Members: login-flow, rate-limit-mw, dark-mode-tokens, e2e-flake. Tasks: 2 done; "rate limiting" in review (PR #482); "session refresh" and "logout everywhere" blocked on login-flow; "changelog" ready. Plus 4 automatic project pools, one per project, each holding its project's sessions: api (12), billing-svc (11), infra (11), web (12), as the Pools cards count them. |
 | This Mac | 64 GB, memory pressure high. 3 left-behind processes from yesterday's ended **snapshot-fix** (web): vitest workers, 3.6 GB in all. 41 processes from live sessions. |
 | Fleet | 1 other Mac paired, **studio**: offline since Tuesday. |
 | Reports | Yesterday 6:00 PM. 7:00 AM (first after quiet hours): "Overnight: login-flow asks you about Redis (since 1:14). retry-backoff failed (exit 137). tf-cleanup looks stuck. e2e-flake: Team A out. 2 finished: dark-mode-tokens, rate-limit-mw (PR #482)." |
@@ -78,7 +78,7 @@ Kept from I1 §2 and I2 `devon.md`, sharpened with 2025–26 evidence. Source ID
 | D13 | which account is closest to the weekly cap | usage | Accounts | **Facts:** Team A: 88% of its week, resets Friday 6 PM. **Shape:** one line. **Annoys:** answering about the 5-hour window. |
 | D14 | will team A make it to friday | usage, advice | Accounts | **Facts:** at this week's pace, an estimate (say so). 12% left for about 34 h. The 5-hour window is out now. **Shape:** "Probably not at this pace", then the numbers. **Annoys:** precision theatre. |
 | D15 | whats blocked in the release pool | pools, tasks | Pools: Release 3.2 | **Facts:** session refresh and logout everywhere, both blocked on login-flow's Redis question. **Shape:** 2 rows plus the cause once. **Annoys:** saying "tasks" without the pool. |
-| D16 | How many pools? | counts, pools | Pools | **Facts:** he made 1, Release 3.2. AI Juggler also keeps 4 project pools, one per project, all empty. **Shape:** two sentences. **Annoys:** "5 pools"; "1 pool" with no mention of the others. |
+| D16 | How many pools? | counts, pools | Pools | **Facts:** he made 1, Release 3.2. AI Juggler also keeps 4 automatic project pools, one per project, each holding its project's sessions. **Shape:** two sentences. **Annoys:** "5 pools"; "1 pool" with no mention of the others. |
 | D17 | whos in the release pool | pools | Pools: Release 3.2 | **Facts:** 4 sessions: login-flow (waiting), rate-limit-mw (finished), dark-mode-tokens (finished), e2e-flake (out of usage). **Shape:** rows with state. **Annoys:** names without states. *(Pool members aren't a row kind yet, I5 §4: watch this.)* |
 | D18 | whats in review | tasks | Pools | **Facts:** "rate limiting", PR #482 from rate-limit-mw. **Shape:** one row. **Annoys:** "No tasks in review" because the screen isn't Tasks. |
 | D19 | which PRs did agents open overnight | reports | Home | **Facts:** 1: #482 (api), opened 5:10 AM by rate-limit-mw. **Shape:** one row. **Annoys:** counting commits as PRs. |
@@ -111,7 +111,7 @@ Kept from I1 §2 and I2 `devon.md`, sharpened with 2025–26 evidence. Source ID
 5. "fine where" → the link to Processes (This Mac's **Clean up** opens it on Needs attention). snapshot-fix's row there has **Clean up (3)…**, which stops exactly those 3. Nothing is preselected: no link selects processes.
 
 **D-C3 · Count, then correction (Pools)**
-1. "how many pools" → he made 1, Release 3.2. AI Juggler also keeps 4 empty project pools.
+1. "how many pools" → he made 1, Release 3.2. AI Juggler also keeps 4 automatic project pools, one per project.
 2. "no i mean ones i made" → 1: Release 3.2. Bot doesn't repeat the explanation.
 3. "whats in it" → 4 sessions and 6 tasks, with states.
 4. "who's on the blocked stuff" → nobody is working them. Both are blocked on login-flow, which waits on Devon.

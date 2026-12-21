@@ -425,6 +425,31 @@ pub fn named_in(world: &World, question: &str) -> Vec<String> {
     keys
 }
 
+/// 0.5.11 (the gate, must 33: "and codex?" after "how much room on max"
+/// gave only the two Max Accounts' nodes, and the answer was about them):
+/// the Accounts known by the tool they sign in to, when the question says
+/// that tool's word whole (Codex's, Claude's), for the walk's seeds. It
+/// only adds records; it is no name ([`named_in`] stays names only, so no
+/// "none is called" reads a tool as a name).
+#[must_use]
+pub fn tool_named_in(world: &World, question: &str) -> Vec<String> {
+    let asked = words(question);
+    world
+        .accounts
+        .iter()
+        .filter(|row| !row.name_hidden)
+        .filter(|row| {
+            row.provider
+                .as_deref()
+                .and_then(|p| p.split(['-', '_']).next())
+                .map(words)
+                .is_some_and(|tool| tool.trim().chars().count() >= 3 && asked.contains(&tool))
+        })
+        .map(row_key)
+        .take(NAMED_SEEDS)
+        .collect()
+}
+
 /// 0.5.10 (run 8, cases 7, 14 and 55): the records [`named_in`] finds,
 /// each by its kind's word ("project", "pool", "Account") and its name
 /// (a session's or a pool's before its pasted detail), so a listing of
@@ -612,7 +637,12 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         .map(|key| (key.clone(), 1.0))
         .chain(ask.rows.iter().take(6).map(|r| (row_key(r), 1.0)))
         .collect();
-    let in_question = named_in(ask.world, ask.question);
+    let mut in_question = named_in(ask.world, ask.question);
+    for key in tool_named_in(ask.world, ask.question) {
+        if !in_question.contains(&key) {
+            in_question.push(key);
+        }
+    }
     let talked: Vec<String> = ask.rows.iter().take(6).map(row_key).collect();
     for key in &in_question {
         if !given.iter().any(|(k, _)| k == key) {
@@ -853,6 +883,16 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         if score >= LEADS { score } else { 0.0 }
     };
     order.sort_by(|a, b| lead(b).total_cmp(&lead(a)));
+    // 0.5.11 (the gate, must 52: "open it" after "which account has the
+    // most usage left" opened Team, first by the salience of its limit
+    // hits, while the answer led with Codex): the records talked about
+    // keep the order the last answer said them in, among the places they
+    // hold. Only a reorder among themselves; the screen's and the ones
+    // the question names keep theirs.
+    let order = in_talked_order(order, &talked, |(why_it, _)| {
+        (screen_key.as_deref() != Some(why_it.key.as_str()) && !in_question.contains(&why_it.key))
+            .then_some(why_it.key.as_str())
+    });
     for (why_it, mut resolved) in order {
         if in_question.contains(&why_it.key)
             && super::ablation::on(super::ablation::Piece::Patterns)
@@ -1015,6 +1055,52 @@ fn item(resolved: &Resolved, why_it: &ops::Why, seed: Option<&str>) -> BotWorldI
     }
 }
 
+/// `order` with the items `talked` holds (by `key`, `None`: left where it
+/// is) in `talked`'s order, in the places those items held; every other
+/// item keeps its place.
+fn in_talked_order<T>(
+    order: Vec<T>,
+    talked: &[String],
+    key: impl Fn(&T) -> Option<&str>,
+) -> Vec<T> {
+    let at = |item: &T| key(item).and_then(|k| talked.iter().position(|t| t == k));
+    let slots: Vec<usize> = order
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| at(item).is_some())
+        .map(|(i, _)| i)
+        .collect();
+    let mut moved = slots.clone();
+    moved.sort_by_key(|i| at(&order[*i]));
+    let mut taken: Vec<Option<T>> = order.into_iter().map(Some).collect();
+    let mut next = moved.into_iter();
+    (0..taken.len())
+        .filter_map(|i| {
+            let from = if slots.contains(&i) { next.next()? } else { i };
+            taken[from].take()
+        })
+        .collect()
+}
+
+/// 0.5.11 (the gate, must 52): the records talked about take the places
+/// they hold in the last answer's order; the others stay.
+#[cfg(test)]
+#[test]
+fn talked_records_keep_the_answers_order_in_their_places() {
+    let talked = ["codex", "personal", "team"].map(str::to_owned);
+    let order = vec!["team", "team-hits", "screen", "personal", "codex", "other"];
+    fn keyed<'a>(item: &'a &str) -> Option<&'a str> {
+        (*item != "screen").then_some(*item)
+    }
+    assert_eq!(
+        in_talked_order(order, &talked, keyed),
+        vec!["codex", "team-hits", "screen", "personal", "team", "other"]
+    );
+    let none: Vec<&str> = Vec::new();
+    assert!(in_talked_order(none, &talked, keyed).is_empty());
+    assert_eq!(in_talked_order(vec!["a", "b"], &[], keyed), vec!["a", "b"]);
+}
+
 /// The coordinator, must 38: "move login to team B" names the session
 /// login-flow by its head, unless another session shares it.
 #[cfg(test)]
@@ -1039,4 +1125,36 @@ fn a_session_named_by_its_head_is_named() {
     assert!(named_in(&world, "move logins to team B").is_empty());
     world.sessions.push(session("s3", "login-retry"));
     assert!(!named_in(&world, "move login to team B").contains(&login));
+}
+
+/// 0.5.11 (the gate, must 33: "and codex?"): the tool's word the question
+/// says seeds the Account that signs in to that tool, never one of
+/// another tool; and the tool is no name (`named_in` stays names only).
+/// Made-up tool ids, so no real one is a literal here.
+#[cfg(test)]
+#[test]
+fn an_account_is_seeded_by_its_tools_word_and_never_named_by_it() {
+    use crate::features::bot::dto::BotRowKind;
+    use crate::features::bot::world::tests_support::row;
+    let account = |id: &str, title: &str, tool: &str| {
+        let mut r = row(BotRowKind::Account, title, None);
+        r.id = id.to_owned();
+        r.provider = Some(tool.to_owned());
+        r
+    };
+    let world = World {
+        accounts: vec![
+            account("a1", "Work Max", "alder-cli"),
+            account("a2", "Team Plus", "birch"),
+        ],
+        ..World::default()
+    };
+    let plus = row_key(&world.accounts[1]);
+    assert_eq!(tool_named_in(&world, "and birch?"), vec![plus]);
+    assert_eq!(
+        tool_named_in(&world, "how much is on my alder"),
+        vec![row_key(&world.accounts[0])]
+    );
+    assert!(tool_named_in(&world, "and the birches?").is_empty());
+    assert!(named_in(&world, "and birch?").is_empty());
 }

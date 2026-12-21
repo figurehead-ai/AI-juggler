@@ -29,6 +29,16 @@ pub(super) fn state() -> (tempfile::TempDir, Arc<AppState>) {
 
 /// What "Remember …" keeps when written before the world model existed
 /// (the plain store path, no node).
+/// The model's `remember` call with `kind: alias`, written with no world
+/// model (before it existed).
+fn alias_plain(state: &Arc<AppState>, world: &World, name_alias: (&str, &str), turn: &str) {
+    let storage = state.storage.lock().unwrap();
+    let writer = juggler_core::storage::memory::Writers::for_tests().memory;
+    crate::features::bot::memory::remember_alias_in(&storage, &writer, world, name_alias, turn)
+        .unwrap()
+        .unwrap();
+}
+
 fn remember_plain(state: &Arc<AppState>, world: &World, words: &str, turn: &str) {
     let storage = state.storage.lock().unwrap();
     let writer = juggler_core::storage::memory::Writers::for_tests().memory;
@@ -142,6 +152,21 @@ fn the_pack_declares_adr_0038s_kinds_and_links() {
     let session = pack.kind(pack.kind_index("session").unwrap()).unwrap();
     assert!(session.questions[0].contains("{name}"));
     assert!(session.questions[0].contains(" now"));
+    // 0.5.11 (the gate's 0.5.60 run, rows 51, 46 and 79): no kind's
+    // question presumes the user wants room ("for this now", "has it
+    // room"); an account's asks what its line says of the question.
+    for kind in pack::entity_kinds() {
+        let spec = pack.kind(pack.kind_index(kind).unwrap()).unwrap();
+        for q in &spec.questions {
+            assert!(!q.contains("room"), "{kind}: {q}");
+        }
+    }
+    let account = pack.kind(pack.kind_index("account").unwrap()).unwrap();
+    assert!(
+        account.questions[0].contains("this question"),
+        "{:?}",
+        account.questions
+    );
 }
 
 /// Entity nodes are pointers: a key and links, never a state. Bot memory v2 §5 (0.5.10) replaces "never
@@ -276,7 +301,7 @@ fn records_are_linked_as_memory_nodes_and_nothing_moves() {
     let (_dir, state) = state();
     let world = world();
     // Written before the world model existed: plain remember.
-    remember_plain(&state, &world, "call agent11 the api agent", "t1");
+    alias_plain(&state, &world, ("agent11", "the api agent"), "t1");
     remember_plain(&state, &world, "the release goes out on fridays", "t2");
     let before: i64 = {
         let storage = state.storage.lock().unwrap();
@@ -329,9 +354,10 @@ fn records_are_linked_as_memory_nodes_and_nothing_moves() {
     assert!(keys.contains(&"session:s-api".to_owned()), "{keys:?}");
 }
 
-/// "call web the shop agent", through Bot's remember flow: the record.
+/// "call web the shop agent", through Bot's remember flow (the model's
+/// `remember` call, `kind: alias` about web): the record.
 fn name_web(state: &Arc<AppState>, world: &World) -> juggler_core::storage::memory::Record {
-    crate::features::bot::memory::remember(state, world, "call web the shop agent", "t1")
+    crate::features::bot::memory::remember_alias(state, world, ("web", "the shop agent"), "t1")
         .unwrap()
         .unwrap();
     let storage = state.storage.lock().unwrap();
@@ -443,9 +469,15 @@ fn named_agent11() -> (tempfile::TempDir, Arc<AppState>, World) {
     let (dir, state) = state();
     let world = world();
     sync(&state, &world);
-    crate::features::bot::memory::remember(&state, &world, "call agent11 the api agent", "t1")
-        .unwrap()
-        .unwrap();
+    // The model's `remember` call: `kind: alias`, about agent11.
+    crate::features::bot::memory::remember_alias(
+        &state,
+        &world,
+        ("agent11", "the api agent"),
+        "t1",
+    )
+    .unwrap()
+    .unwrap();
     (dir, state, world)
 }
 
@@ -744,7 +776,7 @@ fn forget_leaves_none_of_27_canaries_anywhere() {
     // alias, the turn they were said in.
     for c in &canaries[9..15] {
         let t = turn(&state, &format!("call web {c}"));
-        crate::features::bot::memory::remember(&state, &world, &format!("call web {c}"), &t.id)
+        crate::features::bot::memory::remember_alias(&state, &world, ("web", c.as_str()), &t.id)
             .unwrap()
             .unwrap();
         // Each new name supersedes the last; its subject is one key.

@@ -68,7 +68,7 @@ const fn act(
 }
 
 /// Every action, the registry's order.
-pub const ABILITIES: [Ability; 77] = [
+pub const ABILITIES: [Ability; 78] = [
     // Bot's own acts: it keeps and forgets what the user tells it.
     Ability {
         key: "bot.remember",
@@ -78,6 +78,10 @@ pub const ABILITIES: [Ability; 77] = [
             "remember a note",
             "keep a nickname for a session",
             "note this down for later",
+            // 0.5.11 (the gate, must 64: "the German shop matters most"
+            // read the shop's records, and nothing was kept): telling Bot
+            // what matters most is a thing to keep (the guide's example).
+            "this one matters most to me",
         ],
         bot_does: true,
     },
@@ -86,6 +90,20 @@ pub const ABILITIES: [Ability; 77] = [
         label: "forget",
         place: "here: tell me (\u{201c}forget \u{2026}\u{201d}), or on What Bot remembers",
         words: &["forget a note", "drop a nickname", "stop remembering that"],
+        bot_does: true,
+    },
+    // 0.5.11 (the gate, must 86: "Keep my reports short." was told no
+    // setting does it, while Bot drafts a reports card for it, guide: How
+    // Bot reports).
+    Ability {
+        key: "bot.reports",
+        label: "change how Bot reports",
+        place: "here: tell me (\u{201c}keep my reports short\u{201d}), and I offer it on a card you save",
+        words: &[
+            "keep my reports short",
+            "only report about one project",
+            "more on failures in my reports",
+        ],
         bot_does: true,
     },
     // An ended session (History).
@@ -760,9 +778,26 @@ pub fn touched_all(
             .get(ability.key)
             .copied()
             .filter(|n| *n >= MEANING_ONLY_FLOOR && *n >= best - NEAR_BAND);
+        // 0.5.11 (the gate, must 18 and 19: "remember: call blog-rss the
+        // feed thing" brought no remember, the rest of its words covering
+        // nothing, and the note was never kept): one of Bot's own acts
+        // comes in when the question says its label's word. Only added to
+        // what the model sees; it still chooses.
+        let by_label = ability.bot_does
+            && matches!(
+                super::seed::relevance_in(ability.label, question, &[]),
+                Some(super::seed::Match {
+                    why: super::seed::Why::Word(_),
+                    ..
+                })
+            );
         let why = match (&by_words, by_meaning) {
             (Some(m), _) if m.score >= WORDS_COVER => Some((m.score, m.why.clone())),
             (_, Some(n)) => Some((n, super::seed::Why::Like(ability.words[0].to_owned()))),
+            _ if by_label => Some((
+                WORDS_COVER,
+                super::seed::Why::Word(ability.label.to_owned()),
+            )),
             _ => None,
         };
         if let Some((score, why)) = why {
@@ -782,38 +817,6 @@ pub fn touched_all(
         }
     }
     out
-}
-
-/// Of `touched`, the actions fitting the records the question names by
-/// their kind (`kinds`: "account", "pool"…): where several share the
-/// word that found them, those whose words name such a kind, when any
-/// do. 0.5.7 (the control run, must 38: "move login to team B" offered
-/// "Move to pool…" beside "Switch account…", both for "move", and the
-/// model picked the pool; "Team B" is an Account).
-#[must_use]
-pub fn fitting(
-    touched: Vec<(&'static Ability, super::seed::Why)>,
-    kinds: &[&str],
-) -> Vec<(&'static Ability, super::seed::Why)> {
-    if kinds.is_empty() {
-        return touched;
-    }
-    let fits = |a: &Ability| {
-        a.words
-            .iter()
-            .any(|w| w.split_whitespace().any(|word| kinds.contains(&word)))
-    };
-    let shared =
-        |why: &super::seed::Why| touched.iter().filter(|(_, other)| other == why).count() > 1;
-    let fitting_of =
-        |why: &super::seed::Why| touched.iter().any(|(a, other)| other == why && fits(a));
-    touched
-        .iter()
-        .filter(|(a, why)| {
-            !matches!(why, super::seed::Why::Word(_)) || !shared(why) || !fitting_of(why) || fits(a)
-        })
-        .cloned()
-        .collect()
 }
 
 /// 0.5.10 (run 12, the coordinator's fixes 3 and 6: "How do I add a
@@ -904,71 +907,80 @@ pub fn makes(ability: &Ability) -> Option<&'static str> {
         .map(|(_, _, said)| *said)
 }
 
-/// Whether `ability` makes one of `asked`'s kinds.
+/// Each place an action is found and the kind of record it is done on
+/// there, the kind registry's own (`ai::kinds`; the entity model's: the
+/// Apps page's menu is an App's, the Accounts page's card an Account's);
+/// none for a tool's menu, which no registered kind is. Bot memory v2
+/// §4: the place is the action's own data and the kind's word is read
+/// from the registry, so no kind name is matched.
+const PLACE_ON: [(&str, Option<crate::features::ai::kinds::Kind>); 8] = {
+    use crate::features::ai::kinds::Kind;
+    [
+        (SESSION_MENU, Some(Kind::Session)),
+        (HISTORY_MENU, Some(Kind::Session)),
+        (CONVERSATION_MENU, Some(Kind::Session)),
+        (APP_MENU, Some(Kind::App)),
+        (ACCOUNT_CARD, Some(Kind::Account)),
+        (THIS_MAC_ROW, Some(Kind::Process)),
+        (PROJECT_MENU, Some(Kind::Project)),
+        (POOL_CARD, Some(Kind::Pool)),
+    ]
+};
+
+/// 0.5.11 (no keyword routing): the kind of record `ability` is done
+/// on, by where it is (the place table above, its registry noun): `tool` in a
+/// tool's menu, `none` for a control of a screen or Bot's own act.
 #[must_use]
-pub fn makes_asked(ability: &Ability, asked: &[crate::features::ai::kinds::Kind]) -> bool {
+pub fn target(ability: &Ability) -> String {
+    if ability.place == TOOL_MENU {
+        return "tool".to_owned();
+    }
+    place_kind(ability).map_or_else(
+        || "none".to_owned(),
+        |kind| {
+            crate::features::ai::kinds::spec(kind)
+                .noun(1, crate::features::bot::dto::BotLang::En)
+                .to_lowercase()
+        },
+    )
+}
+
+/// The kind of record `ability` is done on, by its place; `None` for a
+/// screen's control, Bot's own act or a tool's menu.
+fn place_kind(ability: &Ability) -> Option<crate::features::ai::kinds::Kind> {
+    PLACE_ON
+        .iter()
+        .find(|(place, _)| *place == ability.place)
+        .and_then(|(_, kind)| *kind)
+}
+
+/// What an action that opens a record's page is, said beside it: one
+/// click on the record's row under Bot's answer opens that page.
+pub const ROW_OPENS: &str = "my answer shows its row, and one click on that row opens it";
+
+/// 0.5.11 (the gate, must 52 and 53: "open my personal max" was given
+/// "Open its page" as something only the user does, and Bot said it
+/// couldn't open it): whether `ability` opens a record of a kind Bot's
+/// answers show as rows, so the row under the answer opens it too.
+#[must_use]
+pub fn row_opens(ability: &Ability) -> bool {
+    ability
+        .key
+        .rsplit_once('.')
+        .is_some_and(|(_, act)| act == "open")
+        && place_kind(ability)
+            .is_some_and(|kind| crate::features::ai::kinds::spec(kind).row.is_some())
+}
+
+/// 0.5.11: the kinds `ability` makes ([`MAKES`]), by their count keys
+/// (`pools`, `moves`), none for an action that makes none.
+#[must_use]
+pub fn made_kinds(ability: &Ability) -> Vec<&'static str> {
     MAKES
         .iter()
-        .any(|(key, kinds, _)| *key == ability.key && kinds.iter().any(|k| asked.contains(k)))
-}
-
-/// Words a maker's phrases join with, never what it does.
-const JOINING: [&str; 9] = ["a", "an", "the", "or", "and", "new", "another", "to", "for"];
-
-/// 0.5.10 (run 12, fix 6): the actions that make a kind `question` asks
-/// about, where the question says what one of the action's own phrases
-/// does to it ("How do I add a app?" says "add" of an App, as "add an app
-/// or a profile" does). The kind's data and the action's own words,
-/// short words included (the ranking's content words skip "add", "app"
-/// and "mac"); never a word list of the question's.
-#[must_use]
-pub fn makers_said(
-    question: &str,
-    asked: &[crate::features::ai::kinds::Kind],
-) -> Vec<(&'static Ability, super::seed::Why)> {
-    let said = super::check::words(question);
-    let mut out: Vec<(&'static Ability, super::seed::Why)> = Vec::new();
-    for ability in ABILITIES.iter().filter(|a| makes_asked(a, asked)) {
-        let doing = ability.words.iter().find_map(|phrase| {
-            let words = super::check::words(phrase);
-            let names_kind = words.iter().any(|w| {
-                crate::features::ai::kinds::of_word(w).is_some_and(|k| asked.contains(&k))
-            });
-            names_kind
-                .then(|| {
-                    words.iter().find(|w| {
-                        !JOINING.contains(&w.as_str())
-                            && crate::features::ai::kinds::of_word(w).is_none()
-                            && said.contains(w)
-                    })
-                })
-                .flatten()
-                .cloned()
-        });
-        if let Some(word) = doing {
-            out.push((ability, super::seed::Why::Word(word)));
-        }
-    }
-    out
-}
-
-/// Of `touched`, for a question that ranked an action making a kind it
-/// asks about (`asked`): those actions only, the question being how one
-/// is made, so no record action of the kind stands beside them as a way
-/// to make one ("Move to pool…" for "How do I add a pool?"). Decided by
-/// what the question ranked and the kinds' data, never by its words.
-/// Other questions: `touched`.
-#[must_use]
-pub fn making(
-    touched: Vec<(&'static Ability, super::seed::Why)>,
-    asked: &[crate::features::ai::kinds::Kind],
-) -> Vec<(&'static Ability, super::seed::Why)> {
-    if !touched.iter().any(|(a, _)| makes_asked(a, asked)) {
-        return touched;
-    }
-    touched
-        .into_iter()
-        .filter(|(a, _)| makes_asked(a, asked))
+        .filter(|(key, _, _)| *key == ability.key)
+        .flat_map(|(_, kinds, _)| kinds.iter())
+        .map(|kind| crate::features::ai::kinds::spec(*kind).key)
         .collect()
 }
 
@@ -983,34 +995,23 @@ fn continue_and_pool() -> Vec<(&'static Ability, super::seed::Why)> {
         .collect()
 }
 
+/// 0.5.10 (run 12, fix 6: "How do I add a move?" was offered "Move to
+/// pool…"). 0.5.11 (no keyword routing): no action is cut or put first by
+/// the question's kind words; each line says what it is done on and what
+/// it makes, and the model weighs them.
 #[cfg(test)]
 #[test]
-fn a_move_is_made_with_switch_account_never_move_to_pool() {
-    use crate::features::ai::kinds::Kind;
+fn each_action_says_what_it_is_done_on_and_makes() {
     let both = continue_and_pool();
-    let kept = making(both.clone(), &[Kind::Move]);
-    let labels: Vec<&str> = kept.iter().map(|(a, _)| a.label).collect();
-    assert_eq!(labels, ["Switch account\u{2026}"]);
-    let said = line(&kept).unwrap_or_default();
+    let said = line(&both).unwrap_or_default();
     assert!(said.contains("this is how a move is made"), "{said}");
-    // Not asked about moves, or no maker ranked: untouched.
-    assert_eq!(making(both.clone(), &[Kind::Pool]).len(), 2);
-    assert_eq!(making(vec![both[1].clone()], &[Kind::Move]).len(), 1);
+    assert!(said.contains("on=session, makes=moves"), "{said}");
+    assert!(said.contains("Move to pool"), "both stay: {said}");
     // Every maker is an action of the table.
     for (key, kinds, said) in MAKES {
         assert!(ABILITIES.iter().any(|a| a.key == key), "{key}");
         assert!(!kinds.is_empty() && !said.is_empty(), "{key}");
     }
-}
-
-#[cfg(test)]
-#[test]
-fn a_named_account_keeps_the_account_action() {
-    let both = continue_and_pool();
-    let kept = fitting(both.clone(), &["account"]);
-    assert_eq!(kept.len(), 1);
-    assert_eq!(kept[0].0.key, "session.continue");
-    assert_eq!(fitting(both, &[]).len(), 2);
 }
 
 /// How the smart context's line of actions begins.
@@ -1066,6 +1067,8 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
     for (a, why) in touched {
         let who = if a.bot_does {
             "I can do it for you"
+        } else if row_opens(a) {
+            ROW_OPENS
         } else {
             // 0.5.7 (the control run, must 23: "(you do it; I can't
             // yet)" opened a how-to answer with "I can't pair the Mac
@@ -1074,8 +1077,15 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
         };
         // 0.5.10 (run 12, fix 6): what it makes, said beside it.
         let made = makes(a).map(|m| format!(", {m}")).unwrap_or_default();
+        // 0.5.11 (no keyword routing): what it is done on and the kinds
+        // it makes, as fields the model weighs against the question.
+        let mut fields = format!("on={}", target(a));
+        for kind in made_kinds(a) {
+            fields.push_str(", makes=");
+            fields.push_str(kind);
+        }
         let item = format!(
-            "\u{201c}{}\u{201d} {} ({who}{made}, why: {})",
+            "\u{201c}{}\u{201d} {} ({who}, {fields}{made}, why: {})",
             a.label,
             a.place
                 .replace("{computer}", juggler_platform::system::computer_noun().0),
@@ -1198,6 +1208,14 @@ mod tests {
         assert_eq!(keys("hide alder"), ["screen.home-showing"]);
         assert!(keys("move login to team B").contains(&"session.continue"));
         assert_eq!(keys("forget that").first(), Some(&"bot.forget"));
+        // 0.5.11 (the gate, must 18 and 19): Bot's own act by its word,
+        // however many other words the question has.
+        assert!(keys("remember: call blog-rss the feed thing").contains(&"bot.remember"));
+        assert!(keys("please forget what I said about the stripe tests").contains(&"bot.forget"));
+        assert!(!keys("is the feed thing done?").contains(&"bot.remember"));
+        assert!(keys("Keep my reports short.").contains(&"bot.reports"));
+        assert!(keys("the German shop matters most").contains(&"bot.remember"));
+        assert!(keys("the billing api matters most").contains(&"bot.remember"));
         // One line per label and place.
         let moved = keys("move login to team B");
         assert_eq!(
@@ -1229,7 +1247,7 @@ mod tests {
         assert_eq!(
             line(&found).as_deref(),
             Some(
-                "What the user can do for this in AI Juggler (I only read so far):\n  - \u{201c}Showing:\u{201d} above Home's feed (choose one, or \u{201c}Every app\u{201d} for all) (the user does it, why: the question says \u{201c}hide\u{201d})"
+                "What the user can do for this in AI Juggler (I only read so far):\n  - \u{201c}Showing:\u{201d} above Home's feed (choose one, or \u{201c}Every app\u{201d} for all) (the user does it, on=none, why: the question says \u{201c}hide\u{201d})"
             )
         );
         assert_eq!(line(&[]), None);
@@ -1454,5 +1472,77 @@ mod tests {
         }
         let wants = CALIBRATION.iter().filter(|c| c.1.is_some()).count();
         println!("as run: hit {hit}/{wants} · noise {noise} · negatives seeded {neg}");
+    }
+
+    /// 0.5.11 (Bot memory v2 §4, kinds are data): what an action is done
+    /// on comes from where it is and the kind registry's noun, never a
+    /// match of menu names; the entity model's split stays (the Apps
+    /// page's menu is an App's, the Accounts page's card an Account's).
+    #[test]
+    fn each_action_is_done_on_the_kind_its_place_holds() {
+        let on = |key: &str| {
+            ABILITIES
+                .iter()
+                .find(|a| a.key == key)
+                .map(super::target)
+                .unwrap_or_default()
+        };
+        let first = |menu: &str| {
+            ABILITIES
+                .iter()
+                .find(|a| a.key.split_once('.').is_some_and(|(m, _)| m == menu))
+                .map(super::target)
+                .unwrap_or_default()
+        };
+        assert_eq!(first("session"), "session");
+        assert_eq!(first("history"), "session");
+        assert_eq!(first("conversation"), "session");
+        assert_eq!(first("account"), "app");
+        assert_eq!(first("subscription"), "account");
+        assert_eq!(first("this-mac"), "process");
+        assert_eq!(first("project"), "project");
+        assert_eq!(first("pool"), "pool");
+        assert_eq!(first("tool"), "tool");
+        assert_eq!(on("bot.remember"), "none");
+        assert_eq!(first("screen"), "none");
+    }
+
+    /// 0.5.11 (the gate, must 52 and 53): an action that opens a record
+    /// Bot's answers show as a row says the row under the answer opens
+    /// it; one on a kind with no row (a process) is still the user's.
+    #[test]
+    fn an_open_says_the_answers_row_opens_it() {
+        let why = super::super::seed::Why::Word("open".to_owned());
+        let of = |key: &str| ABILITIES.iter().find(|a| a.key == key).unwrap();
+        for key in [
+            "subscription.open",
+            "session.open",
+            "history.open",
+            "pool.open",
+        ] {
+            assert!(super::row_opens(of(key)), "{key}");
+            let said = super::line(&[(of(key), why.clone())]).unwrap_or_default();
+            assert!(said.contains(super::ROW_OPENS), "{key}: {said}");
+            assert!(!said.contains("the user does it"), "{key}: {said}");
+        }
+        assert!(!super::row_opens(of("this-mac.open")));
+        assert!(!super::row_opens(of("session.stop")));
+        assert!(!super::row_opens(of("bot.remember")));
+        let said = super::line(&[(of("session.stop"), why)]).unwrap_or_default();
+        assert!(said.contains("the user does it"), "{said}");
+    }
+
+    /// 0.5.11: `remember`'s kind of memory is typed once, and each kind
+    /// reads back from its own word in any case.
+    #[test]
+    fn each_kind_of_memory_reads_back_from_its_word() {
+        use crate::features::bot::memory::Slot;
+        for slot in Slot::ALL {
+            assert_eq!(Slot::of(slot.word()), Some(slot));
+            assert_eq!(Slot::of(&slot.word().to_uppercase()), Some(slot));
+        }
+        assert_eq!(Slot::of("name"), None);
+        assert!(Slot::Alias.needs_about() && Slot::Focus.needs_about());
+        assert!(!Slot::Note.needs_about());
     }
 }

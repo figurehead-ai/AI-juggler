@@ -693,12 +693,14 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
     // The real-install check: "what needs me" (the whole message, a
     // question) was kept as a memory; a request to keep something says
     // more than what it keeps.
-    let asked = vec!["what needs me".to_owned()];
+    // 0.5.11 (no keyword routing): the question's shape ("?") decides,
+    // never the message being whole.
+    let asked = vec!["what needs me?".to_owned()];
     let asked_cx = ToolCx {
         user_words: &asked,
         ..cx(&fixture, &refs, &stop, true)
     };
-    for text in ["what needs me", "What needs you"] {
+    for text in ["what needs me?", "What needs you?"] {
         assert!(matches!(
             registry
                 .get("remember")
@@ -736,6 +738,7 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
                 about: None,
                 name: Some(name.to_owned()),
                 reply_language: None,
+                slot: None,
             }),
             "{message}"
         );
@@ -897,6 +900,7 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
                 about: None,
                 name: Some("Rosa".to_owned()),
                 reply_language: None,
+                slot: None,
             }),
             "{language}"
         );
@@ -939,20 +943,23 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
         );
     }
     // 0.5.7 (the bank's M18): "forget that shop matters most" sent to
-    // remember is pointed at forget.
+    // remember. 0.5.11 (no keyword routing): no word vetoes a keep; the
+    // model chose remember, and the instructions point "forget" at the
+    // forget tool. It is kept as the user's words, a note.
     let forget = vec!["forget that shop matters most".to_owned()];
     let forget_cx = ToolCx {
         user_words: &forget,
         ..cx(&fixture, &refs, &stop, true)
     };
-    assert_eq!(
-        registry.get("remember").unwrap().call(
-            &serde_json::json!({"text": "forget that shop matters most", "about": ""}),
-            &forget_cx
-        ),
-        Err(ToolError::Refused(
-            "this asks to forget, not to keep: call forget with the words the user wants forgotten"
-        ))
+    assert!(
+        registry
+            .get("remember")
+            .unwrap()
+            .call(
+                &serde_json::json!({"text": "forget that shop matters most", "about": ""}),
+                &forget_cx
+            )
+            .is_ok()
     );
     // Gate runs 55 and 56: the model passes the whole message, and a
     // request to keep something is kept, its keeping words anywhere.
@@ -1435,3 +1442,57 @@ fn a_find_by_name_keeps_the_kind_asked() {
     assert_eq!(titles(&find("sessions", "web")), ["web"]);
     assert_eq!(titles(&find("accounts", "work")), ["work"]);
 }
+
+/// `records` called with `args` on a world holding `accounts` (`world()`'s
+/// records beside them).
+fn records_on(
+    accounts: Vec<BotRowInfo>,
+    args: &serde_json::Value,
+) -> Result<ToolOutput, ToolError> {
+    let fixture = Fixture {
+        world: Arc::new(World {
+            accounts,
+            ..world()
+        }),
+        ..Fixture::new()
+    };
+    let (refs, stop, registry) = (RefTable::default(), stop(), registry());
+    registry
+        .get("records")
+        .unwrap()
+        .call(args, &cx(&fixture, &refs, &stop, true))
+}
+
+/// 0.5.11 (the gate, must 53: "open my personal max" passed `ref:
+/// "session"` with the name in `words`, was told only "open needs a
+/// record's handle", and said it couldn't open the Account): open reads
+/// the record its own `words` name when `ref` is blank, says its row
+/// under the answer opens its page, and a call naming nothing says what
+/// to pass.
+#[test]
+fn open_reads_the_record_its_words_name_and_says_its_row_opens_it() {
+    let mut account = row(BotRowKind::Account, "Personal Max", None);
+    account.id = "acct-personal".to_owned();
+    let out = records_on(
+        vec![account.clone()],
+        &serde_json::json!({"action": "open", "kind": "sessions", "ref": "session", "words": "Personal Max"}),
+    )
+    .unwrap();
+    let ids: Vec<&str> = out.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, ["acct-personal"]);
+    assert!(
+        out.facts.iter().any(|f| f == super::fixed::OPENED),
+        "{:?}",
+        out.facts
+    );
+    assert!(matches!(
+        records_on(
+            vec![account],
+            &serde_json::json!({"action": "open", "kind": "accounts"})
+        ),
+        Err(ToolError::BadArgs { .. })
+    ));
+}
+
+#[path = "remember_tests.rs"]
+mod remember_tests;

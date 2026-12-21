@@ -547,7 +547,7 @@ pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64
     let carried = carried(state, &job, &world)?;
     let goal = Goal {
         question: job.goal.clone(),
-        lang: super::question::read(&job.goal).lang,
+        lang: super::question::language(&job.goal),
         chips: carried.refs.chips().to_vec(),
         conversation: Vec::new(),
         thread: crate::features::bot::talked::Thread::default(),
@@ -748,7 +748,7 @@ fn finish(
                 at: 0,
             })
             .collect(),
-        lang: super::question::read(&job.goal).lang,
+        lang: super::question::language(&job.goal),
         looked: Some(super::dto::BotLooked {
             reach: "run".to_owned(),
             scope: None,
@@ -799,7 +799,7 @@ fn interrupted(state: &Arc<AppState>, job: &BotJobRow, why: Ended, now: i64) -> 
     // 0.5.7: said as Bot's own sentence (never the "didn't check out"
     // box it showed before).
     let mut meta = Meta {
-        lang: super::question::read(&job.goal).lang,
+        lang: super::question::language(&job.goal),
         ..Meta::default()
     };
     meta.answered_by(
@@ -889,7 +889,7 @@ pub fn stop(state: &Arc<AppState>, job_id: &str) -> AppResult<bool> {
         .cloned()
         .collect();
     let meta = Meta {
-        lang: super::question::read(&job.goal).lang,
+        lang: super::question::language(&job.goal),
         total: u32::try_from(job.records_checked).unwrap_or(0),
         ..Meta::default()
     };

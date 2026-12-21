@@ -160,7 +160,7 @@ fn run_10_131_a_writer_no_line_names() {
     let turn = Turn::new("Who wrote the last message in my pool?", POOLS_131, &rows);
     let draft = "However, the last message in the \u{201c}Team\u{201d} pool was from the agent who worked on the login fix and opened PR 12.";
     assert_eq!(turn.plain(draft).err(), Some(Refusal::ReadBack));
-    let told = super::super::super::read_back::against([draft], &turn.given, false)
+    let told = super::super::super::read_back::against([draft], &turn.given)
         .unwrap()
         .told();
     assert!(told.contains("read the pool's messages"), "{told}");
@@ -278,28 +278,4 @@ fn run_10_a_none_our_lines_hold_is_no_denied_read() {
             "{question}"
         );
     }
-}
-
-/// "What did agents ship this week?" answered with the pull requests the
-/// sessions opened went back as another kind: a pull request is a
-/// session's (the kinds' own `within`), so it answers it.
-#[test]
-fn run_10_shipped_pull_requests_answer_what_agents_shipped() {
-    use crate::features::bot::dto::BotWrittenPart;
-    let part = |text: &str| BotWrittenPart {
-        text: text.to_owned(),
-        cites: Vec::new(),
-    };
-    let reply = [part(
-        "The newest pull request shipped this week is \u{201c}web-app PR 12,\u{201d} which is open (6:45 AM today). The other two\u{2014}\u{201c}web-app PR 8\u{201d} and \u{201c}web-app PR 7\u{201d}\u{2014}were closed, one without a merge and the other merged.",
-    )];
-    assert!(!super::super::super::asked::speaks_of_other_kinds(
-        &reply,
-        "What did agents ship this week?"
-    ));
-    // Still another kind: pools asked, Accounts answered.
-    assert!(super::super::super::asked::speaks_of_other_kinds(
-        &[part("You have 4 accounts.")],
-        "How many pools are there?"
-    ));
 }

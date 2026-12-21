@@ -2,8 +2,6 @@
 //! user pointed at first, then the guide's passage placed by how clearly
 //! the guide answers (AJ-E3872, AJ-E3888). Split from `seeded`.
 
-use super::LISTING_LEAD;
-
 /// 0.5.9 (AJ-E3872): the guide's passage, when the smart context carries
 /// one, moved up to just below `ready` (none: first), above every other
 /// line. A droppable section keeps its first lines: on the 4K row a
@@ -23,19 +21,8 @@ pub(crate) fn passage_first(world: &mut Vec<String>, ready: &[String]) {
         .iter()
         .rposition(|l| ready.contains(l))
         .map_or(0, |last| last + 1);
-    // 0.5.10 (AJ-E3888, must 46 on Maya's Accounts: "can work move to my
-    // other account automatically?" said "account" and "move", so both
-    // kinds' full listings came in above the passage, which then gave
-    // way for room on the 4K row): a kind's listing above the passage
-    // goes just below it; the names are in the room's line too.
-    let (listings, kept): (Vec<String>, Vec<String>) = world[..below]
-        .iter()
-        .cloned()
-        .partition(|l| l.starts_with(LISTING_LEAD));
     let after = world.split_off(below);
-    *world = kept;
     world.extend(lines);
-    world.extend(listings);
     world.extend(after);
 }
 
@@ -96,21 +83,9 @@ impl super::super::Run<'_, '_> {
         let phrase = faq::found(&self.goal.question, self.meaning.as_ref())
             .is_some_and(|(_, by)| by == faq::By::Phrase);
         let clear = clear_answer(&self.goal.question, self.meaning.as_ref()) || phrase;
-        if phrase {
-            // 0.5.10 (AJ-E3888, must 73 on the real model: "how do I add
-            // an account" was answered with the Accounts' list and room,
-            // which its word "account" brought in): a question that says
-            // an FAQ question whole is about how AI Juggler works, so
-            // records only its words or the walk brought in give way;
-            // the ones on the screen, named or talked about stay.
-            self.world.retain(|l| {
-                crate::features::bot::tools::guide::is_guide_line(l)
-                    || pointed_at(l)
-                    || !(l.contains("[r")
-                        || l.starts_with(LISTING_LEAD)
-                        || l.starts_with(crate::features::ai::world::questions::LEAD))
-            });
-        }
+        // 0.5.11 (no keyword routing): a question that says an FAQ
+        // question whole puts the passage first; it never cuts a record
+        // line (0.5.10's must 73 cut them by the phrase).
         // 0.5.10 (AJ-E3872 req. 3, "the live fact wins"): a feature node's
         // facts and Bot's own lines about this user, read now, stay above
         // the guide's general words too (on a 4K row "is it working or

@@ -19,27 +19,8 @@ use super::dto::{
 use super::question::{Reading, When};
 use super::world::World;
 
-/// The records `text` asks about, looked up now and kept nowhere: the
-/// public entry for Search (⌘K, AJ-E3824, D-144), which shows the rows
-/// themselves, while Bot's AI uses the same look-up only to ground and
-/// cite its answers. Nothing is written: no turn, no memory, no log.
-///
-/// # Errors
-///
-/// The records can't be read.
-pub fn find_records(
-    state: &std::sync::Arc<crate::state::AppState>,
-    text: &str,
-    scope: Option<&BotScope>,
-) -> crate::error::AppResult<Found> {
-    let world = super::world::gather(state)?;
-    Ok(look_up(&super::question::read(text), &world, scope))
-}
-
 /// The most rows an answer shows (ADR-0034 §6.2).
 pub const SHOWN: usize = 8;
-
-const DAY_MS: i64 = 86_400_000;
 
 /// What a look-up found.
 #[derive(Clone, Debug, PartialEq)]
@@ -122,21 +103,60 @@ fn holds(row: &BotRowInfo, subject: &[String]) -> bool {
     })
 }
 
-/// The window a time word names, as `[from, to)`.
+/// 0.5.11 (no keyword routing): a find's words read as names only, by
+/// the records' own names (the look-up's match), never as cues: of
+/// `query`'s words (its joining words and bare numbers aside), those some
+/// record's names hold, then those none holds. A word naming one of the
+/// find's own kinds ("sessions", "accounts") is neither: the kinds are
+/// its typed argument.
+#[must_use]
+pub fn named_words(query: &str, world: &World) -> (Vec<String>, Vec<String>) {
+    use crate::features::ai::kinds::{Kind, of_word};
+    let rows: Vec<&BotRowInfo> = world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .chain(&world.accounts)
+        .chain(&world.pools)
+        .collect();
+    super::question::content_words(query)
+        .into_iter()
+        .filter(|w| {
+            !matches!(
+                of_word(w),
+                Some(Kind::Session | Kind::Task | Kind::Account | Kind::Pool)
+            )
+        })
+        .partition(|w| rows.iter().any(|row| holds(row, std::slice::from_ref(w))))
+}
+
+/// 0.5.11: whether `row`'s names hold every word of `subject`, the
+/// look-up's own match, for a find by typed arguments.
+#[must_use]
+pub fn names_hold(row: &BotRowInfo, subject: &[String]) -> bool {
+    holds(row, subject)
+}
+
+/// The window a time word names, as `[from, to)`: the tools' own
+/// windows ([`super::tools::Since::bounds`], one reckoning of a day and a
+/// week), open-ended but yesterday.
 fn window(when: When, now_ms: i64, offset_hours: i64) -> Option<(i64, i64)> {
-    let offset = offset_hours * 3_600_000;
-    let local = now_ms + offset;
-    let midnight = local - local.rem_euclid(DAY_MS) - offset;
-    match when {
-        When::Any => None,
-        When::Today => Some((midnight, i64::MAX)),
-        When::Yesterday => Some((midnight - DAY_MS, midnight)),
-        When::ThisWeek => {
-            // 1970-01-01 was a Thursday: Monday is 3 days before.
-            let days = (local.div_euclid(DAY_MS) + 3).rem_euclid(7);
-            Some((midnight - days * DAY_MS, i64::MAX))
-        }
-    }
+    use super::tools::Since;
+    let since = match when {
+        When::Any => Since::Any,
+        When::Today => Since::Today,
+        When::Yesterday => Since::Yesterday,
+        When::ThisWeek => Since::ThisWeek,
+    };
+    let (from, to) = since.bounds(now_ms, offset_hours)?;
+    Some((
+        from,
+        if when == When::Yesterday {
+            to
+        } else {
+            i64::MAX
+        },
+    ))
 }
 
 /// The order rows are shown in: what needs you first, then the most
@@ -465,10 +485,7 @@ fn narrow<'w>(
         && !accounts_only
     {
         // "What's going on?": what is open now, never every past session.
-        let open = |row: &&BotRowInfo| {
-            matches!(row.kind, BotRowKind::Account | BotRowKind::Pool)
-                || row.state.is_some_and(|s| super::check::OPEN.contains(&s))
-        };
+        let open = |row: &&BotRowInfo| super::tools::StateArg::Open.holds(row);
         let mut recent: Vec<&BotRowInfo> = answer
             .iter()
             .copied()

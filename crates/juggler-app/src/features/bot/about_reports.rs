@@ -98,6 +98,24 @@ fn the_verdict_says_whether_reports_work_and_why() {
     );
 }
 
+/// 0.5.11 (the gate's 0.5.60 run, must 29: "what did you say in your
+/// last report" was "I didn't say anything in my last report" with none
+/// written, and a denial beside the long-running fixture's 12:30 PM one):
+/// the reports' history in one data line, for Bot's reports node: none
+/// posted yet, or whether the newest went out and when.
+#[must_use]
+pub fn newest_line(state: &Arc<AppState>, now_ms: i64) -> String {
+    let mut out = Vec::new();
+    history_lines(state, now_ms, &mut out);
+    out.first()
+        .map(|line| {
+            line.trim_start_matches("- ")
+                .trim_end_matches('.')
+                .to_owned()
+        })
+        .unwrap_or_default()
+}
+
 /// The reports' history and the next one, at `now_ms`.
 pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) {
     let time = |at: i64| super::environment::time_words(at, now_ms);
@@ -127,6 +145,19 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
             format!(
                 "- The report at {at} didn't go out, as {}.",
                 why_not(r.refusal.as_deref())
+            )
+        });
+    }
+    // 0.5.11 (must 69: "why did I get a report at 7:40" invented one):
+    // the list above is every report there is since its oldest, said so,
+    // whatever the question.
+    if let Some(oldest) = rows.last() {
+        out.push(if rows.len() < LAST {
+            "- No other report has been written.".to_owned()
+        } else {
+            format!(
+                "- No other report was written after {}.",
+                time(written_ms(oldest))
             )
         });
     }
@@ -195,77 +226,6 @@ pub fn written(
             })
         })
         .collect()
-}
-
-/// 0.5.10 (AJ-E3888, must 69 on the real model: "why did I get a report
-/// at 7:40" was answered with a cause made from the report that didn't
-/// go out, and that one said as posted): when `question` names a clock
-/// time, whether Bot wrote a report then, read from its reports, so the
-/// model needn't guess, in plain sentences: whether the time is one of
-/// the set times (with them, and what else posts a report), the report at
-/// that time, gone out or not, else that none was and the latest ones.
-#[must_use]
-pub fn asked_time_line(state: &Arc<AppState>, question: &str, now_ms: i64) -> Option<String> {
-    let asked = crate::features::bot::agent::own_schedule::said_times(question)
-        .into_iter()
-        .next()?;
-    let time = |at: i64| super::environment::time_words(at, now_ms);
-    let rows = latest(state, now_ms, HELD);
-    // As the question said it: "7:40", "7:40 PM".
-    let said = if asked.meridiem {
-        super::features::clock(asked.time.0, asked.time.1)
-    } else {
-        format!("{}:{:02}", asked.time.0, asked.time.1)
-    };
-    // Whether it went out, said so a small model can't mistake one held
-    // back for one she got.
-    let went = |r: &ReportRow| {
-        if r.state == "posted" {
-            "went out".to_owned()
-        } else {
-            format!(
-                "didn't go out ({}), never reached the user",
-                why_not(r.refusal.as_deref())
-            )
-        }
-    };
-    let mut line = String::from("-");
-    if let Some(schedule) = super::features::report_schedule(state) {
-        let times: Vec<String> = schedule
-            .times
-            .iter()
-            .map(|(h, m)| super::features::clock(*h, *m))
-            .collect();
-        let set = schedule.times.iter().any(|t| asked.is(*t));
-        let _ = write!(
-            line,
-            " {said} {} one of the set report times ({}).",
-            if set { "is" } else { "isn't" },
-            super::cost::joined(&times)
-        );
-        if !set && let Some(besides) = super::features::besides_set_times_what(state) {
-            let _ = write!(line, " A report also comes {besides}.");
-        }
-    }
-    let then: Vec<String> = rows
-        .iter()
-        .filter(|r| clock_of(written_ms(r)).is_some_and(|at| asked.is(at)))
-        .map(|r| format!("{}, {}", time(written_ms(r)), went(r)))
-        .collect();
-    if then.is_empty() {
-        let latest: Vec<String> = rows
-            .iter()
-            .take(LAST)
-            .map(|r| format!("{}, {}", time(written_ms(r)), went(r)))
-            .collect();
-        let _ = write!(line, " No report was written at {said}.");
-        if !latest.is_empty() {
-            let _ = write!(line, " The latest: {}.", super::cost::joined(&latest));
-        }
-    } else {
-        let _ = write!(line, " At {said}: {}.", super::cost::joined(&then));
-    }
-    Some(line)
 }
 
 /// When the next report can come, as a plain sentence ("The next report
@@ -429,6 +389,23 @@ mod tests {
             );
             assert!(line.ends_with('.'), "{line}");
         }
+    }
+
+    /// 0.5.11 (must 69, the gate's 0.5.46 run: "why did I get a report
+    /// at 7:40" invented one): the history says, whatever the question,
+    /// that the reports it lists are all there are.
+    #[test]
+    fn the_history_says_no_other_report_was_written() {
+        // Maya's day: two reports, 9:00 AM and 1:00 PM, both gone out.
+        let fx = crate::features::bot::personas::fixture("maya").unwrap();
+        let mut out = Vec::new();
+        history_lines(&fx.state, fx.now, &mut out);
+        let went = out.iter().filter(|l| l.ends_with("went out.")).count();
+        assert!(went >= 2, "{out:?}");
+        assert!(
+            out.contains(&"- No other report has been written.".to_owned()),
+            "{out:?}"
+        );
     }
 
     /// 0.5.10 (must 67 after midnight): in quiet hours with nothing due,

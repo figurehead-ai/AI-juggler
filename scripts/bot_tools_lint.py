@@ -105,6 +105,8 @@ ALLOWED = (
     # 0.5.6: the fact a "keep in mind …" keeps, in Bot's words (pure).
     "crate::features::bot::memory::fact_of",
     "crate::features::bot::memory::asks_to_keep",
+    # 0.5.11: `remember`'s typed kind of memory (a plain enum, no read).
+    "crate::features::bot::memory::Slot",
     # 0.5.6: the smart context's seeding: a section's label against the
     # question's words and where the user is (pure, no read).
     "crate::features::bot::seed",
@@ -200,6 +202,24 @@ ALLOWED = (
     # (pure rules over the act and the words).
     "crate::features::bot::setup::fixed",
     "crate::features::bot::setup::pushes_paused_walk",
+    # 0.5.11 (no keyword routing): the names a listing and a find say (a
+    # record's quoted name, the names none of a kind has, how many are
+    # named), pure text shared by the smart context and the record tools.
+    "crate::features::bot::names",
+    # 0.5.11: a clock time in words ("9:00 AM") and the reports' set times
+    # and days as data lines (pure text over a read schedule), for the
+    # reports read's `at` lines.
+    "crate::features::bot::features::clock",
+    "crate::features::bot::features::schedule_lines",
+    # 0.5.11: the Watches' closed set of conditions and its pure check, for
+    # `draft_watch`'s structured condition (it only drafts; the user's
+    # click adds the watch).
+    "crate::features::watches::conditions::SHIPPED",
+    "crate::features::watches::conditions::Registry",
+    "crate::features::watches::conditions::ParamKind",
+    "crate::features::watches::model::Condition",
+    "crate::features::watches::model::Param",
+    "crate::features::watches::model::TargetKind",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",

@@ -32,12 +32,7 @@ fn bot_count(fx: &Fixture, of: Of, said: Said) -> u32 {
 /// The number the counts card says for `key` ("pools 5 (…)" → 5).
 fn card_says(fx: &Fixture, key: &str) -> u32 {
     let reads = AppReads::new(&fx.state, fx.now);
-    let kind = crate::features::ai::kinds::KINDS
-        .iter()
-        .find(|spec| spec.key == key)
-        .unwrap()
-        .kind;
-    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En, &[kind]);
+    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En);
     let lead = format!("{key} ");
     lines
         .iter()
@@ -96,6 +91,36 @@ fn bots_pools_are_the_pools_screens() {
         let c = count(&Ask::any_time(Of::Pools, Said::Any, BotLang::En), &w, None).unwrap();
         for pool in &hidden {
             assert!(!c.sentence.contains(&pool.name), "{name}: {}", c.sentence);
+        }
+    }
+}
+
+/// 0.5.11 (the gate, must 18: "the pool “blog · all sessions” has
+/// multiple sessions" said from its name): a pool's line in the context
+/// says how many sessions its card on Pools counts.
+#[test]
+fn a_pools_line_says_the_sessions_its_card_counts() {
+    for name in ["devon", "sam", "maya"] {
+        let fx = persona(name);
+        let w = world::gather(&fx.state).unwrap();
+        let storage = fx.state.storage.lock().unwrap();
+        let listed: Vec<_> = crate::features::pools::pools_on_screen(&storage)
+            .unwrap()
+            .into_iter()
+            .filter(|p| p.listed)
+            .collect();
+        assert!(!listed.is_empty(), "{name}");
+        for pool in &listed {
+            let key = format!("pool:{}", pool.pool.id);
+            let resolved = crate::features::ai::world::resolve::resolve(&storage, &w, &key, None);
+            assert!(resolved.is_some(), "{name}: {key}");
+            let line = resolved.unwrap().line;
+            let said = match pool.members {
+                0 => "holds no sessions".to_owned(),
+                1 => "holds 1 session".to_owned(),
+                n => format!("holds {n} sessions"),
+            };
+            assert!(line.contains(&said), "{name}: {line}");
         }
     }
 }
@@ -311,7 +336,7 @@ fn bots_sessions_are_the_rails() {
     assert_eq!(card_says(&fx, "sessions"), screen);
     // The card's "(N open)" beside it.
     let reads = AppReads::new(&fx.state, fx.now);
-    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En, &[]);
+    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En);
     let said = format!("sessions {screen} ({open} open)");
     assert!(
         lines.iter().any(|l| l.contains(&said)),
@@ -519,7 +544,7 @@ fn home_the_rail_and_bot_say_one_open_count_with_a_parked_session() {
     );
     // The counts card's "(N open)" says the same.
     let reads = AppReads::new(&fx.state, fx.now);
-    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En, &[]);
+    let (lines, _) = crate::features::bot::tools::count::card(&reads, BotLang::En);
     let said = format!("({rail} open)");
     assert!(
         lines.iter().any(|l| l.contains(&said)),
@@ -555,4 +580,22 @@ fn needs_you_leaves_a_forgotten_project_out_until_it_is_worked_in() {
     assert_eq!(needs_of_project(&fx, &id), 0, "forgotten: out of Needs you");
     worked_in_now(&fx.state.storage.lock().unwrap(), &infra);
     assert_eq!(needs_of_project(&fx, &id), before, "worked in since: back");
+}
+
+/// 0.5.11 (the gate, must 85: "Wie viele Umzüge gibt es?" over a card
+/// saying "moves 2" was answered "Drei"): in German the card names each
+/// kind in German beside its key, the count the same.
+#[test]
+fn the_german_card_names_each_kind_in_german() {
+    let fx = persona("gate");
+    let reads = AppReads::new(&fx.state, fx.now);
+    let (en, _) = crate::features::bot::tools::count::card(&reads, BotLang::En);
+    let (de, _) = crate::features::bot::tools::count::card(&reads, BotLang::De);
+    let moves = card_says(&fx, "moves");
+    assert!(
+        de.iter()
+            .any(|l| l.contains(&format!("Umzüge (moves) {moves}"))),
+        "{de:?}"
+    );
+    assert!(!en.iter().any(|l| l.contains("Umzüge")), "{en:?}");
 }

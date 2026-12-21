@@ -36,6 +36,7 @@ pub(crate) mod own_schedule;
 mod partial;
 pub mod prompt;
 pub mod protocol;
+pub mod queried;
 pub(crate) mod read_back;
 pub(crate) mod resort;
 mod room;
@@ -49,6 +50,8 @@ pub use seeded::Place;
 #[cfg(test)]
 mod memory_request_tests;
 #[cfg(test)]
+mod no_routing_tests;
+#[cfg(test)]
 mod request_shape_tests;
 #[cfg(test)]
 pub(crate) mod run12_tests;
@@ -58,6 +61,8 @@ mod seeding_tests;
 mod tests;
 #[cfg(test)]
 mod thread_tests;
+#[cfg(test)]
+mod typed_request_tests;
 
 use std::time::Instant;
 
@@ -298,6 +303,9 @@ pub struct RunEnd {
     pub offset_hours: i64,
     /// The turn's language: the last resort's lead line is in it.
     pub lang: BotLang,
+    /// 0.5.11 (no keyword routing): the kinds and states the model's own
+    /// tool calls asked for, in the order first asked.
+    pub queried_kinds: Vec<queried::Queried>,
 }
 
 /// A note in the scratchpad (§2.5): working memory, never evidence.
@@ -389,8 +397,6 @@ struct Run<'a, 'm> {
     /// start (counts after them are reads).
     card_counts: usize,
     card: Vec<String>,
-    /// 0.5.8: an aside turn ([`Run::card_aside`]).
-    aside: bool,
     /// 0.5.7: the thread's lines, the first section of every step.
     thread: given::ThreadLines,
     /// The handles the needs line was given before any step: context,
@@ -460,6 +466,9 @@ struct Run<'a, 'm> {
     slice_started: Instant,
     done: u32,
     waiting: bool,
+    /// 0.5.11 (no keyword routing): the kinds and states the model's own
+    /// tool calls asked for ([`queried::of_call`]).
+    queried_kinds: Vec<queried::Queried>,
 }
 
 /// The most characters a sub-agent's task keeps.
@@ -513,7 +522,6 @@ pub fn run_from(
         counts: Vec::new(),
         card_counts: 0,
         card: Vec::new(),
-        aside: false,
         thread: given::ThreadLines::default(),
         pre_issued: Vec::new(),
         crowded: std::cell::Cell::new(false),
@@ -551,14 +559,11 @@ pub fn run_from(
         slice_started: Instant::now(),
         done: carried.done,
         waiting: carried.waiting,
+        queried_kinds: Vec::new(),
     };
     // 0.5.5 J22 §2.2: the capability card, counted once by code at the
     // start; its counts are checked as `count`'s are.
-    let (card, counted) = crate::features::bot::tools::count::card(
-        cx.reads,
-        goal.lang,
-        &asked::kinds_of(&goal.question),
-    );
+    let (card, counted) = crate::features::bot::tools::count::card(cx.reads, goal.lang);
     run.card = card;
     run.counts.extend(counted);
     run.card_counts = run.counts.len();
@@ -588,6 +593,18 @@ pub fn run_from(
         model_name: run.model_name,
         draft: run.draft,
         notes: run.notes,
+        queried_kinds: run.queried_kinds,
+    }
+}
+
+/// 0.5.11 (no keyword routing): what the smart context's meaning ranks
+/// against: the question, and on a follow-up the last exchange before it
+/// (its question and what Bot said), so a follow-up is ranked by what the
+/// conversation is about, never kept to a subject by its words.
+fn ranked_text(goal: &Goal) -> String {
+    match goal.thread.recent.last() {
+        Some((asked, said)) => format!("{}\n{asked}\n{said}", goal.question),
+        None => goal.question.clone(),
     }
 }
 
@@ -613,14 +630,14 @@ impl Run<'_, '_> {
             self.meaning = crate::features::bot::meaning::of(
                 self.model,
                 &crate::features::bot::seed::sections(),
-                &goal.question,
+                &ranked_text(goal),
                 goal.lang,
             );
         }
         if self.given_only() {
             return;
         }
-        self.card_aside();
+        self.card_counts();
         self.give_you(sink);
         if cx.kind != RunKind::Sub {
             self.now_facts = cx.reads.now_facts();
@@ -641,9 +658,6 @@ impl Run<'_, '_> {
         } else {
             goal.context.clone()
         };
-        // 0.5.9 ("tell me a joke" read a blocked task): asides hold no records.
-        self.world
-            .retain(|l| !self.aside || crate::features::bot::tools::guide::kept_on_aside(l));
         self.give_thread();
         self.give_needs(sink);
         let before = self.world.len();
@@ -809,7 +823,6 @@ impl Run<'_, '_> {
     fn request(&self, offered: &[Offered]) -> Result<Request, context::CoreOverflow> {
         let sub = self.cx.kind == RunKind::Sub;
         let mut goal = prompt::goal(&self.goal.question, &self.refs, sub, &self.goal.here);
-        goal.extend(asked::line(&self.goal.question));
         // Bot v3 §3.1: `<now>` (time, quiet hours, next report) is its own
         // block beside every question; a word list would miss "is it Friday?".
         let this = self.this_computer_line();
@@ -884,7 +897,7 @@ impl Run<'_, '_> {
                 items: goal,
                 ..Piece::default()
             },
-            asked::card_piece(&self.card, self.aside),
+            asked::card_piece(&self.card),
             Piece {
                 section: "scratchpad",
                 heading: (!notes.is_empty())
@@ -1204,6 +1217,11 @@ impl Run<'_, '_> {
         };
         match result {
             Ok(out) => {
+                for asked in queried::of_call(&call.name, &call.arguments) {
+                    if !self.queried_kinds.contains(&asked) {
+                        self.queried_kinds.push(asked);
+                    }
+                }
                 if matches!(call.name.as_str(), "clock_env" | "machine_status")
                     && !self.facts_read.contains(&call.name)
                 {

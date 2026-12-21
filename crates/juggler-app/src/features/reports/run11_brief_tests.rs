@@ -94,32 +94,6 @@ fn run_11_a_projects_own_task_progress_is_briefed_by_the_loop() {
     }
 }
 
-/// The check itself, in run 11's words: a briefing on a project that
-/// says its tasks done, or a session closing a task, speaks of what was
-/// asked; a briefing that speaks only of Accounts still doesn't.
-#[test]
-fn run_11_task_progress_answers_a_project_briefing() {
-    use crate::features::bot::dto::BotWrittenPart;
-    let part = |text: &str| BotWrittenPart {
-        text: text.to_owned(),
-        cites: Vec::new(),
-    };
-    let question = "Brief me on the project \u{201c}tidewater-admin\u{201d} from the facts above; call no tool. Name each session as written, in quotation marks.";
-    for said in [
-        "\u{201c}tidewater-admin\u{201d} is moving with 12 of 14 tasks done (86%) showing the progress.",
-        "For \u{201c}tidewater-admin\u{201d}, \u{201c}export-bookings\u{201d} closed a task.",
-    ] {
-        assert!(
-            !crate::features::bot::agent::asked::speaks_of_other_kinds(&[part(said)], question),
-            "{said}"
-        );
-    }
-    assert!(crate::features::bot::agent::asked::speaks_of_other_kinds(
-        &[part("Two accounts are near their limit.")],
-        question
-    ));
-}
-
 /// Priya's world (missed in runs 10 and 11): "alder-portal"'s failed
 /// session said to wait on her, as its facts say, is the loop's.
 #[test]

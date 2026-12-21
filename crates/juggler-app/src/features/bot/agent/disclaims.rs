@@ -130,6 +130,38 @@ pub(super) fn denies_reach(lower: &str) -> bool {
     })
 }
 
+/// Whether `text` is Bot's own hedge from its first words ("I cannot
+/// confirm if …", "I'm not sure whether …"): its first-person opener,
+/// then a hedge ([`hedges`]) within its first six words.
+pub(super) fn hedged_lead(text: &str) -> bool {
+    let lower = text.trim_start().to_lowercase().replace('\u{2019}', "'");
+    let opener: String = lower
+        .split_whitespace()
+        .take(6)
+        .collect::<Vec<_>>()
+        .join(" ");
+    (lower.starts_with("i ") || lower.starts_with("i'm ")) && hedges(&opener)
+}
+
+/// 0.5.11 (the gate, must 52 and 53: "I cannot directly open the
+/// account", "I cannot open the account page"): Bot saying it can't open
+/// something, read by word classes (I, a negation within two words,
+/// "open" within four), never the question's words.
+pub(super) fn denies_opening(lower: &str) -> bool {
+    const NOT: [&str; 5] = ["can't", "cannot", "unable", "don't", "not"];
+    let words: Vec<String> = lower
+        .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '\u{2019}'))
+        .filter(|w| !w.is_empty())
+        .map(|w| w.replace('\u{2019}', "'"))
+        .collect();
+    words.iter().enumerate().any(|(at, w)| {
+        let next = |n: usize| words.iter().skip(at + 1).take(n);
+        matches!(w.as_str(), "i" | "i'm")
+            && next(2).any(|n| NOT.contains(&n.as_str()))
+            && next(5).any(|n| n == "open")
+    })
+}
+
 /// The verbs after "I can't" that aren't an act Bot disclaims ("I cannot
 /// decide the migration path"; class E, must 23: "I can't directly pair
 /// another Mac"; must 37: "I can't fulfill this request"): "I can't find
@@ -269,5 +301,32 @@ mod where_tests {
         assert!(!super::then_where(
             "i can't stop this session directly: it is working."
         ));
+    }
+}
+
+#[cfg(test)]
+mod opening_tests {
+    /// 0.5.11 (the gate, must 52 and 53): the real drafts that said Bot
+    /// can't open the record; saying its row opens it, or that a session
+    /// is open, isn't one.
+    #[test]
+    fn a_denied_open_is_read_by_its_words() {
+        for said in [
+            "i cannot directly open the account, but i can help you with what you can do in ai juggler.",
+            "i cannot open the account page for the mac.",
+            "i can\u{2019}t open “personal max” from here.",
+            "i'm unable to open that page.",
+            "i can not open it.",
+        ] {
+            assert!(super::denies_opening(said), "{said}");
+        }
+        for said in [
+            "i found “personal max”: one click on its row opens its page.",
+            "the session isn't open now.",
+            "i can't find a session named web, so open the sidebar.",
+            "you can open its page on the accounts card.",
+        ] {
+            assert!(!super::denies_opening(said), "{said}");
+        }
     }
 }

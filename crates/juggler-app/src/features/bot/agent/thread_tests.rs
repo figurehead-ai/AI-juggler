@@ -192,17 +192,23 @@ fn needs_rank_on_the_whole_question() {
         );
         assert!(!prompt.contains("In brief"), "{asked}: {prompt}");
     }
-    // The control run, must 11: what finished, asked in its own words,
-    // gets what finished (here nothing), never the needs.
+    // The control run, must 11. 0.5.11 (no keyword routing): what
+    // finished, asked in its own words, cuts nothing and gets no sentence
+    // of code's; the needs line, when it ranks, carries its "finished in
+    // the last day: N" item as data.
     let fake = Fake::new();
     ask(&on_home("what finished today"), &fake);
     let prompt = first_prompt(&fake);
-    assert!(!prompt.contains(whole), "{prompt}");
     assert!(
-        prompt.contains("Finished in the last day")
-            || prompt.contains("Nothing finished in the last day"),
+        !prompt.contains("Nothing finished in the last day"),
         "{prompt}"
     );
+    if prompt.contains(whole) {
+        assert!(
+            prompt.contains("\n  - finished in the last day: "),
+            "{prompt}"
+        );
+    }
     for asked in ["thx", "is the feed thing done?"] {
         let fake = Fake::new();
         ask(&on_home(asked), &fake);

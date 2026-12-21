@@ -67,6 +67,16 @@ pub const REPORTS: Feature = Feature {
         if facts.len() > 1 && facts.last() == Some(&progress_note_fact(state)) {
             facts.pop();
         }
+        // 0.5.11 (no keyword routing): the set times and days as data
+        // lines, what a time the user asks about is held against.
+        if let Some(schedule) = report_schedule(state) {
+            facts.extend(schedule_lines(Some(&schedule)));
+        }
+        // 0.5.11 (the gate, must 29): the reports written so far.
+        let newest = super::about_reports::newest_line(state, now_ms);
+        if !newest.is_empty() {
+            facts.push(newest);
+        }
         facts
     },
 };
@@ -110,15 +120,41 @@ pub const PROGRESS_NOTE: Feature = Feature {
     facts: |state, _| vec![progress_note_fact(state)],
 };
 
-/// Every feature node: Bot's own four here, then AI Juggler's screens and
+/// 0.5.11 (no keyword routing: the look-up's `unknown` cue said these
+/// from the question's words): what AI Juggler doesn't record, a node of
+/// Bot's own ranked by meaning like every node, its facts data lines.
+pub const NOT_RECORDED: Feature = Feature {
+    section: Section {
+        key: "feature_not_recorded",
+        label: "What AI Juggler doesn't record: how long tests take, test results, what a session or task cost, who wrote which code or commit",
+        screens: &[],
+    },
+    name: "What AI Juggler records",
+    // Nothing changes it: no clause says where.
+    changed_in: "",
+    opened_by: None,
+    facts: |_, _| NOT_RECORDED_FACTS.map(str::to_owned).to_vec(),
+};
+
+/// [`NOT_RECORDED`]'s facts, data lines.
+pub const NOT_RECORDED_FACTS: [&str; 5] = [
+    "not recorded: how long tests take",
+    "not recorded: test results",
+    "not recorded: what a session or task cost",
+    "not recorded: who wrote which code",
+    "where costs are seen: plan prices and usage, on Usage",
+];
+
+/// Every feature node: Bot's own five here, then AI Juggler's screens and
 /// settings ([`super::feature_nodes`]), each over the answer-ready section
 /// that already named it (one section a feature: two as near in meaning
 /// would cancel each other's margin).
-pub const FEATURES: [Feature; 10] = [
+pub const FEATURES: [Feature; 11] = [
     REPORTS,
     WATCHES,
     USAGE_READINGS,
     PROGRESS_NOTE,
+    NOT_RECORDED,
     super::feature_nodes::FLOOR,
     super::feature_nodes::CLEANUP,
     super::feature_nodes::ALERTS,
@@ -271,7 +307,7 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
         return Vec::new();
     };
     let mut out = (feature.facts)(state, now_ms);
-    if !out.is_empty() {
+    if !out.is_empty() && !feature.changed_in.is_empty() {
         let changed = if let Some(rest) = feature.changed_in.strip_prefix(BY_TELLING_BOT) {
             // 0.5.10 (AJ-E3888, must 68 on the real model: "can you report
             // less often" was answered "I can't directly control how often
@@ -379,6 +415,30 @@ pub fn is_field(fact: &str) -> bool {
 /// What starts each fact of a [`node_line`]: a line of its own, indented
 /// under the node's head in the context's world list.
 pub const NODE_FACT: &str = "\n  - ";
+
+/// 0.5.11 (no keyword routing): the reports' set times and days as data
+/// lines (`schedule`: [`report_schedule`]'s, none when reports are off
+/// or no time is set), shared by the reports node and `about_bot`'s `at`.
+#[must_use]
+pub fn schedule_lines(
+    schedule: Option<&crate::features::ai::tools::reads::ReportSchedule>,
+) -> Vec<String> {
+    let Some(schedule) = schedule else {
+        return vec!["set report times: none (reports off, or no time set)".to_owned()];
+    };
+    let times: Vec<String> = schedule.times.iter().map(|(h, m)| clock(*h, *m)).collect();
+    vec![
+        format!("set report times: {}", times.join(", ")),
+        format!(
+            "report days: {}",
+            if schedule.every_day {
+                "every day"
+            } else {
+                "weekdays"
+            }
+        ),
+    ]
+}
 
 /// "9:00 AM", "6:30 PM".
 pub(super) fn clock(hour: u8, minute: u8) -> String {
@@ -611,16 +671,16 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
     out
 }
 
-/// 0.5.10 (must 69): what posts a report besides its set times, as the
-/// reports' preferences say now, a field's value ("when something
-/// important happens"); none when nothing else does.
-pub(super) fn besides_set_times_what(state: &Arc<AppState>) -> Option<&'static str> {
+/// 0.5.11: what else posts a report besides its set times ("when
+/// something important happens …"), as the reports' preferences say;
+/// `None` when nothing does.
+#[must_use]
+pub fn report_triggers(state: &Arc<AppState>) -> Option<&'static str> {
     let prefs = state
         .storage
         .lock()
         .ok()
-        .and_then(|storage| crate::features::reports::prefs::read(&storage).ok())
-        .unwrap_or_default();
+        .and_then(|storage| crate::features::reports::prefs::read(&storage).ok())?;
     triggers_what(&prefs.triggers)
 }
 

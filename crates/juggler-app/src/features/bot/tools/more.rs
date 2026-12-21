@@ -13,6 +13,7 @@ use crate::features::ai::tools::{
     given, line_quote, shape, within,
 };
 use crate::features::bot::dto::BotRowKind;
+use crate::features::bot::memory::Slot;
 
 /// `session_turns`' arguments.
 #[derive(Debug, Deserialize)]
@@ -330,28 +331,18 @@ fn words_from_the_user(text: &str, cx: &ToolCx<'_>) -> bool {
     !wanted.is_empty() && wanted.iter().all(|w| said.contains(w))
 }
 
-/// Whether `text` is the user's whole latest message and that message
-/// asks nothing kept (the real-install check: "what needs me" was kept as
-/// a memory). The model passes the whole message ("keep in mind that I
-/// like short answers", the tool asks for their exact words), so the
-/// message's own keeping words decide; checked in English only, the
-/// language the keeping words are known in (gate runs 55 and 56: a rule
-/// on the whole message alone refused every real request).
-fn is_the_whole_message(text: &str, cx: &ToolCx<'_>) -> bool {
-    let Some(latest) = cx.user_words.last() else {
-        return false;
-    };
-    if crate::features::bot::question::language(latest) != crate::features::bot::dto::BotLang::En
-        || crate::features::bot::memory::asks_to_keep(latest)
-    {
-        return false;
-    }
-    let kept: std::collections::HashSet<String> = words_of(text).into_iter().collect();
-    let said: Vec<String> = words_of(latest)
-        .into_iter()
-        .filter(|w| w.chars().count() > 2)
-        .collect();
-    !said.is_empty() && said.iter().all(|w| kept.contains(w))
+/// 0.5.11 (no keyword routing): whether `text` is a question: it ends in
+/// "?", or it is the user's latest message whole and that ends in "?" (a
+/// question repeated without its mark: "what needs me", the real-install
+/// check). Its shape only, in any language; never its words.
+fn is_a_question(text: &str, cx: &ToolCx<'_>) -> bool {
+    let plain = |t: &str| words_of(t).join(" ");
+    text.trim_end().ends_with('?')
+        || cx.user_words.last().is_some_and(|latest| {
+            latest.trim_end().ends_with('?')
+                && !plain(text).is_empty()
+                && plain(text) == plain(latest)
+        })
 }
 
 fn words_of(text: &str) -> Vec<String> {
@@ -392,6 +383,74 @@ pub struct WatchArgs {
     pub target: String,
     /// What to watch for, in the user's words.
     pub condition: String,
+    /// 0.5.11 (no keyword routing): the condition as the Watches catalogue
+    /// codes it (`finishes`, `stuck`, `runway_below`, …), or `none`.
+    pub code: String,
+    /// Its amount, when the code takes one: minutes (`stuck`, `idle_for`)
+    /// or a percent (`runway_below`); 0 for none.
+    pub amount: u32,
+}
+
+/// Every condition code `draft_watch` takes, `none` first: the shipped
+/// closed set's ([`crate::features::watches::conditions::SHIPPED`]).
+#[must_use]
+pub fn watch_codes() -> Vec<&'static str> {
+    std::iter::once("none")
+        .chain(
+            crate::features::watches::conditions::SHIPPED
+                .iter()
+                .map(|rule| rule.about().code),
+        )
+        .collect()
+}
+
+/// The condition `code` and `amount` give on `target`, checked against
+/// the closed set ([`crate::features::watches::model::Condition::check`]):
+/// none for `none` or blank.
+///
+/// # Errors
+///
+/// A code not in the set, not offered on that kind of record, or an
+/// amount out of its bounds.
+pub fn watch_condition(
+    code: &str,
+    amount: u32,
+    target: RefKind,
+) -> Result<Option<crate::features::watches::model::Condition>, ToolError> {
+    use crate::features::watches::conditions::{ParamKind, Registry};
+    use crate::features::watches::model::{Condition, Param, TargetKind};
+    let Some(code) = chosen(code) else {
+        return Ok(None);
+    };
+    let registry = Registry::shipped();
+    let bad = |why| ToolError::BadArgs {
+        field: "code".to_owned(),
+        why,
+    };
+    let rule = registry
+        .get(code)
+        .ok_or_else(|| bad("one of the condition codes, or none"))?;
+    let param = match (rule.param().map(|p| p.kind), amount) {
+        (_, 0) => None,
+        (Some(ParamKind::Minutes { .. }), n) => Some(Param::Minutes(n)),
+        (Some(ParamKind::Percent { .. }), n) => {
+            Some(Param::Percent(u8::try_from(n).unwrap_or(u8::MAX)))
+        }
+        _ => return Err(bad("takes no amount: pass 0")),
+    };
+    let kind = if target == RefKind::Account {
+        TargetKind::Account
+    } else {
+        TargetKind::Session
+    };
+    let condition = Condition {
+        code: rule.about().code.to_owned(),
+        param,
+    };
+    condition
+        .check(&registry, &[kind])
+        .map_err(|_| bad("isn't offered on that record, or its amount is out of bounds"))?;
+    Ok(Some(condition))
 }
 
 /// `draft_watch`: the Watches confirm card for an issued session or
@@ -416,6 +475,16 @@ const WATCH: ToolSpec = ToolSpec::draft(
                     "What to watch for, in the user's words.",
                     shape::text(),
                 ),
+                (
+                    "code",
+                    "The condition's code, or none.",
+                    shape::one_of("WatchCode", &watch_codes()),
+                ),
+                (
+                    "amount",
+                    "Minutes or a percent the code takes, else 0.",
+                    shape::integer(0, 480),
+                ),
             ],
         )
     },
@@ -439,11 +508,13 @@ impl TypedTool for DraftWatch {
         if !from_the_user(&args.condition, cx) {
             return Err(ToolError::Refused("the condition isn't the user's words"));
         }
+        let chosen = watch_condition(&args.code, args.amount, target.kind)?;
         let name = target.name.clone();
         Ok(draft_out(
             ConfirmDraft::Watch {
                 target,
                 condition: args.condition.trim().to_owned(),
+                chosen,
             },
             "drafted_watch",
             &name,
@@ -532,8 +603,9 @@ pub struct RememberArgs {
     /// stray link never costs the user what they asked Bot to keep).
     pub about: String,
     /// 0.5.9 (AJ-E3873): `name` when `text` is the name the user asks to
-    /// be called ("my name is Sam", "call me Sam"); `none` (or blank) for
-    /// anything else.
+    /// be called ("my name is Sam", "call me Sam"). 0.5.11: `alias` (their
+    /// name for the record in `about`), `focus` (the record in `about`
+    /// matters most) or `note`; `none` (or blank) for anything else.
     pub kind: String,
     /// 0.5.9: the BCP-47 tag of the language the user wants Bot's answers
     /// and reports in (`de`, `en`, `de-AT`), filled by the model only when
@@ -562,6 +634,16 @@ fn chosen(text: &str) -> Option<&str> {
     given(text).filter(|t| !NOTHING.iter().any(|n| t.eq_ignore_ascii_case(n)))
 }
 
+/// `remember`'s kinds: none, the user's name, and each kind of memory
+/// ([`Slot`]).
+const REMEMBER_KINDS: [&str; 5] = [
+    NOTHING[0],
+    "name",
+    Slot::Alias.word(),
+    Slot::Focus.word(),
+    Slot::Note.word(),
+];
+
 const REMEMBER: ToolSpec = ToolSpec::draft(
     "remember",
     "The user says something about themselves (name, how they like answers or work) or asks you to remember something: call it first with their exact words, then say what you kept. kind=name only for their name. reply_language only if they named the answers' language. Name and language: two calls.",
@@ -577,8 +659,8 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
                 ("about", "A record's handle, or blank.", handle_shape()),
                 (
                     "kind",
-                    "name when text is only the name they want to be called; none for anything else.",
-                    shape::one_of("Kind", &["none", "name"]),
+                    "name: text is only their name; alias: text is their name for the record in about; focus: the record in about matters most; note: anything else; or none.",
+                    shape::one_of("Kind", &REMEMBER_KINDS),
                 ),
                 (
                     "reply_language",
@@ -590,37 +672,9 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
     },
 );
 
-/// The message asks to forget something ("forget that …", "stop
-/// remembering …", "delete the memory …").
-fn asks_to_forget(text: &str) -> bool {
-    let lower = text.trim().to_lowercase();
-    [
-        "forget ",
-        "stop remembering",
-        "don't remember",
-        "do not remember",
-        "delete the memory",
-        "remove the memory",
-        "unremember",
-    ]
-    .iter()
-    .any(|lead| lower.starts_with(lead))
-}
-
-/// 0.5.9 (AJ-E3873): `message` is about the user's records: it names a
-/// kind of record, or it is about what needs them (the needs section's own
-/// description, ranked as the smart context ranks it).
-fn about_records(message: &str) -> bool {
-    use crate::features::bot::seed;
-    !crate::features::ai::kinds::asked(&crate::features::bot::check::words(message)).is_empty()
-        || seed::seeded_by(
-            &crate::features::bot::tools::count::NEEDS_SECTION,
-            message,
-            seed::Here::default(),
-            None,
-        )
-        .is_some()
-}
+/// `remember`'s refusal of kind name for words about a record: kind name
+/// is the user's own name; their name for a record is kind alias (0.5.11).
+pub(super) const NAME_OF_A_RECORD: &str = "kind name is only the user's own name; their name for the record in about is kind alias: call remember again with kind alias, about its handle and text their words";
 
 /// 0.5.9 (AJ-E3873): the name the user asks to be called, kept under its
 /// one key ([`crate::features::bot::memory::NAME_KEY`]): their own word,
@@ -697,6 +751,7 @@ fn kept_name(text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
             about: None,
             name: Some(name.to_owned()),
             reply_language: None,
+            slot: None,
         },
         "remembered",
         format!(
@@ -731,6 +786,7 @@ fn kept_lang(raw: &str, text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolE
             about: None,
             name: None,
             reply_language: Some(tag),
+            slot: None,
         },
         "remembered",
         format!(
@@ -760,7 +816,18 @@ impl TypedTool for Remember {
         // kind says what the call keeps. A name call keeps the name, and
         // its language field is not read.
         if chosen(&args.kind).is_some_and(|kind| kind.eq_ignore_ascii_case("name")) {
-            return kept_name(&args.text, cx);
+            // 0.5.11 (the gate, must 18 and 19 on Apple's model: "remember:
+            // call blog-rss the feed thing" came as kind name, about
+            // blog-rss, was told only that a name is a word or two, and
+            // nothing was kept): a name refused while `about` names a
+            // record is said to be that record's alias.
+            return kept_name(&args.text, cx).map_err(|refused| {
+                if chosen(&args.about).is_some_and(|h| cx.resolve(h).is_ok()) {
+                    ToolError::Refused(NAME_OF_A_RECORD)
+                } else {
+                    refused
+                }
+            });
         }
         if let Some(tag) = chosen(&args.reply_language) {
             return kept_lang(tag, &args.text, cx);
@@ -770,46 +837,41 @@ impl TypedTool for Remember {
         }
         // 0.5.9 (AJ-E3873, the coordinator's review): the model decides
         // what the turn states to keep; this checks only what it passed. A
-        // question is never a thing kept: its own words end in "?", or they
-        // are the user's whole question repeated. What the model is told
-        // to do instead (it narrated "I forgot the words you gave me" after
-        // a bare refusal).
-        let whole = is_the_whole_message(&args.text, cx);
-        if whole && asks_to_forget(&args.text) {
-            // 0.5.7 (the bank's "forget that shop matters most", sent to
-            // remember): a request to forget is pointed at forget.
-            return Err(ToolError::Refused(
-                "this asks to forget, not to keep: call forget with the words the user wants forgotten",
-            ));
-        }
-        // The user's whole message repeated is kept only as a statement:
-        // never when it asks (its "?"), nor when it is about their records
-        // (it names a kind of record, or what needs them, by the same
-        // retrieval that seeds the context: "what needs me", the
-        // real-install check).
-        let asked = cx
-            .user_words
-            .last()
-            .is_some_and(|latest| latest.trim_end().ends_with('?') || about_records(latest));
-        if args.text.trim().is_empty() || args.text.trim_end().ends_with('?') || (whole && asked) {
+        // question is never a thing kept (its shape: [`is_a_question`]).
+        // What the model is told to do instead (it narrated "I forgot the
+        // words you gave me" after a bare refusal). 0.5.11 (no keyword
+        // routing): no word decides it: forget, a kind of record and the
+        // keeping words veto nothing; the model chose `remember`.
+        if args.text.trim().is_empty() || is_a_question(&args.text, cx) {
             return Err(ToolError::Refused(
                 "a question isn't a thing to keep: pass the statement the user made, in their words, or answer the question from what you were given and say nothing about remembering",
             ));
         }
         let about = chosen(&args.about).and_then(|h| cx.resolve(h).ok());
+        // 0.5.11 (no keyword routing): the model's own kind of memory; an
+        // alias or a focus needs the record it is about.
+        let slot = chosen(&args.kind).and_then(Slot::of);
+        if slot.is_some_and(Slot::needs_about) && about.is_none() {
+            return Err(ToolError::Refused(
+                "kind alias or focus needs about: the handle of the record it is about",
+            ));
+        }
         // The fact, in Bot's words to the user: "keep in mind that I like
-        // short answers" keeps "You like short answers".
-        let world = cx.reads.world()?;
-        let text: String = crate::features::bot::memory::fact_of(&world, &args.text)
-            .chars()
-            .take(300)
-            .collect();
+        // short answers" keeps "You like short answers"; an alias is kept
+        // as the user said it.
+        let fact = if slot == Some(Slot::Alias) {
+            args.text.trim().to_owned()
+        } else {
+            crate::features::bot::memory::fact_of(&args.text)
+        };
+        let text: String = fact.chars().take(300).collect();
         Ok(kept_out(
             ConfirmDraft::Remember {
                 text: text.clone(),
                 about,
                 name: None,
                 reply_language: None,
+                slot: slot.map(|slot| slot.word().to_owned()),
             },
             "remembered",
             // 0.5.7 (control run, must 19: "I'll remember that call blog-rss

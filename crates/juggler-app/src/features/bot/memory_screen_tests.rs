@@ -42,6 +42,14 @@ fn remember(state: &Arc<AppState>, words: &str) {
         .unwrap();
 }
 
+/// The model's `remember` call with `kind` about the record `name` names
+/// (0.5.11: no cue words read).
+fn remember_about(state: &Arc<AppState>, told: (&str, &str, &str)) {
+    super::super::memory::remember_about(state, &world(), told, "turn-1")
+        .unwrap()
+        .unwrap();
+}
+
 fn first_page(state: &Arc<AppState>, tier: Option<&str>) -> Page<BotMemoryItemInfo> {
     let storage = state.storage.lock().unwrap();
     listed(&storage, tier, None)
@@ -87,7 +95,7 @@ fn map_around(
 #[test]
 fn a_told_memory_is_listed_counted_and_opened() {
     let (_dir, state) = state();
-    remember(&state, "call web the payments agent");
+    remember_about(&state, ("alias", "web", "the payments agent"));
     remember(&state, "the release goes out on fridays");
     let summary = summary(&state.storage.lock().unwrap()).unwrap();
     assert_eq!((summary.told, summary.long, summary.short), (2, 2, 0));
@@ -284,8 +292,8 @@ fn the_upkeep_log_says_what_each_pass_did() {
 #[test]
 fn forget_everything_empties_the_tiles() {
     let (_dir, state) = state();
-    remember(&state, "call web the payments agent");
-    remember(&state, "shop matters most");
+    remember_about(&state, ("alias", "web", "the payments agent"));
+    remember_about(&state, ("focus", "shop", "shop matters most"));
     // What Bot holds about the user themselves (AJ-E3885): a State from
     // a feed lean the user no longer keeps.
     {

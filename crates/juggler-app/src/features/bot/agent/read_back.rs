@@ -26,8 +26,6 @@ pub(super) enum Against {
     Unlabelled { total: String },
     /// A plan not measured said to have "no price".
     NoPrice { name: String },
-    /// Asked to act, an answer naming none of the actions the user does.
-    NoWhere { label: String },
     /// 0.5.10 (run 8: "0 unread" over "2 unread", "12 processes left
     /// behind" over "Left behind: 6"): a figure said otherwise than the
     /// read-by-code line gives it ([`figures`]).
@@ -61,9 +59,6 @@ impl Against {
             Self::Unlabelled { total } => format!(
                 "Your answer gave the usage {total} as a plain figure. It is an estimate at the providers' API list prices, not a bill, and not added to the plans: say it so, as in \u{201c}Your usage this month, priced at API list prices, is an estimate of {total}, not a bill.\u{201d}"
             ),
-            Self::NoWhere { label } => format!(
-                "They asked you to do this, and you can't yet: say so in one clause, then where they do it, naming \u{201c}{label}\u{201d} as \u{201c}What the user can do for this\u{201d} gives it."
-            ),
             Self::Figure { said, line } => format!(
                 "Your answer said \u{201c}{said}\u{201d}, but the line you were given says \u{201c}{line}\u{201d}. Say that figure as the line does."
             ),
@@ -90,7 +85,6 @@ impl Against {
 pub(super) fn against<'a>(
     sentences: impl IntoIterator<Item = &'a str> + Clone,
     given: &str,
-    act_asked: bool,
 ) -> Option<Against> {
     if let Some((all, today)) = crate::features::bot::tools::count::finished_counts(given)
         && all != today
@@ -150,23 +144,6 @@ pub(super) fn against<'a>(
             line: listed.line,
         });
     }
-    if act_asked {
-        let actions = crate::features::bot::abilities::your_actions(given);
-        let plain = |text: &str| {
-            text.to_lowercase()
-                .replace('\u{2026}', "...")
-                .trim_end_matches(['.', ':'])
-                .to_owned()
-        };
-        let draft = plain(&sentences.clone().into_iter().collect::<Vec<_>>().join(" "));
-        if let Some(first) = actions.first()
-            && !actions.iter().any(|label| draft.contains(&plain(label)))
-        {
-            return Some(Against::NoWhere {
-                label: first.clone(),
-            });
-        }
-    }
     sentences.into_iter().find_map(|s| {
         let lower = s.to_lowercase();
         unmeasured
@@ -209,7 +186,7 @@ mod tests {
     fn finished_today_is_held_to_the_line() {
         let wrong = "I found two finished sessions today: \u{201c}invoice-pdf\u{201d} (6:29 PM today): done. \u{201c}search-page\u{201d} (10:05 PM yesterday): done.";
         assert_eq!(
-            against([wrong], FINISHED, false),
+            against([wrong], FINISHED),
             Some(Against::FinishedToday { all: 2, today: 1 })
         );
         let counts = crate::features::bot::tools::count::finished_counts;
@@ -227,37 +204,22 @@ mod tests {
             "Two finished in the last day; only one today.",
             "Two sessions finished today and yesterday.",
         ] {
-            assert_eq!(against([right], FINISHED, false), None, "{right}");
+            assert_eq!(against([right], FINISHED), None, "{right}");
         }
     }
 
-    /// The coordinator, must 38 and 39: asked to act, an answer that names
-    /// none of the user's actions goes back naming one.
+    /// The coordinator, must 38 and 39. 0.5.11 (no keyword routing): no
+    /// draft is held to an action because the question reads as an order
+    /// (its first word); the instructions say to answer an ask to act with
+    /// where the user does it, from the actions the context gives.
     #[test]
-    fn an_order_answered_names_where() {
+    fn an_order_is_never_held_to_an_action_by_its_words() {
         let given = "- What the user can do for this in AI Juggler (I only read so far):\n  - \u{201c}Showing:\u{201d} above Home's feed (choose one) (the user does it, why: the question says \u{201c}hide\u{201d})\n  - leaving out \u{201c}Alder\u{201d}, it can show: project \u{201c}birch\u{201d} [r3]";
         assert_eq!(
             crate::features::bot::abilities::your_actions(given),
             ["Showing:"]
         );
-        assert_eq!(
-            against(["The account Alder needs a sign-in."], given, true),
-            Some(Against::NoWhere {
-                label: "Showing:".to_owned()
-            })
-        );
-        assert_eq!(
-            against(
-                ["I can't hide it yet; choose birch in Showing above Home's feed."],
-                given,
-                true
-            ),
-            None
-        );
-        assert_eq!(
-            against(["The account Alder needs a sign-in."], given, false),
-            None
-        );
+        assert_eq!(against(["The account Alder needs a sign-in."], given), None);
     }
 
     const SPEND: &str = "- What you pay for your plans, a month: $220.00 in all.\n  - Your usage this month (since 1 December), priced at the providers' API list prices (an estimate of what it would cost, not a bill, and not added to your plans): $1,080.00 (\u{201c}Work Max\u{201d} $820.00 and \u{201c}Personal Max\u{201d} $260.00).\n  - Not measured this month (since 1 December): \u{201c}ChatGPT Plus\u{201d} (no usage AI Juggler can price).";
@@ -267,7 +229,7 @@ mod tests {
     #[test]
     fn spend_is_held_to_its_labels() {
         assert_eq!(
-            against(["Your usage for this month: $1,080.00."], SPEND, false),
+            against(["Your usage for this month: $1,080.00."], SPEND),
             Some(Against::Unlabelled {
                 total: "$1,080.00".to_owned()
             })
@@ -277,16 +239,14 @@ mod tests {
                 [
                     "Your usage this month is an estimate of $1,080.00 at API list prices, not a bill."
                 ],
-                SPEND,
-                false
+                SPEND
             ),
             None
         );
         assert_eq!(
             against(
                 ["Your plans cost $220.00.", "ChatGPT Plus has no price."],
-                SPEND,
-                false
+                SPEND
             ),
             Some(Against::NoPrice {
                 name: "ChatGPT Plus".to_owned()
@@ -295,8 +255,7 @@ mod tests {
         assert_eq!(
             against(
                 ["The 'ChatGPT Plus' usage has no list price, so its estimate is low."],
-                SPEND,
-                false
+                SPEND
             ),
             Some(Against::NoPrice {
                 name: "ChatGPT Plus".to_owned()
@@ -309,8 +268,7 @@ mod tests {
                     "You have spent $1,080.00 this month, including $220.00 on your plans.",
                     "Some usage has no list price, so its estimate is low."
                 ],
-                SPEND,
-                false
+                SPEND
             ),
             Some(Against::Unlabelled {
                 total: "$1,080.00".to_owned()

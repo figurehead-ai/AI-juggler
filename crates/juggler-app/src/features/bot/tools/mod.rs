@@ -39,6 +39,8 @@ pub mod status;
 mod cost_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod typed_tests;
 
 use serde::Deserialize;
 
@@ -294,12 +296,17 @@ pub enum StateArg {
     /// 0.5.6: needs the user (asks, stuck, at its limit, failed or
     /// blocked): "what needs me" in one read.
     NeedsYou,
+    /// 0.5.11 (no keyword routing): open, not over (`check::OPEN`'s states;
+    /// an Account or a pool is always open): what "what's going on" asks,
+    /// chosen by the model, never read from the question's words.
+    Open,
 }
 
 /// Every state's word, `any` first.
-pub const STATE_WORDS: [&str; 18] = [
+pub const STATE_WORDS: [&str; 19] = [
     "any",
     "needs_you",
+    "open",
     "asks_you",
     "stuck",
     "limit",
@@ -323,7 +330,7 @@ impl StateArg {
     #[must_use]
     pub const fn state(self) -> Option<BotState> {
         Some(match self {
-            Self::Any | Self::NeedsYou => return None,
+            Self::Any | Self::NeedsYou | Self::Open => return None,
             Self::AsksYou => BotState::AsksYou,
             Self::Stuck => BotState::Stuck,
             Self::Limit => BotState::Limit,
@@ -346,6 +353,15 @@ impl StateArg {
     /// Whether `row` is in it.
     #[must_use]
     pub fn holds(self, row: &BotRowInfo) -> bool {
+        if self == Self::Open {
+            return matches!(
+                row.kind,
+                crate::features::bot::dto::BotRowKind::Account
+                    | crate::features::bot::dto::BotRowKind::Pool
+            ) || row
+                .state
+                .is_some_and(|s| crate::features::bot::check::OPEN.contains(&s));
+        }
         if self == Self::NeedsYou {
             // An Account has no state: one running low on its window
             // needs the user too (usage's "near", 80 %).
@@ -384,10 +400,20 @@ pub enum Since {
     Yesterday,
     /// The last seven days.
     LastWeek,
+    /// 0.5.11 (no keyword routing): this week, from Monday's midnight in
+    /// this computer's zone: "this week" chosen by the model.
+    ThisWeek,
 }
 
 /// Every window's word, `any` first.
-pub const SINCE_WORDS: [&str; 5] = ["any", "last_hour", "today", "yesterday", "last_week"];
+pub const SINCE_WORDS: [&str; 6] = [
+    "any",
+    "last_hour",
+    "today",
+    "yesterday",
+    "last_week",
+    "this_week",
+];
 
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
@@ -405,6 +431,11 @@ impl Since {
             Self::Today => Some((midnight, now_ms)),
             Self::Yesterday => Some((midnight - DAY_MS, midnight)),
             Self::LastWeek => Some((now_ms - 7 * DAY_MS, now_ms)),
+            Self::ThisWeek => {
+                // 1970-01-01 was a Thursday: Monday is 3 days before.
+                let days = ((now_ms + offset).div_euclid(DAY_MS) + 3).rem_euclid(7);
+                Some((midnight - days * DAY_MS, now_ms))
+            }
         }
     }
 
@@ -417,7 +448,34 @@ impl Since {
             Self::Today => "today",
             Self::Yesterday => "yesterday",
             Self::LastWeek => "last_week",
+            Self::ThisWeek => "this_week",
         }
+    }
+}
+
+/// 0.5.11 (no keyword routing): which records a search keeps by whether
+/// their screen lists them, chosen by the model ("how many" or "list
+/// all" once switched it by their words).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Listed {
+    /// Every record, those their screen leaves out (archived, forgotten)
+    /// marked so.
+    #[default]
+    All,
+    /// Only the records their screens list, as a count of a kind counts
+    /// them.
+    Listed,
+}
+
+/// Every [`Listed`]'s word, `all` first.
+pub const LISTED_WORDS: [&str; 2] = ["all", "listed"];
+
+impl Listed {
+    /// Whether `row` is kept.
+    #[must_use]
+    pub const fn holds(self, row: &BotRowInfo) -> bool {
+        matches!(self, Self::All) || row.unlisted.is_none()
     }
 }
 
@@ -432,6 +490,15 @@ fn state_shape() -> serde_json::Value {
 
 fn since_shape() -> serde_json::Value {
     shape::one_of("Since", &SINCE_WORDS)
+}
+
+/// A list of states, any of them kept (a grouped state: finished or done).
+fn states_shape() -> serde_json::Value {
+    shape::list(state_shape(), 0, 6)
+}
+
+fn listed_shape() -> serde_json::Value {
+    shape::one_of("Listed", &LISTED_WORDS)
 }
 
 /// A handle argument's shape: blank for none.

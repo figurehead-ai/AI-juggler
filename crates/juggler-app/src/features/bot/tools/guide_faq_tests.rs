@@ -69,6 +69,19 @@ fn an_entry_is_found_by_phrase_meaning_or_words() {
     let (at, by) = found("keep alive for my claude app, what is that", None).unwrap();
     assert_eq!(by, By::Words);
     assert_eq!(entries()[at].heading, "Keep apps alive");
+    // 0.5.11 (the gate, must 46: "can work move to my other account
+    // automatically?" found no entry by its words, beside the provider
+    // page's "Why didn't it switch my work automatically?"): the switching
+    // page says it on an engine without embeddings.
+    let (at, _) = found("can work move to my other account automatically?", None).unwrap();
+    assert_eq!(entries()[at].page, "switching");
+    // 0.5.11 (the gate, must 89: "what's in a report" said the guide's
+    // example window as the user's): the section's opening answers it.
+    let (at, by) = found("what's in a report", None).unwrap();
+    assert_eq!(
+        (entries()[at].page, entries()[at].heading.as_str(), by),
+        ("home-feed", "Bot reports", By::Phrase)
+    );
     let meaning = Meaning::of_margins(&[])
         .with_faq(entry_of("How do switches work?"), 0.31)
         .with_faq(entry_of("What is a pool?"), 0.12);

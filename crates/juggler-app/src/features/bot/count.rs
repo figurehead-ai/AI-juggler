@@ -208,7 +208,7 @@ pub enum Said {
 
 impl Said {
     /// The states it asks about, and whether "needs" is Home's rule.
-    fn states(self) -> (Vec<BotState>, bool) {
+    pub(crate) fn states(self) -> (Vec<BotState>, bool) {
         use BotState as S;
         match self {
             Self::Any => (Vec::new(), false),
@@ -726,7 +726,6 @@ fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> 
             kinds,
             when: ask.when,
             subject: ask.subject.clone(),
-            work: true,
             count: true,
             ..Reading::default()
         };

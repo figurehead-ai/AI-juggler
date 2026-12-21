@@ -796,7 +796,7 @@ fn verdicts(
     let world = crate::features::bot::world::gather(state).unwrap();
     // AJ-E3829: a usage question's drafts are read by the usage check.
     let env = crate::features::bot::environment::Environment::gather(state, world.now_ms);
-    let reading = crate::features::bot::question::read(question);
+    let (reading, _) = crate::features::bot::search::read(question);
     let usage = reading.usage.map(|usage| {
         crate::features::bot::usage::account_usage(usage, reading.lang, &world.accounts, &env.clock)
     });

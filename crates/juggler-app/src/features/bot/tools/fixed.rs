@@ -20,7 +20,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::features::ai::tools::{
-    AgentTool, Cost, RefKind, ToolCx, ToolError, ToolOutput, ToolSpec, shape,
+    AgentTool, Cost, RefKind, ToolCx, ToolError, ToolOutput, ToolSpec, given, shape,
 };
 
 /// What `records` may do.
@@ -93,6 +93,13 @@ pub struct RecordsArgs {
     /// A record's handle (r1, @1), or blank.
     #[serde(rename = "ref")]
     pub handle: String,
+    /// 0.5.11 (no keyword routing): a find's time window, one of
+    /// [`super::SINCE_WORDS`] ("this week" chosen by the model, never read
+    /// from the words).
+    pub since: String,
+    /// 0.5.11: a find's `all` records, or only those their screens list
+    /// (`listed`, as a count counts them).
+    pub listed: String,
 }
 
 impl Default for RecordsArgs {
@@ -103,6 +110,8 @@ impl Default for RecordsArgs {
             state: "any".to_owned(),
             words: String::new(),
             handle: String::new(),
+            since: "any".to_owned(),
+            listed: "all".to_owned(),
         }
     }
 }
@@ -118,18 +127,24 @@ const RECORDS: ToolSpec = ToolSpec::read(
                 ("kind", "Which kind.", shape::one_of("Kind", &KINDS)),
                 (
                     "state",
-                    "Which state, or any; needs_you: what needs the user.",
+                    "Which state, or any; needs_you: what needs the user; open: not over.",
                     shape::one_of("State", &STATES),
                 ),
                 (
                     "words",
-                    "Words to match; the area of settings, status or history; spend's period (today, yesterday, this_week, this_month, last_month, all); else blank.",
+                    "A find's name words (states and times go in state and since); the area of settings, status or history; spend's period (today, yesterday, this_week, this_month, last_month, all); else blank.",
                     shape::text(),
                 ),
                 (
                     "ref",
                     "A record's handle (r1, @1) or exact name to open, or an Account's for usage; else blank.",
                     shape::text(),
+                ),
+                ("since", "A find's time, or any.", super::since_shape()),
+                (
+                    "listed",
+                    "A find's all, or listed: only what their screens list.",
+                    super::listed_shape(),
                 ),
             ],
         )
@@ -168,20 +183,21 @@ fn ref_kind(kind: &str) -> Option<RefKind> {
     .find(|k| k.word() == kind)
 }
 
-/// The search's state for `state` (none: any).
-fn row_state(state: &str) -> Option<&'static str> {
-    Some(match state {
-        "needs_you" => "needs_you",
-        "asks_you" | "waiting_on_you" => "asks_you",
-        "working" => "working",
-        "stuck" => "stuck",
-        "blocked" => "blocked",
-        "failed" => "failed",
-        "finished" => "finished",
-        "in_review" => "in_review",
-        "idle" => "idle",
-        _ => return None,
-    })
+/// The search's states for `records`' `state` word: `needs_you` and
+/// `open` as themselves, any other as the count's own grouping
+/// ([`Said`](crate::features::bot::count::Said): "blocked" is waiting on
+/// someone, "finished" finished or done), so a find and a count of one
+/// state agree; empty: any.
+fn row_states(state: &str) -> Vec<&'static str> {
+    use crate::features::bot::count::Said;
+    use crate::features::bot::dto::BotState;
+    match state {
+        "needs_you" => vec!["needs_you"],
+        "open" => vec!["open"],
+        other => serde_json::from_value::<Said>(json!(other))
+            .map(|said| said.states().0.into_iter().map(BotState::code).collect())
+            .unwrap_or_default(),
+    }
 }
 
 /// 0.5.7 (control run, must 19: "`bad_args`: `area` one of the areas
@@ -220,6 +236,9 @@ fn in_words(
     }
 }
 
+/// What `open` does for the user, said with what it read (0.5.11).
+pub const OPENED: &str = "Opened: its row is under your answer, and one click on that row opens its page, so say it's there";
+
 fn bad(field: &str, why: &'static str) -> ToolError {
     ToolError::BadArgs {
         field: field.to_owned(),
@@ -229,9 +248,19 @@ fn bad(field: &str, why: &'static str) -> ToolError {
 
 impl Records {
     fn open(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        let handle = args.handle.trim();
+        // 0.5.11 (the gate, must 53: "open my personal max" passed `ref:
+        // "session"` and the name in `words`, was told only "open needs a
+        // record's handle", and said it couldn't open it): the model's own
+        // `words` name the record when `ref` is blank, and the error says
+        // what to pass.
+        let handle = Some(args.handle.trim())
+            .filter(|h| !h.is_empty())
+            .unwrap_or_else(|| args.words.trim());
         if handle.is_empty() {
-            return Err(bad("ref", "open needs a record's handle"));
+            return Err(bad(
+                "ref",
+                "open needs ref: the record's handle from what you were given (r1) or its exact name",
+            ));
         }
         // A name several records share reads each of them (`GetRecord`).
         let kind = match cx.resolve(handle) {
@@ -241,14 +270,20 @@ impl Records {
             }
             Err(other) => return Err(other),
         };
-        match kind {
+        let mut out = match kind {
             RefKind::Session => super::more::SessionTurns.call(&json!({ "ref": handle }), cx),
             RefKind::FeedItem => super::feed::FeedItem.call(&json!({ "ref": handle }), cx),
             RefKind::Pool => {
                 super::pool_messages::PoolMessages.call(&json!({ "pool": handle }), cx)
             }
             _ => super::records::GetRecord.call(&json!({ "ref": handle }), cx),
+        }?;
+        // What opening it does for the user, as data: the record read is
+        // shown as a row under the answer, and that row opens its page.
+        if !out.rows.is_empty() {
+            out.facts.push(OPENED.to_owned());
         }
+        Ok(out)
     }
 
     fn find(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
@@ -294,13 +329,15 @@ impl Records {
         let mut search = json!({
             "query": args.words.trim(),
             "limit": 8,
+            "since": given(&args.since).unwrap_or("any"),
+            "listed": given(&args.listed).unwrap_or("all"),
         });
         if !kind.is_empty() {
             search["kinds"] = json!([kind]);
         }
-        let state = row_state(&args.state);
-        if let Some(state) = state {
-            search["state"] = json!(state);
+        let states = row_states(&args.state);
+        if !states.is_empty() {
+            search["states"] = json!(states);
         }
         let mut out = super::records::SearchRecords.call(&search, cx)?;
         // 0.5.7 (must 43 on Bot: needs_you with the words "stuff" came back
@@ -308,7 +345,7 @@ impl Records {
         // the records in that state. They come back, and the words are said
         // to have matched nothing.
         let words = args.words.trim();
-        if out.rows.is_empty() && state.is_some() && !words.is_empty() {
+        if out.rows.is_empty() && !states.is_empty() && !words.is_empty() {
             search["query"] = json!("");
             let all = super::records::SearchRecords.call(&search, cx)?;
             if !all.rows.is_empty() {
@@ -383,6 +420,24 @@ impl Records {
             args.state.as_str()
         };
         super::count::CountTool.call(&json!({ "of": args.kind, "state": state }), cx)
+    }
+
+    /// A status read. 0.5.11 (the gate, must 13 and 19 on Apple's model:
+    /// "is it stuck?" called status with `ref: "blog-rss"`, was handed
+    /// every setting, and said nothing of the session): a status of a
+    /// record the call's `ref` names, no area named, is that record read.
+    fn status(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let read = super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx);
+        let handle = args.handle.trim();
+        if matches!(&read, Err(ToolError::BadArgs { field, .. }) if field == "area")
+            && !handle.is_empty()
+            && cx.resolve(handle).is_ok()
+        {
+            let mut out = super::records::GetRecord.call(&json!({ "ref": handle }), cx)?;
+            out.facts.insert(0, format!("\u{201c}{}\u{201d} is no area of AI Juggler's status; the record it names, read instead:", args.words.trim()));
+            return Ok(out);
+        }
+        in_words(read, &args.words, STATUS_AREAS, cx)
     }
 
     fn usage(ask: &str, args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
@@ -470,12 +525,7 @@ impl AgentTool for Records {
                 SETTINGS_AREAS,
                 cx,
             ),
-            "status" => in_words(
-                super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx),
-                &args.words,
-                STATUS_AREAS,
-                cx,
-            ),
+            "status" => Self::status(&args, cx),
             "history" => super::feed::History.call(&json!({ "about": args.handle.trim() }), cx),
             // 0.5.7 (class E): what the user pays and spends; the period in
             // `words`, an Account's or a project's handle in `ref`.
@@ -595,6 +645,11 @@ pub struct DraftArgs {
     pub words: String,
     /// When, in the user's words (a reminder).
     pub when: String,
+    /// 0.5.11: a watch's condition code ([`super::more::watch_codes`]), or
+    /// none.
+    pub code: String,
+    /// 0.5.11: a watch's minutes or percent its code takes, else 0.
+    pub amount: u32,
 }
 
 const DRAFT: ToolSpec = ToolSpec::draft(
@@ -631,6 +686,16 @@ const DRAFT: ToolSpec = ToolSpec::draft(
                     "The report setting to change (a report), else none.",
                     shape::one_of("ReportSlot", &slots),
                 ),
+                (
+                    "code",
+                    "A watch's condition code, else none.",
+                    shape::one_of("WatchCode", &super::more::watch_codes()),
+                ),
+                (
+                    "amount",
+                    "Minutes or a percent a watch's code takes, else 0.",
+                    shape::integer(0, 480),
+                ),
             ],
         )
     },
@@ -653,7 +718,12 @@ impl AgentTool for Draft {
         };
         match args.what.as_str() {
             "watch" => super::more::DraftWatch.call(
-                &json!({ "target": args.handle.trim(), "condition": args.words.trim() }),
+                &json!({
+                    "target": args.handle.trim(),
+                    "condition": args.words.trim(),
+                    "code": args.code.trim(),
+                    "amount": args.amount,
+                }),
                 cx,
             ),
             "reminder" => super::more::DraftReminder.call(
@@ -728,5 +798,48 @@ mod area_tests {
                 "{action}: {head}"
             );
         }
+    }
+
+    /// 0.5.11 (the gate, must 13: "is it stuck?" called status with
+    /// `ref: "blog-rss"` and got every setting): a status of a record the
+    /// `ref` names is that record read; with no record named it stays the
+    /// settings read.
+    #[test]
+    #[allow(
+        clippy::unwrap_used,
+        clippy::indexing_slicing,
+        reason = "a test: a failed step fails the test"
+    )]
+    fn a_status_of_a_named_record_reads_it() {
+        use crate::features::bot::tools::tests::{Fixture, cx, stop};
+        let fixture = Fixture::new();
+        let mut refs = crate::features::ai::tools::RefTable::default();
+        let handle = refs.issue(&fixture.world.sessions[0]);
+        let stop = stop();
+        let registry = crate::features::ai::tools::registry::register_all().unwrap();
+        let records = registry.get("records").unwrap();
+        let out = records
+            .call(
+                &serde_json::json!({"action": "status", "kind": "sessions", "ref": handle, "words": "blog-rss"}),
+                &cx(&fixture, &refs, &stop, true),
+            )
+            .unwrap();
+        assert!(
+            out.facts[0].contains("the record it names, read instead"),
+            "{:?}",
+            out.facts
+        );
+        assert!(
+            !out.facts.iter().any(|f| f.contains("every setting")),
+            "{:?}",
+            out.facts
+        );
+        assert!(
+            out.rows
+                .iter()
+                .any(|r| r.id == fixture.world.sessions[0].id),
+            "{:?}",
+            out.rows
+        );
     }
 }

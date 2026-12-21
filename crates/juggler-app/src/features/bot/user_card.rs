@@ -14,10 +14,11 @@
 //! user told Bot is quoted and marked as theirs (2026-12-18: "how are
 //! things" opened with "I'm away next Friday, my dog is called Biscuit",
 //! the user's own words said as Bot's), what Bot noticed is named with
-//! its counts and dates and how sure Bot is, then the Accounts by tool,
-//! this week's projects and the last notable events. The user's own acts
-//! are said to "you" under a lead that names them theirs (the control
-//! run: "The user acted on …" came back as "they acted on …").
+//! its counts and dates and how sure Bot is, then the Accounts by name
+//! (each with its tool), this week's projects and the last notable
+//! events. The user's own acts are said to "you" under a lead that names
+//! them theirs (the control run: "The user acted on …" came back as "they
+//! acted on …").
 //!
 //! 0.5.11 (the control run on Bot's memory rows 1–3 and 42): **one
 //! voice**, the user "you" and Bot "Bot" on every line (the request said
@@ -183,25 +184,44 @@ fn quoted(name: &str) -> String {
     format!("\u{201c}{}\u{201d}", super::written::neutral(name))
 }
 
-/// "7 Claude, 4 Codex and 2 others": the Accounts by their tool.
-fn by_tool(world: &World) -> Option<String> {
-    let mut tools: Vec<(String, usize)> = Vec::new();
-    for account in &world.accounts {
-        let tool = account
-            .provider
-            .clone()
-            .filter(|p| !p.trim().is_empty())
-            .unwrap_or_else(|| "other".to_owned());
-        match tools.iter_mut().find(|(t, _)| *t == tool) {
-            Some((_, n)) => *n += 1,
-            None => tools.push((tool, 1)),
-        }
-    }
-    if tools.is_empty() {
+/// The most Accounts the card names; past it, "and N more".
+const ACCOUNTS_NAMED: usize = 8;
+
+/// "“Work Max” (Claude), “Personal Max” (Claude) and “Plus” (Codex)":
+/// the Accounts by their own names, each with its tool's word
+/// in brackets, the first [`ACCOUNTS_NAMED`], then how many more.
+/// 0.5.11 (the gate, must 54 on every fixture: "You have 3 accounts: 2
+/// claude-code and 1 codex" when the card said the Accounts only by
+/// their tool ids, read back as their names): the name is the name, and
+/// the tool is marked as the tool. Question-independent data, on every
+/// call. A hidden name is counted with the rest, never said.
+fn by_name(world: &World) -> Option<String> {
+    if world.accounts.is_empty() {
         return None;
     }
-    tools.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    let said: Vec<String> = tools.iter().map(|(t, n)| format!("{n} {t}")).collect();
+    let mut said: Vec<String> = world
+        .accounts
+        .iter()
+        .filter(|account| !account.name_hidden && !account.title.trim().is_empty())
+        .take(ACCOUNTS_NAMED)
+        .map(|account| {
+            let tool = account
+                .provider
+                .as_deref()
+                .and_then(super::ready::tool_word)
+                .map(|tool| format!(" ({tool})"))
+                .unwrap_or_default();
+            format!("{}{tool}", quoted(&account.title))
+        })
+        .collect();
+    let more = world.accounts.len() - said.len();
+    if more > 0 {
+        said.push(if said.is_empty() {
+            format!("{more} not named here")
+        } else {
+            format!("{more} more")
+        });
+    }
     Some(super::cost::joined(&said))
 }
 
@@ -378,7 +398,7 @@ pub fn noticed(
 
 /// The card's lines (Bot v3 §3.1's `<user>` block): the name and
 /// language, what was told (quoted, marked as the user's own words), what
-/// Bot noticed, the Accounts by tool, this week's projects and the last
+/// Bot noticed, the Accounts by name, this week's projects and the last
 /// notable events. One fact a line, never joined by "; "; never empty
 /// while there is anything to say.
 #[must_use]
@@ -403,10 +423,10 @@ pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
     for item in noticed.items.iter().take(NOTICED_MAX) {
         out.push(noticed_said(item, NOTICED_LEAD));
     }
-    if let Some(tools) = by_tool(world) {
+    if let Some(names) = by_name(world) {
         let n = world.accounts.len();
         let accounts = if n == 1 { "account" } else { "accounts" };
-        out.push(format!("{ACCOUNTS_LEAD}{n} {accounts}: {tools}."));
+        out.push(format!("{ACCOUNTS_LEAD}{n} {accounts}: {names}."));
     }
     let projects = active_projects(world);
     if !projects.is_empty() {

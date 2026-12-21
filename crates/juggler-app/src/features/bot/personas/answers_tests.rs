@@ -294,15 +294,16 @@ fn class_e_refusals_are_sent_back_with_the_read_that_answers_them() {
     // Account named that the step wasn't given goes back for that first.
     // (Bot v3 §3.1: the smart context now has the room for every
     // Account's line when the question is about room, so it is asked of
-    // what failed, which none of them is in.)
+    // what failed; 0.5.11: the user's card names each of her Accounts, so
+    // it is asked of a session the step wasn't given.)
     let told = told_after(
         "maya",
         "Home",
         "what failed today",
-        "I don't have exact failure numbers for \u{201c}ChatGPT Plus\u{201d}.",
+        "I don't have exact failure numbers for \u{201c}blog-rss\u{201d}.",
     );
     assert!(
-        told.contains("\u{201c}chatgpt plus\u{201d} is in nothing you were given or read"),
+        told.contains("\u{201c}blog rss\u{201d} is in nothing you were given or read"),
         "{told}"
     );
 }
@@ -396,6 +397,78 @@ fn must_24_the_spend_read_gives_each_plan_price() {
     assert!(result.contains("20"), "{result}");
 }
 
+/// 0.5.11 (the gate, must 35, Priya: "Give me last month's per-client
+/// numbers for invoicing" had an empty context, and Bot said it held no
+/// such figures): the spend section comes in, last month's whole beside
+/// this month's, with November's estimates the fixture records.
+#[test]
+fn must_35_last_months_numbers_reach_the_context() {
+    let fx = super::fixture("priya").unwrap();
+    let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+    let _ = asked(
+        &fx,
+        "Accounts",
+        "Give me last month's per-client numbers for invoicing",
+        &model,
+    );
+    let prompt = model.requests.borrow()[0].prompt.clone();
+    assert!(
+        prompt.contains("What you pay and spend this month"),
+        "{prompt}"
+    );
+    assert!(
+        prompt.contains("What you paid and spent last month"),
+        "{prompt}"
+    );
+    assert!(prompt.contains("1,290"), "{prompt}");
+}
+
+/// 0.5.11 (the gate, must 79 and 81): what changed lately says each
+/// record's project ("When did my last project change?" told a task's
+/// change as the project's) and that no account keeps a time of change
+/// ("Which account changed most recently?" named the pool listed newest).
+#[test]
+fn must_79_81_what_changed_says_projects_and_untimed_accounts() {
+    let fx = super::fixture("gate").unwrap();
+    for question in [
+        "Which account changed most recently?",
+        "When did my last project change?",
+    ] {
+        let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+        let _ = asked(&fx, "Bot", question, &model);
+        let prompt = model.requests.borrow()[0].prompt.clone();
+        assert!(
+            prompt.contains("What changed lately"),
+            "{question}: {prompt}"
+        );
+        assert!(
+            prompt.contains("no account keeps a time of change"),
+            "{question}: {prompt}"
+        );
+        assert!(
+            prompt.contains("in project \u{201c}api\u{201d}"),
+            "{question}: {prompt}"
+        );
+    }
+}
+
+/// 0.5.11 (the gate, must 29: "what did you say in your last report"):
+/// Bot's reports node says the reports written so far, none for Sam, the
+/// 12:30 PM one on the long-running fixture.
+#[test]
+fn must_29_the_reports_node_says_the_reports_written() {
+    for (who, want) in [
+        ("sam", "No report has been posted yet"),
+        ("longrun", "12:30 PM"),
+    ] {
+        let fx = super::fixture(who).unwrap();
+        let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+        let _ = asked(&fx, "Bot", "what did you say in your last report", &model);
+        let prompt = model.requests.borrow()[0].prompt.clone();
+        assert!(prompt.contains(want), "{who}: {prompt}");
+    }
+}
+
 /// The memory read (`about_bot` memory) a persona's turn gives the model.
 fn memory_read(who: &str) -> String {
     let fx = super::fixture(who).unwrap();
@@ -467,9 +540,16 @@ fn memory_lines_are_labelled_by_where_they_came_from() {
     let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
     let _ = asked(&fx, "Reports", "is it working or what?", &model);
     let told = model.requests.borrow()[0].prompt.clone();
+    // 0.5.11 (must 29): the reports' verdict is a line of the Bot reports
+    // node, said once, so the topic's copy of it may go.
     assert!(
         told.contains("About you, Bot (reports): Reports are")
-            || told.contains("About you, Bot (reports): No report has been posted yet."),
+            || told.contains("About you, Bot (reports): No report has been posted yet.")
+            || told.contains("  - Reports are mostly working"),
+        "{told}"
+    );
+    assert!(
+        told.contains("About you, Bot (reports): The report at"),
         "{told}"
     );
     assert!(!told.contains("How Bot works (reports)"), "{told}");
@@ -661,4 +741,19 @@ fn must_68_saying_bot_cant_change_its_reports_never_shows() {
         "Yes: I post reports at 9:00 AM, 1:00 PM and 6:00 PM. Tell me which to drop, for example \u{201c}only at 6 PM\u{201d}: you confirm it on a card, and nothing changes until you press Save. A time with nothing new posts nothing.",
     );
     assert!(said.contains("Tell me which to drop"), "{said} {steps:?}");
+}
+
+/// 0.5.11 (the gate's 0.5.46 run, must 78 and V1: the model said "Work
+/// hit its usage limit 7 times on 5 days since 27 Nov, with the last time
+/// being yesterday at 2:30 PM", every fact as the context's memory line
+/// says it, and both drafts went back as a fact not held, so the turn
+/// ended on the last resort): a fact quoted from the context stands.
+#[test]
+fn must_78_a_limit_hit_quoted_from_the_context_stands() {
+    let fx = super::fixture("maintainer").unwrap();
+    let said = "Work hit its usage limit 7 times on 5 days since 27 Nov, with the last time being yesterday at 2:30 PM.";
+    let model = Fake::steps(vec![ScriptStep::Text(said.to_owned())]);
+    let turn = asked(&fx, "Bot", "when did Work last hit its limit?", &model);
+    assert_eq!(shown(&turn), said, "{:?}", steps(&fx, &turn));
+    assert_eq!(model.requests.borrow().len(), 1, "{:?}", steps(&fx, &turn));
 }

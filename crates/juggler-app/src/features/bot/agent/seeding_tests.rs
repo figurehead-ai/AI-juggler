@@ -1,5 +1,6 @@
-//! 0.5.8's smart context seeding (the real-model gate's fix round): the
-//! asked kind's records by name, and an aside turn's card. Split from
+//! 0.5.8's smart context seeding (the real-model gate's fix round): an
+//! asked kind's records through the model's own find (0.5.11: no listing
+//! by its name), and an aside turn's card. Split from
 //! `tests.rs` (the size budget); its helpers are shared.
 
 use super::budget::RunKind;
@@ -8,37 +9,40 @@ use super::{Goal, Outcome, StepKind};
 use crate::features::bot::fake::{Fake, ScriptStep};
 
 /// 0.5.8 (the gate: "List my accounts." answered "You have 4 accounts."
-/// with the names refused): a question that asks about a kind (the kind
-/// registry, never a list of question words) starts with every record of
-/// it by name, read by code and complete, handled. It is context only:
-/// the model's loop still answers, in any language the registry knows.
+/// with the names refused). 0.5.11 (no keyword routing): the kind's word
+/// brings in no listing; the model calls `records(find)` for the kind, and
+/// its result, every record by name with its handle, is the listing, in
+/// any language.
 #[test]
-fn an_asked_kind_comes_in_by_name_and_the_loop_still_answers() {
+fn an_asked_kind_is_the_models_find_and_the_loop_still_answers() {
     for question in ["List my sessions.", "Zeige meine Sitzungen."] {
-        let fake = Fake::steps(vec![web_asks()]);
+        let fake = Fake::steps(vec![
+            ScriptStep::call(
+                "records",
+                serde_json::json!({"action": "find", "kind": "sessions", "state": "any"}),
+            ),
+            web_asks(),
+        ]);
         let end = ask(&goal(question), &fake, RunKind::Turn);
-        let told = fake.requests.borrow()[0].prompt.clone();
+        let first = fake.requests.borrow()[0].prompt.clone();
         assert!(
-            told.contains("(read by code, complete: "),
-            "{question}: {told}"
+            !first.contains("(read by code, complete: "),
+            "{question}: no listing by the kind's word: {first}"
         );
         assert!(
-            end.steps.iter().any(|s| s.line.key == "seeded_listing"),
-            "What Bot looked at shows it"
+            !end.steps.iter().any(|s| s.line.key == "seeded_listing"),
+            "{question}"
+        );
+        let second = fake.requests.borrow()[1].prompt.clone();
+        assert!(
+            second.contains("\u{201c}web\u{201d}"),
+            "{question}: {second}"
         );
         assert!(
             end.steps.iter().any(|s| s.kind == Some(StepKind::Answer)),
             "the model still answers"
         );
     }
-    // A question that names no kind gets no listing.
-    let fake = Fake::steps(vec![web_asks()]);
-    let _ = ask(&goal("what is 3+5"), &fake, RunKind::Turn);
-    assert!(
-        !fake.requests.borrow()[0]
-            .prompt
-            .contains("(read by code, complete: ")
-    );
 }
 
 /// 0.5.8 (the gate: "what is 3+5" drafted "You have 4 accounts." off the
@@ -289,10 +293,11 @@ fn a_refused_draft_never_ships() {
 }
 
 /// 0.5.9 (the real model: "tell me a joke" read a blocked task the smart
-/// context put beside it): an aside turn's context holds no records; a
-/// work turn's keeps them.
+/// context put beside it). 0.5.11 (no keyword routing): no turn is set
+/// aside, so a turn read as small talk keeps the records its caller gave,
+/// as a work turn does; the instructions keep a joke short.
 #[test]
-fn an_aside_turn_holds_no_records() {
+fn no_turn_drops_its_records_by_meaning() {
     let line =
         "task \u{201c}Write the release notes\u{201d} [r1], blocked now (why: close in meaning)";
     let told = |question: &str| {
@@ -303,7 +308,7 @@ fn an_aside_turn_holds_no_records() {
         ask(&asked, &fake, RunKind::Turn);
         fake.requests.borrow()[0].prompt.clone()
     };
-    assert!(!told(ASIDES[0]).contains("release notes"));
+    assert!(told(ASIDES[0]).contains("release notes"));
     assert!(told(STUFF).contains("release notes"));
 }
 

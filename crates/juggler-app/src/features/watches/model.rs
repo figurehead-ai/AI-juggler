@@ -338,6 +338,34 @@ fn param_ok(kind: ParamKind, required: bool, param: Option<&Param>) -> bool {
     }
 }
 
+impl Condition {
+    /// The condition is one of the closed set, offered on each of
+    /// `targets`' kinds, its parameter typed and in bounds: what a watch
+    /// checks of each, and (0.5.11) what Bot's `draft_watch` checks of the
+    /// condition the model chose.
+    ///
+    /// # Errors
+    ///
+    /// The first [`WatchError`] found.
+    pub fn check(&self, registry: &Registry, targets: &[TargetKind]) -> Result<(), WatchError> {
+        let rule = registry
+            .get(&self.code)
+            .ok_or_else(|| WatchError::UnknownCondition(self.code.clone()))?;
+        if let Some(kind) = targets.iter().find(|k| !rule.targets().contains(k)) {
+            return Err(WatchError::ConditionNotForTarget(self.code.clone(), *kind));
+        }
+        let fits = match rule.param() {
+            Some(spec) => param_ok(spec.kind, spec.required, self.param.as_ref()),
+            None => self.param.is_none(),
+        };
+        if fits {
+            Ok(())
+        } else {
+            Err(WatchError::BadParam(self.code.clone()))
+        }
+    }
+}
+
 impl Watch {
     /// The watch is well-formed against the closed set: bounds, targets,
     /// each condition known, offered on each target's kind, its parameter
@@ -368,24 +396,8 @@ impl Watch {
             return Err(WatchError::ConditionCount);
         }
         for condition in &self.conditions {
-            let rule = registry
-                .get(&condition.code)
-                .ok_or_else(|| WatchError::UnknownCondition(condition.code.clone()))?;
-            for target in &self.targets {
-                if !rule.targets().contains(&target.kind()) {
-                    return Err(WatchError::ConditionNotForTarget(
-                        condition.code.clone(),
-                        target.kind(),
-                    ));
-                }
-            }
-            let fits = match rule.param() {
-                Some(spec) => param_ok(spec.kind, spec.required, condition.param.as_ref()),
-                None => condition.param.is_none(),
-            };
-            if !fits {
-                return Err(WatchError::BadParam(condition.code.clone()));
-            }
+            let kinds: Vec<TargetKind> = self.targets.iter().map(WatchTarget::kind).collect();
+            condition.check(registry, &kinds)?;
         }
         match self.lifetime {
             Lifetime::UntilEnds

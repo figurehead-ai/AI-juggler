@@ -270,7 +270,10 @@ pub(super) fn build() -> Fixture {
     let three_weeks = s.at("3 weeks ago (told: Tidewater first)", 21 * DAY);
     s.told("Tidewater comes first on weekdays", three_weeks);
     let two_weeks = s.at("2 weeks ago (told: the booking thing)", 14 * DAY);
-    s.told("call tidewater-booking the booking thing", two_weeks);
+    s.told_about(
+        ("alias", "tidewater-booking", "the booking thing"),
+        two_weeks,
+    );
     let ten_days = s.at("10 days ago (told: no weekend reports)", 10 * DAY);
     s.told("I don't want reports on weekends", ten_days);
     s.acts(

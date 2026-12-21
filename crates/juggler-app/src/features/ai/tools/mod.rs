@@ -207,6 +207,11 @@ pub enum ConfirmDraft {
         target: Issued,
         /// The condition, from the App's catalogue.
         condition: String,
+        /// 0.5.11 (no keyword routing): the condition the model chose as
+        /// structured fields (a catalogue code and its amount), checked
+        /// against the closed set and the target; none when it chose none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chosen: Option<crate::features::watches::model::Condition>,
     },
     /// The reminder draft: the time read by code from the user's words.
     Reminder {
@@ -232,6 +237,11 @@ pub enum ConfirmDraft {
         /// `reply_language` (kept under its one key, `lang:user`).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reply_language: Option<String>,
+        /// 0.5.11 (no keyword routing): what the model said the memory is,
+        /// `alias`, `focus` or `note` (with `about` an alias's or a focus's
+        /// record); none: read from the words.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slot: Option<String>,
     },
     /// 0.5.6: forget a memory the user stated, by its key; applied when
     /// the turn is kept (the user asked for it in this turn).

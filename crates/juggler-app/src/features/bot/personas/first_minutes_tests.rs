@@ -46,13 +46,12 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
         &[
             "3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM",
             "when something important happens",
-            // 0.5.10 (run 6 invented a 7:40 report's cause from a refused
-            // one): code says whether a report was written at the time
-            // asked, and which ones were.
             // 0.5.10 (run 8 on the Reports page called 7:40 a set time):
-            // the answer leads, with the set times and what else posts one;
-            // Plain sentences, never Bot's own or a field.
-            "7:40 isn't one of the set report times (9:00 AM, 1:00 PM and 6:00 PM). A report also comes when something important happens or enough progress adds up. No report was written at 7:40.",
+            // the set times as a data line. 0.5.11 (no keyword routing):
+            // code writes no sentence for a time the words name; whether a
+            // report was written at 7:40 is `about_bot`'s `at` (its
+            // `report_at` facts).
+            "Set report times: 9:00 AM, 1:00 PM, 6:00 PM",
         ],
         &["7:40 AM,"],
     ),
@@ -83,11 +82,10 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
         ],
         // 0.5.10 (run 6: "To add an account … Switch account… in an ended
         // session's menu"): the actions only its word "account" brought.
-        &[
-            "\u{201c}Pools\u{201d} \u{203a}",
-            "Rename app",
-            "\u{201c}Switch account\u{2026}\u{201d}",
-        ],
+        // 0.5.11 (no keyword routing): "Switch account…" may rank by its
+        // word, after the guide's "Add an app", saying it makes moves
+        // (`makes=moves`), never an account; no word cuts it.
+        &["\u{201c}Pools\u{201d} \u{203a}", "Rename app"],
     ),
     // 0.5.11: can I change the times: yes, how, and where they are listed,
     // each its own fact line (never one line joined by "; ").

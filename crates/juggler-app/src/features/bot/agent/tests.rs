@@ -446,7 +446,7 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     // 0.5.7 (P2): what finished in the last day follows the needs.
     assert!(
         told.contains(&format!(
-            "{needs_line} (why: the question says \u{201c}needs\u{201d})\n- Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r3] ("
+            "{needs_line} (why: the question says \u{201c}needs\u{201d})\n  - finished in the last day: 1\n  - failed now: 0\n- Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r3] ("
         )),
         "{told}"
     );
@@ -474,13 +474,13 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     );
     assert_eq!(end.steps[0].tool.as_deref(), Some("smart_context"));
     // The control run, must 11: what finished, asked in its own words,
-    // gets the finished line without the needs.
+    // gets the finished line. 0.5.11 (no keyword routing): its words never
+    // cut the needs away; whatever ranks comes, with the count as data.
     let fake = Fake::steps(vec![web_asks()]);
     let _ = ask(&goal("what finished today?"), &fake, RunKind::Turn);
     let told = &fake.requests.borrow()[0].prompt;
-    assert!(!told.contains("What needs you now (read by code"), "{told}");
     assert!(
-        told.contains("- Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r1] ("),
+        told.contains("- Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r3] ("),
         "{told}"
     );
     let fake = Fake::steps(vec![web_asks()]);
@@ -686,7 +686,7 @@ fn the_records_a_reply_names_show_whatever_list_came_last() {
 fn an_empty_read_after_an_answering_one_points_back() {
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "count", "kind": "sessions"})),
-        records(serde_json::json!({"action": "find", "kind": "sessions", "words": "zzqx"})),
+        records(serde_json::json!({"action": "find", "kind": "sessions", "state": "failed"})),
         ScriptStep::Text("You have 3 sessions.".to_owned()),
     ]);
     let _ = ask(&goal("how many sessions are there"), &fake, RunKind::Turn);
@@ -915,7 +915,7 @@ proptest::proptest! {
 fn a_sub_agent_sees_only_its_task_and_returns_checked() {
     // 0.5.7: a sub-agent is offered once the run has read something.
     let fake = Fake::steps(vec![
-        records(serde_json::json!({"action": "find", "words": "zebra"})),
+        records(serde_json::json!({"action": "find", "kind": "sessions", "state": "failed"})),
         ScriptStep::call(
             "delegate",
             serde_json::json!({"task": "Read the session web and say its state.", "refs": []}),
@@ -970,7 +970,7 @@ fn a_sub_agent_sees_only_its_task_and_returns_checked() {
 #[test]
 fn an_unverified_sub_agent_returns_its_refs_only() {
     let fake = Fake::steps(vec![
-        records(serde_json::json!({"action": "find", "words": "zebra"})),
+        records(serde_json::json!({"action": "find", "kind": "sessions", "state": "failed"})),
         ScriptStep::call(
             "delegate",
             serde_json::json!({"task": "Read api.", "refs": []}),
@@ -1286,7 +1286,8 @@ fn a_question_back_before_an_answer_is_left_out() {
 
 /// 0.5.7 (the coordinator's ruling on must 43 and 45): a find with a state
 /// whose words match nothing brings back that state's records and says the
-/// words matched nothing; a ref written with brackets or quotes is the
+/// words matched nothing (0.5.11: words naming no record name nothing, so
+/// the state alone decides); a ref written with brackets or quotes is the
 /// record it names.
 #[test]
 fn a_state_find_never_comes_back_empty_and_bracketed_refs_resolve() {
@@ -1304,7 +1305,8 @@ fn a_state_find_never_comes_back_empty_and_bracketed_refs_resolve() {
         end.steps
     );
     let shown = &fake.requests.borrow()[1].prompt;
-    assert!(shown.contains("words: nothing matched 'stuff'"), "{shown}");
+    // 0.5.11: words naming no record are said so; the state decides.
+    assert!(shown.contains("words naming no record: 'stuff'"), "{shown}");
     assert!(
         shown.contains("r1: session \u{201c}web\u{201d}, asks you"),
         "{shown}"
@@ -1440,7 +1442,8 @@ fn saying_nothing_was_spent_without_a_spend_read_goes_back_unread() {
 }
 
 /// P4 (Sam: "How many pools?"): a total nothing gave goes back; the retry
-/// saying code's count and the pools' names stands whole, never cut.
+/// after the model's find, saying the pools it found and their names,
+/// stands whole, never cut.
 #[test]
 fn a_retry_said_as_code_counted_it_stands_whole() {
     use crate::features::bot::world::empty_row;
@@ -1459,16 +1462,19 @@ fn a_retry_said_as_code_counted_it_stands_whole() {
         }),
         ..Fixture::new()
     };
+    // 0.5.11 (no keyword routing): the pools are the model's find, never
+    // a listing the word "pools" brings in.
     let fake = Fake::steps(vec![
         ScriptStep::Text("You have 4321 pools.".to_owned()),
+        ScriptStep::call(
+            "records",
+            serde_json::json!({"action": "find", "kind": "pools", "state": "any"}),
+        ),
         ScriptStep::answer(
-            &[
-                (
-                    "AI Juggler made 2 project pools automatically, on Pools: \u{201c}plant-swap \u{b7} all sessions\u{201d} and \u{201c}wedding-site \u{b7} all sessions\u{201d}.",
-                    &["pools"],
-                ),
-                ("You haven't made any pools.", &["pools"]),
-            ],
+            &[(
+                "AI Juggler made 2 project pools automatically, on Pools: \u{201c}plant-swap \u{b7} all sessions\u{201d} and \u{201c}wedding-site \u{b7} all sessions\u{201d}.",
+                &["r2", "r3"],
+            )],
             true,
         ),
     ]);
@@ -1486,5 +1492,5 @@ fn a_retry_said_as_code_counted_it_stands_whole() {
         "{said} {:#?}",
         end.steps
     );
-    assert!(said.contains("You haven't made any pools."), "{said}");
+    assert!(said.contains("wedding-site \u{b7} all sessions"), "{said}");
 }

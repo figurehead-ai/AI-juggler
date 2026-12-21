@@ -38,6 +38,9 @@ pub enum Why {
     Word(String),
     /// A word of the question reads like this word of its label.
     Like(String),
+    /// 0.5.11: the guide's passage in the context names it (an action
+    /// by its label), never the question's words.
+    Named(String),
 }
 
 impl Why {
@@ -47,6 +50,7 @@ impl Why {
         match self {
             Self::Word(word) => format!("the question says \u{201c}{word}\u{201d}"),
             Self::Like(clause) => format!("the question reads like \u{201c}{clause}\u{201d}"),
+            Self::Named(label) => format!("the guide names \u{201c}{label}\u{201d}"),
         }
     }
 }
