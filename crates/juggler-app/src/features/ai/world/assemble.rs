@@ -425,6 +425,31 @@ pub fn named_in(world: &World, question: &str) -> Vec<String> {
     keys
 }
 
+/// 0.5.11 (the gate, must 33: "and codex?" after "how much room on max"
+/// gave only the two Max Accounts' nodes, and the answer was about them):
+/// the Accounts known by the tool they sign in to, when the question says
+/// that tool's word whole ("codex", "claude"), for the walk's seeds. It
+/// only adds records; it is no name ([`named_in`] stays names only, so no
+/// "none is called" reads a tool as a name).
+#[must_use]
+pub fn tool_named_in(world: &World, question: &str) -> Vec<String> {
+    let asked = words(question);
+    world
+        .accounts
+        .iter()
+        .filter(|row| !row.name_hidden)
+        .filter(|row| {
+            row.provider
+                .as_deref()
+                .and_then(|p| p.split(['-', '_']).next())
+                .map(words)
+                .is_some_and(|tool| tool.trim().chars().count() >= 3 && asked.contains(&tool))
+        })
+        .map(row_key)
+        .take(NAMED_SEEDS)
+        .collect()
+}
+
 /// 0.5.10 (run 8, cases 7, 14 and 55): the records [`named_in`] finds,
 /// each by its kind's word ("project", "pool", "Account") and its name
 /// (a session's or a pool's before its pasted detail), so a listing of
@@ -612,7 +637,12 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         .map(|key| (key.clone(), 1.0))
         .chain(ask.rows.iter().take(6).map(|r| (row_key(r), 1.0)))
         .collect();
-    let in_question = named_in(ask.world, ask.question);
+    let mut in_question = named_in(ask.world, ask.question);
+    for key in tool_named_in(ask.world, ask.question) {
+        if !in_question.contains(&key) {
+            in_question.push(key);
+        }
+    }
     let talked: Vec<String> = ask.rows.iter().take(6).map(row_key).collect();
     for key in &in_question {
         if !given.iter().any(|(k, _)| k == key) {
@@ -1039,4 +1069,35 @@ fn a_session_named_by_its_head_is_named() {
     assert!(named_in(&world, "move logins to team B").is_empty());
     world.sessions.push(session("s3", "login-retry"));
     assert!(!named_in(&world, "move login to team B").contains(&login));
+}
+
+/// 0.5.11 (the gate, must 33): "and codex?" seeds the Account that signs
+/// in to Codex by its tool's word, never one of another tool; and the tool
+/// is no name (`named_in` stays names only).
+#[cfg(test)]
+#[test]
+fn an_account_is_seeded_by_its_tools_word_and_never_named_by_it() {
+    use crate::features::bot::dto::BotRowKind;
+    use crate::features::bot::world::tests_support::row;
+    let account = |id: &str, title: &str, tool: &str| {
+        let mut r = row(BotRowKind::Account, title, None);
+        r.id = id.to_owned();
+        r.provider = Some(tool.to_owned());
+        r
+    };
+    let world = World {
+        accounts: vec![
+            account("a1", "Work Max", "claude-code"),
+            account("a2", "ChatGPT Plus", "codex"),
+        ],
+        ..World::default()
+    };
+    let plus = row_key(&world.accounts[1]);
+    assert_eq!(tool_named_in(&world, "and codex?"), vec![plus]);
+    assert_eq!(
+        tool_named_in(&world, "how much is on my claude"),
+        vec![row_key(&world.accounts[0])]
+    );
+    assert!(tool_named_in(&world, "and the codecs?").is_empty());
+    assert!(named_in(&world, "and codex?").is_empty());
 }
