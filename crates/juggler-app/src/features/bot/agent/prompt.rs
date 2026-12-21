@@ -35,8 +35,8 @@ use crate::features::bot::written::{neutral, state_words};
 /// 17 (the 0.5.70 gate's dropped facts: thanks and a joke read `<user>`
 /// back, an order never said Bot doesn't act): small talk takes nothing
 /// from `<user>`; an order says that Bot doesn't do it, then where the
-/// user does. Conditions in words, still no
-/// quoted reply and no "can't yet".
+/// user does. Conditions in words, still no quoted reply and no "can't
+/// yet".
 pub const AGENT_PROMPT_VERSION: u32 = 17;
 
 /// The fence around quoted data; any copy of it inside data is broken.
@@ -45,6 +45,23 @@ const FENCE: &str = "\"\"\"";
 /// The instructions' rule on an answer's shape (Bot v3 §3.6), said word
 /// for word in every request.
 pub const SHAPE_RULE: &str = "in 1-3 short sentences, the answer first, as fact";
+
+/// 0.5.11 (`docs/design/bot-model-adapters.md`): the answering model's
+/// adapter examples, the request's `tuning` share after the shared
+/// instructions; empty (no heading, no items) for a model without one.
+#[must_use]
+pub fn tuning(
+    adapter: Option<&crate::features::ai::engines::adapters::ModelAdapter>,
+) -> crate::features::ai::context::Piece {
+    crate::features::ai::context::Piece {
+        section: "tuning",
+        heading: adapter.map(|_| "More examples:".to_owned()),
+        items: adapter
+            .map(|a| a.examples.iter().map(|e| format!("- {e}")).collect())
+            .unwrap_or_default(),
+        ..crate::features::ai::context::Piece::default()
+    }
+}
 
 /// The instructions: the role, how to answer, examples and rules. The
 /// 0.5.10 instructions (prompt version 12), their section names mapped to

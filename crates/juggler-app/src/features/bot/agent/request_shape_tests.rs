@@ -430,7 +430,7 @@ fn only_a_model_with_an_adapter_gets_its_examples() {
     for example in adapter.examples {
         assert!(apple.contains(example), "{example}");
     }
-    let other = asked(&Fake::new().as_model("qwen3-1-7b-q8"));
+    let other = asked(&Fake::new().answering_as("qwen3-1-7b-q8"));
     assert!(!other.contains(TUNING_HEAD), "{other}");
     assert_eq!(
         other.split_once(TOOLS_HEAD).map(|(a, _)| a),

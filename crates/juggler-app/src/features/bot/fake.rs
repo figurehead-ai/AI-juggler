@@ -125,7 +125,7 @@ impl Fake {
     /// The same fake saying model `id` answers (0.5.11: a model with no
     /// adapter, or another's).
     #[must_use]
-    pub fn as_model(self, id: &'static str) -> Self {
+    pub fn answering_as(self, id: &'static str) -> Self {
         Self {
             model_id: id,
             ..self
