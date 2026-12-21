@@ -445,27 +445,3 @@ fn only_a_model_with_an_adapter_gets_its_examples() {
         apple.split_once(TUNING_HEAD).map(|(a, _)| a),
     );
 }
-
-/// 0.5.11 (the 0.5.70 gate's dropped facts: "thx" and "tell me a joke"
-/// read the whole `<user>` block back): a turn whose meaning is aside
-/// keeps `<user>` to who the user is, none of their Accounts or work; a
-/// work turn keeps it whole. Turns written for it, none from the bank.
-#[test]
-fn small_talk_keeps_the_user_block_to_who_they_are() {
-    const ASIDE: &str = "cheers, that was handy";
-    const WORK: &str = "anything I should look at";
-    let fx = crate::features::bot::personas::fixture("maya").unwrap();
-    let user_of = |question: &str| {
-        let model = Fake::new().with_embedder(Box::new(|text: &str| {
-            crate::features::bot::fake_embeddings::aside_or_work(text, &[ASIDE], &[WORK])
-        }));
-        let prompt = maya_asked(&fx, question, &model).prompt;
-        block(&prompt, "<user>", "</user>")
-            .unwrap_or_default()
-            .to_owned()
-    };
-    let aside = user_of(ASIDE);
-    assert!(!aside.contains("- You have "), "{aside}");
-    let work = user_of(WORK);
-    assert!(work.contains("- You have "), "{work}");
-}

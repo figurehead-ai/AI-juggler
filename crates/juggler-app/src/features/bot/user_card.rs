@@ -511,23 +511,6 @@ pub fn without_memory(card: &[String]) -> Vec<String> {
     out
 }
 
-/// 0.5.11: the card shortened to who the user is (the name, the reply
-/// language, the setup walk's line), for a turn that is small talk; the
-/// lines [`fitted`] never gives up. With none of them known it is empty,
-/// and the request has no `<user>` block.
-#[must_use]
-pub fn who(card: &[String]) -> Vec<String> {
-    use super::setup::{IDLE_LEAD, LINE_LEAD};
-    card.iter()
-        .filter(|line| {
-            [NAME_LEAD, LANG_LEAD, IDLE_LEAD, LINE_LEAD]
-                .iter()
-                .any(|lead| line.starts_with(lead))
-        })
-        .cloned()
-        .collect()
-}
-
 /// [`block`] with nothing noticed (a test's card, or Bot's memory off).
 #[must_use]
 pub fn lines(told: &Told, world: &World) -> Vec<String> {

@@ -651,7 +651,6 @@ impl Run<'_, '_> {
         // list) is about the user seeds their own node at full weight.
         let about_user =
             cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
-        self.short_card(about_user);
         self.world = if goal.context.is_empty() {
             let lines = seeded::smart_context(
                 cx,
