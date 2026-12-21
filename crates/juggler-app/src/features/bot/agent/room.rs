@@ -482,7 +482,17 @@ pub fn wrong_cited(
 fn credited(question: &str, sentences: &[(&str, Vec<String>)], accounts: &[&Row]) -> Option<Wrong> {
     let ranking = ranked(accounts.iter().copied());
     let top = ranking.first()?;
-    let asked = accounts.iter().any(|r| names(question, &r.title));
+    // 0.5.11 (the 0.5.102 run, must 33 on Maya's Accounts screen: "and
+    // codex?" answered with “ChatGPT Plus”, the Codex Account, went back
+    // as crediting less than the most): an Account the question names by
+    // the tool it signs in to is asked about, as one named by its name is.
+    let asked = accounts.iter().any(|r| {
+        names(question, &r.title)
+            || r.provider
+                .as_deref()
+                .and_then(crate::features::bot::ready::tool_word)
+                .is_some_and(|tool| names(question, &tool))
+    });
     let credited: Vec<&Row> = crediting(sentences, accounts)
         .into_iter()
         .map(|(_, row)| row)
@@ -580,6 +590,26 @@ mod tests {
                 &accounts
             ),
             None
+        );
+    }
+
+    /// The 0.5.102 run, must 33: "and codex?" names the Codex Account by
+    /// its tool, so crediting it isn't crediting less than the most.
+    #[test]
+    fn an_account_asked_by_its_tool_may_be_credited() {
+        let codex = crate::features::bot::dto::BotRowInfo {
+            provider: Some("codex".to_owned()),
+            ..account("ChatGPT Plus", 55)
+        };
+        let accounts = [account("Personal Max", 38), codex];
+        let credit = ["\u{201c}ChatGPT Plus\u{201d} has room: 45% left."];
+        assert_eq!(wrong("and codex?", &credit, &accounts), None);
+        assert_eq!(
+            wrong("which account has room", &credit, &accounts),
+            Some(Wrong::NotMost(
+                "ChatGPT Plus".to_owned(),
+                "Personal Max".to_owned()
+            ))
         );
     }
 
