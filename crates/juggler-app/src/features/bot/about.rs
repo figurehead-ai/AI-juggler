@@ -800,6 +800,7 @@ pub fn retrieved(
                     super::tools::about::report_asked(
                         question,
                         super::features::report_schedule(state).as_ref(),
+                        super::features::report_triggers(state),
                     )
                 })
                 .flatten();

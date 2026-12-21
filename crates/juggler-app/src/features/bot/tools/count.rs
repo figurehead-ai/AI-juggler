@@ -158,6 +158,15 @@ pub fn card(
     let world = reads.world().ok().map(|w| (*w).clone());
     let mut said: Vec<String> = Vec::new();
     let mut counts: Vec<Count> = Vec::new();
+    // Kinds with none, by the card's key.
+    let mut none: Vec<String> = Vec::new();
+    // 0.5.11 (the gate, must 85: "Wie viele Umzüge gibt es?" read "moves
+    // 2" as nothing it asked about and said three): in German the card
+    // names each kind in German too, its key kept for the `count` tool.
+    let key_of = |spec: &crate::features::ai::kinds::KindSpec| match lang {
+        crate::features::bot::dto::BotLang::De => format!("{} ({})", spec.de.1, spec.key),
+        crate::features::bot::dto::BotLang::En => spec.key.to_owned(),
+    };
     let mut counted = |of: Of, state: Said, world: &crate::features::bot::world::World| {
         let ask = Ask::any_time(of, state, lang);
         let made = count(&ask, world, None);
@@ -181,9 +190,13 @@ pub fn card(
         };
         // Bot v3 §3.1 (the gate: "how are things" ended on "0 ports, 0
         // signins, 0 caps, 0 prs"): a kind with none never reaches the
-        // model. Its count stays the run's, so an answer that says one is
-        // still checked.
+        // model as a count of its own. 0.5.11 (the gate, must 85: "Wie
+        // viele Umzüge gibt es?" with no moves answered "5 Projekte"):
+        // the kinds with none are named once, on the card's last line.
+        // Its count stays the run's, so an answer that says one is still
+        // checked.
         if total == 0 {
+            none.push(key_of(spec));
             continue;
         }
         let beside = match of {
@@ -191,20 +204,79 @@ pub fn card(
             Of::Tasks => counted(of, Said::Blocked, &world).map(|n| format!(" ({n} blocked)")),
             // 0.5.7 (class C): the pools Pools lists, by who made them.
             Of::Pools => pools_beside(&world),
+            Of::Projects => projects_beside(&world),
             _ => None,
         };
-        // 0.5.11 (the gate, must 85: "Wie viele Umzüge gibt es?" read
-        // "moves 2" as nothing it asked about and said three): in German
-        // the card names each kind in German too, its key kept for the
-        // `count` tool.
-        let key = match lang {
-            crate::features::bot::dto::BotLang::De => format!("{} ({})", spec.de.1, spec.key),
-            crate::features::bot::dto::BotLang::En => spec.key.to_owned(),
-        };
-        said.push(format!("{key} {total}{}", beside.unwrap_or_default()));
+        said.push(format!(
+            "{} {total}{}",
+            key_of(spec),
+            beside.unwrap_or_default()
+        ));
     }
-    let lines = said.chunks(4).map(|chunk| chunk.join(" \u{b7} ")).collect();
+    let mut lines: Vec<String> = said.chunks(4).map(|chunk| chunk.join(" \u{b7} ")).collect();
+    if !none.is_empty() {
+        lines.push(format!("none: {}", none.join(", ")));
+    }
     (lines, counts)
+}
+
+/// The most projects the card names.
+const PROJECTS_NAMED: usize = 3;
+
+/// 0.5.11 (the gate, must 80: "Is any project stuck right now?" had no
+/// project in its context, and the answers said one was): the card's
+/// projects beside their total, by name, the latest worked in first (up
+/// to [`PROJECTS_NAMED`], and any other with a session that needs the
+/// user), and that a project never has a state of its own (only its
+/// sessions do; run 8's case 218: a listing of states read as the
+/// project's).
+/// `None` with no project.
+pub(crate) fn projects_beside(world: &crate::features::bot::world::World) -> Option<String> {
+    let mut projects: Vec<(&str, usize, i64)> = Vec::new();
+    for project in &world.projects {
+        let (mut needing, mut latest) = (0, 0);
+        for session in world
+            .sessions
+            .iter()
+            .filter(|s| s.project_id.as_deref() == Some(project.id.as_str()))
+        {
+            if session.state.is_some_and(|state| state.level() >= 2) {
+                needing += 1;
+            }
+            latest = latest.max(session.at_ms.unwrap_or(0));
+        }
+        projects.push((project.name.as_str(), needing, latest));
+    }
+    if projects.is_empty() {
+        return None;
+    }
+    projects.sort_by_key(|(_, _, latest)| std::cmp::Reverse(*latest));
+    let shown: Vec<&(&str, usize, i64)> = projects
+        .iter()
+        .enumerate()
+        .filter(|(at, (_, needing, _))| *at < PROJECTS_NAMED || *needing > 0)
+        .map(|(_, p)| p)
+        .collect();
+    let mut named: Vec<String> = shown
+        .iter()
+        .map(|(name, n, _)| match n {
+            0 => format!("\u{201c}{name}\u{201d}"),
+            1 => format!("\u{201c}{name}\u{201d} with a session that needs the user"),
+            n => format!("\u{201c}{name}\u{201d} with {n} sessions that need the user"),
+        })
+        .collect();
+    let more = projects.len().saturating_sub(shown.len());
+    if more > 0 {
+        named.push(format!("{more} more"));
+    }
+    let listed = match named.split_last() {
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+        None => String::new(),
+    };
+    Some(format!(
+        " ({listed}: a project never has a state of its own, only its sessions do)"
+    ))
 }
 
 /// The card's pools beside their total: who made them, the user's own

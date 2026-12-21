@@ -94,6 +94,11 @@ fn the_words_never_cut_or_switch_the_context() {
     let report = first_request("rosa", "why did I get a report at 7:40");
     let prompt = &report.prompt;
     assert!(prompt.contains("No report was written at 7:40"), "{prompt}");
+    // The gate's 0.5.51 run: what else posts one, in the same line.
+    assert!(
+        prompt.contains("a report also comes outside them when something important happens"),
+        "{prompt}"
+    );
     assert!(prompt.contains("Set report times: "), "{prompt}");
     assert!(!prompt.contains("set report times, so"), "{prompt}");
     let pool = first_request("maya", "How do I add a pool?");
@@ -204,4 +209,40 @@ fn bot_s_question_module_reads_no_cue_words() {
     }
     let search = std::fs::read_to_string(root.join("search.rs")).unwrap();
     assert!(search.contains("\nmod reader;"), "the reader is private");
+}
+
+/// 0.5.11 (the gate, must 85 and 80): the card names the kinds with none
+/// once, on its last line, whatever is asked ("how many moves" and "how
+/// are things" get the same card), and the projects by name, with that
+/// a project never has a state of its own.
+#[test]
+fn the_card_names_the_kinds_with_none_and_the_projects_alike_for_every_question() {
+    let moves = counts(&first_request("longrun", "how many moves are there"));
+    let things = counts(&first_request("longrun", "how are things"));
+    assert_eq!(moves, things);
+    let none = moves
+        .lines()
+        .find(|l| l.starts_with("none: "))
+        .unwrap_or_else(|| panic!("{moves}"));
+    assert!(none.contains("moves"), "{moves}");
+    assert!(moves.contains("projects 5 ("), "{moves}");
+    assert!(
+        moves.contains("a project never has a state of its own"),
+        "{moves}"
+    );
+}
+
+/// 0.5.11 (the gate, must 53): an action done on the kind of the record
+/// the question names comes first ("Open its page" on the Account's card
+/// for "open my personal max"); the others stay, only reordered.
+#[test]
+fn the_actions_on_the_named_records_kind_come_first() {
+    let request = first_request("maya", "open my personal max");
+    let prompt = &request.prompt;
+    let card = prompt
+        .find("on the account's card on Accounts")
+        .unwrap_or_else(|| panic!("{prompt}"));
+    if let Some(session) = prompt.find("\u{201c}Open its page\u{201d} in the session's menu") {
+        assert!(card < session, "{prompt}");
+    }
 }

@@ -183,11 +183,13 @@ pub fn report_at(
 pub fn report_asked(
     text: &str,
     schedule: Option<&crate::features::ai::tools::reads::ReportSchedule>,
+    also: Option<&str>,
 ) -> Option<String> {
     let asked = asked_report(text, schedule)?;
     schedule?;
     let said = &asked.said;
-    let mut line = if asked.then.is_empty() {
+    let none = asked.then.is_empty();
+    let mut line = if none {
         format!("- No report was written at {said}")
     } else {
         format!(
@@ -197,8 +199,18 @@ pub fn report_asked(
     };
     if asked.set == Some(false) {
         let _ = write!(line, ", and {said} isn't one of the set report times");
+        // 0.5.11 (the gate's 0.5.51 run, must 69: with the other triggers
+        // a dozen lines further on, every reply said reports come only at
+        // the set times): what else posts one, beside the time it was
+        // asked about (`also`: the reports' own settings).
+        if let Some(also) = also {
+            let _ = write!(line, "; a report also comes outside them {also}");
+            if none {
+                let _ = write!(line, ", and none came at {said}");
+            }
+        }
     }
-    if asked.then.is_empty() && !asked.latest.is_empty() {
+    if none && !asked.latest.is_empty() {
         let _ = write!(line, " (the latest reports: {})", asked.latest.join(", "));
     }
     line.push('.');
@@ -236,7 +248,11 @@ fn asked_report(
         format!(
             "{} {}",
             clock(r.at.0, r.at.1),
-            if r.went_out { "went out" } else { "held back" }
+            if r.went_out {
+                "went out"
+            } else {
+                "written but didn't go out"
+            }
         )
     };
     Some(AskedReport {

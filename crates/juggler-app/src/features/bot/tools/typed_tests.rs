@@ -250,21 +250,34 @@ fn a_report_time_is_read_as_fields() {
     assert!(super::about::report_at("", Some(&schedule)).is_empty());
     // 0.5.11: the smart context's line for a time found in the question
     // says the same in one plain sentence, without the set times.
-    let asked = super::about::report_asked("why did I get a report at 7:40", Some(&schedule));
+    let asked = super::about::report_asked("why did I get a report at 7:40", Some(&schedule), None);
     assert_eq!(
         asked.as_deref(),
         Some(
-            "- No report was written at 7:40, and 7:40 isn't one of the set report times (the latest reports: 4:53 PM went out, 1:02 PM held back)."
+            "- No report was written at 7:40, and 7:40 isn't one of the set report times (the latest reports: 4:53 PM went out, 1:02 PM written but didn't go out)."
+        )
+    );
+    // 0.5.11 (must 69): what else posts a report stands beside the time.
+    let also = "when something important happens or enough progress adds up";
+    assert_eq!(
+        super::about::report_asked(
+            "why did I get a report at 7:40",
+            Some(&schedule),
+            Some(also)
+        )
+        .as_deref(),
+        Some(
+            "- No report was written at 7:40, and 7:40 isn't one of the set report times; a report also comes outside them when something important happens or enough progress adds up, and none came at 7:40 (the latest reports: 4:53 PM went out, 1:02 PM written but didn't go out)."
         )
     );
     assert_eq!(
-        super::about::report_asked("at 1:02 PM?", Some(&schedule)).as_deref(),
+        super::about::report_asked("at 1:02 PM?", Some(&schedule), None).as_deref(),
         Some(
-            "- A report was written at 1:02 PM: 1:02 PM held back, and 1:02 PM isn't one of the set report times."
+            "- A report was written at 1:02 PM: 1:02 PM written but didn't go out, and 1:02 PM isn't one of the set report times."
         )
     );
-    assert!(super::about::report_asked("how are things", Some(&schedule)).is_none());
-    assert!(super::about::report_asked("at 7:40", None).is_none());
+    assert!(super::about::report_asked("how are things", Some(&schedule), None).is_none());
+    assert!(super::about::report_asked("at 7:40", None, None).is_none());
     assert!(
         super::about::report_at("7:40", None)
             .iter()
