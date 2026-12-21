@@ -431,7 +431,10 @@ fn a_read_of_what_the_context_holds_says_so() {
 /// in brief, and its records stay context, never records checked.
 #[test]
 fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
-    let needs_line = "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. It has waited since 6:48 AM today (12 minutes ago). The account \u{201c}work\u{201d} [r2] runs low.";
+    let needs_line = format!(
+        "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. {} The account \u{201c}work\u{201d} [r2] runs low.",
+        crate::features::bot::tools::tests::web_waited()
+    );
     let fake = Fake::steps(vec![ScriptStep::Text("3+5 equals 8.".to_owned())]);
     let end = ask(&goal("what is 3+5"), &fake, RunKind::Turn);
     assert!(
@@ -516,11 +519,14 @@ pub(super) fn aside_or_work(text: &str) -> crate::features::ai::engine::Embeddin
 /// one a section ranked for. The turn still runs the model's loop.
 #[test]
 fn the_screens_summary_comes_in_only_when_nothing_ranks() {
-    let needs_line = "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. It has waited since 6:48 AM today (12 minutes ago). The account \u{201c}work\u{201d} [r2] runs low. (why: asked on Home, where it is the screen's summary)";
+    let needs_line = format!(
+        "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. {} The account \u{201c}work\u{201d} [r2] runs low. (why: asked on Home, where it is the screen's summary)",
+        crate::features::bot::tools::tests::web_waited()
+    );
     let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
     let end = ask(&home(STUFF), &fake, RunKind::Turn);
     let told = fake.requests.borrow()[0].prompt.clone();
-    assert!(told.contains(needs_line), "{told}");
+    assert!(told.contains(&needs_line), "{told}");
     assert!(told.contains("Finished in the last day"), "{told}");
     assert!(
         !told.contains(crate::features::bot::ready::SHIPPED_HEAD),

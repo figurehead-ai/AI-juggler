@@ -129,6 +129,10 @@ fn the_line_points_at_its_section() {
 /// The lookup stays inside the context builder's budget (W5's: a whole
 /// smart context in under 14 ms on the large world): an FAQ line, the
 /// passage's choice included, well under it, the index built once.
+/// 0.5.11 (CI's loaded runner measured 5.9 ms by the wall clock, a Mac
+/// 1.5 ms, on a path this release didn't change): this thread's CPU time,
+/// as the world's budget tests measure, after a warm-up, the median of
+/// seven rounds; the 5 ms limit stays.
 #[test]
 fn a_lookup_stays_inside_the_context_budget() {
     let asked = [
@@ -139,13 +143,21 @@ fn a_lookup_stays_inside_the_context_budget() {
         "which session started first",
         "can work move to my other account automatically?",
     ];
-    let _ = line(asked[0], None);
-    let started = std::time::Instant::now();
     for question in asked {
         let _ = line(question, None);
     }
-    let each = started.elapsed() / u32::try_from(asked.len()).unwrap();
-    eprintln!("an FAQ line takes {each:?}");
+    let mut rounds: Vec<std::time::Duration> = (0..7)
+        .map(|_| {
+            let started = cpu_time::ThreadTime::now();
+            for question in asked {
+                let _ = line(question, None);
+            }
+            started.elapsed() / u32::try_from(asked.len()).unwrap()
+        })
+        .collect();
+    rounds.sort();
+    let each = rounds[rounds.len() / 2];
+    eprintln!("an FAQ line takes {each:?} of CPU time (median of {rounds:?})");
     assert!(each < std::time::Duration::from_millis(5), "{each:?}");
 }
 

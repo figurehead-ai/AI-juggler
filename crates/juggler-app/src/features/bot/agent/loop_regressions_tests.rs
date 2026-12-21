@@ -151,6 +151,28 @@ fn which_pool_has_the_most_tasks_keeps_a_right_draft() {
     ]);
     let turn = asked(&state, "which pool has the most tasks", &fake);
     let said = words(&turn);
+    // 0.5.11: CI (macOS and Linux) ends this run on "couldn't answer"
+    // where a Mac keeps the draft; a failure shows every step's prompt
+    // end, where a send-back says why the draft went back.
+    let why = || {
+        let steps: Vec<String> = fake
+            .requests
+            .borrow()
+            .iter()
+            .map(|r| {
+                let at = r.prompt.len().saturating_sub(1200);
+                let at = (at..r.prompt.len())
+                    .find(|i| r.prompt.is_char_boundary(*i))
+                    .unwrap_or(0);
+                r.prompt[at..].to_owned()
+            })
+            .collect();
+        format!(
+            "{said}\n{} steps sent; each prompt's end:\n{}",
+            steps.len(),
+            steps.join("\n-----\n")
+        )
+    };
     assert!(
         !fake.requests.borrow()[0]
             .prompt
@@ -158,7 +180,7 @@ fn which_pool_has_the_most_tasks_keeps_a_right_draft() {
         "{}",
         fake.requests.borrow()[0].prompt
     );
-    assert!(said.contains("Release"), "{said}");
+    assert!(said.contains("Release"), "{}", why());
     assert!(!said.contains("as shown in the records"), "{said}");
     assert!(
         !said.contains("You made 2 pools"),
