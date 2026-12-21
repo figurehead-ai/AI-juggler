@@ -566,8 +566,32 @@ impl Run<'_, '_> {
             .ok()
             .map(|w| record_words(&w))
             .unwrap_or_default();
-        let touched =
+        let mut touched =
             abilities::touched_all(self.model, &self.goal.question, self.goal.lang, &names);
+        // 0.5.11 (the gate, must 53: "open my personal max" was given
+        // "Open its page" from a session's, an ended session's and a
+        // project's menu, and said it couldn't open an Account): the
+        // actions done on the kind of a record the question names, or of
+        // the one talked about last, go first. Only a reorder: none is cut.
+        let on_named: Vec<String> = cx
+            .reads
+            .world()
+            .ok()
+            .map(|world| {
+                crate::features::ai::world::assemble::named_in(&world, &self.goal.question)
+                    .into_iter()
+                    .filter_map(|key| key.split_once(':').map(|(kind, _)| kind.to_owned()))
+                    .chain(
+                        self.goal
+                            .thread
+                            .talked
+                            .first()
+                            .map(|row| row.kind.wire().to_owned()),
+                    )
+                    .collect()
+            })
+            .unwrap_or_default();
+        touched.sort_by_key(|(ability, _)| !on_named.contains(&abilities::target(ability)));
         // 0.5.10 (AJ-E3888, must 73 on the real model: "how do I add an
         // account" was answered "Switch account… in an ended session's
         // menu"): with the guide's passage in the context, the actions it

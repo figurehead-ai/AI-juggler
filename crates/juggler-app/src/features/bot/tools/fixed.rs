@@ -236,6 +236,9 @@ fn in_words(
     }
 }
 
+/// What `open` does for the user, said with what it read (0.5.11).
+pub const OPENED: &str = "Opened: its row is under your answer, and one click on that row opens its page, so say it's there";
+
 fn bad(field: &str, why: &'static str) -> ToolError {
     ToolError::BadArgs {
         field: field.to_owned(),
@@ -245,9 +248,19 @@ fn bad(field: &str, why: &'static str) -> ToolError {
 
 impl Records {
     fn open(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        let handle = args.handle.trim();
+        // 0.5.11 (the gate, must 53: "open my personal max" passed `ref:
+        // "session"` and the name in `words`, was told only "open needs a
+        // record's handle", and said it couldn't open it): the model's own
+        // `words` name the record when `ref` is blank, and the error says
+        // what to pass.
+        let handle = Some(args.handle.trim())
+            .filter(|h| !h.is_empty())
+            .unwrap_or_else(|| args.words.trim());
         if handle.is_empty() {
-            return Err(bad("ref", "open needs a record's handle"));
+            return Err(bad(
+                "ref",
+                "open needs ref: the record's handle from what you were given (r1) or its exact name",
+            ));
         }
         // A name several records share reads each of them (`GetRecord`).
         let kind = match cx.resolve(handle) {
@@ -257,14 +270,20 @@ impl Records {
             }
             Err(other) => return Err(other),
         };
-        match kind {
+        let mut out = match kind {
             RefKind::Session => super::more::SessionTurns.call(&json!({ "ref": handle }), cx),
             RefKind::FeedItem => super::feed::FeedItem.call(&json!({ "ref": handle }), cx),
             RefKind::Pool => {
                 super::pool_messages::PoolMessages.call(&json!({ "pool": handle }), cx)
             }
             _ => super::records::GetRecord.call(&json!({ "ref": handle }), cx),
+        }?;
+        // What opening it does for the user, as data: the record read is
+        // shown as a row under the answer, and that row opens its page.
+        if !out.rows.is_empty() {
+            out.facts.push(OPENED.to_owned());
         }
+        Ok(out)
     }
 
     fn find(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
