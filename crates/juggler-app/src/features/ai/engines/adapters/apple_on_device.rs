@@ -12,8 +12,10 @@ pub const ADAPTER: ModelAdapter = ModelAdapter {
     examples: &[
         // Must 18, 19 and 64: a name for a record and what matters to the
         // user, with the remember line given, were read as questions
-        // (records, guide and world calls); nothing was kept.
-        "the user names a record their own way, or says what matters to them, asking nothing \u{2192} remember(text their exact words, about the record's handle), say what you kept.",
+        // (records, guide and world calls); nothing was kept. 0.5.74: with
+        // the example the long-running fixture called it as kind name and
+        // was refused; the kinds an alias and a focus take are named.
+        "the user names a record their own way, or says what matters to them, asking nothing \u{2192} remember(kind alias or focus, about the record's handle, text their words), say what you kept.",
         // Must 53: "I cannot open" while <context> said the answer's row
         // opens the record.
         "asked to open or show a record \u{2192} name it and say its row under your answer opens it; never say you can't open it.",
