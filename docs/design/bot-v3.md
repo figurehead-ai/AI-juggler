@@ -154,6 +154,7 @@ About 5,500 lines of code-written "about Bot" sections live outside the graph, w
 - The user node is seeded at full weight whenever the whole-prompt meaning is about the user. That is decided by meaning, not by keyword routing.
 - The memory topic reports **named** items with counts and dates, never "empty" while any sort holds items.
 - The aside check never removes `<user>`. The self-statement anchors are removed from ASIDE.
+  - 0.5.11 (the 0.5.70 gate's dropped facts: "thx" and "tell me a joke" read the whole block back): a turn whose meaning is aside and not about the user keeps `<user>` shortened to who the user is (name, reply language, setup line), never more; with none of those known there is no block. A turn about the user, a work turn and an engine with no embeddings keep it whole.
 
 ### 3.5 Tools (five, narrow, typed, with one-line descriptions)
 

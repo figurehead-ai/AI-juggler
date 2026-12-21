@@ -165,6 +165,9 @@ ALLOWED = (
     "crate::features::bot::user_card::fitted",
     "crate::features::bot::user_card::noticed",
     "crate::features::bot::user_card::without_memory",
+    # 0.5.11: the card shortened to who the user is, on small talk (pure
+    # filtering of lines already read).
+    "crate::features::bot::user_card::who",
     "crate::features::bot::features::NODE_FACT",
     "crate::features::bot::graph_meaning::sentence",
     "crate::features::bot::about::topic_lead",
