@@ -154,6 +154,7 @@ About 5,500 lines of code-written "about Bot" sections live outside the graph, w
 - The user node is seeded at full weight whenever the whole-prompt meaning is about the user. That is decided by meaning, not by keyword routing.
 - The memory topic reports **named** items with counts and dates, never "empty" while any sort holds items.
 - The aside check never removes `<user>`. The self-statement anchors are removed from ASIDE.
+- 0.5.11 (the 0.5.80 gate: "thx" read the user's work back, and a webhook's answer took a second sentence from the context): a turn whose meaning is clearly aside (`sense::ASIDE_CLEAR`, a wider margin than `ASIDE_BY`, measured on macOS's embedding) has its question after the context and one data line saying how it reads. Every block stays whole; only the order moves and a line is added.
 
 ### 3.5 Tools (five, narrow, typed, with one-line descriptions)
 

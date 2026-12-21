@@ -114,7 +114,8 @@ fn the_words_never_cut_or_switch_the_context() {
 /// Step 6: no aside path. Two turns read as asides by their meaning, one
 /// with the keeping words and one without, get the same context sections:
 /// no "About Bot itself:" card, the records kept; no word exempts a turn
-/// and no meaning strips one.
+/// and no meaning strips one. (0.5.11: a clearly aside meaning may move
+/// the question after the context; the sections stay the same.)
 #[test]
 fn no_word_or_meaning_sets_a_turn_aside() {
     use super::budget::RunKind;
@@ -134,7 +135,7 @@ fn no_word_or_meaning_sets_a_turn_aside() {
             .lines()
             .filter(|l| l.starts_with('<') && l.ends_with('>'))
             .map(str::to_owned)
-            .collect::<Vec<_>>()
+            .collect::<std::collections::BTreeSet<_>>()
     };
     assert_eq!(sections(TURNS[0]), sections(TURNS[1]));
 }

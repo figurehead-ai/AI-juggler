@@ -537,6 +537,12 @@ pub fn ledger_line(
     text
 }
 
+/// The goal's line on a turn whose meaning reads as clearly aside
+/// ([`super::sense::ASIDE_CLEAR`]): what was read, as data (0.5.11, the
+/// 0.5.80 gate's "thx" recaps of `<user>`).
+pub const ASIDE_READ: &str =
+    "Read by its meaning: small talk or a general question, not about the user's own work.";
+
 /// The goal section: the question and its chips as handles.
 #[must_use]
 pub fn goal(question: &str, refs: &RefTable, sub: bool, here: &[String]) -> Vec<String> {

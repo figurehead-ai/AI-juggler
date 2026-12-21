@@ -313,6 +313,15 @@ const TURN: [Anchors; 2] = [ASIDE, WORK];
 /// the other's.
 pub const ASIDE_BY: f32 = 0.0;
 
+/// How much nearer to [`ASIDE`] than to [`WORK`] a turn is read as
+/// clearly aside (0.5.11: where its question goes in the request, never
+/// what goes in). Measured on macOS's embedding through the real helper
+/// on lines written for it, none from the bank: thanks and small talk
+/// read +0.11 to +0.33; plain questions about the user's own plans,
+/// sessions and reports at most +0.08 ("keep reports brief"), several of
+/// them above [`ASIDE_BY`].
+pub const ASIDE_CLEAR: f32 = 0.10;
+
 /// Whether a turn is about the user's work by its meaning, with its
 /// margin (aside's nearness less work's): `None` when the engine has no
 /// embeddings now, or in another language (the lines are English). It
