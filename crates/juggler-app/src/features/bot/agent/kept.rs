@@ -91,8 +91,9 @@ pub(super) fn claims_said_to_bot(text: &str) -> bool {
 
 /// 0.5.11 (the reviewers' q3 and q5: "I've acted on “web” 16 times",
 /// "I've worked on 24 projects this week" of the user's own acts): the
-/// first act in `text` said as Bot's own ("I", "I've" or "I have", at
-/// most two helping words, then a verb) that `given` says is the
+/// first act in `text` said as Bot's own ("I", "I've" or "I have", its
+/// helping words, then its verb, never a verb after another subject:
+/// "I know you worked …" is Bot's own knowing) that `given` says is the
 /// user's: "you {verb}" in what the step was given. A turn whose own
 /// tool acted is never read so (`acted`). The verb, when there is one.
 #[must_use]
@@ -119,13 +120,20 @@ pub(in crate::features::bot::agent) fn users_act_as_own(
                 "i" | "i've" | "i'd" => &said[at + 1..],
                 _ => return None,
             };
+            // Its verb is the first word after the helping words: a word
+            // after it belongs to another clause ("I know you worked …",
+            // "I noticed you dismissed …": Bot's own act, its object the
+            // user's).
             rest.iter()
-                .take(3)
-                .find(|v| v.len() > 3 && v.ends_with("ed") && users(v))
+                .find(|v| !HELPING.contains(&v.as_str()))
+                .filter(|v| v.len() > 3 && v.ends_with("ed") && users(v))
                 .cloned()
         })
     })
 }
+
+/// The words between "I" and its verb.
+const HELPING: [&str; 7] = ["have", "had", "also", "just", "already", "then", "really"];
 
 /// The clauses of `text` with no negation and no question in them, each
 /// as its words (quotes left out).
@@ -195,7 +203,7 @@ mod tests {
     /// against what the step was given; Bot's own noticing is not.
     #[test]
     fn the_users_acts_said_as_bots_own() {
-        let given = "This week you worked in 24 projects. You dismissed \u{201c}usage\u{201d} posts 9 times.";
+        let given = "This week you worked in 24 projects. You dismissed \u{201c}usage\u{201d} posts 9 times. You opened project web 16 times.";
         assert_eq!(
             users_act_as_own("I've worked on 24 projects this week.", given, false).as_deref(),
             Some("worked")
@@ -204,9 +212,17 @@ mod tests {
             users_act_as_own("I have also dismissed usage posts 9 times.", given, false).as_deref(),
             Some("dismissed")
         );
+        for good in [
+            "I've noticed you dismiss usage posts.",
+            "I know you worked in 24 projects this week.",
+            "I noticed you dismissed \u{201c}usage\u{201d} posts 9 times.",
+            "I see you opened project web most.",
+        ] {
+            assert_eq!(users_act_as_own(good, given, false), None, "{good}");
+        }
         assert_eq!(
-            users_act_as_own("I've noticed you dismiss usage posts.", given, false),
-            None
+            users_act_as_own("I worked on 24 projects this week.", given, false).as_deref(),
+            Some("worked")
         );
         assert_eq!(
             users_act_as_own("You worked on 24 projects.", given, false),
