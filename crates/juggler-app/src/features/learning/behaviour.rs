@@ -33,9 +33,7 @@
 //! - **0.5.11: one Pattern per act too** (`act`, the signal): "You
 //!   dismissed “usage” posts in the feed 9 times", never "acted on" with
 //!   the opens and dismissals counted as one. The first pass with this
-//!   split ([`SPLIT`]) removes the Patterns and events written before it
-//!   and reads every kept observation again, so the counts are the acts'
-//!   own.
+//!   split moves the store onto it ([`resplit_with`]).
 //! - Code only, no model; ids and codes in, words composed by code
 //!   ("dismissed “release” posts in the feed").
 
@@ -184,44 +182,172 @@ pub fn pattern_of(obs: &Observation) -> Option<String> {
     )
 }
 
-/// 0.5.11: the `action_observed` Patterns and events written before the
-/// split by act, removed, and the reader set back to the first
-/// observation, once ([`SPLIT`]), so the next pass counts each act on
-/// its own Pattern from every kept observation.
-fn resplit(state: &Arc<AppState>, storage: &Storage, now_ms: i64) {
+/// 0.5.11: the store moved to the split by act, once ([`SPLIT`]). Each
+/// thing whose Pattern from before the split is still there has its kept
+/// observations up to the reader's place (90 days) counted again on the
+/// new split, and its old Pattern and events removed, in one write: all
+/// or nothing, and [`SPLIT`] is set only once it is stored, so a failed
+/// write leaves the store as it was and is tried again on the next pass.
+///
+/// - **What the user forgot stays forgotten:** a thing whose Pattern
+///   they forgot on What Bot remembers has no old Pattern left, so its
+///   observations are not read again (later acts may teach it again, as
+///   before); one whose learned record they forgot has no observations
+///   left. What they corrected is a note of theirs, never touched here.
+/// - **Nothing is left without a Pattern:** a thing with no kept
+///   observation (older than 90 days) keeps its old Pattern, words and
+///   counts. What a moved Pattern loses is only the count of its acts
+///   older than the kept observations' 90 days.
+///
+/// `write` stores the batch (the world model's writer; a test's failing
+/// one). Whether the store is on the new split.
+fn resplit_with(state: &Arc<AppState>, storage: &Storage, write: &dyn Fn(&Batch) -> bool) -> bool {
     if storage.app_settings().get(SPLIT).ok().flatten().as_deref() == Some(SPLIT_NOW) {
-        return;
+        return true;
     }
+    let done = || storage.app_settings().set(SPLIT, SPLIT_NOW).is_ok();
     let reader = storage.world();
-    if reader.installed() {
-        let mut batch = Batch::new();
-        for sort in [pack::Sort::Pattern, pack::Sort::Event] {
-            let Some(kind) = sort.node_kind() else {
-                continue;
+    if !reader.installed() {
+        return done();
+    }
+    // The Patterns and events from before the split, by the thing.
+    let mut old: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    for sort in [pack::Sort::Pattern, pack::Sort::Event] {
+        let Some(kind) = sort.node_kind() else {
+            continue;
+        };
+        let mut after = 0;
+        loop {
+            let page = reader.of_kind(kind, after, PURGE_READ).unwrap_or_default();
+            let Some(last) = page.last().map(|r| r.id) else {
+                break;
             };
-            let mut after = 0;
-            loop {
-                let page = reader.of_kind(kind, after, PURGE_READ).unwrap_or_default();
-                let Some(last) = page.last().map(|r| r.id) else {
-                    break;
+            after = last;
+            for row in &page {
+                if row.props.get("event").and_then(Value::as_str) != Some(ACTION) {
+                    continue;
+                }
+                let at = |field: &str| {
+                    ["same", "fields"]
+                        .iter()
+                        .find_map(|part| row.props.pointer(&format!("/{part}/{field}")))
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
                 };
-                after = last;
-                for row in page
-                    .iter()
-                    .filter(|r| r.props.get("event").and_then(Value::as_str) == Some(ACTION))
-                {
-                    batch.op(Op::Remove {
-                        key: row.key.clone(),
-                    });
+                if at(ACT).is_some() {
+                    continue;
+                }
+                if let Some(about) = at(ABOUT) {
+                    old.entry(about).or_default().push(row.key.clone());
                 }
             }
         }
-        if !batch.is_empty() {
-            let _ = state.world.write_counted(state, storage, &batch, now_ms);
+    }
+    if old.is_empty() {
+        return done();
+    }
+    let after = reader_place(storage);
+    let Ok(all) = storage.observations().since(0, super::READ_MAX) else {
+        return false;
+    };
+    let again: Vec<&Observation> = all
+        .iter()
+        .filter(|o| o.seq <= after && old.contains_key(&about_of(o)))
+        .collect();
+    let Some((mut batch, counted)) = events_for(state, storage, &again) else {
+        return false;
+    };
+    let moved: HashSet<String> = counted.iter().map(|o| about_of(o)).collect();
+    for (about, keys) in &old {
+        if moved.contains(about) {
+            for key in keys {
+                batch.op(Op::Remove { key: key.clone() });
+            }
         }
     }
-    let _ = storage.app_settings().set(AFTER, "0");
-    let _ = storage.app_settings().set(SPLIT, SPLIT_NOW);
+    if !batch.is_empty() && !write(&batch) {
+        return false;
+    }
+    done()
+}
+
+/// Where the reader is: the last observation read (0 for none).
+fn reader_place(storage: &Storage) -> i64 {
+    storage
+        .app_settings()
+        .get(AFTER)
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(0)
+}
+
+/// What a thing is called now, for an act's words: a project by its
+/// name; another entity by its stored snapshot.
+fn name_now(
+    storage: &Storage,
+    names: &std::collections::HashMap<String, String>,
+    kind: &str,
+    id: &str,
+) -> Option<String> {
+    names.get(id).cloned().or_else(|| {
+        let key = pack::entity_key(kind, id)?;
+        storage
+            .world()
+            .node(&key)
+            .ok()
+            .flatten()?
+            .props
+            .get(juggler_core::storage::memory::world_names::NAME_PROP)
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    })
+}
+
+/// `obs` as events on their Patterns, each Pattern derived from its
+/// observed record when there is one (the record's forget takes it): the
+/// batch, and the observations it counts. `None` while the world model
+/// isn't ready.
+fn events_for<'o>(
+    state: &Arc<AppState>,
+    storage: &Storage,
+    obs: &[&'o Observation],
+) -> Option<(Batch, Vec<&'o Observation>)> {
+    let names = crate::features::projects::names(storage);
+    let name = |kind: &str, id: &str| name_now(storage, &names, kind, id);
+    let candidates: Vec<(Candidate, &Observation)> = obs
+        .iter()
+        .filter_map(|o| candidate(o, &name).map(|c| (c, *o)))
+        .collect();
+    let snap = state.world.ready(state, storage)?;
+    let identity = crate::features::ai::world::identity::Identity::load(storage);
+    let zone = crate::features::schedule::zone::local();
+    let only: Vec<Candidate> = candidates.iter().map(|(c, _)| c.clone()).collect();
+    let (mut batch, written) = memories::batch_for(&snap, storage.world(), &identity, &zone, &only);
+    let mut counted = Vec::new();
+    let mut linked: HashSet<String> = HashSet::new();
+    for ((_, o), w) in candidates.iter().zip(&written) {
+        if !matches!(w, Written::Added(_) | Written::Counted(_)) {
+            continue;
+        }
+        counted.push(*o);
+        let Some(pattern) = pattern_of(o) else {
+            continue;
+        };
+        if !linked.insert(pattern.clone()) {
+            continue;
+        }
+        if let Ok(Some(record)) = storage.memory().current(&about_of(o)) {
+            batch.link(NewLink::new(
+                &pattern,
+                DERIVED_FROM,
+                &memory_key(&record.subject_id),
+                SOURCE,
+            ));
+        }
+    }
+    drop(snap);
+    Some((batch, counted))
 }
 
 /// What one pass did.
@@ -239,9 +365,18 @@ pub struct Passed {
 /// module), then the forgotten things' events removed. Nothing is written
 /// while learning is off (what was written is kept until forgotten).
 pub fn pass(state: &Arc<AppState>, storage: &Storage, now_ms: i64) -> Passed {
-    if super::enabled(storage) {
-        resplit(state, storage, now_ms);
-    }
+    pass_with(state, storage, now_ms, &|batch| {
+        state.world.write(state, storage, batch, now_ms).is_ok()
+    })
+}
+
+/// [`pass`], its writes through `write` (a test's failing one).
+fn pass_with(
+    state: &Arc<AppState>,
+    storage: &Storage,
+    now_ms: i64,
+    write: &dyn Fn(&Batch) -> bool,
+) -> Passed {
     let mut out = Passed {
         removed: purge(state, storage, now_ms),
         ..Passed::default()
@@ -249,13 +384,12 @@ pub fn pass(state: &Arc<AppState>, storage: &Storage, now_ms: i64) -> Passed {
     if !super::enabled(storage) {
         return out;
     }
-    let after = storage
-        .app_settings()
-        .get(AFTER)
-        .ok()
-        .flatten()
-        .and_then(|v| v.parse::<i64>().ok())
-        .unwrap_or(0);
+    // 0.5.11: nothing is counted on the new split before the store is on
+    // it (a count read again after a failed move would count twice).
+    if !resplit_with(state, storage, write) {
+        return out;
+    }
+    let after = reader_place(storage);
     let Ok(all) = storage.observations().since(0, super::READ_MAX) else {
         return out;
     };
@@ -266,62 +400,22 @@ pub fn pass(state: &Arc<AppState>, storage: &Storage, now_ms: i64) -> Passed {
         return out;
     };
     out.read = new.len();
-    let names = crate::features::projects::names(storage);
-    let name = |kind: &str, id: &str| {
-        // A project by its name; another entity by its stored snapshot.
-        names.get(id).cloned().or_else(|| {
-            let key = pack::entity_key(kind, id)?;
-            storage
-                .world()
-                .node(&key)
-                .ok()
-                .flatten()?
-                .props
-                .get(juggler_core::storage::memory::world_names::NAME_PROP)
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        })
-    };
-    let candidates: Vec<(Candidate, &Observation)> = new
-        .iter()
-        .filter_map(|obs| candidate(obs, &name).map(|c| (c, *obs)))
-        .collect();
-    let Some(snap) = state.world.ready(state, storage) else {
+    let Some((batch, counted)) = events_for(state, storage, &new) else {
         return out;
     };
-    let identity = crate::features::ai::world::identity::Identity::load(storage);
-    let zone = crate::features::schedule::zone::local();
-    let only: Vec<Candidate> = candidates.iter().map(|(c, _)| c.clone()).collect();
-    let (mut batch, written) = memories::batch_for(&snap, storage.world(), &identity, &zone, &only);
-    // Each Pattern derived from its observed record, when there is one, so
-    // the record's forget takes it.
-    let mut linked: HashSet<String> = HashSet::new();
-    for ((_, obs), w) in candidates.iter().zip(&written) {
-        if !matches!(w, Written::Added(_) | Written::Counted(_)) {
-            continue;
-        }
-        out.counted += 1;
-        let Some(pattern) = pattern_of(obs) else {
-            continue;
-        };
-        if !linked.insert(pattern.clone()) {
-            continue;
-        }
-        if let Ok(Some(record)) = storage.memory().current(&about_of(obs)) {
-            batch.link(NewLink::new(
-                &pattern,
-                DERIVED_FROM,
-                &memory_key(&record.subject_id),
-                SOURCE,
-            ));
-        }
-    }
-    drop(snap);
+    out.counted = counted.len();
     if !batch.is_empty() {
         let _ = state.world.write_counted(state, storage, &batch, now_ms);
     }
     let _ = storage.app_settings().set(AFTER, &last.to_string());
     out
+}
+
+/// 0.5.11: [`pass`] with a failing write, for the move to the split by
+/// act ([`resplit_with`]): nothing changes and the move is tried again.
+#[cfg(test)]
+pub(crate) fn pass_failing(state: &Arc<AppState>, storage: &Storage, now_ms: i64) -> Passed {
+    pass_with(state, storage, now_ms, &|_| false)
 }
 
 /// The link from a Pattern to the record it was learned with.

@@ -852,12 +852,14 @@ fn what_the_user_does_becomes_a_behaviour_pattern_with_its_counts() {
     }
     pass(&state);
     let release = Observation {
+        signal: "opened".to_owned(),
         subject_kind: "group".to_owned(),
         subject_id: "release".to_owned(),
         grp: Some("release".to_owned()),
         ..Observation::default()
     };
     let chat = Observation {
+        signal: "dismissed".to_owned(),
         subject_id: "chat".to_owned(),
         grp: Some("chat".to_owned()),
         ..release.clone()
@@ -929,4 +931,108 @@ fn what_the_user_does_becomes_a_behaviour_pattern_with_its_counts() {
             "the next pass takes its events"
         );
     }
+}
+
+/// 0.5.11 (the reviewer on the split by act): a store made by an earlier
+/// release's code moves onto the split by thing and act. A failed write
+/// changes nothing and leaves the move to the next pass; then the pass
+/// moves it: what the user forgot stays forgotten, what they corrected
+/// stays theirs, and each act counts on its own Pattern, in its own
+/// words. `AIJ_OLD_STORE`: a data folder made by 0.5.13's code
+/// (`release` opened 3 times and dismissed twice, `chat` dismissed 3
+/// times and its Pattern forgotten, `docs` opened 3 times and corrected
+/// by a note); a copy of it is opened, never the folder itself.
+#[test]
+#[ignore = "needs AIJ_OLD_STORE: a store made by an earlier release's code"]
+fn a_store_made_before_the_split_by_act_moves_onto_it() {
+    use crate::features::ai::world::link::USER_KEY;
+    let old = std::path::PathBuf::from(std::env::var("AIJ_OLD_STORE").unwrap());
+    let dir = tempfile::tempdir().unwrap();
+    let status = std::process::Command::new("cp")
+        .arg("-R")
+        .arg(format!("{}/.", old.display()))
+        .arg(dir.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    {
+        let storage = state.storage.lock().unwrap();
+        state.world.ready(&state, &storage).unwrap();
+    }
+    let about = |grp: &str| format!("observed:group:{grp}:{grp}");
+    let before = |grp: &str| format!("pattern:action_observed:{USER_KEY}:{}", about(grp));
+    let after = |grp: &str, signal: &str| {
+        behaviour::pattern_of(&Observation {
+            signal: signal.to_owned(),
+            subject_kind: "group".to_owned(),
+            subject_id: grp.to_owned(),
+            grp: Some(grp.to_owned()),
+            ..Observation::default()
+        })
+        .unwrap()
+    };
+    let props = |k: &str| {
+        let storage = state.storage.lock().unwrap();
+        storage.world().node(k).unwrap().map(|row| row.props)
+    };
+    let split = || {
+        let storage = state.storage.lock().unwrap();
+        storage.app_settings().get(behaviour::SPLIT).unwrap()
+    };
+    assert_eq!(
+        props(&before("release")).unwrap()["count"],
+        5,
+        "the old store"
+    );
+    assert!(props(&before("chat")).is_none(), "chat's was forgotten");
+    let notes = || {
+        let storage = state.storage.lock().unwrap();
+        crate::features::bot::user_card::told_records(&storage, 50)
+            .iter()
+            .any(|r| r.text.contains("docs posts on Mondays"))
+    };
+    assert!(notes(), "the correction is there");
+    // A failed write: nothing moves, and the move waits for the next pass.
+    let now = crate::commands::now_millis();
+    {
+        let storage = state.storage.lock().unwrap();
+        let _ = behaviour::pass_failing(&state, &storage, now);
+    }
+    assert_eq!(split(), None);
+    assert_eq!(props(&before("release")).unwrap()["count"], 5);
+    assert!(props(&after("release", "opened")).is_none());
+    // The pass moves it, once.
+    pass(&state);
+    assert_eq!(split().as_deref(), Some("about,act"));
+    assert!(props(&before("release")).is_none(), "the old pattern went");
+    let opened = props(&after("release", "opened")).unwrap();
+    let dismissed = props(&after("release", "dismissed")).unwrap();
+    assert_eq!(opened["count"], 3, "{opened}");
+    assert_eq!(dismissed["count"], 2, "{dismissed}");
+    assert!(
+        opened["same"]["what"]
+            .as_str()
+            .unwrap()
+            .starts_with("opened "),
+        "{opened}"
+    );
+    assert!(
+        dismissed["same"]["what"]
+            .as_str()
+            .unwrap()
+            .starts_with("dismissed "),
+        "{dismissed}"
+    );
+    assert_eq!(props(&after("docs", "opened")).unwrap()["count"], 3);
+    // Forgotten stays forgotten; corrected stays the user's.
+    assert!(
+        props(&after("chat", "dismissed")).is_none(),
+        "chat stays forgotten"
+    );
+    assert!(props(&before("chat")).is_none());
+    assert!(notes(), "the correction stays");
+    // Once: a pass after it counts nothing again.
+    pass(&state);
+    assert_eq!(props(&after("release", "opened")).unwrap()["count"], 3);
 }
