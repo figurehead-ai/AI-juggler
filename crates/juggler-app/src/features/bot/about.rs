@@ -372,9 +372,19 @@ fn screen_kinds(
     {
         covered.extend(listed.iter().map(|l| l.item.key.clone()));
     }
-    let (seen, patterns): (Vec<_>, Vec<_>) = patterns
+    let (seen, mut patterns): (Vec<_>, Vec<_>) = patterns
         .into_iter()
         .partition(|l| l.item.noticed_key.is_some());
+    // 0.5.11 (the reviewers on "What do you know about me ?": Team's 6
+    // limit hits and Work's 4 were behind "16 more patterns" while
+    // twice-seen ones were named): the Patterns by strength, the most
+    // events first, then the latest; the screen keeps its own order.
+    patterns.sort_by(|a, b| {
+        b.item
+            .events
+            .cmp(&a.item.events)
+            .then(b.item.at_ms.cmp(&a.item.at_ms))
+    });
     let (mirrors, facts): (Vec<_>, Vec<_>) = facts
         .into_iter()
         .partition(|l| l.predicate.as_deref().is_some_and(pack::about_you));
