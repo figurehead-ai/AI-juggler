@@ -24,6 +24,7 @@ pub mod answer;
 pub mod asked;
 pub mod budget;
 mod counted;
+mod debugged;
 pub mod did;
 mod disclaims;
 mod ending;
@@ -587,6 +588,7 @@ pub fn run_from(
         run.card.push(format!("Bot runs on: {name}{on}."));
     }
     run.gather(sink);
+    crate::features::bot::debug_log::note("context", || run.debug_context());
     let outcome = run.go(sink);
     let offset_hours = run.offset_with(cx.reads.world().ok().as_deref());
     RunEnd {
@@ -807,6 +809,10 @@ impl Run<'_, '_> {
 
     fn record(&mut self, sink: &mut dyn RunSink, mut step: StepRecord) {
         step.seq = self.next_seq();
+        crate::features::bot::debug_log::note(
+            "step",
+            || serde_json::json!({ "run": self.cx.kind, "step": &step }),
+        );
         sink.step(&step);
         self.steps.push(step);
     }
@@ -948,6 +954,9 @@ impl Run<'_, '_> {
             },
         ];
         let assembled = context::assemble(self.row, &pieces)?;
+        crate::features::bot::debug_log::note("sections", || {
+            self.debug_sections(&assembled, self.note_sent.borrow().as_deref())
+        });
         let results = ["last_result", "earlier_results"];
         self.crowded.set(
             assembled
@@ -993,12 +1002,17 @@ impl Run<'_, '_> {
             .request(offered)
             .map_err(|_| Outcome::Unchecked("core_overflow"))?;
         self.shown.clone_from(&request.prompt);
+        crate::features::bot::debug_log::note("request", || self.debug_request(offered, &request));
         let started = Instant::now();
         let generated = self.model.generate_in(&request, self.cx.stop, self.cx.lane);
         self.slice_steps = self.slice_steps.saturating_add(1);
         let generated = match generated {
             Ok(generated) => generated,
             Err(failure) => {
+                crate::features::bot::debug_log::note(
+                    "engine_failed",
+                    || serde_json::json!({ "failure": failure.code(), "ms": elapsed_ms(started) }),
+                );
                 if self.cx.stop.stopped() {
                     return Err(self.stopped(sink));
                 }
@@ -1038,6 +1052,9 @@ impl Run<'_, '_> {
             .saturating_add(tokens_in)
             .saturating_add(tokens_out);
         self.used.ms = self.used.ms.saturating_add(generated.ms);
+        crate::features::bot::debug_log::note("draft", || {
+            self.debug_draft(&generated, (tokens_in, tokens_out))
+        });
         let parsed = protocol::parse_for(&generated.draft, offered, &self.shown);
         // A native engine's answer retyped as JSON is its plain reply.
         let parsed = if self.protocol == ToolProtocol::Native {
@@ -1412,6 +1429,9 @@ impl Run<'_, '_> {
             self.cx.now_ms,
             offset,
         );
+        crate::features::bot::debug_log::note("tool_result", || {
+            debugged::tool(call, ms, &out, &handles, &block)
+        });
         self.last.extend(block);
         let summary = prompt::summary(
             &out.line,

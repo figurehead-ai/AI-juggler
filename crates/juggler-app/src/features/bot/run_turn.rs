@@ -400,12 +400,14 @@ pub fn answer(
         drafts: true,
         budget: None,
     };
+    let _recording = super::debug_log::begin_turn(state, &status, &goal, &ask, &turns);
     let mut end = match ask.live.clone() {
         Some((ask_id, topic)) => run(&cx, &goal, model, &mut AskSink { ask: ask_id, topic }),
         None => run(&cx, &goal, model, &mut NoSink),
     };
     end.outcome = failed_why(end.outcome, model);
     if end.outcome == Outcome::Stopped || stop.stopped() {
+        super::debug_log::ended(&end, None, Some("stopped"));
         let info = super::commands::stopped_turn(state, ask.world, ask.question, ask.scope)?;
         keep(state, &info.id, &goal, &end);
         return Ok(info);
@@ -417,6 +419,7 @@ pub fn answer(
         .as_ref()
         .and_then(|draft| super::watch_draft::of_loop(state, ask.world, ask.asked, draft))
     {
+        super::debug_log::ended(&end, None, Some("watch_form"));
         let info = super::commands::watch_turn(state, ask.world, ask.question, drafted)?;
         keep(state, &info.id, &goal, &end);
         return Ok(info);
@@ -427,6 +430,7 @@ pub fn answer(
         .or(status.model_name)
         .unwrap_or_default();
     let shown = shown(&end, model_name);
+    super::debug_log::ended(&end, Some(&shown), None);
     let run_id = super::jobs::fresh_id(now);
     let mut meta = Meta {
         refs: ask.refs.clone(),

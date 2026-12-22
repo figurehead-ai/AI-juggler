@@ -34,6 +34,18 @@ mod refused;
 /// all" on their own screen).
 const FOUND_MAX: usize = 8;
 
+/// 0.5.11: a check's verdict, for Bot debug log (only while a turn is
+/// recorded): `pass`, or the refusal's code and its reason.
+fn verdict_noted(refusal: Option<Refusal>, tone: bool) {
+    crate::features::bot::debug_log::note("check", || {
+        serde_json::json!({
+            "verdict": refusal.map_or("pass", Refusal::code),
+            "reason": refusal.map(Refusal::told),
+            "tone_checks": tone,
+        })
+    });
+}
+
 impl Run<'_, '_> {
     /// The answer's check (§2.6): shown, sent back once with what failed,
     /// or (a question's) the best of what checks.
@@ -43,7 +55,9 @@ impl Run<'_, '_> {
         if let Some(fixed) = self.setup_said(sink, true) {
             return Next::Done(Outcome::Answered(fixed));
         }
-        match self.check(args) {
+        let checked = self.check(args);
+        verdict_noted(checked.as_ref().err().copied(), true);
+        match checked {
             Ok(checked) => {
                 // 0.5.10 (run 11): a redraft that mended nothing its
                 // send-back asked never posts as it stands.
@@ -60,6 +74,7 @@ impl Run<'_, '_> {
                 // redraft that fails a check settles on this one.
                 if !self.answer_failed && self.cx.kind == RunKind::Turn && answer::runs_on(&checked)
                 {
+                    verdict_noted(Some(Refusal::RunOn), true);
                     self.record_answer(sink, args, Refusal::RunOn.code(), &[]);
                     self.answer_failed = true;
                     self.redraft_only = false;
@@ -633,7 +648,9 @@ impl Run<'_, '_> {
         let Some(call) = calls.iter().find(|c| c.name == ANSWER) else {
             return self.settled(sink, None, Outcome::Budget(why));
         };
-        match self.check_with(&call.arguments, false) {
+        let checked = self.check_with(&call.arguments, false);
+        verdict_noted(checked.as_ref().err().copied(), false);
+        match checked {
             Ok(checked) => {
                 let refs = self.checked_refs(&checked);
                 self.record_answer(sink, &call.arguments, "answer", &refs);
