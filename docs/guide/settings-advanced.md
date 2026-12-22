@@ -1,10 +1,10 @@
 # Settings › Advanced: backups, data and Debug mode
 
-<!-- asks: How do I back up my data? | How do I restore from a backup? | Can I back up to the cloud? | How long does the app keep its records? | What is Debug mode? | How do I clear the cache? -->
+<!-- asks: How do I back up my data? | How do I restore from a backup? | Can I back up to the cloud? | How long does the app keep its records? | What is Debug mode? | What is the Bot debug log? | How do I clear the cache? -->
 
 Settings › **Advanced** holds what you rarely need: cleanup defaults, how
 long AI Juggler keeps its records, backups, the local cache, diagnostics,
-scheduled work, Debug mode, the optional Figurehead account and Cloud,
+scheduled work, Debug mode, the Bot debug log, the optional Figurehead account and Cloud,
 and getting ready to uninstall.
 
 ## Cleanup
@@ -121,6 +121,19 @@ tools' errors, never what's in a conversation.
 - The log is on this Mac only, readable by you only. It goes with a bug
   report only when you choose to send it.
 - **The debug log** shows its newest steps; clearing it is one click.
+
+## Bot debug log
+
+**Bot debug log** is for finding out why Bot gave the answer it did. On,
+for every question you ask Bot, it saves what Bot was given (instructions,
+conversation, context and memory, with why each part came in and what was
+left out), the tools it used, every draft and check, and the answer you saw.
+
+- Off by default. It stays on until you turn it off.
+- The file is on this Mac only, readable by you only. It never goes with a
+  bug report or diagnostics, and nothing sends it anywhere.
+- At most 20 MB: the oldest questions go first. **Show in Finder** opens its
+  folder; **Clear** deletes it.
 
 ## Before you uninstall
 

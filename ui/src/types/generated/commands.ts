@@ -25,6 +25,7 @@ import type { BackupExportInfo } from "./BackupExportInfo";
 import type { BotAskInput } from "./BotAskInput";
 import type { BotCard } from "./BotCard";
 import type { BotCountInfo } from "./BotCountInfo";
+import type { BotDebugLogInfo } from "./BotDebugLogInfo";
 import type { BotDreamInfo } from "./BotDreamInfo";
 import type { BotForgotAllInfo } from "./BotForgotAllInfo";
 import type { BotFoundInfo } from "./BotFoundInfo";
@@ -466,6 +467,14 @@ export interface Commands {
   bot_clear: { args: Record<string, never>; result: number };
   /** Read features::bot::commands::bot_count */
   bot_count: { args: Record<string, never>; result: BotCountInfo };
+  /** Write features::bot::debug_log::bot_debug_log_clear */
+  bot_debug_log_clear: { args: Record<string, never>; result: BotDebugLogInfo };
+  /** Write features::bot::debug_log::bot_debug_log_get */
+  bot_debug_log_get: { args: Record<string, never>; result: BotDebugLogInfo };
+  /** Write features::bot::debug_log::bot_debug_log_reveal */
+  bot_debug_log_reveal: { args: Record<string, never>; result: void };
+  /** Write features::bot::debug_log::bot_debug_log_set */
+  bot_debug_log_set: { args: { on: boolean }; result: BotDebugLogInfo };
   /** Read features::bot::memory_commands::bot_dream_log_page */
   bot_dream_log_page: { args: { changes: boolean; page: PageRequest }; result: Page<BotDreamInfo> };
   /** Read features::bot::commands::bot_find */

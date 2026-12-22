@@ -227,6 +227,10 @@ ALLOWED = (
     # adapter, constant data looked up by the model's id.
     "crate::features::ai::engines::adapters::ModelAdapter",
     "crate::features::ai::engines::adapters::for_model",
+    # 0.5.11: Bot debug log's step, kept in this thread's own buffer while
+    # a turn is recorded (a no-op otherwise); nothing in the loop writes:
+    # the file is written by `run_turn` once the turn has ended.
+    "crate::features::bot::debug_log::note",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",

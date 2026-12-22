@@ -24,6 +24,7 @@ pub mod answer;
 pub mod asked;
 pub mod budget;
 mod counted;
+mod debugged;
 pub mod did;
 mod disclaims;
 mod ending;
@@ -42,6 +43,7 @@ pub(crate) mod resort;
 mod room;
 pub mod run_on;
 mod seeded;
+use seeded::ranked_text;
 pub mod sense;
 mod skipped;
 mod subs;
@@ -587,6 +589,7 @@ pub fn run_from(
         run.card.push(format!("Bot runs on: {name}{on}."));
     }
     run.gather(sink);
+    crate::features::bot::debug_log::note("context", || run.debug_context());
     let outcome = run.go(sink);
     let offset_hours = run.offset_with(cx.reads.world().ok().as_deref());
     RunEnd {
@@ -602,17 +605,6 @@ pub fn run_from(
         draft: run.draft,
         notes: run.notes,
         queried_kinds: run.queried_kinds,
-    }
-}
-
-/// 0.5.11 (no keyword routing): what the smart context's meaning ranks
-/// against: the question, and on a follow-up the last exchange before it
-/// (its question and what Bot said), so a follow-up is ranked by what the
-/// conversation is about, never kept to a subject by its words.
-fn ranked_text(goal: &Goal) -> String {
-    match goal.thread.recent.last() {
-        Some((asked, said)) => format!("{}\n{asked}\n{said}", goal.question),
-        None => goal.question.clone(),
     }
 }
 
@@ -807,6 +799,7 @@ impl Run<'_, '_> {
 
     fn record(&mut self, sink: &mut dyn RunSink, mut step: StepRecord) {
         step.seq = self.next_seq();
+        self.noted_step(&step);
         sink.step(&step);
         self.steps.push(step);
     }
@@ -948,6 +941,7 @@ impl Run<'_, '_> {
             },
         ];
         let assembled = context::assemble(self.row, &pieces)?;
+        self.noted_sections(&assembled, &pieces);
         let results = ["last_result", "earlier_results"];
         self.crowded.set(
             assembled
@@ -993,12 +987,14 @@ impl Run<'_, '_> {
             .request(offered)
             .map_err(|_| Outcome::Unchecked("core_overflow"))?;
         self.shown.clone_from(&request.prompt);
+        crate::features::bot::debug_log::note("request", || self.debug_request(offered, &request));
         let started = Instant::now();
         let generated = self.model.generate_in(&request, self.cx.stop, self.cx.lane);
         self.slice_steps = self.slice_steps.saturating_add(1);
         let generated = match generated {
             Ok(generated) => generated,
             Err(failure) => {
+                debugged::failed(failure.code(), elapsed_ms(started));
                 if self.cx.stop.stopped() {
                     return Err(self.stopped(sink));
                 }
@@ -1038,6 +1034,7 @@ impl Run<'_, '_> {
             .saturating_add(tokens_in)
             .saturating_add(tokens_out);
         self.used.ms = self.used.ms.saturating_add(generated.ms);
+        self.noted_draft(&generated, (tokens_in, tokens_out));
         let parsed = protocol::parse_for(&generated.draft, offered, &self.shown);
         // A native engine's answer retyped as JSON is its plain reply.
         let parsed = if self.protocol == ToolProtocol::Native {
@@ -1412,6 +1409,7 @@ impl Run<'_, '_> {
             self.cx.now_ms,
             offset,
         );
+        debugged::noted_tool(call, ms, &out, &handles, &block);
         self.last.extend(block);
         let summary = prompt::summary(
             &out.line,

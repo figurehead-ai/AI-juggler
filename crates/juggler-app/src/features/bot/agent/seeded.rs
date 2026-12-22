@@ -237,6 +237,23 @@ impl Run<'_, '_> {
         ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
         let best = ranked.first().map_or(0.0, |r| r.0);
         let mut nodes: Vec<String> = Vec::new();
+        // 0.5.11: Bot debug log, what ranked below the bar (while a turn is
+        // recorded).
+        crate::features::bot::debug_log::note("left_out", || {
+            let below: Vec<serde_json::Value> = ranked
+                .iter()
+                .filter(|(score, ..)| *score < best * NEAR_BEST)
+                .map(|(score, feature, _)| {
+                    serde_json::json!({
+                        "key": feature.section.key,
+                        "why": "ranked below the bar",
+                        "score": score,
+                        "bar": best * NEAR_BEST,
+                    })
+                })
+                .collect();
+            serde_json::json!({ "by": "features", "best": best, "items": below })
+        });
         for (score, feature, why) in ranked {
             if score < best * NEAR_BEST {
                 continue;
@@ -1067,6 +1084,17 @@ pub(super) fn smart_context(
             crate::features::ai::world::resolve::cite(&line, &rows, &handles)
         })
         .collect()
+}
+
+/// 0.5.11 (no keyword routing): what the smart context's meaning ranks
+/// against: the question, and on a follow-up the last exchange before it
+/// (its question and what Bot said), so a follow-up is ranked by what the
+/// conversation is about, never kept to a subject by its words.
+pub(super) fn ranked_text(goal: &super::Goal) -> String {
+    match goal.thread.recent.last() {
+        Some((asked, said)) => format!("{}\n{asked}\n{said}", goal.question),
+        None => goal.question.clone(),
+    }
 }
 
 #[cfg(test)]

@@ -19,6 +19,7 @@ pub mod clean;
 pub mod commands;
 pub mod cost;
 pub mod count;
+pub mod debug_log;
 pub mod dream_log;
 pub mod dto;
 pub mod environment;

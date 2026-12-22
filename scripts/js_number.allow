@@ -64,6 +64,8 @@ ConversationSnapshotInfo.subscription              # in-process counter, fetch_a
 CostRollupsInfo.pricing_last_synced_ms             # ms epoch, < 2^53 until year 287396
 CrashReport.at_ms                                  # ms epoch, < 2^53 until year 287396
 CreditsDisplay.as_of_ms                            # ms epoch, < 2^53 until year 287396
+BotDebugLogInfo.bytes                              # bytes, capped at 20 MB
+BotDebugLogInfo.turns                              # a count of questions in a 20 MB file, far below 2^53
 DebugModeInfo.bytes                                # bytes, < 2^53 is 8 PiB
 DebugModeInfo.lines                                # a count of things on this Mac, far below 2^53
 DebugModeInfo.until_ms                             # ms epoch, < 2^53 until year 287396

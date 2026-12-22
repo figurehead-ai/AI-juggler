@@ -776,6 +776,12 @@ macro_rules! app_commands {
             Write features::app::diagnostics::app_debug_mode_set,
             Write features::app::diagnostics::app_debug_log_clear,
             Write features::app::diagnostics::app_debug_log_show,
+            // 0.5.11: Bot debug log: what each Bot turn was given, on this
+            // Mac only (never over the bridge, never in a report).
+            Write features::bot::debug_log::bot_debug_log_get,
+            Write features::bot::debug_log::bot_debug_log_set,
+            Write features::bot::debug_log::bot_debug_log_clear,
+            Write features::bot::debug_log::bot_debug_log_reveal,
             // AJ-E1511: reads a folder the user picked; starts a session.
             Write features::packs::packs_open_preview,
             Write features::packs::packs_open_start,

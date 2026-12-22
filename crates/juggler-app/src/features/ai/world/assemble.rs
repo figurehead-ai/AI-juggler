@@ -896,11 +896,22 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // used to use one up, and was dropped without a word).
     let mut order: Vec<(&ops::Why, Resolved)> = Vec::new();
     let mut families: BTreeSet<String> = BTreeSet::new();
-    for why_it in &explained {
+    // 0.5.11: Bot debug log, while a turn is recorded: each record the
+    // walk reached and left out, with why and its score (nothing else
+    // changes: the same nodes are read and kept either way).
+    let mut left_out = LeftOut::new(&top);
+    for (at, why_it) in explained.iter().enumerate() {
         if order.len() >= TOP_K * 2 {
+            for rest in &explained[at..] {
+                left_out.note(rest.node, &rest.key, "past the most read (ranked lower)");
+            }
             break;
         }
-        if ablated(&why_it.key).is_some() || said_elsewhere(&why_it.key, ask.skip) {
+        if ablated(&why_it.key).is_some() {
+            continue;
+        }
+        if said_elsewhere(&why_it.key, ask.skip) {
+            left_out.note(why_it.node, &why_it.key, "said in Bot's own topic already");
             continue;
         }
         // 0.5.10 (AJ-E3888, the cost gate on the maintainer's shape: a
@@ -911,6 +922,11 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         if let Some(family) = event_family(&why_it.key)
             && !families.insert(family)
         {
+            left_out.note(
+                why_it.node,
+                &why_it.key,
+                "one event of its kind (a better one taken)",
+            );
             continue;
         }
         match resolve_ranked(
@@ -952,7 +968,17 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         (screen_key.as_deref() != Some(why_it.key.as_str()) && !in_question.contains(&why_it.key))
             .then_some(why_it.key.as_str())
     });
+    let mut full = false;
     for (why_it, mut resolved) in order {
+        // No room left: the rest stay out (said for the log only).
+        if full {
+            left_out.note(
+                why_it.node,
+                &why_it.key,
+                "no room left in the context's share",
+            );
+            continue;
+        }
         if in_question.contains(&why_it.key)
             && super::ablation::on(super::ablation::Piece::Patterns)
         {
@@ -967,6 +993,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         let is_screen = screen_key.as_deref() == Some(why_it.key.as_str());
         // Bot v3 §3.4: what the user's node reaches ranks like any node.
         if !is_screen && !in_question.contains(&why_it.key) && score < bar {
+            left_out.note_bar(why_it.node, &why_it.key, bar);
             continue;
         }
         // What Bot noticed goes to an on-device engine only (§7.5), the
@@ -977,6 +1004,11 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
                 .as_ref()
                 .is_some_and(|(kind, _)| *kind == Kind::Observed)
         {
+            left_out.note(
+                why_it.node,
+                &why_it.key,
+                "noticed: for an engine on this computer only",
+            );
             continue;
         }
         names.insert(why_it.node, resolved.name.clone());
@@ -989,14 +1021,33 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
                     .iter()
                     .any(|(q, _)| super::resolve::quoted(q) == resolved.name))
         {
+            left_out.note(
+                why_it.node,
+                &why_it.key,
+                "another topic's turn, or one sent as the history",
+            );
             continue;
         }
-        if (!is_screen && out.items.len() >= most) || !seen_lines.insert(resolved.line.clone()) {
+        if !is_screen && out.items.len() >= most {
+            left_out.note(why_it.node, &why_it.key, "past the most items");
+            continue;
+        }
+        if !seen_lines.insert(resolved.line.clone()) {
+            left_out.note(why_it.node, &why_it.key, "the same line as one kept");
             continue;
         }
         let cost = estimate(&resolved.line) + 2;
         if spent + cost > share {
-            break;
+            left_out.note(
+                why_it.node,
+                &why_it.key,
+                "no room left in the context's share",
+            );
+            if !left_out.on() {
+                break;
+            }
+            full = true;
+            continue;
         }
         spent += cost;
         let seed_name = top
@@ -1061,6 +1112,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             stated = true;
         }
     }
+    left_out.done(best, bar, (share, most));
     // A live record's question before a memory's (the ablation: memories'
     // questions were the ones said back), each in rank; the floor question
     // takes a free place only, never the asked-about record's own.
@@ -1141,6 +1193,71 @@ fn in_talked_order<T>(
             taken[from].take()
         })
         .collect()
+}
+
+/// 0.5.11: what the walk reached and left out, for Bot debug log only
+/// (while a turn is recorded; otherwise nothing is kept).
+struct LeftOut<'a> {
+    on: bool,
+    top: &'a [ops::Reached],
+    items: Vec<serde_json::Value>,
+}
+
+impl<'a> LeftOut<'a> {
+    fn new(top: &'a [ops::Reached]) -> Self {
+        Self {
+            on: crate::features::bot::debug_log::recording(),
+            top,
+            items: Vec::new(),
+        }
+    }
+
+    const fn on(&self) -> bool {
+        self.on
+    }
+
+    fn score(&self, node: NodeId) -> f32 {
+        self.top
+            .iter()
+            .find(|r| r.node == node)
+            .map_or(0.0, |r| r.score)
+    }
+
+    fn note(&mut self, node: NodeId, key: &str, why: &str) {
+        if self.on {
+            let score = self.score(node);
+            self.items
+                .push(serde_json::json!({ "key": key, "why": why, "score": score }));
+        }
+    }
+
+    fn note_bar(&mut self, node: NodeId, key: &str, bar: f32) {
+        if self.on {
+            let score = self.score(node);
+            self.items.push(serde_json::json!({
+                "key": key,
+                "why": "ranked below the bar",
+                "score": score,
+                "bar": bar,
+            }));
+        }
+    }
+
+    fn done(self, best: f32, bar: f32, (share, most): (u32, usize)) {
+        if self.on {
+            let items = self.items;
+            crate::features::bot::debug_log::note("left_out", || {
+                serde_json::json!({
+                    "by": "world_walk",
+                    "best": best,
+                    "bar": bar,
+                    "share_tokens": share,
+                    "most_items": most,
+                    "items": items,
+                })
+            });
+        }
+    }
 }
 
 /// 0.5.11 (the gate, must 52): the records talked about take the places
