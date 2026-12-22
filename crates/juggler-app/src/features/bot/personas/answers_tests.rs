@@ -295,15 +295,17 @@ fn class_e_refusals_are_sent_back_with_the_read_that_answers_them() {
     // (Bot v3 §3.1: the smart context now has the room for every
     // Account's line when the question is about room, so it is asked of
     // what failed; 0.5.11: the user's card names each of her Accounts, so
-    // it is asked of a session the step wasn't given.)
+    // it is asked of a session the step wasn't given; 0.5.11: the card
+    // names the sessions running now, what waits and the projects, so a
+    // number nothing holds.)
     let told = told_after(
         "maya",
         "Home",
         "what failed today",
-        "I don't have exact failure numbers for \u{201c}blog-rss\u{201d}.",
+        "I don't have exact failure numbers for the 41 sessions.",
     );
     assert!(
-        told.contains("\u{201c}blog rss\u{201d} is in nothing you were given or read"),
+        told.contains("41 is in nothing you were given or read"),
         "{told}"
     );
 }

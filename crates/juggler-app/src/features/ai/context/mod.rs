@@ -163,7 +163,11 @@ const fn spare(section: &'static str, drop: u8, tokens: u32) -> Share {
 /// context's room, which is the room its lines are chosen in, and facts
 /// 0.5.70's context held went missing): a model's adapter examples are a
 /// spare share, placed after the smart context in the room it leaves, so
-/// they never cut it.
+/// they never cut it. 0.5.11 (the reviewers on "What do you know about
+/// me?": the 8K request used 1,853 of 8,192 tokens and the user's card
+/// was cut to 400): on the 8K row the card takes 800, from the latest
+/// result's share (2,290 to 1,890); the 4K row's card shortens from its
+/// bottom.
 pub const BOT_STEP: [BudgetRow; 2] = [
     BudgetRow {
         name: "bot_step",
@@ -193,7 +197,7 @@ pub const BOT_STEP: [BudgetRow; 2] = [
         window: 8192,
         shares: &[
             core("thread", 500),
-            core("you", 400),
+            core("you", 800),
             core("here", 300),
             core("now", 60),
             core("instructions", 770),
@@ -202,7 +206,7 @@ pub const BOT_STEP: [BudgetRow; 2] = [
             core("goal", 300),
             core("scratchpad", 200),
             elastic("world", 4, 630),
-            droppable("last_result", 5, 2290),
+            droppable("last_result", 5, 1890),
             droppable("ledger", 3, 400),
             droppable("earlier_results", 2, 500),
             droppable("conversation", 1, 250),

@@ -52,20 +52,36 @@ pub const NAME_LEAD: &str = "- You told Bot your name is ";
 pub const LANG_LEAD: &str = "- You asked for answers and reports in ";
 /// The Accounts' line starts with this.
 const ACCOUNTS_LEAD: &str = "- You have ";
+/// 0.5.11: the most used Accounts' line starts with this.
+const USED_LEAD: &str = "- The accounts you used most this week: ";
 /// This week's projects' line starts with this.
-const PROJECTS_LEAD: &str = "- This week you worked in ";
-/// A notable event's line starts with this.
+const PROJECTS_LEAD: &str = "- The projects you worked in most this week: ";
+/// A notable event's line started with this before 0.5.11 (the card no
+/// longer says the latest events; a stored card is read with it).
 const HAPPENED_LEAD: &str = "- Lately, ";
+/// 0.5.11: the sessions running now start with this.
+const RUNNING_LEAD: &str = "- Running now: ";
+/// 0.5.11: what waits for the user starts with this.
+const WAITING_LEAD: &str = "- Waiting on you: ";
+/// 0.5.11: a habit of the user's in the feed starts with this.
+pub const FEED_LEAD: &str = "- Your own acts in the feed, as Bot noticed them: ";
+/// 0.5.11 (the reviewers' q1 to q5: "you mentioned …" over an empty
+/// memory): the line said when the user has told Bot nothing.
+pub const NOTHING_TOLD: &str = "- You haven't told Bot anything to keep yet; saying \u{201c}remember \u{2026}\u{201d} keeps something.";
 
 /// The most told things the card quotes (the newest first).
 pub const TOLD_MAX: usize = 3;
-/// The most things Bot noticed the card names (the strongest first).
-pub const NOTICED_MAX: usize = 3;
-/// The most notable events the card names (the latest first).
-pub const HAPPENED_MAX: usize = 3;
-/// The latest events read to pick them from (those a Pattern said on the
-/// card already counts are left out).
-const HAPPENED_READ: usize = 12;
+/// The most things Bot noticed the card names (the most counted first).
+pub const NOTICED_MAX: usize = 5;
+/// 0.5.11: the most habits in the feed the card names (strong ones only,
+/// [`FEED_STRONG`]).
+pub const FEED_MAX: usize = 2;
+/// 0.5.11: a habit in the feed is strong from this many acts.
+const FEED_STRONG: i64 = 5;
+/// 0.5.11: the most sessions the running and waiting lines name.
+const SESSIONS_NAMED: usize = 3;
+/// 0.5.11: the most used Accounts the card names.
+const USED_MAX: usize = 3;
 /// The most characters of one told thing.
 const TOLD_CHARS: usize = 90;
 /// The most projects the card names.
@@ -90,13 +106,15 @@ pub struct Told {
 
 /// What Bot noticed, for the card: the strongest Patterns and what it
 /// learned from what the user does, each a sentence with its counts and
-/// dates; and the latest notable events.
+/// dates, the feed's habits apart.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Noticed {
-    /// The strongest first.
+    /// The most counted first: the user's habits and their Accounts'
+    /// limits, the feed's left out.
     pub items: Vec<String>,
-    /// The latest first.
-    pub happened: Vec<String>,
+    /// 0.5.11: the user's strong habits in the feed, the most counted
+    /// first (said last on the card).
+    pub feed: Vec<String>,
 }
 
 /// The most memories about the user read for the card.
@@ -246,7 +264,7 @@ fn by_tool(world: &World) -> Option<String> {
             None => tools.push((tool, 1)),
         }
     }
-    if tools.is_empty() || world.accounts.len() <= ACCOUNTS_NAMED {
+    if tools.is_empty() {
         return None;
     }
     tools.sort_by(|a, b| b.1.cmp(&a.1));
@@ -256,7 +274,7 @@ fn by_tool(world: &World) -> Option<String> {
 
 /// The projects with a session in the last week, the first
 /// [`PROJECTS_MAX`] by most sessions, and how many there are in all.
-fn active(world: &World) -> (Vec<String>, usize) {
+fn active(world: &World) -> (Vec<(String, usize)>, usize) {
     let mut seen: Vec<(String, usize, i64)> = Vec::new();
     for session in &world.sessions {
         let (Some(project), Some(at)) = (session.project.as_ref(), session.at_ms) else {
@@ -278,7 +296,7 @@ fn active(world: &World) -> (Vec<String>, usize) {
     (
         seen.into_iter()
             .take(PROJECTS_MAX)
-            .map(|(p, _, _)| quoted(&p))
+            .map(|(p, n, _)| (p, n))
             .collect(),
         all,
     )
@@ -349,6 +367,13 @@ pub fn learned_line(record: &juggler_core::storage::memory::Record, now_ms: i64)
     )
 }
 
+/// 0.5.11: whether an observed thing (`observed:<kind>:…`, the learning
+/// record's subject and its Patterns' `about`) is a group of feed posts:
+/// its kind as the observation kept it.
+fn in_feed(about: &str) -> bool {
+    about.split(':').nth(1) == Some("group")
+}
+
 /// What Bot noticed (Bot memory v2 §9): the things learned from what the
 /// user does (`on_device` only), then the strongest Patterns, each said
 /// with how often and since when and how sure Bot is; the latest Events.
@@ -370,71 +395,212 @@ pub fn noticed(
     let now = world.now_ms;
     // What Bot learned from what the user does goes to an engine on this
     // computer only (ADR-0042 §7.5).
-    let mut learned: Vec<String> = Vec::new();
+    let mut learned: Vec<(String, bool)> = Vec::new();
     if on_device
         && crate::features::learning::enabled(storage)
         && let Ok(records) = storage
             .memory()
             .current_of_kind(Kind::Observed, None, OBSERVED_READ)
     {
-        learned.extend(records.iter().map(|r| learned_line(r, now)));
+        learned.extend(
+            records
+                .iter()
+                .map(|r| (learned_line(r, now), in_feed(&r.subject_key))),
+        );
     }
-    // The newest thing learned leads, the strongest Patterns follow, the
-    // rest of what was learned after them.
-    let mut learned = learned.into_iter();
-    out.items.extend(learned.next());
+    // 0.5.11 (the reviewers): the most counted Patterns first, then
+    // what was learned; the feed's habits apart, said last.
     let reader = storage.world();
     if !reader.installed() {
-        out.items.extend(learned);
+        for (line, feed) in learned {
+            if feed {
+                out.feed.push(line);
+            } else {
+                out.items.push(line);
+            }
+        }
         return out;
     }
     let zone = crate::features::schedule::zone::local();
     let name_of = |key: &str| memories::name_of(storage, world, key);
+    // 0.5.11 (the reviewers: each habit with its true span): a Pattern's
+    // line says its last week and last time with its span, as Bot's
+    // memory says it (`memories::recent_first`).
     let said = |row: &gyrus::NodeRow| {
         memories::said(row, &name_of, now, &zone)
             .filter(|said| said.source != memories::Source::User)
-            .map(|said| memories::line(&said, now))
+            .map(|said| memories::recent_first(&memories::line(&said, now), &row.props, now, &zone))
     };
-    let mut counted: Vec<String> = Vec::new();
     if let Some(kind) = Sort::Pattern.node_kind() {
         let mut rows = reader
             .between(kind, (0, now), PATTERNS_READ)
             .unwrap_or_default();
-        rows.sort_by(|a, b| pattern::by_strength(b, a, now));
+        let count = |row: &gyrus::NodeRow| {
+            row.props
+                .get("count")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0)
+        };
+        rows.sort_by(|a, b| {
+            count(b)
+                .cmp(&count(a))
+                .then_with(|| pattern::by_strength(b, a, now))
+        });
         for row in &rows {
-            if out.items.len() >= NOTICED_MAX {
-                break;
+            let feed = row
+                .props
+                .pointer("/same/about")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(in_feed);
+            let (list, most) = if feed {
+                (&mut out.feed, FEED_MAX)
+            } else {
+                (&mut out.items, NOTICED_MAX)
+            };
+            if list.len() >= most || (feed && count(row) < FEED_STRONG) {
+                continue;
             }
             if let Some(line) = said(row) {
-                out.items.push(with_sure(&line, row.confidence));
-                counted.push(row.key.clone());
+                list.push(with_sure(&line, row.confidence));
             }
         }
     }
-    out.items.extend(learned);
-    // 0.5.11 (the control run: "22 times on 19 days" and "twice today"
-    // said one act twice): an event whose Pattern is said above is
-    // counted there.
-    let of_counted = |row: &gyrus::NodeRow| {
-        row.props
-            .get("pattern")
-            .and_then(serde_json::Value::as_str)
-            .is_some_and(|key| counted.iter().any(|c| c == key))
-    };
-    out.happened = memories::happened(&reader, (0, now), HAPPENED_READ)
-        .iter()
-        .filter(|row| !of_counted(row))
-        .filter_map(said)
-        .take(HAPPENED_MAX)
-        .collect();
+    for (line, feed) in learned {
+        if feed {
+            if out.feed.len() < FEED_MAX {
+                out.feed.push(line);
+            }
+        } else if out.items.len() < NOTICED_MAX {
+            out.items.push(line);
+        }
+    }
     out
 }
 
-/// The card's lines (Bot v3 §3.1's `<user>` block): the name and
-/// language, what was told (quoted, marked as the user's own words), what
-/// Bot noticed, the Accounts by name, this week's projects and the last
-/// notable events. One fact a line, never joined by "; "; never empty
-/// while there is anything to say.
+/// The sessions running now and what waits for the user (0.5.11, the
+/// reviewers: the card's first facts after who the user is): each line
+/// the sessions' count in that state, then the first
+/// [`SESSIONS_NAMED`] by name with their project.
+fn current(world: &World) -> Vec<String> {
+    use super::dto::BotState;
+    let named = |rows: &[&super::dto::BotRowInfo], with_state: bool| {
+        let mut said: Vec<String> = rows
+            .iter()
+            .take(SESSIONS_NAMED)
+            .map(|row| {
+                let name = row.title.split(" \u{b7} ").next().unwrap_or(&row.title);
+                let project = row
+                    .project
+                    .as_deref()
+                    .filter(|p| !p.trim().is_empty())
+                    .map(|p| format!(" in project {}", quoted(p)))
+                    .unwrap_or_default();
+                let state = row
+                    .state
+                    .filter(|_| with_state)
+                    .map(|s| format!(" ({})", waits_words(s)))
+                    .unwrap_or_default();
+                format!("{}{project}{state}", quoted(name))
+            })
+            .collect();
+        if rows.len() > said.len() {
+            said.push(format!("{} more", rows.len() - said.len()));
+        }
+        super::cost::joined(&said)
+    };
+    let of = |states: &[BotState]| -> Vec<&super::dto::BotRowInfo> {
+        world
+            .sessions
+            .iter()
+            .filter(|r| !r.gone && r.state.is_some_and(|s| states.contains(&s)))
+            .collect()
+    };
+    let mut out = Vec::new();
+    let running = of(&[BotState::Working, BotState::Background]);
+    if !running.is_empty() {
+        let n = running.len();
+        out.push(format!(
+            "{RUNNING_LEAD}{n} {}: {}.",
+            if n == 1 { "session" } else { "sessions" },
+            named(&running, false)
+        ));
+    }
+    let waiting = of(&[BotState::AsksYou, BotState::Stuck, BotState::Failed]);
+    if !waiting.is_empty() {
+        let n = waiting.len();
+        out.push(format!(
+            "{WAITING_LEAD}{n} {}: {}.",
+            if n == 1 { "session" } else { "sessions" },
+            named(&waiting, true)
+        ));
+    }
+    out
+}
+
+/// How a session waits for the user, said to them (one voice: never
+/// "the user").
+const fn waits_words(state: super::dto::BotState) -> &'static str {
+    use super::dto::BotState;
+    match state {
+        BotState::AsksYou => "asks you",
+        BotState::Stuck => "looks stuck",
+        BotState::Failed => "failed",
+        _ => super::written::state_words(state),
+    }
+}
+
+/// 0.5.11 (the reviewers): the Accounts the user used most this week, by
+/// their sessions in the week, each with its tool and count.
+fn used_most(world: &World) -> Option<String> {
+    let mut used: Vec<(&super::dto::BotRowInfo, usize)> = world
+        .accounts
+        .iter()
+        .filter(|a| !a.name_hidden && !a.title.trim().is_empty())
+        .map(|account| {
+            let n = world
+                .sessions
+                .iter()
+                .filter(|s| {
+                    s.app_label.as_deref() == Some(account.title.as_str())
+                        && s.at_ms
+                            .is_some_and(|at| world.now_ms.saturating_sub(at) <= ACTIVE_MS)
+                })
+                .count();
+            (account, n)
+        })
+        .filter(|(_, n)| *n > 0)
+        .collect();
+    used.sort_by(|a, b| b.1.cmp(&a.1));
+    let said: Vec<String> = used
+        .iter()
+        .take(USED_MAX)
+        .map(|(account, n)| {
+            let tool = account
+                .provider
+                .as_deref()
+                .and_then(super::ready::tool_word)
+                .map(|tool| format!("{tool}, "))
+                .unwrap_or_default();
+            format!(
+                "{} ({tool}{n} {})",
+                quoted(&account.title),
+                if *n == 1 { "session" } else { "sessions" }
+            )
+        })
+        .collect();
+    (!said.is_empty()).then(|| super::cost::joined(&said))
+}
+
+/// The card's lines (Bot v3 §3.1's `<user>` block; 0.5.11, the
+/// reviewers' order), each built from the records' fields, never written
+/// as an answer: the name and language; what was told, first when there
+/// is any; the sessions running now and what waits for the user; the
+/// projects worked in most, each called a project; the Accounts by tool
+/// and the most used; the strongest habits and limits, the most counted
+/// first, each with its true span; one short line when nothing was told,
+/// with how to tell Bot; the strong habits in the feed last. One fact a
+/// line, never joined by "; "; never empty while there is anything to
+/// say.
 #[must_use]
 pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
     let mut out = Vec::new();
@@ -454,33 +620,53 @@ pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
             crate::features::ai::world::resolve::age_words(world.now_ms, *at)
         ));
     }
+    out.extend(current(world));
+    let (projects, all) = active(world);
+    if !projects.is_empty() {
+        let said: Vec<String> = projects
+            .iter()
+            .map(|(p, n)| {
+                format!(
+                    "project {} ({n} {})",
+                    quoted(p),
+                    if *n == 1 { "session" } else { "sessions" }
+                )
+            })
+            .collect();
+        let of_all = if all > projects.len() {
+            format!(", of {all} projects")
+        } else {
+            String::new()
+        };
+        out.push(format!(
+            "{PROJECTS_LEAD}{}{of_all}.",
+            super::cost::joined(&said)
+        ));
+    }
+    if !world.accounts.is_empty() {
+        let n = world.accounts.len();
+        let accounts = if n == 1 { "account" } else { "accounts" };
+        let tools = by_tool(world);
+        let line = match (by_name(world).filter(|_| n <= ACCOUNTS_NAMED), tools) {
+            (Some(names), Some(tools)) => format!("{n} {accounts} ({tools}): {names}"),
+            (Some(names), None) => format!("{n} {accounts}: {names}"),
+            (None, Some(tools)) => format!("{n} {accounts}: {tools}"),
+            (None, None) => format!("{n} {accounts}"),
+        };
+        out.push(format!("{ACCOUNTS_LEAD}{line}."));
+        if let Some(used) = used_most(world) {
+            out.push(format!("{USED_LEAD}{used}."));
+        }
+    }
     for item in noticed.items.iter().take(NOTICED_MAX) {
         out.push(noticed_said(item, NOTICED_LEAD));
     }
-    if let Some(names) = by_name(world) {
-        let n = world.accounts.len();
-        let accounts = if n == 1 { "account" } else { "accounts" };
-        let tools = by_tool(world)
-            .map(|tools| format!(" ({tools})"))
-            .unwrap_or_default();
-        out.push(format!("{ACCOUNTS_LEAD}{n} {accounts}{tools}: {names}."));
+    if !out.is_empty() && told.facts.is_empty() && told.name.is_none() && told.lang.is_none() {
+        out.push(NOTHING_TOLD.to_owned());
     }
-    // 0.5.11: how many projects this week, when the card names only the
-    // busiest.
-    let (projects, all) = active(world);
-    if all > projects.len() {
-        out.push(format!(
-            "{PROJECTS_LEAD}{all} projects, the most in {}.",
-            super::cost::joined(&projects)
-        ));
-    } else if !projects.is_empty() {
-        out.push(format!(
-            "{PROJECTS_LEAD}{}.",
-            super::cost::joined(&projects)
-        ));
-    }
-    for event in noticed.happened.iter().take(HAPPENED_MAX) {
-        out.push(noticed_said(event, HAPPENED_LEAD));
+    for habit in noticed.feed.iter().take(FEED_MAX) {
+        let habit = habit.trim().trim_end_matches('.');
+        out.push(format!("{FEED_LEAD}{habit}."));
     }
     out
 }
@@ -536,7 +722,14 @@ pub const IN_CONTEXT: &str =
 /// item once.
 #[must_use]
 pub fn without_memory(card: &[String]) -> Vec<String> {
-    let memory = [TOLD_LEAD, NOTICED_LEAD, ACTS_LEAD, HAPPENED_LEAD];
+    let memory = [
+        TOLD_LEAD,
+        NOTICED_LEAD,
+        ACTS_LEAD,
+        HAPPENED_LEAD,
+        FEED_LEAD,
+        NOTHING_TOLD,
+    ];
     let mut out: Vec<String> = Vec::new();
     let mut said = false;
     for line in card {
@@ -562,31 +755,36 @@ pub fn lines(told: &Told, world: &World) -> Vec<String> {
 }
 
 /// The card's lines within `share` tokens with its heading and closing
-/// line: never stripped, only shortened. The lines give way from the
-/// least needed (the events, then the projects, Accounts, the user's own
-/// acts, what else Bot noticed and what was told, each from its last),
-/// never the name, the language or the setup walk's line.
+/// line: never stripped, only shortened, from the bottom (0.5.11, the
+/// reviewers: the card's order is its order of need), never the name,
+/// the language or a line the card didn't write (the setup walk's).
 #[must_use]
 pub fn fitted(card: &[String], share: u32) -> Vec<String> {
     use crate::features::ai::run::estimate;
     let tokens =
         |lines: &[String]| estimate(&format!("{HEADING}\n{}\n{CLOSING}", lines.join("\n")));
-    let mut out = card.to_vec();
-    let order = [
-        HAPPENED_LEAD,
+    let leads = [
+        TOLD_LEAD,
+        RUNNING_LEAD,
+        WAITING_LEAD,
         PROJECTS_LEAD,
         ACCOUNTS_LEAD,
-        ACTS_LEAD,
+        USED_LEAD,
         NOTICED_LEAD,
-        TOLD_LEAD,
+        ACTS_LEAD,
+        NOTHING_TOLD,
+        FEED_LEAD,
+        HAPPENED_LEAD,
     ];
-    for lead in order {
-        while tokens(&out) > share {
-            let Some(at) = out.iter().rposition(|l| l.starts_with(lead)) else {
-                break;
-            };
-            out.remove(at);
-        }
+    let mut out = card.to_vec();
+    while tokens(&out) > share {
+        let Some(at) = out
+            .iter()
+            .rposition(|l| leads.iter().any(|lead| l.starts_with(lead)))
+        else {
+            break;
+        };
+        out.remove(at);
     }
     out
 }

@@ -458,10 +458,13 @@ mod tests {
         let about = got.get(1).expect("the about_bot step");
         let user = |line: &str| context.lines().any(|l| l.starts_with(line));
         assert!(
-            user("- You have 12 accounts (6 Claude, 3 Codex, "),
+            user("- You have 12 accounts: 6 Claude, 3 Codex, "),
             "{context}"
         );
-        assert!(user("- This week you worked in "), "{context}");
+        assert!(
+            user("- The projects you worked in most this week: project "),
+            "{context}"
+        );
         // Each memory line about_bot returned (between its result's
         // heading and the next section) is in the context, said once.
         let result: Vec<&str> = about

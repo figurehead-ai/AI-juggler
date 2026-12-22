@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use super::user_card::{Noticed, Told, block, fitted, lines};
+use super::user_card::{FEED_LEAD, NOTHING_TOLD, Noticed, Told, block, fitted, lines};
 use super::world::World;
 use super::world::tests_support::row as named;
 use crate::features::bot::dto::{BotMemoryInfo, BotRowInfo, BotRowKind};
@@ -55,32 +55,86 @@ fn world() -> World {
     }
 }
 
-/// With nothing told, the card still says what Bot knows: the Accounts
-/// by name and the week's projects (never "I have no memory of you").
+/// With nothing told, the card still says what Bot knows: the projects
+/// worked in most, each called a project with its sessions, the Accounts
+/// by tool and by name, then one short line that nothing was told and how
+/// to tell Bot (never "I have no memory of you").
 #[test]
 fn the_card_says_what_bot_knows_with_nothing_told() {
     let said = lines(&Told::default(), &world());
     assert_eq!(
         said,
         [
-            "- You have 3 accounts: \u{201c}Work Max\u{201d} (Claude), \u{201c}Personal Max\u{201d} (Claude) and \u{201c}ChatGPT Plus\u{201d} (Codex).",
-            "- This week you worked in \u{201c}shop-api\u{201d} and \u{201c}docs-site\u{201d}.",
+            "- The projects you worked in most this week: project \u{201c}shop-api\u{201d} (2 sessions) and project \u{201c}docs-site\u{201d} (1 session).",
+            "- You have 3 accounts (2 Claude and 1 Codex): \u{201c}Work Max\u{201d} (Claude), \u{201c}Personal Max\u{201d} (Claude) and \u{201c}ChatGPT Plus\u{201d} (Codex).",
+            NOTHING_TOLD,
         ]
     );
+}
+
+/// 0.5.11 (the reviewers on "What do you know about me?"): the card's
+/// order. What was told comes first when there is any; then the sessions
+/// running now and what waits for the user; the projects worked in most;
+/// the Accounts by tool and the most used; the habits and limits as
+/// counted; the feed's habits last. Each line from the records' fields.
+#[test]
+fn the_card_says_current_work_first_and_the_feed_last() {
+    use crate::features::bot::dto::BotState;
+    let mut w = world();
+    let at = |s: &mut BotRowInfo, state: BotState, account: &str| {
+        s.state = Some(state);
+        s.app_label = Some(account.to_owned());
+    };
+    at(&mut w.sessions[0], BotState::Working, "Work Max");
+    at(&mut w.sessions[1], BotState::AsksYou, "Work Max");
+    at(&mut w.sessions[2], BotState::Idle, "ChatGPT Plus");
+    let noticed = Noticed {
+        items: vec![
+            "You opened project \u{201c}shop-api\u{201d} 16 times over 3 weeks".to_owned(),
+            "Account \u{201c}Work Max\u{201d} hit its usage limit 3 times over 9 days".to_owned(),
+        ],
+        feed: vec![
+            "You dismissed \u{201c}usage\u{201d} posts in the feed 9 times over 9 days".to_owned(),
+        ],
+    };
+    let card = block(&Told::default(), &noticed, &w);
+    assert_eq!(
+        card,
+        [
+            "- Running now: 1 session: \u{201c}s1\u{201d} in project \u{201c}shop-api\u{201d}.".to_owned(),
+            "- Waiting on you: 1 session: \u{201c}s2\u{201d} in project \u{201c}shop-api\u{201d} (asks you).".to_owned(),
+            "- The projects you worked in most this week: project \u{201c}shop-api\u{201d} (2 sessions) and project \u{201c}docs-site\u{201d} (1 session).".to_owned(),
+            "- You have 3 accounts (2 Claude and 1 Codex): \u{201c}Work Max\u{201d} (Claude), \u{201c}Personal Max\u{201d} (Claude) and \u{201c}ChatGPT Plus\u{201d} (Codex).".to_owned(),
+            "- The accounts you used most this week: \u{201c}Work Max\u{201d} (Claude, 2 sessions) and \u{201c}ChatGPT Plus\u{201d} (Codex, 1 session).".to_owned(),
+            "- Your own acts, as Bot noticed them: You opened project \u{201c}shop-api\u{201d} 16 times over 3 weeks.".to_owned(),
+            "- Bot noticed from what happened that account \u{201c}Work Max\u{201d} hit its usage limit 3 times over 9 days.".to_owned(),
+            NOTHING_TOLD.to_owned(),
+            format!("{FEED_LEAD}You dismissed \u{201c}usage\u{201d} posts in the feed 9 times over 9 days."),
+        ]
+    );
+    // Something told: it leads, and no line says nothing was.
+    let told = Told {
+        facts: vec![("\u{201c}I like short answers\u{201d}".to_owned(), NOW)],
+        ..Told::default()
+    };
+    let card = block(&told, &noticed, &w);
+    assert!(card[0].starts_with("- You told Bot: "), "{card:?}");
+    assert!(!card.iter().any(|l| l == NOTHING_TOLD), "{card:?}");
+    // A small window shortens it from the bottom: the feed goes first.
+    let short = fitted(&card, 200);
+    assert!(short.len() < card.len());
+    assert_eq!(short[..], card[..short.len()]);
 }
 
 /// 0.5.11 (the gate, must 54 on every fixture: "You have 3 accounts: 2
 /// claude-code and 1 codex"): the card names each Account by its own
 /// name with its tool marked apart, never a tool id read as a name; past
-/// eight, how many more, with how many of each tool (0.5.11: which tools
-/// the unnamed ones are on was never said); a hidden name is counted,
-/// never said.
+/// eight, how many of each tool only; a hidden name is never said.
 #[test]
 fn the_card_names_the_accounts_by_name_never_by_tool_id() {
     let said = lines(&Told::default(), &world());
     let accounts = said.iter().find(|l| l.contains("accounts")).unwrap();
     assert!(!accounts.contains("claude-code"), "{accounts}");
-    assert!(!accounts.contains("2 Claude"), "{accounts}");
     let mut many = world();
     many.accounts = (1..=10)
         .map(|n| account(&format!("Seat {n}"), "codex"))
@@ -88,23 +142,15 @@ fn the_card_names_the_accounts_by_name_never_by_tool_id() {
     many.accounts[0].name_hidden = true;
     let said = lines(&Told::default(), &many);
     let accounts = said.iter().find(|l| l.contains("accounts")).unwrap();
-    assert!(
-        accounts.starts_with("- You have 10 accounts (10 Codex): \u{201c}Seat 2\u{201d} (Codex), "),
-        "{accounts}"
-    );
-    assert!(
-        accounts.contains("\u{201c}Seat 9\u{201d} (Codex) and 2 more."),
-        "{accounts}"
-    );
-    assert!(!accounts.contains("Seat 1\u{201d}"), "{accounts}");
+    assert_eq!(accounts, "- You have 10 accounts: 10 Codex.");
     // Of several tools, the most first.
     many.accounts[9] = account("Grok", "grok-build");
     many.accounts[8] = account("Claude", "claude-code");
     let said = lines(&Told::default(), &many);
     let accounts = said.iter().find(|l| l.contains("accounts")).unwrap();
-    assert!(
-        accounts.starts_with("- You have 10 accounts (8 Codex, 1 Claude and 1 Grok): "),
-        "{accounts}"
+    assert_eq!(
+        accounts,
+        "- You have 10 accounts: 8 Codex, 1 Claude and 1 Grok."
     );
 }
 
@@ -135,9 +181,9 @@ fn the_name_and_what_was_told_lead_the_card() {
     assert!(said.iter().all(|l| !l.contains("; ")), "{said:?}");
 }
 
-/// What Bot noticed follows what was told, each named; the latest events
-/// come last. The card is fitted by shortening, never stripped: the
-/// events and projects give way first, the name never.
+/// What was told leads, what Bot noticed follows the Accounts. The card
+/// is fitted by shortening, never stripped: from its last line, the name
+/// never.
 #[test]
 fn what_bot_noticed_is_on_the_card_and_it_shortens_from_the_end() {
     let told = Told {
@@ -147,7 +193,7 @@ fn what_bot_noticed_is_on_the_card_and_it_shortens_from_the_end() {
     };
     let noticed = Noticed {
         items: vec!["Account \u{201c}Work\u{201d} hit its limit 4 times since Monday".to_owned()],
-        happened: vec!["Session \u{201c}web\u{201d} failed today".to_owned()],
+        feed: Vec::new(),
     };
     let card = block(&told, &noticed, &world());
     assert_eq!(
@@ -155,17 +201,16 @@ fn what_bot_noticed_is_on_the_card_and_it_shortens_from_the_end() {
         [
             "- You told Bot your name is Sam.",
             "- You told Bot: \u{201c}I like short answers\u{201d} (just now).",
+            "- The projects you worked in most this week: project \u{201c}shop-api\u{201d} (2 sessions) and project \u{201c}docs-site\u{201d} (1 session).",
+            "- You have 3 accounts (2 Claude and 1 Codex): \u{201c}Work Max\u{201d} (Claude), \u{201c}Personal Max\u{201d} (Claude) and \u{201c}ChatGPT Plus\u{201d} (Codex).",
             "- Bot noticed from what happened that account \u{201c}Work\u{201d} hit its limit 4 times since Monday.",
-            "- You have 3 accounts: \u{201c}Work Max\u{201d} (Claude), \u{201c}Personal Max\u{201d} (Claude) and \u{201c}ChatGPT Plus\u{201d} (Codex).",
-            "- This week you worked in \u{201c}shop-api\u{201d} and \u{201c}docs-site\u{201d}.",
-            "- Lately, session \u{201c}web\u{201d} failed today.",
         ]
     );
     let short = fitted(&card, 40);
     assert_eq!(short.first(), card.first());
     assert!(short.len() < card.len());
     assert!(
-        !short.iter().any(|l| l.starts_with("- Lately")),
+        !short.iter().any(|l| l.starts_with("- Bot noticed")),
         "{short:?}"
     );
     assert_eq!(fitted(&card, 1000), card);
@@ -180,23 +225,28 @@ fn the_users_own_acts_are_said_to_them() {
     use super::user_card::{ACTS_LEAD, NOTICED_LEAD};
     let noticed = Noticed {
         items: vec![
-            "You acted on project \u{201c}web\u{201d} 18 times in 4 weeks (Bot is sure)".to_owned(),
-            "Account \u{201c}Team\u{201d} hit its limit 9 times in 5 weeks (Bot is sure)"
+            "You opened project \u{201c}web\u{201d} 18 times over 4 weeks (Bot is sure)".to_owned(),
+            "Account \u{201c}Team\u{201d} hit its limit 9 times over 5 weeks (Bot is sure)"
                 .to_owned(),
         ],
-        happened: vec!["You opened the feed today".to_owned()],
+        feed: vec![
+            "You opened \u{201c}release\u{201d} posts in the feed 6 times over 6 days".to_owned(),
+        ],
     };
     let card = block(&Told::default(), &noticed, &World::default());
     assert_eq!(
         card,
         [
             format!(
-                "{ACTS_LEAD}You acted on project \u{201c}web\u{201d} 18 times in 4 weeks (Bot is sure)."
+                "{ACTS_LEAD}You opened project \u{201c}web\u{201d} 18 times over 4 weeks (Bot is sure)."
             ),
             format!(
-                "{NOTICED_LEAD}account \u{201c}Team\u{201d} hit its limit 9 times in 5 weeks (Bot is sure)."
+                "{NOTICED_LEAD}account \u{201c}Team\u{201d} hit its limit 9 times over 5 weeks (Bot is sure)."
             ),
-            format!("{ACTS_LEAD}You opened the feed today."),
+            NOTHING_TOLD.to_owned(),
+            format!(
+                "{FEED_LEAD}You opened \u{201c}release\u{201d} posts in the feed 6 times over 6 days."
+            ),
         ]
     );
     for line in &card {

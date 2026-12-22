@@ -111,8 +111,8 @@ mod tests {
     /// week's projects, something noticed with its count, that nothing
     /// was told, and how to tell Bot something.
     const KNOW_ME: &[&[&str]] = &[
-        &["You have 12 accounts", "(Claude)", "(Codex)"],
-        &["This week you worked in"],
+        &["You have 12 accounts", "6 Claude", "3 Codex"],
+        &["The projects you worked in most this week"],
         &["hit its usage limit", "times"],
         &["haven't told Bot anything"],
         &["remember that"],

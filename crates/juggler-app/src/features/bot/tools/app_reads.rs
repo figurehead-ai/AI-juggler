@@ -598,9 +598,7 @@ impl Reads for AppReads {
     }
 
     fn user_card(&self, on_device: bool) -> Vec<String> {
-        use crate::features::bot::user_card::{
-            LANG_LEAD, NAME_LEAD, TOLD_MAX, block, noticed, told,
-        };
+        use crate::features::bot::user_card::{TOLD_MAX, block, noticed, told};
         let Ok(world) = self.world() else {
             return Vec::new();
         };
@@ -617,7 +615,7 @@ impl Reads for AppReads {
             .unwrap_or_default();
         let mut card = block(&told, &noticed, &world);
         // AJ-E3871 (§4.1): the setup walk's state, a core line on every
-        // call, after who the user is, so a small model keeps its place.
+        // call.
         let (walk, name_known) = crate::features::bot::setup_commands::read(&self.state);
         // AJ-E3888 (the real-model walk: "Set up AI Juggler with me", the
         // window's own words, was answered with the Accounts on this
@@ -625,15 +623,9 @@ impl Reads for AppReads {
         // not under way says so, and how it starts when the user asks.
         let line = crate::features::bot::setup::core_line(walk.as_ref(), name_known)
             .or_else(|| crate::features::bot::setup::idle_line(walk.as_ref()));
-        if let Some(line) = line {
-            let at = card
-                .iter()
-                .take_while(|l| l.starts_with(NAME_LEAD) || l.starts_with(LANG_LEAD))
-                .count();
-            let rest = card.split_off(at);
-            card.push(line);
-            card.extend(rest);
-        }
+        // 0.5.11 (the reviewers: "What do you know about me?" opened on
+        // the setup walk): it goes last, after what Bot knows of the user.
+        card.extend(line);
         card
     }
 
