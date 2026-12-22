@@ -138,6 +138,27 @@ every run. `tally` reports each run's cases, rows, complaint rows, false
 and unreadable per half, and the rows lost and gained. This method was
 committed before anyone scored with it.
 
+**How the row-48 fix is measured** (the coordinator's method, committed
+before anyone scores; the result stands either way). After the fix the
+full gate runs once, and its replies are diffed against 0.5.160's (the
+reply and the rows shown under it):
+- A word-for-word identical reply keeps its sealed verdicts: 0.5.160's own
+  and mixed-1's.
+- Only the changed replies go on one new blind sheet, each beside main's
+  0.5.70 reply to the same case (once if they're identical), so both are
+  judged in one sitting by the same scorers.
+- Row 48's cases, base and branch, go on that sheet and on three more small
+  sheets, each with its own two blind scorers. That gives four scorings per
+  side for the 3-of-4 test.
+- `scripts/qa/bot_gate_mixed.py delta 0.5.70 0.5.160 mixed-1 <new> <label>
+  48 4` builds the sheets. `tally <label>` gives:
+  - the same-sitting counts for both runs: a changed case by the new sheet,
+    any other by mixed-1;
+  - the new run's own counts: changed cases by the new sheet, the rest by
+    0.5.160's sealed verdicts;
+  - row 48's test.
+- The bar is the one above.
+
 ### 0.5.110: #311's third round, against 0.5.70, 0.5.80 and 0.5.90
 
 Run 0.5.110 is PR #311 at head da95bd39b, round 3 on 0.5.90:

@@ -34,6 +34,18 @@ both in the same sitting, so any scorer's leaning falls on both runs alike.
       1-126 and 127-253), and the rows the head lost or gained against the
       base. Writes bank-<label>/tally.json.
 
+  bot_gate_mixed.py delta <base> <prev> <prev_mixed> <head> <label> <rows> <scorings> [--seed N]
+      after a fix (#311, 2026-12-21, the coordinator's method): a case whose
+      reply is word for word <prev>'s keeps its sealed verdicts (<prev>'s
+      own and <prev_mixed>'s); only the changed cases go on a new blind
+      sheet, each beside <base>'s reply, so both are judged in the same
+      sitting. The cases of <rows> (comma-separated) go on it too, and on
+      <scorings>-1 more small sheets (<label>-r2 ...), each with its own
+      two scorers: the 3-of-4 test, base and head scored together. `tally
+      <label>` then gives the same-sitting counts for both runs, the head's
+      own counts, and each repeated row's test. The result stands either
+      way.
+
 Scorers' briefs are the gate's own (two blind Sonnet scorers per case, marks
 by reading only); a reply identical in both runs is scored once.
 """
@@ -61,35 +73,70 @@ def _same(a: dict, b: dict) -> bool:
     return (a.get("reply") or "") == (b.get("reply") or "") and (a.get("rows") or "") == (b.get("rows") or "")
 
 
-def build(base: str, head: str, label: str, seed: int) -> pathlib.Path:
+def _read_pair(base: str, head: str) -> tuple[list[dict], list[dict], dict]:
     cases_a, truths_a, _ = bot_gate.read_cases(bot_gate.paths(base)[0])
     cases_b, truths_b, _ = bot_gate.read_cases(bot_gate.paths(head)[0])
     if truths_a != truths_b:
         sys.exit(f"bot_gate_mixed: {base} and {head} hold different fixture truths")
     if [_key(c) for c in cases_a] != [_key(c) for c in cases_b]:
         sys.exit(f"bot_gate_mixed: {base} and {head} ask different cases")
+    return cases_a, cases_b, truths_a
+
+
+def _pairs(base: str, head: str, cases_a: list[dict], cases_b: list[dict], wanted) -> list:
+    """Each wanted case once when identical in both runs, else once per run."""
     entries: list[tuple[dict, list[list]]] = []
     for n, (a, b) in enumerate(zip(cases_a, cases_b), 1):
+        if n not in wanted:
+            continue
         if _same(a, b):
             entries.append((a, [[base, n], [head, n]]))
         else:
             entries.append((a, [[base, n]]))
             entries.append((b, [[head, n]]))
+    return entries
+
+
+def _write(label: str, truths: dict, entries: list, seed: int, meta: dict) -> pathlib.Path:
     random.Random(seed).shuffle(entries)
     cases_path, folder, _, _ = bot_gate.paths(label)
     facts = {"cases": len(entries), "time": "each fixture's own pinned clock"}
     lines = [json.dumps({"run_facts": facts}, ensure_ascii=False)]
-    lines += [json.dumps(t, ensure_ascii=False) for _, t in sorted(truths_a.items())]
+    lines += [json.dumps(t, ensure_ascii=False) for _, t in sorted(truths.items())]
     lines += [json.dumps(case, ensure_ascii=False) for case, _ in entries]
     cases_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     sheet = bot_gate.blind(label)
-    sources = {"base": base, "head": head, "seed": seed,
-               "cases": {str(n): src for n, (_, src) in enumerate(entries, 1)}}
+    sources = {**meta, "seed": seed, "cases": {str(n): src for n, (_, src) in enumerate(entries, 1)}}
     (folder / "sources.json").write_text(json.dumps(sources, indent=1) + "\n", encoding="utf-8")
     once = sum(1 for _, src in entries if len(src) == 2)
-    print(f"{len(entries)} cases on the sheet: {once} identical in both runs (scored once), "
+    print(f"{label}: {len(entries)} cases on the sheet: {once} identical in both runs (scored once), "
           f"{len(entries) - once} from one run each")
     return sheet
+
+
+def build(base: str, head: str, label: str, seed: int) -> pathlib.Path:
+    cases_a, cases_b, truths = _read_pair(base, head)
+    entries = _pairs(base, head, cases_a, cases_b, range(1, len(cases_a) + 1))
+    return _write(label, truths, entries, seed, {"base": base, "head": head})
+
+
+def build_delta(base: str, prev: str, prev_mixed: str, head: str, label: str, rows: list[str],
+                scorings: int, seed: int) -> None:
+    """After a fix: only the cases whose reply changed from `prev` (already
+    scored, and in the mixed sitting `prev_mixed`) go on a new blind sheet,
+    each beside `base`'s reply; the cases of `rows` go on it too, and on
+    `scorings - 1` more small sheets, for the 3-of-4 test."""
+    cases_a, cases_p, truths = _read_pair(base, prev)
+    _, cases_b, _ = _read_pair(base, head)
+    changed = [n for n, (p, b) in enumerate(zip(cases_p, cases_b), 1) if not _same(p, b)]
+    repeat = [n for n, c in enumerate(cases_b, 1) if c["row"] in rows]
+    meta = {"base": base, "head": head, "prev": prev, "prev_mixed": prev_mixed, "changed": changed,
+            "rows": rows, "repeats": [f"{label}-r{k}" for k in range(2, scorings + 1)]}
+    _write(label, truths, _pairs(base, head, cases_a, cases_b, set(changed) | set(repeat)), seed, meta)
+    for k in range(2, scorings + 1):
+        _write(f"{label}-r{k}", truths, _pairs(base, head, cases_a, cases_b, set(repeat)), seed + k,
+               {"base": base, "head": head, "repeat_of": label})
+    print(f"{len(changed)} replies changed from {prev}; rows {rows} on {scorings} sheets")
 
 
 def _ok(v: dict) -> bool:
@@ -139,33 +186,37 @@ def split(label: str, parts: int) -> None:
     print(f"{label}: agree {agree}/{len(key)}; auto {len(settled)}; decisive {len(decisive)}: {' '.join(decisive)}")
 
 
-def tally(label: str) -> dict:
+def _verdicts(label: str) -> dict[str, dict[int, dict]]:
+    """Each run's verdict per original case on a mixed sheet."""
     folder = bot_gate.paths(label)[1]
     key = bot_gate.load(folder / "key.json")
     verdicts = bot_gate.case_verdicts(key, bot_gate.load(folder / "run-a.json"),
                                       bot_gate.load(folder / "run-b.json"),
                                       bot_gate.load(folder / "settled.json"))
-    sources = bot_gate.load(folder / "sources.json")
-    per: dict[str, dict[int, dict]] = {sources["base"]: {}, sources["head"]: {}}
-    for n, src in sources["cases"].items():
+    per: dict[str, dict[int, dict]] = {}
+    for n, src in bot_gate.load(folder / "sources.json")["cases"].items():
         for version, orig in src:
-            per[version][orig] = verdicts[n]
-    out = {}
-    for version, cases in per.items():
-        rows: dict[str, list] = {}
-        for v in cases.values():
-            rows.setdefault(v["row"], []).append(v)
-        passed = {r for r, vs in rows.items() if all(v["verdict"] == "PASS" for v in vs)}
-        complaint = {r for r in passed if any(v.get("complaint") for v in rows[r])}
-        out[version] = {
-            "cases": sum(1 for v in cases.values() if v["verdict"] == "PASS"),
-            "rows": sorted(passed, key=bot_gate._order),
-            "complaint_rows": sorted(complaint, key=bot_gate._order),
-            "false": sum(1 for v in cases.values() if v["false"]),
-            "unreadable": [sum(1 for n, v in cases.items() if not v["readable"] and n <= HALF),
-                           sum(1 for n, v in cases.items() if not v["readable"] and n > HALF)],
-        }
-    base, head = sources["base"], sources["head"]
+            per.setdefault(version, {})[orig] = verdicts[n]
+    return per
+
+
+def _stats(cases: dict[int, dict]) -> dict:
+    rows: dict[str, list] = {}
+    for v in cases.values():
+        rows.setdefault(v["row"], []).append(v)
+    passed = {r for r, vs in rows.items() if all(v["verdict"] == "PASS" for v in vs)}
+    complaint = {r for r in passed if any(v.get("complaint") for v in rows[r])}
+    return {
+        "cases": sum(1 for v in cases.values() if v["verdict"] == "PASS"),
+        "rows": sorted(passed, key=bot_gate._order),
+        "complaint_rows": sorted(complaint, key=bot_gate._order),
+        "false": sum(1 for v in cases.values() if v["false"]),
+        "unreadable": [sum(1 for n, v in cases.items() if not v["readable"] and n <= HALF),
+                       sum(1 for n, v in cases.items() if not v["readable"] and n > HALF)],
+    }
+
+
+def _report(out: dict, base: str, head: str, folder: pathlib.Path) -> None:
     out["lost"] = sorted(set(out[base]["rows"]) - set(out[head]["rows"]), key=bot_gate._order)
     out["gained"] = sorted(set(out[head]["rows"]) - set(out[base]["rows"]), key=bot_gate._order)
     (folder / "tally.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
@@ -174,6 +225,56 @@ def tally(label: str) -> dict:
         print(f"{version}: cases {s['cases']}, rows {len(s['rows'])}, complaint rows {s['complaint_rows']}, "
               f"false {s['false']}, unreadable {s['unreadable'][0]}/{s['unreadable'][1]}")
     print(f"{head} against {base}: lost {out['lost']}, gained {out['gained']}")
+
+
+def tally(label: str) -> dict:
+    folder = bot_gate.paths(label)[1]
+    sources = bot_gate.load(folder / "sources.json")
+    if "prev" in sources:
+        return tally_delta(label)
+    per = _verdicts(label)
+    base, head = sources["base"], sources["head"]
+    out = {base: _stats(per[base]), head: _stats(per[head])}
+    _report(out, base, head, folder)
+    return out
+
+
+def tally_delta(label: str) -> dict:
+    """The same sitting for both runs: a changed case (and every case of the
+    repeated rows) by the new sheet, any other by the mixed sitting it was
+    scored in; the head's own score: changed cases by the new sheet, the
+    rest by `prev`'s sealed verdicts. Then each repeated row's 3-of-4 test."""
+    folder = bot_gate.paths(label)[1]
+    s = bot_gate.load(folder / "sources.json")
+    base, head, prev = s["base"], s["head"], s["prev"]
+    new, mixed = _verdicts(label), _verdicts(s["prev_mixed"])
+    sealed = {int(n): v for n, v in bot_gate.load(bot_gate.paths(prev)[1] / "verdicts.json").items()}
+    redone = set(s["changed"]) | {n for n, v in new[head].items() if v["row"] in s["rows"]}
+    sitting = {base: {}, head: {}}
+    for n in sealed:
+        fresh = n in redone
+        sitting[base][n] = new[base][n] if fresh else mixed[base][n]
+        sitting[head][n] = new[head][n] if fresh else mixed[prev][n]
+    own = {n: (new[head][n] if n in s["changed"] else sealed[n]) for n in sealed}
+    out = {base: _stats(sitting[base]), head: _stats(sitting[head]), "own_scoring": _stats(own)}
+    repeats = [new] + [_verdicts(r) for r in s["repeats"]]
+    test = {}
+    for row in s["rows"]:
+        marks = {}
+        for version in (base, head):
+            marks[version] = [all(v["verdict"] == "PASS" for v in per[version].values() if v["row"] == row)
+                              for per in repeats]
+        lost = sum(marks[base]) >= 3 and marks[head].count(False) >= 3
+        test[row] = {"base_passes": sum(marks[base]), "head_passes": sum(marks[head]),
+                     "of": len(repeats), "lost": lost}
+    out["repeat_test"] = test
+    _report(out, base, head, folder)
+    o = out["own_scoring"]
+    print(f"{head} own scoring: cases {o['cases']}, rows {len(o['rows'])}, false {o['false']}, "
+          f"unreadable {o['unreadable'][0]}/{o['unreadable'][1]}")
+    for row, r in test.items():
+        print(f"row {row}: base passes {r['base_passes']}/{r['of']}, head {r['head_passes']}/{r['of']}: "
+              f"{'LOST' if r['lost'] else 'not lost'}")
     return out
 
 
@@ -181,6 +282,9 @@ def main(argv: list[str]) -> None:
     if len(argv) >= 5 and argv[1] == "build":
         seed = int(argv[argv.index("--seed") + 1]) if "--seed" in argv else 311
         print(build(argv[2], argv[3], argv[4], seed))
+    elif len(argv) >= 9 and argv[1] == "delta":
+        seed = int(argv[argv.index("--seed") + 1]) if "--seed" in argv else 311
+        build_delta(argv[2], argv[3], argv[4], argv[5], argv[6], argv[7].split(","), int(argv[8]), seed)
     elif len(argv) == 4 and argv[1] == "split":
         split(argv[2], int(argv[3]))
     elif len(argv) == 3 and argv[1] == "tally":
