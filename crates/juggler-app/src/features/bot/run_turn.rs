@@ -290,6 +290,28 @@ fn asked_lang(state: &AppState) -> Option<super::dto::BotLang> {
     crate::features::reports::reader::of_locale(&tag)
 }
 
+/// The turn's language and this question against the conversation.
+/// 0.5.9: the language the user asked Bot to answer in (its one key, the
+/// model's structured tag), when Bot writes it; else (0.5.7) the engine's
+/// language recognizer when it is sure, the question's own reading
+/// otherwise. 0.5.11: Bot's earlier words of this sitting only, never its
+/// answer to the same question.
+fn lang_and_asked(
+    state: &AppState,
+    model: &dyn BotModel,
+    ask: &Ask<'_>,
+    (now, turns): (i64, &[juggler_core::storage::memory::Turn]),
+) -> (super::dto::BotLang, super::talked::Asked) {
+    let lang = asked_lang(state).unwrap_or_else(|| {
+        super::agent::sense::question_lang(model, ask.asked.trim(), ask.meta.lang)
+    });
+    let asked = super::talked::Asked {
+        now_ms: now,
+        again: super::talked::asked_again(model, ask.asked.trim(), lang, turns),
+    };
+    (lang, asked)
+}
+
 /// The turn's reads in the conversation's topic, told what is already
 /// given: the exchanges the history sends whole, then (0.5.10) the
 /// questions the ledger lists, so the smart context says neither again
@@ -350,19 +372,7 @@ pub fn answer(
     // 0.5.6: the screen first; its records are chips a tool may open.
     let here = screen_lines(&ask, &mut chips, status.on_this_computer());
     let turns = super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default();
-    // 0.5.9: the language the user asked Bot to answer in (its one key,
-    // the model's structured tag), when Bot writes it; else (0.5.7) the
-    // engine's language recognizer when it is sure, the question's own
-    // reading otherwise.
-    let lang = asked_lang(state).unwrap_or_else(|| {
-        super::agent::sense::question_lang(model, ask.asked.trim(), ask.meta.lang)
-    });
-    // 0.5.11: this question against the conversation: Bot's earlier words
-    // of this sitting only, never its answer to the same question.
-    let asked = super::talked::Asked {
-        now_ms: now,
-        again: super::talked::asked_again(model, ask.asked.trim(), lang, &turns),
-    };
+    let (lang, asked) = lang_and_asked(state, model, &ask, (now, &turns));
     let goal = Goal {
         question: ask.asked.trim().chars().take(GOAL_MAX).collect(),
         lang,

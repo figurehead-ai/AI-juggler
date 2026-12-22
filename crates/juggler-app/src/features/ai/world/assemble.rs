@@ -1130,7 +1130,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     } else {
         serde_json::Value::Null
     };
-    left_out.done(best, bar, (share, most), seeds_said);
+    left_out.done(best, bar, (share, most), &seeds_said);
     // A live record's question before a memory's (the ablation: memories'
     // questions were the ones said back), each in rank; the floor question
     // takes a free place only, never the asked-about record's own.
@@ -1318,14 +1318,14 @@ impl<'a> LeftOut<'a> {
         }
     }
 
-    fn done(self, best: f32, bar: f32, (share, most): (u32, usize), seeds: serde_json::Value) {
+    fn done(self, best: f32, bar: f32, (share, most): (u32, usize), seeds: &serde_json::Value) {
         if self.on {
             let items = self.items;
             let kept = self.kept;
             crate::features::bot::debug_log::note("walk", || {
                 serde_json::json!({
                     "by": "world_walk",
-                    "seeds": seeds,
+                    "seeds": seeds.clone(),
                     "best": best,
                     "bar": bar,
                     "share_tokens": share,

@@ -267,7 +267,7 @@ fn by_tool(world: &World) -> Option<String> {
     if tools.is_empty() {
         return None;
     }
-    tools.sort_by(|a, b| b.1.cmp(&a.1));
+    tools.sort_by_key(|a| std::cmp::Reverse(a.1));
     let said: Vec<String> = tools.iter().map(|(t, n)| format!("{n} {t}")).collect();
     Some(super::cost::joined(&said))
 }
@@ -581,7 +581,7 @@ fn used_most(world: &World) -> Option<String> {
         })
         .filter(|(_, n)| *n > 0)
         .collect();
-    used.sort_by(|a, b| b.1.cmp(&a.1));
+    used.sort_by_key(|a| std::cmp::Reverse(a.1));
     let said: Vec<String> = used
         .iter()
         .take(USED_MAX)
