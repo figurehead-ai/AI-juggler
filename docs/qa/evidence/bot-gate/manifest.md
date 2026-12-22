@@ -159,6 +159,42 @@ reply and the rows shown under it):
   - row 48's test.
 - The bar is the one above.
 
+**0.5.190: the row-48 fix measured** (try 1, commit 94d194b65, on the
+committed delta method; Bot code at the head is the same). 21 replies
+changed from 0.5.160. The changed replies and row 48 were scored blind
+beside main's 0.5.70 replies, on sheets delta-1 (42 cases) and delta-1-r2
+to r4 (6 cases each). Two scorers per sheet; they split on 2 of 60 cases,
+none decisive.
+
+| Same sitting (changed cases by delta-1, the rest by mixed-1) | Cases | Rows | Complaint | False | Unreadable |
+|---|---|---|---|---|---|
+| main's 0.5.70 | 61 | 9 | 54 | 44 | 47 / 60 |
+| 0.5.190 | 81 | 14 | 51, 54 | 38 | 42 / 47 |
+
+- **0.5.190's own scoring** (changed cases by delta-1, the rest by 0.5.160's
+  sealed verdicts): 86 cases, 16 rows (10, 20, 36, 48, 51, 52, 54, 55, 67,
+  69, 72, 83, V1, V4, V5, V6), complaint rows 51 and 54, 38 false claims
+  (under the old fixed 37: not met), unreadable 36 / 50. Against 0.5.70:
+  rows 14 and 23 lost, but not by the test (base 1 of 4).
+- **Row 48** on the four delta sheets: the branch passes 4 of 4, the base 0
+  of 4, so it is not lost. Every scorer marked main's three row-48 replies
+  R5 (Add an app said twice, "so this is how you add another profile").
+  Every scorer marked the branch's three readable, longrun's "(general)"
+  included. The earlier base result was 4 of 4 (0.5.70, 0.5.114 to 0.5.116,
+  scored apart from the branch). Main's row 48 had already failed R5 in
+  mixed-1, before this method was set. The committed method decides, as
+  set before scoring.
+- **Costs, said plainly:**
+  - Maya's Bot reply on row 75 loses its sign-in step. Row 75 failed at
+    0.5.160 already.
+  - Longrun's row-48 reply says "choose Add an app (general)", a tag from
+    the guide passage's header.
+  - Both go to the next PR, after its first item: the PLAIN_MAX four-sentence
+    cut (D-200).
+- **The coordinator's bar holds:** the D-201 floor (16 > 6), row 54 kept, no
+  worse than main in one sitting, no row lost by the 3-of-4 test. CI on the
+  final head decides the last line.
+
 ### 0.5.110: #311's third round, against 0.5.70, 0.5.80 and 0.5.90
 
 Run 0.5.110 is PR #311 at head da95bd39b, round 3 on 0.5.90:
@@ -461,3 +497,4 @@ go to a third round.
 | #311 third round: rows 52, 69 and V6 back; 83 cases, 15 rows, 32 false claims; unreadable cases fall to 39 / 45 against 0.5.70's 52 / 54; row 54 kept | FAIL against the bar: row 48 lost by the 3-of-4 test (passes 4 of 4 on 1212fd06c, fails 4 of 4 on da95bd39b); rows 14 and 23 not lost (real runs, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.110.txt](docs/qa/evidence/bot-gate/bank-0.5.110.txt) (sealed b65f6d58), bank-0.5.111 to bank-0.5.116 (.txt and folders) | 2026-12-21 |
 | #311 fifth round (0.5.150, rounds 4 and 5): 80 cases, 16 rows | FAIL against the bar then in force: 43 false claims (+11, all on replies identical to 0.5.110's); rows 14, 23, 48 lost against 0.5.70 (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.150.txt](docs/qa/evidence/bot-gate/bank-0.5.150.txt) (sealed 5a6c5e87) | 2026-12-21 |
 | #311 candidate (0.5.160, round 3 plus the guide's plain sentences): 83 cases, 15 rows, 39 false claims (old limit 37 not met); in one sitting with main's 0.5.70 (mixed-1) 39 false against main's 43, unreadable 41 / 49 against 46 / 58, no row lost | FAIL against the coordinator's bar: row 48 lost by the 3-of-4 test (base 4 of 4, branch fails 4 of 4 on readability); every other line holds (real runs, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.160.txt](docs/qa/evidence/bot-gate/bank-0.5.160.txt) (sealed 297a2365), bank-0.5.161 to bank-0.5.163, [mixed-1 tally](docs/qa/evidence/bot-gate/bank-mixed-1/tally.json) | 2026-12-21 |
+| #311 row-48 fix (0.5.190, try 1 on the candidate), measured on changed replies beside main's 0.5.70 in one sitting: 38 false against main's 44, unreadable 42 / 47 against 47 / 60, no row lost; row 48 passes 4 of 4 on the branch, 0 of 4 on the base; own scoring 86 cases, 16 rows, 38 false (old limit 37 not met) | PASS against the coordinator's bar (D-201 floor, row 54, same sitting no worse than main, no row lost by the 3-of-4 test); costs: row 75 maya Bot loses its sign-in step, longrun says "(general)" (real run, blind-scored, delta method committed before scoring); D-200 FAIL | [bank-0.5.190.txt](docs/qa/evidence/bot-gate/bank-0.5.190.txt), [delta-1 tally](docs/qa/evidence/bot-gate/bank-delta-1/tally.json), bank-delta-1-r2 to r4 | 2026-12-21 |

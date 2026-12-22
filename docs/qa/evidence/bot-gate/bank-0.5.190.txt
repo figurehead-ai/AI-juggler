@@ -1,0 +1,8 @@
+bot-gate 0.5.190
+commit 09225e171c93993d5a03db2b203866b855061f8e
+date 2026-12-22T02:43Z
+mac 27.2.1 arm64
+asked: items all · fixtures all
+cases: 253 in docs/qa/evidence/bot-gate/bank-0.5.190-cases.jsonl
+SCORING PENDING: scripts/qa/bot_gate.py blind 0.5.190, two blind runs, then merge 0.5.190
+SCORED by the committed delta method (cdbcb1e82): changed replies on delta-1 beside 0.5.70, the rest by 0.5.160 (sealed 297a2365) and mixed-1; see bank-delta-1/tally.json
