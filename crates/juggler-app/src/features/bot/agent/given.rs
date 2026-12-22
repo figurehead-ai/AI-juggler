@@ -782,7 +782,7 @@ pub fn ungrounded(
 
 /// Bot v3 step 9 (backing by kind): the numbers in `text` that can back a
 /// count of records. A number glued to letters is part of a name or a
-/// handle ("Apple M5", "[r8]", "Mac17,15"), and one before "%" or a
+/// handle ("Apple M5", "`[r8]`", "Mac17,15"), and one before "%" or a
 /// measure is a share or an amount ("71%", "96 GB", "3 hours"): neither
 /// counts records, so neither backs "5 pools". Clock times and dates are
 /// left out as [`ungrounded`] leaves them.
