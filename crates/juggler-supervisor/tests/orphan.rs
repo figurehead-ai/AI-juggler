@@ -476,3 +476,40 @@ fn a_process_that_execs_after_it_was_first_seen_is_shown_by_its_new_name() {
         root.exe
     );
 }
+
+/// A program started through a symlink keeps the symlink's name, never its
+/// target's (`claude` is a link to a versioned file: its name would be the
+/// version). sysinfo takes the name and the executable from the same exec
+/// path; a later version that resolved one of them would change what every
+/// row says, so this pins it.
+#[test]
+fn a_program_started_through_a_symlink_is_shown_by_the_links_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let link = dir.path().join("napper");
+    std::os::unix::fs::symlink("/bin/sleep", &link).unwrap();
+    let supervisor = Supervisor::with_journal(dir.path()).unwrap();
+    let session = SessionId::new("symlink-fixture");
+    let spec = LaunchSpec {
+        program: link.clone(),
+        args: vec!["30".into()],
+        env: EnvMap::from([("JUGGLER_TEST".to_string(), "1".to_string())]),
+        cwd: dir.path().to_path_buf(),
+        needs_pty: false,
+    };
+    supervisor
+        .spawn(&session, &spec, &ledger_test_ctx())
+        .unwrap();
+    let mut collector = LiveStatsCollector::new();
+    let mut root = None;
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while root.is_none() && Instant::now() < deadline {
+        collector.tick(&supervisor, now_ms());
+        root = collector
+            .rows(&session)
+            .and_then(|rows| rows.into_iter().next());
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    supervisor.stop(&session, Duration::from_secs(1)).ok();
+    let root = root.expect("the collector never saw the program");
+    assert_eq!(root.name, "napper", "exe {:?}", root.exe);
+}
