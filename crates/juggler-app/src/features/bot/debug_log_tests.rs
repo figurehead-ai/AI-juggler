@@ -219,3 +219,29 @@ fn the_debug_log_leaves_every_request_byte_identical() {
         std::fs::write(out, text).unwrap();
     }
 }
+
+/// Evidence only (`--ignored`): one fixture turn's log written to
+/// `AIJ_BOT_DEBUG_SAMPLE`, the question `AIJ_BOT_DEBUG_QUESTION` asked on
+/// the `AIJ_BOT_DEBUG_FIXTURE` persona (default `maintainer`), for
+/// `scripts/qa/bot_debug_page.py`.
+#[test]
+#[ignore = "writes an evidence file when asked"]
+fn writes_a_sample_turn() {
+    let Ok(out) = std::env::var("AIJ_BOT_DEBUG_SAMPLE") else {
+        return;
+    };
+    let persona = std::env::var("AIJ_BOT_DEBUG_FIXTURE").unwrap_or_else(|_| "maintainer".into());
+    let question =
+        std::env::var("AIJ_BOT_DEBUG_QUESTION").unwrap_or_else(|_| "What needs me?".into());
+    let fx = crate::features::bot::personas::fixture(&persona).unwrap();
+    set(&fx.state.storage.lock().unwrap(), true).unwrap();
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            serde_json::json!({ "action": "list", "kind": "session" }),
+        ),
+        ScriptStep::answer(&[("Two sessions wait on you.", &[])], true),
+    ]);
+    let _ = fake.first_request_on(&fx, &Screen::Home, &question);
+    std::fs::copy(path(&fx.state.data_dir), out).unwrap();
+}

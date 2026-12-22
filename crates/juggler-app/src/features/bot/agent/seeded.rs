@@ -237,6 +237,23 @@ impl Run<'_, '_> {
         ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
         let best = ranked.first().map_or(0.0, |r| r.0);
         let mut nodes: Vec<String> = Vec::new();
+        // 0.5.11: Bot debug log, what ranked below the bar (while a turn is
+        // recorded).
+        crate::features::bot::debug_log::note("left_out", || {
+            let below: Vec<serde_json::Value> = ranked
+                .iter()
+                .filter(|(score, ..)| *score < best * NEAR_BEST)
+                .map(|(score, feature, _)| {
+                    serde_json::json!({
+                        "key": feature.section.key,
+                        "why": "ranked below the bar",
+                        "score": score,
+                        "bar": best * NEAR_BEST,
+                    })
+                })
+                .collect();
+            serde_json::json!({ "by": "features", "best": best, "items": below })
+        });
         for (score, feature, why) in ranked {
             if score < best * NEAR_BEST {
                 continue;

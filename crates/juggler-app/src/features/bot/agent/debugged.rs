@@ -115,7 +115,12 @@ impl Run<'_, '_> {
     /// One step's request as assembled: each section's text as sent, the
     /// items the row cut from each, the sections it dropped whole, and the
     /// send-back note it carries, if one.
-    pub(super) fn debug_sections(&self, assembled: &Assembled, note: Option<&str>) -> Value {
+    pub(super) fn debug_sections(
+        &self,
+        assembled: &Assembled,
+        pieces: &[crate::features::ai::context::Piece],
+        note: Option<&str>,
+    ) -> Value {
         json!({
             "run": self.cx.kind,
             "step": self.next_seq(),
@@ -131,9 +136,38 @@ impl Run<'_, '_> {
                 .map(|(name, n)| json!({ "section": name, "items_cut": n }))
                 .collect::<Vec<_>>(),
             "dropped": assembled.dropped,
+            "left_out": left_out(assembled, pieces),
             "send_back": self.retry.as_ref().map(|told| json!({ "told": told, "sent": note })),
         })
     }
+}
+
+/// The items the row left out of a step's request: every item of a
+/// section dropped whole, and each item of a section the row cut that the
+/// sent text no longer holds.
+fn left_out(assembled: &Assembled, pieces: &[crate::features::ai::context::Piece]) -> Vec<Value> {
+    let mut out = Vec::new();
+    for piece in pieces {
+        let dropped = assembled.dropped.contains(&piece.section);
+        let cut = assembled
+            .cut
+            .iter()
+            .any(|(name, n)| *name == piece.section && *n > 0);
+        if !dropped && !cut {
+            continue;
+        }
+        let sent = assembled.section(piece.section).unwrap_or("");
+        for item in piece.items.iter().filter(|i| !i.trim().is_empty()) {
+            if dropped || !sent.contains(item.trim()) {
+                out.push(json!({
+                    "section": piece.section,
+                    "why": if dropped { "section dropped for room" } else { "cut for room" },
+                    "item": item,
+                }));
+            }
+        }
+    }
+    out
 }
 
 /// A tool's result as the next step reads it.

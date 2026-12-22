@@ -955,7 +955,7 @@ impl Run<'_, '_> {
         ];
         let assembled = context::assemble(self.row, &pieces)?;
         crate::features::bot::debug_log::note("sections", || {
-            self.debug_sections(&assembled, self.note_sent.borrow().as_deref())
+            self.debug_sections(&assembled, &pieces, self.note_sent.borrow().as_deref())
         });
         let results = ["last_result", "earlier_results"];
         self.crowded.set(
