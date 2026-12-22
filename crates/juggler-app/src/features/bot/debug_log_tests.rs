@@ -245,3 +245,52 @@ fn writes_a_sample_turn() {
     let _ = fake.first_request_on(&fx, &Screen::Home, &question);
     std::fs::copy(path(&fx.state.data_dir), out).unwrap();
 }
+
+/// A two-question conversation on the same fixture, each question with a
+/// fresh fake: every request the engine got, and the log's lines.
+fn conversation_with_log(on: bool, questions: &[&str]) -> (Vec<String>, Vec<Value>) {
+    let fx = crate::features::bot::personas::fixture("maintainer").unwrap();
+    set(&fx.state.storage.lock().unwrap(), on).unwrap();
+    let mut requests = Vec::new();
+    for question in questions {
+        let fake = Fake::steps(vec![ScriptStep::answer(
+            &[("Two accounts hit their limit this week.", &[])],
+            false,
+        )]);
+        let _ = fake.first_request_on(&fx, &Screen::Home, question);
+        requests.extend(
+            fake.requests
+                .borrow()
+                .iter()
+                .map(|r| serde_json::to_string(r).unwrap()),
+        );
+    }
+    (requests, lines(&path(&fx.state.data_dir)))
+}
+
+/// 0.5.11: the same with much left out: a broad question and a follow-up,
+/// where the smart context finds more than it keeps. Log off and on, every
+/// request is the same, byte for byte, and the log names what was left out.
+#[test]
+fn a_conversation_with_records_left_out_is_byte_identical_with_the_log() {
+    let questions = [
+        "What is going on with my projects and accounts this week?",
+        "and which account hit its limit?",
+    ];
+    let (off, off_lines) = conversation_with_log(false, &questions);
+    let (on, on_lines) = conversation_with_log(true, &questions);
+    assert!(off.len() >= 2, "{}", off.len());
+    assert_eq!(off.len(), on.len(), "the same number of requests");
+    for (i, (a, b)) in off.iter().zip(&on).enumerate() {
+        assert!(a == b, "request {i} differs with the log on");
+    }
+    assert!(off_lines.is_empty(), "off: no file");
+    let left: usize = on_lines
+        .iter()
+        .filter(|l| l["kind"] == "left_out")
+        .map(|l| l["data"]["items"].as_array().map_or(0, Vec::len))
+        .sum();
+    assert!(left > 0, "the log names what was left out");
+    let turns = on_lines.iter().filter(|l| l["kind"] == "turn").count();
+    assert_eq!(turns, 2, "one turn per question");
+}
