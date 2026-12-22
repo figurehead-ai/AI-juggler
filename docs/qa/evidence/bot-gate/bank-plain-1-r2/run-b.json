@@ -1,0 +1,53 @@
+{
+ "1": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Names Add an app first and says a fresh app starts empty or with an existing app's settings."
+ },
+ "2": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R5"
+  ],
+  "why": "First sentence holds no required item, and the empty-or-same-settings fact is stated twice."
+ },
+ "3": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Names Add an app first and gives the empty-or-same-settings choice."
+ },
+ "4": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Creating a fresh app says Add an app in other words, and the empty-or-same-settings fact is there."
+ }
+}

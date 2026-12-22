@@ -189,6 +189,26 @@ cuts a plain reply to four sentences; the coordinator's bar and method of
   rises beside main, the PR holds and gets its second try; no trim comes
   back in code.
 
+**0.5.200: #312 try 1** (36047983c, the cut removed; long replies with no
+rows go back once). 43 replies changed from main's 0.5.190. They were
+scored on plain-1 (86 cases), each beside main's reply: four scorers,
+agreement 78 of 86, 4 decisive cases settled by Opus. Row 48 got three
+more scorings (plain-1-r2 to r4).
+
+| One sitting | Cases | Rows | Complaint | False | Unreadable |
+|---|---|---|---|---|---|
+| main 0.5.190 | 85 | 16 | 51, 54 | 38 | 35 / 50 |
+| 0.5.200 | 81 | 16 | 51, 54 | 47 | 40 / 51 |
+
+- **Row 48: lost** (main passes 4 of 4, try 1 0 of 4). Sam's two replies now
+  say fresh or copy twice; the cut had hidden it. Row 76 gained.
+- **The bar fails on points 3 and 4**, so the PR holds and gets its second
+  try.
+- **Cause:** a plain reply that shows rows under it was exempt from the
+  long-reply send-back. Devon's "what happened overnight" and Rosa's "What
+  needs me" shipped as 120 to 160 words, some cut off. Their extra
+  sentences carried new false claims ("Five tasks finished", three done).
+
 **0.5.190: the row-48 fix measured** (try 1, commit 94d194b65, on the
 committed delta method; Bot code at the head is the same). 21 replies
 changed from 0.5.160. The changed replies and row 48 were scored blind
