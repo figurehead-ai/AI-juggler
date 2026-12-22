@@ -294,6 +294,53 @@ fn a_conversation_with_records_left_out_is_byte_identical_with_the_log() {
     assert!(left > 0, "the log names what was left out");
     let turns = on_lines.iter().filter(|l| l["kind"] == "turn").count();
     assert_eq!(turns, 2, "one turn per question");
+    // 0.5.11 (the design check: Expand, the memory tiers, the per-block
+    // budgets and what brought each line in were "not there" for want of
+    // a log line): the walk says its seeds, and each node kept or left
+    // out says its seed, how the seed was found, its path, rule and tier.
+    let walks: Vec<&Value> = on_lines.iter().filter(|l| l["kind"] == "walk").collect();
+    assert!(!walks.is_empty(), "the walk is logged");
+    let found = walks
+        .iter()
+        .flat_map(|w| {
+            w["data"]["seeds"]["found"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+        })
+        .count();
+    assert!(found > 0, "the walk's seeds are logged");
+    let reached: Vec<Value> = walks
+        .iter()
+        .flat_map(|w| w["data"]["kept"].as_array().cloned().unwrap_or_default())
+        .chain(
+            on_lines
+                .iter()
+                .filter(|l| l["kind"] == "left_out" && l["data"]["by"] == "world_walk")
+                .flat_map(|l| l["data"]["items"].as_array().cloned().unwrap_or_default()),
+        )
+        .collect();
+    assert!(!reached.is_empty());
+    for item in &reached {
+        for field in ["seed", "via", "path", "kind"] {
+            assert!(!item[field].is_null(), "{field} missing on {item}");
+        }
+    }
+    assert!(
+        reached.iter().any(|i| i["tier"].is_string()),
+        "a reached node says its tier"
+    );
+    let budgets: Vec<Value> = on_lines
+        .iter()
+        .filter(|l| l["kind"] == "sections")
+        .flat_map(|l| l["data"]["budgets"].as_array().cloned().unwrap_or_default())
+        .collect();
+    assert!(
+        budgets
+            .iter()
+            .any(|b| b["section"] == "world" && b["budget"].as_u64() > Some(0)),
+        "each block's budget and tokens are logged: {budgets:?}"
+    );
 }
 
 /// 0.5.11: each record of the thread says where it was talked about, so a

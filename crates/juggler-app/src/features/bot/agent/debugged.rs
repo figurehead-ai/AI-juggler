@@ -162,6 +162,13 @@ impl Run<'_, '_> {
                 .map(|(name, n)| json!({ "section": name, "items_cut": n }))
                 .collect::<Vec<_>>(),
             "dropped": assembled.dropped,
+            "budgets": assembled
+                .budgets
+                .iter()
+                .map(|(name, budget, took)| {
+                    json!({ "section": name, "budget": budget, "tokens": took })
+                })
+                .collect::<Vec<_>>(),
             "left_out": left_out(assembled, pieces),
             "send_back": self.retry.as_ref().map(|told| json!({ "told": told, "sent": note })),
         })

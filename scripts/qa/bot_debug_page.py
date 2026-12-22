@@ -168,6 +168,11 @@ def sections_md(data: dict, show_text: bool) -> list[str]:
     if not cut and not dropped:
         out.append("Nothing was cut or dropped.")
     out.append("")
+    budgets = data.get("budgets") or []
+    if budgets:
+        out += ["| Block | Budget (tokens) | Took (tokens) |", "|---|---|---|"]
+        out += [f"| {b.get('section')} | {b.get('budget')} | {b.get('tokens')} |" for b in budgets]
+        out.append("")
     left = data.get("left_out") or []
     if left:
         out += ["Left out of this request:", ""]
@@ -196,12 +201,55 @@ def left_out_md(data: dict) -> list[str]:
     out = [head, ""]
     if extra:
         out += ["; ".join(extra), ""]
-    out += ["| Record / section | Why | Score | Bar |", "|---|---|---|---|"]
+    out += ["| Record / section | Why | Score | Bar | Seed (how found) | Path | Tier |", "|---|---|---|---|---|---|---|"]
     for i in items:
         score = i.get("score")
         bar = i.get("bar")
         fmt = lambda v: f"{v:.3f}" if isinstance(v, (int, float)) else ""
-        out.append(f"| `{i.get('key')}` | {i.get('why')} | {fmt(score)} | {fmt(bar)} |")
+        out.append(
+            f"| `{i.get('key')}` | {i.get('why')} | {fmt(score)} | {fmt(bar)} | {seed_of(i)} | {path_of(i)} | {i.get('tier') or ''} |"
+        )
+    out.append("")
+    return out
+
+
+def seed_of(item: dict) -> str:
+    if item.get("seed") is None:
+        return ""
+    return f"`{item.get('seed')}` ({item.get('via')})"
+
+
+def path_of(item: dict) -> str:
+    path = item.get("path") or []
+    if not path:
+        return "the seed itself"
+    rule = f" (rule {item.get('rule')})" if item.get("rule") else ""
+    return " · ".join(f"`{p}`" for p in path) + rule
+
+
+def walk_md(data: dict) -> list[str]:
+    seeds = data.get("seeds") or {}
+    out = ["### The walk: seeds and what went in (world_walk)", ""]
+    fmt = lambda v: f"{v:.3f}" if isinstance(v, (int, float)) else ""
+    given = seeds.get("given") or []
+    matched = seeds.get("matched") or []
+    found = seeds.get("found") or []
+    out.append("Given by the app (key, weight): " + (", ".join(f"`{k}` {fmt(w)}" for k, w in given) or "none"))
+    out.append("Matched by memory recall (key, score): " + (", ".join(f"`{k}` {fmt(w)}" for k, w in matched) or "none"))
+    out.append("")
+    out += ["Seeds the walk started from:", "", "| Seed | Relevance | How found |", "|---|---|---|"]
+    out += [f"| `{f.get('key')}` | {fmt(f.get('relevance'))} | {f.get('via')} |" for f in found]
+    out.append("")
+    kept = data.get("kept") or []
+    out.append(f"best {fmt(data.get('best'))}; bar {fmt(data.get('bar'))}; share_tokens {data.get('share_tokens')}; most_items {data.get('most_items')}")
+    out.append("")
+    if not kept:
+        return out + ["Nothing the walk reached went into the context.", ""]
+    out += [f"Went into the context ({len(kept)}):", "", "| Record | Said why | Score | Tokens | Seed (how found) | Path | Tier |", "|---|---|---|---|---|---|---|"]
+    for i in kept:
+        out.append(
+            f"| `{i.get('key')}` | {i.get('said')} | {fmt(i.get('score'))} | {i.get('tokens')} | {seed_of(i)} | {path_of(i)} | {i.get('tier') or ''} |"
+        )
     out.append("")
     return out
 
@@ -335,6 +383,8 @@ def page(turn_id: str, lines: list[dict]) -> str:
             out += layout_md(lines)
         elif kind == "context":
             out += context_md(data)
+        elif kind == "walk":
+            out += walk_md(data)
         elif kind == "left_out":
             out += left_out_md(data)
         elif kind == "sections":

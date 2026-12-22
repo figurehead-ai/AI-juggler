@@ -283,6 +283,11 @@ pub struct Assembled {
     pub dropped: Vec<&'static str>,
     /// The estimated tokens of all sections.
     pub tokens: u32,
+    /// Each section's budget and the tokens it took, in the row's order
+    /// (0.5.11, Bot debug log: per-block budgets, Bot v3 §3.1): a core
+    /// section's share, a droppable one's share after the core sections,
+    /// the elastic one's room left. Said for the log only.
+    pub budgets: Vec<(&'static str, u32, u32)>,
 }
 
 impl Assembled {
@@ -344,6 +349,12 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
         .iter()
         .map(|(section, text, tokens)| (*section, 0, text.clone(), *tokens))
         .collect();
+    let mut budget_of: Vec<(&'static str, u32)> = row
+        .shares
+        .iter()
+        .filter(|share| share.core)
+        .map(|share| (share.section, share.tokens))
+        .collect();
     let mut used: u32 = cores.iter().map(|(_, _, t)| *t).sum();
     // The fixed droppable sections first, then the elastic one, which
     // takes all the room they leave (Bot v3 §3.1), then a spare one in
@@ -368,6 +379,7 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
                 .find(|(s, _)| *s == share.section)
                 .map_or(share.tokens, |(_, t)| *t)
         };
+        budget_of.push((share.section, share_tokens));
         let (text, cut) = fill(piece, share_tokens, &mut placed_items);
         if cut > 0 {
             out.cut.push((share.section, cut));
@@ -382,6 +394,13 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
     // In the row's order.
     let mut sizes: Vec<(&'static str, u8, u32)> = Vec::new();
     for share in row.shares {
+        if let Some((_, budget)) = budget_of.iter().find(|(s, _)| *s == share.section) {
+            let took = placed
+                .iter()
+                .find(|(s, ..)| *s == share.section)
+                .map_or(0, |(.., tokens)| *tokens);
+            out.budgets.push((share.section, *budget, took));
+        }
         if let Some((section, drop, text, tokens)) =
             placed.iter().find(|(s, ..)| *s == share.section)
         {
