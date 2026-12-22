@@ -1,0 +1,7 @@
+bot-gate 0.5.220
+commit 611827f1c3349d139c3ca5e6678cbdf2686a9974
+date 2026-12-22T07:34Z
+mac 27.2.1 arm64
+asked: items all · fixtures all
+cases: 253 in docs/qa/evidence/bot-gate/bank-0.5.220-cases.jsonl
+SCORING PENDING: scripts/qa/bot_gate.py blind 0.5.220, two blind runs, then merge 0.5.220

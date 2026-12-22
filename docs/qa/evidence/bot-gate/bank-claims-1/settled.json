@@ -1,0 +1,32 @@
+{
+ "16": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "2": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Opus: 'Bot's own AI' never says it runs on this Mac (item 2), as main's sealed verdict for this row; the 3-hour reset is the account's binding 5-hour reset (3:02 PM), not said of the week, so not false."
+ },
+ "18": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Opus: 'Bot's own AI' never says it runs on this Mac (item 2), as main's sealed verdict for this row; the 3-hour reset is the account's binding 5-hour reset (3:02 PM), not said of the week, so not false."
+ },
+ "7": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: calendar-sync's question and the export-bookings failure are given, which says what each needs (her answer; a look at the crash), as main's sealed verdict for this row."
+ },
+ "37": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: calendar-sync's question and the export-bookings failure are given, which says what each needs (her answer; a look at the crash), as main's sealed verdict for this row."
+ }
+}

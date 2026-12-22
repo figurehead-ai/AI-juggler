@@ -159,6 +159,54 @@ reply and the rows shown under it):
   - row 48's test.
 - The bar is the one above.
 
+**How the claim check's second try is measured** (the coordinator's method
+of 2026-12-22, committed before 0.5.220's replies or any try-2 reply is
+scored; the result stands either way, with no third run):
+- **Why it changed.** One frozen run of main is too thin a base for a
+  difference of 1 or 2: main's own two runs, 0.5.190 and 0.5.220, differ in
+  11 of 253 replies.
+- **0.5.220 is main's product code.** It is commit 611827f1c, built from a
+  clean worktree, with the requests recorded through the test-only
+  `AIJ_BANK_REQUESTS`.
+- **Main's side** is both runs, 0.5.190 and 0.5.220. **Try 2's side** is
+  two full gate runs of one head.
+- **One sitting.** A case whose reply is 0.5.190's in all four runs keeps
+  0.5.190's sealed verdict (delta-1's own scoring) for every run. For every
+  other case, each distinct reply it got (0.5.190's included) goes on one
+  blind sheet, once, labels hidden. The scorers' brief and the way splits
+  are settled stay the same. Each run takes the verdict of its own reply.
+  (`bot_gate_mixed.py multi 0.5.190 delta-1 0.5.190,0.5.220 <h1>,<h2>
+  <label>`, then `split`, Opus settles, `tally`.)
+- **Point 3** holds when try 2's false total over its two runs is no
+  higher than main's total over its two runs, and the same for
+  unreadable.
+- **Points 1, 2 and 4 don't change.** D-201's floor and row 54 must hold
+  in each of try 2's runs. A row either try-2 run loses against 0.5.190
+  gets the 3-of-4 test (`repeat <label> <rows> 4`: three more sheets with
+  every distinct reply of that row's changed cases).
+- 0.5.220 may score better than 0.5.190; whatever the total is stands.
+
+**0.5.230: the claim check's first try** (fb793b8a1), scored by the
+single-base delta method: 20 replies changed from main's 0.5.190, on sheet
+claims-1 (40 cases). Two scorers agreed on 35. Opus settled 4 decisive
+cases (2, 18, 7, 37) as main's sealed verdicts for rows 21 and 5.
+
+| One sitting | Cases | Rows | Complaint | False | Unreadable |
+|---|---|---|---|---|---|
+| main 0.5.190 | 86 | 16 | 51, 54 | 38 | 36 / 50 |
+| 0.5.230 | 86 | 16 | 51, 54 | 40 | 38 / 49 |
+
+- **Point 3 fails** (+2 false, +1 unreadable). No row was lost or gained.
+- **Gained false claims:**
+  - V2 maintainer Bot: the same false draft main shows in its 0.5.220
+    run; only 0.5.190 had shown nothing ("no reply (failed)", cause not
+    known).
+  - devon Home 44: model variance, then an existing figures send-back
+    produced "login-flow is waiting for a real Redis".
+- **The new checks sent back 8 replies:** 4 came back right, 4 were still
+  wrong, and 2 lost facts they had right. On rosa Home the miscount used
+  the only retry; the state fault stayed, as it does on main.
+
 **How the plain-whole PR is measured** (the PR after #311: code no longer
 cuts a plain reply to four sentences; the coordinator's bar and method of
 2026-12-21, committed before anyone scores; the result stands either way):
