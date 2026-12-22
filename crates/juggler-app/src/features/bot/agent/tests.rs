@@ -981,17 +981,17 @@ fn a_send_back_quotes_the_draft_and_names_what_to_change() {
     assert_eq!(advice.requests.borrow().len(), 1);
 }
 
-/// 0.5.6 (the coordinator's rule: never no words when a checked answer
-/// exists), 0.5.9 (a refused draft never ships): a retry that fails shows
-/// the first draft's sentences that pass, its refused one dropped.
+/// 0.5.9 (a refused draft never ships); 0.5.11 (D-200: code never cuts
+/// the model's words): a retry that fails never shows a part of the
+/// first draft either: the last resort, here its one line.
 #[test]
-fn a_failed_retry_shows_what_passes_never_the_refused_draft() {
+fn a_failed_retry_never_shows_a_part_of_the_refused_draft() {
     let (_, said) = advised_then(ScriptStep::Text("You have 977 sessions.".to_owned()));
-    assert_eq!(said, "Paris is the capital of France.");
+    assert_eq!(said, super::resort::unanswered(BotLang::En));
     assert_ne!(said, ADVISED);
     // A retry the engine fails ends the same way (run 43).
     let (_, said) = advised_then(ScriptStep::Fail(AiFailure::TimedOut));
-    assert_eq!(said, "Paris is the capital of France.");
+    assert_eq!(said, super::resort::unanswered(BotLang::En));
     // A first draft that fails an accuracy check is never the fallback.
     let wrong = Fake::steps(vec![
         ScriptStep::Text("You have 4321 pools. You may need to check them.".to_owned()),
@@ -1089,12 +1089,11 @@ fn an_answer_beside_a_fresh_read_is_set_aside() {
     );
 }
 
-/// 0.5.7: a failed check goes back naming the exact phrase and why; a
-/// rewrite that still fails shows the sentences that pass, never a
-/// refusal box. 0.5.10 (run 10): its refused claim said again ends on
-/// code's own lines instead (`refused`), so the rewrite here fails anew.
+/// 0.5.7: a failed check goes back naming the exact phrase and why.
+/// 0.5.11 (D-200): a rewrite that still fails never shows the sentences
+/// of it that pass: the records found, linked, under the neutral line.
 #[test]
-fn a_failed_rewrite_shows_the_sentences_that_pass() {
+fn a_failed_rewrite_ends_on_the_records_found() {
     let acted = ScriptStep::answer(
         &[
             ("\u{201c}api\u{201d} is working.", &["r1"]),
@@ -1115,11 +1114,14 @@ fn a_failed_rewrite_shows_the_sentences_that_pass() {
         again,
     ]);
     let end = ask(&goal("is api working"), &fake, RunKind::Turn);
-    assert_eq!(ended_on(&end), "\u{201c}api\u{201d} is working.");
-    let Outcome::Answered(passing) = &end.outcome else {
+    assert_eq!(
+        ended_on(&end),
+        super::resort::lead(crate::features::bot::dto::BotLang::En)
+    );
+    let Outcome::Answered(found) = &end.outcome else {
         unreachable!()
     };
-    assert_eq!(passing.rows.len(), 1, "its record a linked row");
+    assert_eq!(found.rows.len(), 1, "its record a linked row");
     let told = &fake.requests.borrow()[2].prompt;
     assert!(
         told.contains("The part to change: \u{201c}i restarted\u{201d}")
@@ -1128,7 +1130,7 @@ fn a_failed_rewrite_shows_the_sentences_that_pass() {
     );
     assert_eq!(
         end.steps.last().map(|s| s.outcome.as_str()),
-        Some("answer_passing")
+        Some("answer_found")
     );
 }
 

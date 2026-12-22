@@ -640,7 +640,8 @@ fn a_clock_time_or_a_date_never_grounds_a_count() {
 /// the every-day schedule, then "I don't create reports on weekends
 /// anymore, as I've told you." (her old wish, kept only as a note). What
 /// Bot says of its own schedule is held to the Bot-reports node: that
-/// sentence never shows, the schedule's own sentences do.
+/// sentence never shows (0.5.11, D-200: nor the draft's other sentences,
+/// cut from it).
 #[test]
 fn a_schedule_claim_against_the_node_never_shows() {
     let (_dir, state) = crate::features::bot::tests::state();
@@ -661,8 +662,9 @@ fn a_schedule_claim_against_the_node_never_shows() {
         !said.contains("anymore") && !said.contains("no longer"),
         "{said}"
     );
+    // 0.5.11 (D-200): never the schedule's sentences cut from it either.
     assert!(
-        said.contains("9:00 AM, 1:00 PM, and 6:00 PM"),
+        !said.contains("9:00 AM, 1:00 PM, and 6:00 PM"),
         "{said} {turn:?}"
     );
     // 0.5.10 (run 10): the same claim said again never posts, and the

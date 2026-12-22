@@ -1,7 +1,10 @@
 //! A failed draft's parts (0.5.7, no refusal box): the sentence a
-//! send-back names, and the sentences of a last draft that stand.
+//! send-back names, and (tests only since 0.5.11, D-200: no answer posts
+//! a part of a draft) the sentences of a last draft that stand.
 
-use super::answer::{CheckCx, Checked, Refusal, check, each_sentence};
+#[cfg(test)]
+use super::answer::Checked;
+use super::answer::{CheckCx, Refusal, check, each_sentence};
 
 /// 0.5.7 (every send-back names the exact phrase and why): the first
 /// sentence of a draft that fails the check on its own **for the same
@@ -91,6 +94,9 @@ pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
 
 /// [`passing`], the sentences `without` names left out whatever this
 /// check says of them (0.5.10, run 10: a claim a send-back refused).
+/// 0.5.11 (D-200): no answer posts a part of a draft; the tests' measure
+/// of which sentences pass alone.
+#[cfg(test)]
 #[must_use]
 pub fn passing_without(
     args: &serde_json::Value,
@@ -108,6 +114,7 @@ pub fn passing_without(
 /// sentence is among them (0.5.10, run 11, the coordinator's ruling: a
 /// redraft repeating a refused claim keeps every sentence that checks,
 /// the lead or not). `None` when no sentence passes.
+#[cfg(test)]
 #[must_use]
 pub fn kept_sentences(
     args: &serde_json::Value,

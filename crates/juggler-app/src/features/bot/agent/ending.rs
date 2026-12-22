@@ -187,25 +187,11 @@ impl Run<'_, '_> {
         }
         let drafts: Vec<serde_json::Value> =
             last.into_iter().chain(&self.first_draft).cloned().collect();
-        // 0.5.11 (no keyword routing): every turn alike; no turn is set
-        // aside by its words or meaning.
-        for draft in drafts.iter().filter(|_| !repeated) {
-            // 0.5.9 (the coordinator's ruling): in the fallback only a
-            // provable fault drops a sentence (the relevance send-backs
-            // are off), and whole sentences are kept or dropped; 0.5.10:
-            // never one saying a claim this run refused.
-            let without = self.with_cx(true, false, |cx| refused::claiming(draft, &refused, cx));
-            let passing = self.with_cx(false, true, |cx| {
-                super::partial::passing_without(draft, cx, &without).filter(|c| {
-                    !answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
-                })
-            });
-            if let Some(passing) = passing {
-                let refs = self.checked_refs(&passing);
-                self.record_answer(sink, draft, "answer_passing", &refs);
-                return Outcome::Answered(passing);
-            }
-        }
+        // 0.5.11 (D-200, the reviewer on 40669b279): a chat turn's two
+        // refused drafts never post a part of either (the sentences that
+        // passed, `answer_passing`, were the same cut as the one left
+        // after a repeat): the last resort below. Reports and background
+        // runs returned above, unchanged.
         // A setup step taken this turn ends on code's words for it, never
         // on what the run found (AJ-E3888).
         if let Some(setup) = self.setup_said(sink, false) {
