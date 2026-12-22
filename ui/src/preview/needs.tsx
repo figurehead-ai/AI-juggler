@@ -247,14 +247,16 @@ export function previewNeedsOf({
   return out;
 }
 
-/** 0.5.11 seam: `__AIJ_NEEDS_LATE__` ({ ms, fail }) answers the needs
- * read `ms` late, or with `fail` as a failed read leaves it (its loading
- * over, no need in it): Home's specs for a slow and a failed needs read. */
-function needsLate(): { ms: number; fail: boolean } | null {
+/** 0.5.11 seam: `__AIJ_NEEDS_LATE__` ({ fail }) answers the needs read
+ * only when the spec says so (it sets `answered` and sends
+ * `NEEDS_ANSWER`), with `fail` as a failed read leaves it (its loading
+ * over, no need in it): Home's specs for a slow and a failed needs read,
+ * whose press comes before the answer however slow the runner. */
+const NEEDS_ANSWER = "aij-needs-answer";
+function needsLate(): { answered: boolean; fail: boolean } | null {
   const late: unknown = Reflect.get(window, "__AIJ_NEEDS_LATE__");
   if (typeof late !== "object" || late === null) return null;
-  const ms: unknown = Reflect.get(late, "ms");
-  return { ms: typeof ms === "number" ? ms : 0, fail: Reflect.get(late, "fail") === true };
+  return { answered: Reflect.get(late, "answered") === true, fail: Reflect.get(late, "fail") === true };
 }
 
 /** Snoozes are the stand-in's, by subject, as they are the backend's. */
@@ -312,12 +314,13 @@ export default function PreviewNeeds({
     if (!ready || !loaded || !capsKnown) return undefined;
     const needs = JSON.parse(body) as StandInNeed[];
     const late = needsLate();
-    if (late === null) {
-      applySummary(standInNeeds(needs));
+    const answer = () => applySummary(standInNeeds(late?.fail ? [] : needs));
+    if (late === null || late.answered) {
+      answer();
       return undefined;
     }
-    const timer = setTimeout(() => applySummary(standInNeeds(late.fail ? [] : needs)), late.ms);
-    return () => clearTimeout(timer);
+    window.addEventListener(NEEDS_ANSWER, answer, { once: true });
+    return () => window.removeEventListener(NEEDS_ANSWER, answer);
   }, [ready, loaded, capsKnown, body]);
   return null;
 }
