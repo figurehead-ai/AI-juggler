@@ -12,6 +12,22 @@ use crate::live_stats::ProcessRow;
 use crate::stats::LiveProcessStats;
 use crate::zombies::{Zombie, Zombies};
 
+/// A process's name as it runs now. `sysinfo` on macOS reads a name once,
+/// from the program the process ran when first read, and keeps it for that
+/// pid and start time, while its executable is read again at every
+/// refresh: a process first read between its fork and its exec kept its
+/// parent's name for good (CI tests 2/4 on ae7ed41bc: an orphan `sleep`
+/// read as `fake-harness`). There the name comes from the same path as the
+/// executable, so the two differ only after an exec: the executable's
+/// file name then. Other systems read the name afresh.
+pub(crate) fn process_name(process: &sysinfo::Process) -> String {
+    #[cfg(target_os = "macos")]
+    if let Some(file) = process.exe().and_then(std::path::Path::file_name) {
+        return file.to_string_lossy().into_owned();
+    }
+    process.name().to_string_lossy().into_owned()
+}
+
 /// Where a tree's rows are read from.
 pub(crate) trait Rows {
     /// Whether `pid` is held (a live process, or one `sysinfo` still keeps).
@@ -38,7 +54,7 @@ impl Rows for TableRows<'_> {
         Some(ProcessRow {
             pid,
             parent_pid: process.parent().map(sysinfo::Pid::as_u32),
-            name: process.name().to_string_lossy().into_owned(),
+            name: process_name(process),
             cpu_pct: self.cpu.pct(process),
             rss_bytes: process.memory(),
             age_ms: process.run_time().saturating_mul(1000),

@@ -132,7 +132,7 @@ fn process_table(system: &sysinfo::System) -> ProcessTable {
             pid,
             ProcessFacts {
                 ppid: process.parent().map(sysinfo::Pid::as_u32),
-                name: process.name().to_string_lossy().into_owned(),
+                name: crate::rows::process_name(process),
                 start_time: i64::try_from(process.start_time()).unwrap_or_default(),
                 exe: process.exe().map(|exe| exe.to_string_lossy().into_owned()),
                 rss_bytes: process.memory(),
@@ -1189,7 +1189,7 @@ impl LiveStatsCollector {
         Some(ProcessBrief {
             pid,
             ppid: process.parent().map(sysinfo::Pid::as_u32),
-            name: process.name().to_string_lossy().into_owned(),
+            name: crate::rows::process_name(process),
             exe: process.exe().map(|exe| exe.to_string_lossy().into_owned()),
             cmd: process
                 .cmd()
@@ -1226,7 +1226,7 @@ impl LiveStatsCollector {
             .map(|process| ProcessBrief {
                 pid: process.pid().as_u32(),
                 ppid: process.parent().map(sysinfo::Pid::as_u32),
-                name: process.name().to_string_lossy().into_owned(),
+                name: crate::rows::process_name(process),
                 exe: process.exe().map(|exe| exe.to_string_lossy().into_owned()),
                 cmd: process
                     .cmd()
@@ -1270,7 +1270,7 @@ impl LiveStatsCollector {
             .values()
             .filter(|process| !tools.contains(&process.pid().as_u32()) && rss(process) > 0)
             .map(|process| ProcessMemory {
-                name: process.name().to_string_lossy().into_owned(),
+                name: crate::rows::process_name(process),
                 exe: process.exe().map(std::path::Path::to_path_buf),
                 rss_bytes: rss(process),
             })
@@ -1369,12 +1369,8 @@ impl LiveStatsCollector {
     /// or `None` when the pid is gone/zombie.
     #[must_use]
     pub fn lookup(&self, pid: u32) -> Option<(String, u64)> {
-        self.live_process(pid).map(|process| {
-            (
-                process.name().to_string_lossy().into_owned(),
-                process.memory(),
-            )
-        })
+        self.live_process(pid)
+            .map(|process| (crate::rows::process_name(process), process.memory()))
     }
 
     /// One process's CPU now (AJ-E512 Req.3, the idle nudge), over the
