@@ -6,6 +6,14 @@
 //!   for the loop before): the last [`RECENT`] questions with what Bot
 //!   said then, so "how long", "do it" and "why?" have their thread.
 //!   Older turns stay in the ledger ([`super::ledger`]), question only.
+//!   0.5.11 (the maintainer's "What do you know about me ?", answered
+//!   word for word as four days before, the old answer copied from the
+//!   thread): Bot's own words go in only from **the current sitting**
+//!   ([`SITTING_GAP_MS`]), and never the answer to an earlier question
+//!   that asks the same thing as this one ([`Asked::again`]): asked again,
+//!   it is asked to be answered again. An older or repeated turn gives its
+//!   question and the records it talked about, never Bot's old words. By
+//!   time and by the questions themselves, never by what the words say.
 //! - **Talked about**: the records the last answers cited or named,
 //!   newest turn first and, within a turn, in the order the answer named
 //!   them ("first one" is the first one said). Each is read again from
@@ -38,6 +46,111 @@ const ANSWER_WORDS: usize = 45;
 /// The most words kept of an earlier question.
 const QUESTION_WORDS: usize = 20;
 
+/// 0.5.11: a pause longer than this between one turn and the next (or
+/// this question) ends a sitting: Bot's earlier words go in only from the
+/// turns after the last such pause. Half an hour is the inactivity limit
+/// web analytics count a visit by (a "session" ends after 30 minutes
+/// idle): a follow-up ("and the other one?", "shorter please") comes
+/// within minutes of the answer it follows, while a question after lunch
+/// or the next day is a fresh look at the records, whose old answer may
+/// be stale or wrong (the maintainer's was four days old). The questions
+/// and the records talked about still go in, whatever their age.
+pub const SITTING_GAP_MS: i64 = 30 * 60_000;
+
+/// 0.5.11: an earlier question asks the same thing as this one when its
+/// sentence vector is at least this near ([`super::meaning::cosine`] on
+/// the engine's own embeddings). Set on Apple's sentence embeddings: the
+/// same question retyped ("What do you know about me ?" and "what do you
+/// know about me") 0.91, reworded ("what do you remember about me?")
+/// 0.95; a follow-up ("shorter please", "and the other one?") 0.25 to
+/// 0.54, another question ("how many accounts do I have?") 0.56.
+pub const SAME_MEANING: f32 = 0.9;
+
+/// 0.5.11: this question against the conversation before it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Asked {
+    /// When it is asked, epoch ms.
+    pub now_ms: i64,
+    /// The ids of the earlier turns whose question asks the same thing
+    /// ([`asked_again`]).
+    pub again: Vec<String>,
+}
+
+/// 0.5.11: the newest [`RECENT`] kept turns whose question asks the same
+/// thing as `question`: the same words (case, spacing and punctuation
+/// aside), or the same meaning by `model`'s sentence embeddings (an
+/// English question only, as the smart context's whole-prompt search;
+/// [`SAME_MEANING`]). No embeddings: by the words alone.
+#[must_use]
+pub fn asked_again(
+    model: &dyn super::model::BotModel,
+    question: &str,
+    lang: super::dto::BotLang,
+    turns: &[Turn],
+) -> Vec<String> {
+    let recent: Vec<&Turn> = turns.iter().filter(|t| !t.redacted).take(RECENT).collect();
+    if recent.is_empty() {
+        return Vec::new();
+    }
+    let mut again: Vec<String> = recent
+        .iter()
+        .filter(|t| same_words(&t.question, question))
+        .map(|t| t.id.clone())
+        .collect();
+    if lang != super::dto::BotLang::En {
+        return again;
+    }
+    let mut texts = vec![question.to_owned()];
+    texts.extend(recent.iter().map(|t| t.question.clone()));
+    let Ok(vectors) = model.embed(&texts, "en") else {
+        return again;
+    };
+    let Some((asked, earlier)) = vectors.split_first() else {
+        return again;
+    };
+    if asked.sentence.is_empty() || earlier.len() != recent.len() {
+        return again;
+    }
+    for (turn, vector) in recent.iter().zip(earlier) {
+        if !vector.sentence.is_empty()
+            && super::meaning::cosine(&asked.sentence, &vector.sentence) >= SAME_MEANING
+            && !again.contains(&turn.id)
+        {
+            again.push(turn.id.clone());
+        }
+    }
+    again
+}
+
+/// Whether `a` and `b` are the same words, case, spacing and punctuation
+/// aside (in any language).
+fn same_words(a: &str, b: &str) -> bool {
+    let words = |t: &str| -> Vec<String> {
+        t.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let a = words(a);
+    !a.is_empty() && a == words(b)
+}
+
+/// How many of `kept` (newest first) are in the current sitting: the
+/// newest turns while no pause from one to the next, or from the newest
+/// to `now_ms`, is longer than [`SITTING_GAP_MS`].
+fn in_sitting(kept: &[&Turn], now_ms: i64) -> usize {
+    let mut after = now_ms;
+    let mut n = 0;
+    for turn in kept {
+        if after.saturating_sub(turn.at_ms) > SITTING_GAP_MS {
+            break;
+        }
+        after = turn.at_ms;
+        n += 1;
+    }
+    n
+}
+
 /// What the conversation carries.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Thread {
@@ -50,19 +163,24 @@ pub struct Thread {
 }
 
 /// The thread of `turns` (the topic's kept turns, newest first) against
-/// the records now.
+/// the records now, for the question `asked`: Bot's words of the current
+/// sitting only, and never those answering the same question before.
 #[must_use]
-pub fn thread(turns: &[Turn], world: Option<&World>) -> Thread {
+pub fn thread(turns: &[Turn], world: Option<&World>, asked: &Asked) -> Thread {
     let kept: Vec<&Turn> = turns.iter().filter(|t| !t.redacted).collect();
+    let sitting = in_sitting(&kept, asked.now_ms);
     let recent = kept
         .iter()
         .take(RECENT)
+        .enumerate()
         .rev()
-        .map(|t| {
-            (
-                cut_words(&t.question, QUESTION_WORDS),
-                cut_words(t.shown.as_deref().unwrap_or_default(), ANSWER_WORDS),
-            )
+        .map(|(at, t)| {
+            let said = if at < sitting && !asked.again.contains(&t.id) {
+                cut_words(t.shown.as_deref().unwrap_or_default(), ANSWER_WORDS)
+            } else {
+                String::new()
+            };
+            (cut_words(&t.question, QUESTION_WORDS), said)
         })
         .collect();
     let mut talked: Vec<BotRowInfo> = Vec::new();

@@ -350,15 +350,22 @@ pub fn answer(
     // 0.5.6: the screen first; its records are chips a tool may open.
     let here = screen_lines(&ask, &mut chips, status.on_this_computer());
     let turns = super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default();
+    // 0.5.9: the language the user asked Bot to answer in (its one key,
+    // the model's structured tag), when Bot writes it; else (0.5.7) the
+    // engine's language recognizer when it is sure, the question's own
+    // reading otherwise.
+    let lang = asked_lang(state).unwrap_or_else(|| {
+        super::agent::sense::question_lang(model, ask.asked.trim(), ask.meta.lang)
+    });
+    // 0.5.11: this question against the conversation: Bot's earlier words
+    // of this sitting only, never its answer to the same question.
+    let asked = super::talked::Asked {
+        now_ms: now,
+        again: super::talked::asked_again(model, ask.asked.trim(), lang, &turns),
+    };
     let goal = Goal {
         question: ask.asked.trim().chars().take(GOAL_MAX).collect(),
-        // 0.5.9: the language the user asked Bot to answer in (its one
-        // key, the model's structured tag), when Bot writes it; else
-        // (0.5.7) the engine's language recognizer when it is sure, the
-        // question's own reading otherwise.
-        lang: asked_lang(state).unwrap_or_else(|| {
-            super::agent::sense::question_lang(model, ask.asked.trim(), ask.meta.lang)
-        }),
+        lang,
         chips,
         // AJ-E3819 R1: ADR-0037 §5.4's ledger, built by code from the
         // topic's kept turns; 0.5.6: on every question (the short-term
@@ -367,7 +374,7 @@ pub fn answer(
         conversation: super::ledger::older(&turns, super::talked::RECENT),
         // 0.5.7: the last exchanges and the records talked about, above
         // the screen (the coordinator's ruling on follow-ups).
-        thread: super::talked::thread(&turns, Some(ask.world)),
+        thread: super::talked::thread(&turns, Some(ask.world), &asked),
         here,
         place: super::agent::Place::of(ask.here.as_ref()).clicked(ask.setup.clone()),
         context: Vec::new(),
