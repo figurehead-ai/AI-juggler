@@ -19,7 +19,7 @@ describe("0.5.11 — Bot debug log", () => {
     const { findByTestId, getByTestId } = render(<BotDebugLogSection />);
     const row = await findByTestId("bot-debug-log");
     expect(row.textContent).toContain(BOT_DEBUG_HINT);
-    expect(BOT_DEBUG_HINT).toContain("on this Mac only");
+    expect(BOT_DEBUG_HINT).toContain("on this computer only");
     expect(BOT_DEBUG_HINT).toContain("Never sent anywhere");
     expect(getByTestId("bot-debug-log-switch").getAttribute("aria-checked")).toBe("false");
     expect(getByTestId("bot-debug-file").textContent).toContain("nothing to show or clear yet");

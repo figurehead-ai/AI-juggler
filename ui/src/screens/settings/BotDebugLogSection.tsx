@@ -16,7 +16,7 @@ import { IconFolderOpen } from "../../components/icons-actions";
 
 /** What the switch says "on" does. */
 export const BOT_DEBUG_HINT =
-  "Records each Bot turn's full request (what the model was given), its tools, drafts, checks and what was shown, into a file on this Mac only. Never sent anywhere.";
+  "Records each Bot turn's full request (what the model was given), its tools, drafts, checks and what was shown, into a file on this computer only. Never sent anywhere.";
 
 /** The file's line: its size and turns, or why its buttons are off. */
 export function botDebugFileWords(info: BotDebugLogInfo): string {
