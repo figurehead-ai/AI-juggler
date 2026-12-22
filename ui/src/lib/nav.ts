@@ -119,7 +119,26 @@ export const PRIMARY_NAV: Array<{ id: GlobalId | "home"; label: string }> = [
  * screen has rendered and the menu that opened it has given focus back.
  */
 export function focusPageSoon(): void {
-  requestAnimationFrame(() => requestAnimationFrame(() => focusPage()));
+  // Where the keyboard was as the screen was asked for (what opened it).
+  const opener = document.activeElement;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      // 0.5.11 (CI a11y 6/6 on PR #313): a screen that put the keyboard
+      // on one of its own parts as it opened (a reminder opened from its
+      // toast, G23) keeps it there. Drawn within these two frames (its
+      // code and its list at hand), the reminder had the focus taken
+      // back to the page.
+      if (placedOnPage(document.activeElement, opener)) return;
+      focusPage();
+    }),
+  );
+}
+
+/** Whether `active` is a part of the page the new screen focused: not
+ * what opened it, not the page itself, and in it. */
+function placedOnPage(active: Element | null, opener: Element | null): boolean {
+  const main = document.querySelector("main");
+  return active !== null && active !== opener && active !== main && active.isConnected && main?.contains(active) === true;
 }
 
 /** The page's own place for the keyboard: the app's `<main>`. */
