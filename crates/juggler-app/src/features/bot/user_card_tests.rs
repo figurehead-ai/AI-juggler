@@ -24,6 +24,7 @@ fn row(kind: BotRowKind, id: &str) -> BotRowInfo {
 fn account(id: &str, provider: &str) -> BotRowInfo {
     BotRowInfo {
         provider: Some(provider.to_owned()),
+        folders: vec![format!("folder-{id}")],
         ..row(BotRowKind::Account, id)
     }
 }
@@ -84,7 +85,7 @@ fn the_card_says_current_work_first_and_the_feed_last() {
     let at = |s: &mut BotRowInfo, state: BotState, need: Option<&'static str>, account: &str| {
         s.state = Some(state);
         s.need = need;
-        s.app_label = Some(account.to_owned());
+        s.folders = vec![format!("folder-{account}")];
     };
     at(&mut w.sessions[0], BotState::Working, None, "Work Max");
     at(
@@ -418,5 +419,31 @@ fn the_name_and_the_reply_language_can_be_forgotten() {
         card.iter()
             .all(|l| l.starts_with("- Setting AI Juggler up with you is ")),
         "{card:?}"
+    );
+}
+
+/// 0.5.11 (the reviewer): the most used Accounts are counted by the folder
+/// each session signs in with, so two Accounts with one name each keep
+/// their own sessions.
+#[test]
+fn the_most_used_accounts_are_joined_by_folder_never_by_name() {
+    let mut w = world();
+    w.accounts = vec![account("Work", "claude-code"), account("Work", "codex")];
+    w.accounts[1].folders = vec!["folder-work-codex".to_owned()];
+    for (s, folder) in
+        w.sessions
+            .iter_mut()
+            .zip(["folder-Work", "folder-Work", "folder-work-codex"])
+    {
+        s.folders = vec![folder.to_owned()];
+    }
+    let card = lines(&Told::default(), &w);
+    let used = card
+        .iter()
+        .find(|l| l.starts_with("- The accounts you used most this week: "))
+        .unwrap();
+    assert_eq!(
+        used,
+        "- The accounts you used most this week: \u{201c}Work\u{201d} (Claude, 2 sessions) and \u{201c}Work\u{201d} (Codex, 1 session)."
     );
 }

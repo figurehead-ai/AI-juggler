@@ -566,11 +566,13 @@ fn used_most(world: &World) -> Option<String> {
         .iter()
         .filter(|a| !a.name_hidden && !a.title.trim().is_empty())
         .map(|account| {
+            // By the folder the session signs in with, one of the
+            // Account's own (two Accounts may share a name).
             let n = world
                 .sessions
                 .iter()
                 .filter(|s| {
-                    s.app_label.as_deref() == Some(account.title.as_str())
+                    s.folders.iter().any(|f| account.folders.contains(f))
                         && s.at_ms
                             .is_some_and(|at| world.now_ms.saturating_sub(at) <= ACTIVE_MS)
                 })
