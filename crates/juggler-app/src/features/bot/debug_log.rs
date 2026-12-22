@@ -355,9 +355,16 @@ pub(super) fn head(
         .iter()
         .enumerate()
         .map(|(i, (asked, said))| {
+            // An exchange sent with no answer of Bot's says why, so a
+            // reader never takes it for Bot not seeing its replies.
+            let left_out = said
+                .trim()
+                .is_empty()
+                .then_some("Bot's answer left out: none was kept for that question");
             serde_json::json!({
                 "asked": asked,
                 "said": said,
+                "said_left_out": left_out,
                 "age_s": ages.get(i),
             })
         })

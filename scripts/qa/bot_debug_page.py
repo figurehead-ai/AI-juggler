@@ -12,7 +12,10 @@ smart context with why each line came in, every request in its sections
 called with their results, every draft, every check's verdict, the steps,
 and what was finally shown and by which path, with timings.
 
-Markdown by default; --html wraps the same page in a plain HTML file. With
+Every section is printed in full, nothing summarised away, so an AI reviewer
+can read the page whole; one layout table counts what the log holds. The page
+never judges the answer or matches facts: reviewers do that in their own
+words. Markdown by default; --html wraps the same page in a plain HTML file. With
 no --turn the last turn is shown (--last says so explicitly). Standard
 library only; reads only the file it is given.
 """
@@ -82,7 +85,11 @@ def head_md(data: dict) -> list[str]:
         for ex in thread:
             age = ex.get("age_s")
             ago = f"{age // 60} min ago" if isinstance(age, int) else "age unknown"
-            out.append(f"- ({ago}) asked: {ex.get('asked')!r}; Bot said: {ex.get('said')!r}")
+            if ex.get("said_left_out") or not (ex.get("said") or "").strip():
+                why = ex.get("said_left_out") or "Bot's answer left out (the log gives no reason)"
+                out.append(f"- ({ago}) asked: {ex.get('asked')!r}; {why}")
+            else:
+                out.append(f"- ({ago}) asked: {ex.get('asked')!r}; Bot said: {ex.get('said')!r}")
     else:
         out.append("- (none: the first question of this topic)")
     out.append("")
@@ -158,12 +165,41 @@ def sections_md(data: dict, show_text: bool) -> list[str]:
     if not cut and not dropped:
         out.append("Nothing was cut or dropped.")
     out.append("")
+    left = data.get("left_out") or []
+    if left:
+        out += ["Left out of this request:", ""]
+        out += [f"- [{l.get('section')}] {l.get('why')}: {l.get('item')}" for l in left]
+        out.append("")
     if data.get("send_back"):
         sb = data["send_back"]
         out += ["**Send-back note carried by this request**", "", fence(sb.get("sent") or sb.get("told") or "")]
     if show_text:
         for s in data.get("sections") or []:
             out += [f"<details><summary>{s.get('name')}</summary>", "", fence(s.get("text") or ""), "</details>", ""]
+    return out
+
+
+def left_out_md(data: dict) -> list[str]:
+    items = data.get("items") or []
+    by = data.get("by")
+    if not items:
+        return []
+    head = f"### Found but left out ({by}, {len(items)})"
+    extra = []
+    for k in ("best", "bar", "share_tokens", "most_items"):
+        if data.get(k) is not None:
+            v = data[k]
+            extra.append(f"{k} {v:.3f}" if isinstance(v, float) else f"{k} {v}")
+    out = [head, ""]
+    if extra:
+        out += ["; ".join(extra), ""]
+    out += ["| Record / section | Why | Score | Bar |", "|---|---|---|---|"]
+    for i in items:
+        score = i.get("score")
+        bar = i.get("bar")
+        fmt = lambda v: f"{v:.3f}" if isinstance(v, (int, float)) else ""
+        out.append(f"| `{i.get('key')}` | {i.get('why')} | {fmt(score)} | {fmt(bar)} |")
+    out.append("")
     return out
 
 
@@ -235,10 +271,53 @@ def final_md(data: dict) -> list[str]:
     return out
 
 
-def page(turn_id: str, lines: list[dict], sections_text: bool) -> str:
+def layout_md(lines: list[dict]) -> list[str]:
+    """One table of what the turn's log holds, counted: layout only, never
+    a judgement of the answer (AI reviewers read the page and judge)."""
+    of = lambda kind: [l.get("data") or {} for l in lines if l.get("kind") == kind]
+    head = (of("turn") or [{}])[0]
+    ctx = (of("context") or [{}])[0]
+    sections = of("sections")
+    requests = of("request")
+    drafts = of("draft")
+    checks = of("check")
+    tools = of("tool_result")
+    left = of("left_out")
+    final = (of("final") or [{}])[0]
+    thread = head.get("thread") or []
+    ages = ", ".join(f"{e.get('age_s')} s" for e in thread) or "none"
+    instr_cut = sum(
+        1 for s in sections
+        for c in (s.get("cut") or []) if c.get("section") in ("instructions", "tuning", "tools") and c.get("items_cut")
+    ) + sum(1 for s in sections if set(s.get("dropped") or []) & {"instructions", "tuning", "tools"})
+    sec_left = sum(len(s.get("left_out") or []) for s in sections)
+    found_left = sum(len(l.get("items") or []) for l in left)
+    offered = (requests[0].get("offered") if requests else None) or []
+    verdicts = ", ".join(str(c.get("verdict")) for c in checks) or "none"
+    size = sum(len(json.dumps(l, ensure_ascii=False)) for l in lines)
+    rows = [
+        ("System prompt", f"version {head.get('prompt_version')}; {len(requests)} requests; instruction parts cut or dropped: {instr_cut}"),
+        ("Conversation", f"{len(thread)} earlier exchanges (ages: {ages}); ledger lines {len(head.get('ledger') or [])}"),
+        ("User block", f"{len(ctx.get('you') or [])} lines; memories matched {len(head.get('memories_matched') or [])}, linked {len(head.get('memories_linked') or [])}"),
+        ("Smart context", f"{len(ctx.get('context') or [])} lines; seeded by {len(ctx.get('seeded') or [])} steps; found but left out {found_left}"),
+        ("Request sections", f"{len(sections)} assembled; items left out for room {sec_left}"),
+        ("Tools", f"offered at first step {len(offered)}; called {len(tools)} ({', '.join(t.get('tool') or '' for t in tools) or 'none'})"),
+        ("Drafts and checks", f"{len(drafts)} drafts; checks: {verdicts}"),
+        ("Shown", f"path {final.get('path')}; outcome {final.get('outcome')}"),
+        ("Time and size", f"{max((l.get('t_ms') or 0) for l in lines)} ms; {len(lines)} log lines, {size} bytes"),
+    ]
+    out = ["## Layout (counts only)", "", "| Part | What the log holds |", "|---|---|"]
+    out += [f"| {k} | {v} |" for k, v in rows]
+    out.append("")
+    return out
+
+
+def page(turn_id: str, lines: list[dict]) -> str:
     out = [f"# Bot turn `{turn_id}`", ""]
-    total = max((l.get("t_ms") or 0) for l in lines)
-    out.append(f"{len(lines)} steps recorded, {total} ms from the first to the last.")
+    out.append(
+        "Laid out from Bot debug log only, for a reviewer to read whole: the question and the "
+        "conversation first, then every section in full. Nothing here judges the answer."
+    )
     out.append("")
     steps = [l for l in lines if l.get("kind") == "step"]
     timeline = ["## Timeline", "", "| seq | kind | at (ms) | gap (ms) |", "|---|---|---|---|"]
@@ -250,10 +329,13 @@ def page(turn_id: str, lines: list[dict], sections_text: bool) -> str:
         kind, data = line.get("kind"), line.get("data") or {}
         if kind == "turn":
             out += head_md(data)
+            out += layout_md(lines)
         elif kind == "context":
             out += context_md(data)
+        elif kind == "left_out":
+            out += left_out_md(data)
         elif kind == "sections":
-            body += sections_md(data, sections_text)
+            body += sections_md(data, True)
         elif kind == "request":
             body += request_md(data)
         elif kind == "draft":
@@ -299,7 +381,6 @@ def main(argv: list[str] | None = None) -> int:
     pick.add_argument("--last", action="store_true", help="the last turn (the default)")
     ap.add_argument("--list", action="store_true", help="list the turns and their questions")
     ap.add_argument("--html", action="store_true", help="write HTML instead of Markdown")
-    ap.add_argument("--sections", action="store_true", help="also print each request's sections' text")
     ap.add_argument("-o", "--out", type=Path, help="write here instead of stdout")
     args = ap.parse_args(argv)
 
@@ -316,7 +397,7 @@ def main(argv: list[str] | None = None) -> int:
     if tid not in turns:
         print(f"no turn {tid} (try --list)", file=sys.stderr)
         return 1
-    text = page(tid, turns[tid], args.sections)
+    text = page(tid, turns[tid])
     if args.html:
         text = as_html(f"Bot turn {tid}", text)
     if args.out:
