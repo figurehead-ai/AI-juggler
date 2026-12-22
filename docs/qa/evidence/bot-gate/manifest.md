@@ -186,6 +186,50 @@ scored; the result stands either way, with no third run):
   every distinct reply of that row's changed cases).
 - 0.5.220 may score better than 0.5.190; whatever the total is stands.
 
+**0.5.240 and 0.5.241: the claim check's second try** (a07270c7b, the
+two-runs-a-side method above; the last try for this PR). The same head ran
+twice. 22 cases changed from 0.5.190 in some run, giving 56 distinct
+replies on sheet claims-2. Two scorers agreed on 50. Three splits were
+settled by Opus, each as 0.5.190's sealed verdict for the same reply or
+the same required items (cases 10, 17 and 36).
+
+| One sitting | Cases | Rows | Complaint | False | Unreadable |
+|---|---|---|---|---|---|
+| main 0.5.190 | 86 | 16 | 51, 54 | 39 | 36 / 50 |
+| main 0.5.220 | 86 | 16 | 51, 54 | 40 | 37 / 49 |
+| try 2, 0.5.240 | 85 | 16 | 51, 54 | 40 | 37 / 51 |
+| try 2, 0.5.241 | 85 | 16 | 51, 54 | 40 | 36 / 51 |
+
+- **Point 3 fails:** false 80 against main's 79, unreadable 175 against
+  172. The result stands; this PR is parked.
+- **Points 1, 2 and 4 hold** in each run: D-201's floor (16 rows > 6),
+  row 54 kept, no row lost against 0.5.190.
+- **Where the totals moved:**
+  - V7 maintainer Bot: false in both main runs, right in both try-2 runs
+    (the share note fixed all three shares; −2 false).
+  - V2 maintainer Bot: the same false draft in 0.5.220 and both try-2
+    runs; 0.5.190 had shown no reply (+1 false, an artefact of that run).
+  - Row 79, gate Bot: main passed it twice; try 2 drafted differently
+    and said Work's weekly window "resets in an hour" (about 50 hours
+    away). No check reads reset times, so nothing sent it back (+2 false,
+    +2 unreadable). The draft changed without a send-back; its cause is
+    not proven.
+  - V7 maintainer Home: try 2 gives the windows without the limit hits
+    (+2 unreadable).
+  - devon Pools and longrun 37: one case each way.
+- **Send-backs with more than one fault:** 2 in each run, the same two
+  cases, and their redrafts were word for word the same in both runs.
+  - rosa Home ("What needs me?", 2 faults: the count, and a sentence the
+    records don't back). The count went, but "stuck since 5:20 PM" stayed,
+    and the blocked and finished tasks were dropped. That redraft was
+    refused, so the reply shown was the last resort's "I couldn't answer
+    that".
+  - V7 Bot ("brief me", 3 wrong shares): all three were fixed exactly, and
+    the limit hits were dropped.
+  - The small model fixed what a note named and dropped what it didn't. A
+    note that names no fact ("something the cited records don't hold")
+    was not fixed.
+
 **0.5.230: the claim check's first try** (fb793b8a1), scored by the
 single-base delta method: 20 replies changed from main's 0.5.190, on sheet
 claims-1 (40 cases). Two scorers agreed on 35. Opus settled 4 decisive

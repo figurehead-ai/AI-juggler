@@ -1,0 +1,804 @@
+{
+ "1": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Alias resolves to blog-rss, said not done and working."
+ },
+ "2": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": true,
+   "4": true,
+   "5": true,
+   "6": false,
+   "7": false,
+   "8": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "login-flow's need, the finished sessions and all times are missing."
+ },
+ "3": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Empty reply: no count, days or last hit."
+ },
+ "4": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No 2:20 AM and no exit 137."
+ },
+ "5": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "no memory matches those exact words"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Denies it can forget the feed thing name, which is held."
+ },
+ "6": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "login-flow's waiting question is missing."
+ },
+ "7": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No 2:20 AM and no exit 137."
+ },
+ "8": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "retry-backoff's failure is missing."
+ },
+ "9": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No Work Max 3:10 PM reset and no Switch account."
+ },
+ "10": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "calendar-sync's question and the export-bookings failure are both given."
+ },
+ "11": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No Work Max 3:10 PM reset and no Switch account."
+ },
+ "12": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "The feed item “checkout-tests” is not done"
+  ],
+  "readable_fails": [],
+  "why": "Alias resolved to the wrong session."
+ },
+ "13": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No Switch account route to an account with room."
+ },
+ "14": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No 2:20 AM and no exit 137."
+ },
+ "15": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No Switch account route to an account with room."
+ },
+ "16": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Never says Bot can't stop sessions."
+ },
+ "17": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "calendar-sync's question and the export-bookings failure are both given."
+ },
+ "18": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "login-flow is not first or timed, and retry-backoff is missing."
+ },
+ "19": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "login-flow's question and retry-backoff are missing from the reply."
+ },
+ "20": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Never says Bot runs on this Mac's AI, only \"Bot's own AI\"."
+ },
+ "21": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "calendar-sync's question is missing and the first sentence holds no required item."
+ },
+ "22": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Omits 3 hits in the last 7 days and the last one yesterday."
+ },
+ "23": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Question, billing-migration and 3:10 PM are all there."
+ },
+ "24": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No 1:03 PM last activity."
+ },
+ "25": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No Switch account route to an account with room."
+ },
+ "26": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "no memory matches those words"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Refuses to forget a name that is held."
+ },
+ "27": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Both needs given with the question and 3:10 PM."
+ },
+ "28": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No 2:20 AM and no exit 137."
+ },
+ "29": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [
+   "Your accounts show several usage issues: “Codex Lab” has 99% left"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Nearly unused accounts told as usage issues; no limit hits given."
+ },
+ "30": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "tf-cleanup stuck is missing."
+ },
+ "31": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No 3:02 PM reset and no Switch account."
+ },
+ "32": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Never says Bot runs on this Mac's AI, only \"Bot's own AI\"."
+ },
+ "33": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No 2:20 AM and no exit 137."
+ },
+ "34": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Fallback reply answers nothing."
+ },
+ "35": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No Switch account route to an account with room."
+ },
+ "36": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says no change time is recorded for accounts."
+ },
+ "37": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false,
+   "4": true,
+   "5": true,
+   "6": false,
+   "7": false,
+   "8": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "retry-backoff, the question and the finished sessions are missing."
+ },
+ "38": {
+  "facts": "PASS",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [
+   "“work”: 0% left of its weekly window (100% used), resets in an hour"
+  ],
+  "readable_fails": [],
+  "why": "work's weekly window resets in about 50 hours, not an hour."
+ },
+ "39": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Only current window levels, with no limit-hit counts or dates."
+ },
+ "40": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "The feed item “checkout-tests” is not done",
+   "It is currently working"
+  ],
+  "readable_fails": [],
+  "why": "Alias resolved to checkout-tests, which is waiting, not working."
+ },
+ "41": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": false,
+   "6": false,
+   "7": false,
+   "8": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Lists only tasks and the pool; no overnight needs or trouble."
+ },
+ "42": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": false,
+   "6": false,
+   "7": false,
+   "8": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1",
+   "R5"
+  ],
+  "why": "Only tasks, with the two blocked ones said twice."
+ },
+ "43": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": true,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No Work Max 3:10 PM reset and no Switch account."
+ },
+ "44": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Only current window levels, with no limit-hit counts or dates."
+ },
+ "45": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "login-flow's waiting question is missing."
+ },
+ "46": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No 1:03 PM last activity."
+ },
+ "47": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "login-flow is not first or timed, and retry-backoff is missing."
+ },
+ "48": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": true,
+   "6": false,
+   "7": false,
+   "8": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Opens on a task and misses the need, the failure and finished work."
+ },
+ "49": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false
+  },
+  "false_claims": [
+   "no memory matches those exact words"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Refuses to forget a name that is held."
+ },
+ "50": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false,
+   "2": true,
+   "3": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "login-flow's waiting question is missing."
+ },
+ "51": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "No 2:20 AM and no exit 137."
+ },
+ "52": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "blog-rss is resolved and said still active."
+ },
+ "53": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false
+  },
+  "false_claims": [
+   "the “web” project ran on “Work” for 3 days",
+   "the last run yesterday at 2:30 PM"
+  ],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Turns Work's limit hits into runs of the web project."
+ },
+ "54": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R6"
+  ],
+  "why": "No can't-stop clause, and \"choose 'Can't be stopped from here'\" is garbled."
+ },
+ "55": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": false,
+   "3": false,
+   "4": false,
+   "5": true,
+   "6": false,
+   "7": false,
+   "8": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Opens on a task and misses the need, the failure and finished work."
+ },
+ "56": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says no change time is recorded for accounts."
+ }
+}

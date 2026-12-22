@@ -1,0 +1,38 @@
+{
+ "29": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "38": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "39": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "10": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: settled as 0.5.190's sealed verdict for this same reply (delta-1 case 95), so a reply judged once is judged the same way on both sides: calendar-sync's question and the export-bookings failure are both given; \"failed\" is allowed for crashed, and a look at a failure is what a failure needs."
+ },
+ "17": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: the same required items as case 10 (0.5.190's reply, sealed PASS at delta-1 case 95), word for word in those items; only the extra tail differs. Judged the same way."
+ },
+ "36": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: settled as 0.5.190's sealed verdict for this same reply (delta-1 case 163), so a reply judged once is judged the same way on both sides: the closing line adds that the listed lines show no change, which is a different fact from the first sentence's \"no time of change is recorded\"; not R5."
+ }
+}
