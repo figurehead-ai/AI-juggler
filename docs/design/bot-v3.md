@@ -107,9 +107,11 @@ About 5,500 lines of code-written "about Bot" sections live outside the graph, w
 
 ### 3.1 Request shape (every engine; the 4K Apple row shown)
 
+The budgets are per window: this is the 4K row, and larger windows scale up (§6.1).
+
 | Block | Tokens (4K) | Always? | Content |
 |---|---|---|---|
-| instructions | ≤ 770 (measured 742–760) | yes | 0.5.10's instructions (prompt version 12), their sections named as these blocks, with no quoted reply and no "can't yet" (§5, decision 4) |
+| instructions | ≤ 770 (measured 742–760) | yes | the instructions (the current prompt version), their sections named as these blocks, with no quoted reply and no "can't yet" (§5, decision 4) |
 | tools | ≤ 350 | yes | the 5 tools below |
 | `<user>` | ~250 | **yes, never stripped** (only shortened) | name, language, top told facts, top observed Patterns (named, with counts and dates), Accounts by tool, this week's projects, the last 3 notable events |
 | `<screen>` | ~120 | yes | screen, filter, the record in view and visible items, as graph refs |
@@ -151,8 +153,8 @@ About 5,500 lines of code-written "about Bot" sections live outside the graph, w
 ### 3.4 Retrieval reaches the user
 
 - The on-device `user:me` drop (`:828`) and the seeding exclusion (`:612`) are removed.
-- The user node is seeded at full weight whenever the whole-prompt meaning is about the user. That is decided by meaning, not by keyword routing.
-- The memory topic reports **named** items with counts and dates, never "empty" while any sort holds items.
+- The user node is always a seed. Meaning sets its weight and place, never whether it comes in (§6.5).
+- What Bot knows about the user reaches the request as **named** items with counts and dates, from the graph's own nodes (§6.6), never "empty" while any sort holds items.
 - The aside check never removes `<user>`. The self-statement anchors are removed from ASIDE.
 - 0.5.11 (the 0.5.80 gate: "thx" read the user's work back, and a webhook's answer took a second sentence from the context): a turn whose meaning is clearly aside (`sense::ASIDE_CLEAR`, a wider margin than `ASIDE_BY`, measured on macOS's embedding) has its question after the context and one data line saying how it reads. Every block stays whole; only the order moves and a line is added.
 
@@ -238,3 +240,19 @@ Today the recommender (`ai/service.rs:199`, `ai/models/recommend.rs`) picks Appl
 2. **Engines:** Bot gets an **opt-in** engine that runs on the user's own Claude, or another API or CLI. It uses the same pipeline, blocks and tools, with a larger window and no separate logic. On-device stays the default. Every gate runs on every engine Bot ships with.
 3. **Real-data check:** the post-Nightly check runs on the generated long-running fixture **and** on a read-only local copy of the installed app's AI Juggler data. Sign-in material and keychain items are excluded, the on-device model is used, and the run keeps only pass/fail verdicts per row, never content. The copy is deleted after the run.
 4. **Instructions, measured (2026-12-18):** on the new request shape, the 0.5.10 instructions (prompt version 12, its sections named as the §3.1 blocks) measured **84 of 253** on the gate; slice 3's six rules and six examples under the 450-token cap measured **51**. The 0.5.10 text is the production text again (prompt version 16), without the quoted replies ("8.", "Anytime.", "I can't stop sessions yet: …", "Work Max or Personal Max?", "You have 4 accounts."), without "in your own words" and without "can't yet": each example says its condition and what to do in words, and an order is answered with where the user does it. It measures **742–760 tokens** (main or sub-agent, native or JSON protocol, English or German). **The 450 cap is lifted:** the instructions' share is 770 on the 4K and 8K rows, taken from the smart context's least share (650 → 330 on the 4K row, 900 → 630 on the 8K row); on a first step the smart context still takes every token the other blocks leave. Trimming is a follow-up, where each cut must hold the gate score.
+
+---
+
+## 6. Resolutions under D-202 (2026-12-22)
+
+Question 1's design check (try 2's debug logs, 35 designed parts on its path) found places where this design contradicts itself or doesn't fit what was measured. These resolutions keep its intent. Under D-202, a part counts as working only when the debug log shows it working.
+
+1. **Budgets are per window.** The §3.1 table is the 4K row. 8K and larger windows scale every block up (§3.10, "one pipeline"); Apple's requests measured 8,192 tokens with 300 for output. An answer cut off mid-sentence is a fault, whatever the row says.
+2. **Prompt version:** the instructions are the current prompt version, not a fixed number.
+3. **Patterns in `<user>` and in memory:** `<user>` always keeps the few strongest conclusions about the person. `<context>` adds the rest and never repeats one. One slot per fact (north star §1.7) wins.
+4. **`<user>` size scales with the window**, like every other block. Its content list stays.
+5. **"Decided by meaning":** the user node is always a seed. It gets a description of its own in the meaning scores, since nothing there stood for the user (every about-me wording measured nearest to "needs"). Meaning sets its weight.
+6. **§3.4's memory topic against §3.2:** §3.2 wins. The memory text section is retired. The named items stay, coming from the graph's own nodes through resolvers.
+7. **"Nothing is compacted"** stays true of what is sent now. The sitting rule is a rule about old answers: an answer from an older sitting, or to the same question asked again, is left out of the conversation part. The debug log says so, with the reason.
+8. **Labels go by what the answer used and cites**, not by what was present in the request. A block that was present but not used doesn't make an answer "From what Bot knows".
+
