@@ -242,36 +242,104 @@ fn records(world: &World) -> impl Iterator<Item = &BotRowInfo> {
         .chain(&world.pools)
 }
 
-/// Where `name` first stands in `text` as whole words, case aside.
-fn position(text: &str, name: &str) -> Option<usize> {
+/// 0.5.11 (the reviewers on the install-shaped fixture's follow-ups:
+/// "Lab" inside "Codex Lab", "1 Grok, 1 Opencode" and "how I work" each
+/// pulled a record in): where `name` first stands in `text` **whole**:
+/// as whole words, in its own case (a first letter raised or lowered at
+/// the start of a sentence aside), never inside a longer record name said
+/// there (`longer`: "Lab" in "Codex Lab"), and, for a name that is also
+/// its tool's word (`quoted_only`: the Account "Grok" on Grok), only in
+/// quotation marks, as a name is said, never as a tool counted.
+fn position(text: &str, name: &str, longer: &[&str], quoted_only: bool) -> Option<usize> {
     let name = name.trim();
     if name.chars().count() < 3 {
         return None;
     }
-    let hay = text.to_lowercase();
-    let needle = name.to_lowercase();
     let joins = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
-    let mut from = 0;
-    while let Some(at) = hay.get(from..).and_then(|rest| rest.find(&needle)) {
-        let start = from + at;
-        let end = start + needle.len();
-        let before = hay[..start].chars().next_back();
-        let after = hay[end..].chars().next();
-        if !before.is_some_and(joins) && !after.is_some_and(joins) {
-            return Some(start);
+    let opens = |c: char| matches!(c, '\u{201c}' | '"' | '\u{2018}' | '\'' | '\u{ab}');
+    let closes = |c: char| matches!(c, '\u{201d}' | '"' | '\u{2019}' | '\'' | '\u{bb}');
+    let same = |at: usize| -> bool {
+        let Some(said) = text.get(at..at + name.len()) else {
+            return false;
+        };
+        if said == name {
+            return true;
         }
-        from = end;
+        // The first letter's case may differ only at a sentence's start.
+        let starts = text[..at]
+            .trim_end_matches(|c: char| c.is_whitespace() || opens(c))
+            .chars()
+            .next_back()
+            .is_none_or(|c| matches!(c, '.' | '!' | '?' | ':' | '\n'));
+        let mut a = said.chars();
+        let mut b = name.chars();
+        starts
+            && a.next()
+                .zip(b.next())
+                .is_some_and(|(x, y)| x.to_lowercase().eq(y.to_lowercase()))
+            && a.as_str() == b.as_str()
+    };
+    let inside_longer = |start: usize, end: usize| {
+        longer.iter().any(|long| {
+            text.char_indices().any(|(s, _)| {
+                s <= start
+                    && end <= s + long.len()
+                    && text
+                        .get(s..s + long.len())
+                        .is_some_and(|t| t.eq_ignore_ascii_case(long))
+            })
+        })
+    };
+    for (start, _) in text.char_indices() {
+        if !same(start) {
+            continue;
+        }
+        let end = start + name.len();
+        let before = text[..start].chars().next_back();
+        let after = text[end..].chars().next();
+        if before.is_some_and(joins) || after.is_some_and(joins) {
+            continue;
+        }
+        if quoted_only && !(before.is_some_and(opens) && after.is_some_and(closes)) {
+            continue;
+        }
+        if inside_longer(start, end) {
+            continue;
+        }
+        return Some(start);
     }
     None
 }
 
-/// The records `turn` cited, chipped or named, in the order its answer
-/// said them (then its question's order, then the cites'), each as it is
-/// now.
+/// The records `turn`'s answer cited, chipped or named whole
+/// ([`position`]), in the order the answer said them (then the cites'),
+/// each as it is now. The question's words name none: an answer that
+/// talked about a record names or cites it.
 fn named_in(turn: &Turn, world: Option<&World>) -> Vec<BotRowInfo> {
     let answer = turn.shown.as_deref().unwrap_or_default();
+    let all: Vec<&BotRowInfo> = world.map(|w| records(w).collect()).unwrap_or_default();
+    let names: Vec<&str> = all.iter().map(|r| base_name(&r.title)).collect();
+    // The record names that hold `name` inside them.
+    let longer = |name: &str| -> Vec<&str> {
+        names
+            .iter()
+            .copied()
+            .filter(|n| n.len() > name.len() && n.to_lowercase().contains(&name.to_lowercase()))
+            .collect()
+    };
+    // A name that is also its own tool's word ("Grok" on Grok).
+    let tool_named = |row: &BotRowInfo| {
+        row.provider
+            .as_deref()
+            .and_then(super::ready::tool_word)
+            .is_some_and(|tool| tool.eq_ignore_ascii_case(base_name(&row.title)))
+    };
+    let at_of = |row: &BotRowInfo| {
+        let name = base_name(&row.title);
+        position(answer, name, &longer(name), tool_named(row))
+    };
     let mut found: Vec<(usize, BotRowInfo)> = Vec::new();
-    let mut add = |row: BotRowInfo, fallback: usize| {
+    let mut add = |row: BotRowInfo, at: Option<usize>, fallback: usize| {
         if row.kind == BotRowKind::Memory || row.name_hidden {
             return;
         }
@@ -281,40 +349,39 @@ fn named_in(turn: &Turn, world: Option<&World>) -> Vec<BotRowInfo> {
         {
             return;
         }
-        let name = base_name(&row.title);
-        let at = position(answer, name)
-            .or_else(|| position(&turn.question, name).map(|p| 10_000 + p))
-            .unwrap_or(20_000 + fallback);
-        found.push((at, row));
+        found.push((at.unwrap_or(20_000 + fallback), row));
     };
     let cited: Vec<BotRowInfo> = serde_json::from_str(&turn.cites).unwrap_or_default();
     for (n, row) in cited.into_iter().enumerate() {
-        add(live(row, world), n);
+        let row = live(row, world);
+        let at = at_of(&row);
+        add(row, at, n);
     }
     let meta: Meta = serde_json::from_str(&turn.entities).unwrap_or_default();
     for (n, chip) in meta.refs.iter().enumerate() {
         if let Some(kind) = super::background::row_kind(chip.kind) {
-            let row = super::world::empty_row(kind, chip.id.clone(), chip.name.clone());
-            add(live(row, world), 100 + n);
+            let row = live(
+                super::world::empty_row(kind, chip.id.clone(), chip.name.clone()),
+                world,
+            );
+            let at = at_of(&row);
+            add(row, at, 100 + n);
         }
     }
-    // Names said in the answer or the question, each of one record only
-    // (a name several records share says none of them).
-    if let Some(world) = world {
-        let all: Vec<&BotRowInfo> = records(world).collect();
-        for (n, row) in all.iter().enumerate() {
-            let name = base_name(&row.title);
-            let shared = all
-                .iter()
-                .filter(|o| base_name(&o.title).eq_ignore_ascii_case(name))
-                .count()
-                > 1;
-            if shared || row.name_hidden {
-                continue;
-            }
-            if position(answer, name).is_some() || position(&turn.question, name).is_some() {
-                add((*row).clone(), 1_000 + n);
-            }
+    // Names said whole in the answer, each of one record only (a name
+    // several records share says none of them).
+    for (n, row) in all.iter().enumerate() {
+        let name = base_name(&row.title);
+        let shared = names
+            .iter()
+            .filter(|o| o.eq_ignore_ascii_case(name))
+            .count()
+            > 1;
+        if shared || row.name_hidden {
+            continue;
+        }
+        if let Some(at) = at_of(row) {
+            add((*row).clone(), Some(at), 1_000 + n);
         }
     }
     found.sort_by_key(|(at, _)| *at);

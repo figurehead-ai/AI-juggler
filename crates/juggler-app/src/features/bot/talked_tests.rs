@@ -420,3 +420,51 @@ fn apple_embeddings_tell_a_question_asked_again() {
         vec!["t0".to_owned()]
     );
 }
+
+/// 0.5.11 (the reviewers on the install-shaped fixture): "Talked about"
+/// takes the records an answer cites or names whole: never "Lab" inside
+/// "Codex Lab", never the Account "Grok" for a tool counted ("1 Grok"),
+/// never "Work" for "how I work", and never a name only the question said.
+#[test]
+fn talked_about_is_what_the_answer_names_whole() {
+    let tool = |name: &str, provider: &str| {
+        let mut row = account(name, 10);
+        row.provider = Some(provider.to_owned());
+        row
+    };
+    let w = World {
+        accounts: vec![
+            tool("Work", "claude-code"),
+            tool("Lab", "claude-code"),
+            tool("Codex Lab", "codex"),
+            tool("Grok", "grok-build"),
+            tool("OpenCode", "opencode"),
+        ],
+        ..World::default()
+    };
+    let said = |question: &str, answer: &str| {
+        names(&thread(&[turn(0, question, &[], answer)], Some(&w), &next()).talked)
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        said(
+            "how do I work?",
+            "\u{201c}Codex Lab\u{201d} ran out of room twice. You have 6 Claude, 1 Grok and 1 Opencode, and that's how you work."
+        ),
+        ["Codex Lab"]
+    );
+    assert_eq!(
+        said(
+            "and Grok?",
+            "\u{201c}Grok\u{201d} ran out of room yesterday; Lab has room."
+        ),
+        ["Grok", "Lab"]
+    );
+    assert_eq!(
+        said("is Work near its limit?", "Yes, at 96%."),
+        Vec::<String>::new()
+    );
+    assert_eq!(said("which one?", "Work is near its limit."), ["Work"]);
+}
