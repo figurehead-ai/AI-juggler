@@ -137,8 +137,10 @@ impl Registry {
         _seal: &BrokerSeal,
     ) -> Result<Draft, EngineError> {
         #[cfg(test)]
-        if record::request(&card.model, request) {
-            return Err(EngineError::Unsupported);
+        match record::request(&card.model, request) {
+            record::Asked::Live => {}
+            record::Asked::NoModel => return Err(EngineError::Unsupported),
+            record::Asked::Replayed(out) => return out,
         }
         let out = self
             .engines()
@@ -302,21 +304,47 @@ mod tests {
 /// (`AIJ_BANK_REQUESTS`), so the same requests can be answered by another
 /// model offline. With `no_model` nothing is called: the first request of
 /// each turn is written and the step fails as an unsupported engine would.
+///
+/// With a replay ([`replay`], the harness's `AIJ_BANK_REPLAY`) no model is
+/// called either: each step is answered with the draft a recorded run got
+/// for the same case and step, so Bot's real checks run on recorded
+/// drafts offline. A step the recording lacks (a new send-back asked for
+/// a redraft) is written as `missing` and fails, which ends the turn. Each
+/// answer step's outcome and each send-back's note are written too
+/// ([`answered`], [`sent_back`]).
 #[cfg(test)]
 pub(crate) mod record {
+    use std::collections::HashMap;
     use std::io::Write as _;
     use std::sync::Mutex;
 
     use super::{Draft, EngineError, Request};
+
+    /// A recorded step: the prompt it was sent and what came back.
+    struct Recorded {
+        prompt: Option<String>,
+        draft: Option<Draft>,
+    }
 
     struct Recorder {
         file: std::fs::File,
         case: String,
         step: u32,
         no_model: bool,
+        replay: Option<HashMap<(String, u32), Recorded>>,
     }
 
     static RECORDER: Mutex<Option<Recorder>> = Mutex::new(None);
+
+    /// What a request gets while recording.
+    pub(crate) enum Asked {
+        /// Ask the engine.
+        Live,
+        /// Call no model: fail the step.
+        NoModel,
+        /// The recorded answer.
+        Replayed(Result<Draft, EngineError>),
+    }
 
     /// Starts writing to `path` (truncated).
     pub(crate) fn start(path: &std::path::Path, no_model: bool) {
@@ -326,7 +354,41 @@ pub(crate) mod record {
             case: String::new(),
             step: 0,
             no_model,
+            replay: None,
         });
+    }
+
+    /// Answers every step from the recorded run in `recorded` (lines as
+    /// [`start`] writes them), writing what happened to `path`.
+    pub(crate) fn replay(recorded: &std::path::Path, path: &std::path::Path) {
+        let text = std::fs::read_to_string(recorded).expect("the recorded run");
+        let mut steps: HashMap<(String, u32), Recorded> = HashMap::new();
+        for line in text.lines() {
+            let Ok(value) = serde_json::from_str::<serde_json::Value>(line) else {
+                continue;
+            };
+            let (Some(case), Some(step)) = (value["case"].as_str(), value["step"].as_u64()) else {
+                continue;
+            };
+            let key = (case.to_owned(), u32::try_from(step).unwrap_or(u32::MAX));
+            let entry = steps.entry(key).or_insert(Recorded {
+                prompt: None,
+                draft: None,
+            });
+            match value["kind"].as_str() {
+                Some("request") => {
+                    entry.prompt = value["request"]["prompt"].as_str().map(str::to_owned);
+                }
+                Some("draft") => {
+                    entry.draft = serde_json::from_value(value["draft"].clone()).ok();
+                }
+                _ => {}
+            }
+        }
+        start(path, false);
+        if let Some(r) = RECORDER.lock().expect("the recorder").as_mut() {
+            r.replay = Some(steps);
+        }
     }
 
     /// The case and turn the next requests belong to.
@@ -341,13 +403,27 @@ pub(crate) mod record {
         let _ = writeln!(r.file, "{value}");
     }
 
-    /// Writes `request`; `true` when no model may be called.
-    pub(crate) fn request(model: &str, request: &Request) -> bool {
+    /// Writes `request` (a replay: answers it from the recording).
+    pub(crate) fn request(model: &str, request: &Request) -> Asked {
         let mut guard = RECORDER.lock().expect("the recorder");
         let Some(r) = guard.as_mut() else {
-            return false;
+            return Asked::Live;
         };
         r.step += 1;
+        if let Some(steps) = &r.replay {
+            let key = (r.case.clone(), r.step);
+            let recorded = steps.get(&key);
+            let draft = recorded.and_then(|s| s.draft.clone());
+            let value = serde_json::json!({
+                "kind": if draft.is_some() { "replayed" } else { "missing" },
+                "case": key.0,
+                "step": key.1,
+                "same_prompt": recorded.and_then(|s| s.prompt.as_deref()) == Some(request.prompt.as_str()),
+                "prompt": if draft.is_some() { None } else { Some(&request.prompt) },
+            });
+            line(r, &value);
+            return Asked::Replayed(draft.ok_or(EngineError::Unsupported));
+        }
         let value = serde_json::json!({
             "kind": "request",
             "case": r.case,
@@ -356,7 +432,11 @@ pub(crate) mod record {
             "request": request,
         });
         line(r, &value);
-        r.no_model
+        if r.no_model {
+            Asked::NoModel
+        } else {
+            Asked::Live
+        }
     }
 
     /// Writes what the engine gave back for the last request.
@@ -365,12 +445,47 @@ pub(crate) mod record {
         let Some(r) = guard.as_mut() else {
             return;
         };
+        if r.replay.is_some() {
+            return;
+        }
         let value = serde_json::json!({
             "kind": "draft",
             "case": r.case,
             "step": r.step,
             "draft": out.as_ref().ok(),
             "error": out.as_ref().err().map(|e| format!("{e:?}")),
+        });
+        line(r, &value);
+    }
+
+    /// Writes an answer step's outcome (`answer`, a refusal's code, a
+    /// fallback's) for the last request.
+    pub(crate) fn answered(outcome: &str) {
+        let mut guard = RECORDER.lock().expect("the recorder");
+        let Some(r) = guard.as_mut() else {
+            return;
+        };
+        let value = serde_json::json!({
+            "kind": "answer",
+            "case": r.case,
+            "step": r.step,
+            "outcome": outcome,
+        });
+        line(r, &value);
+    }
+
+    /// Writes a send-back: the refusal's code and the note the model gets.
+    pub(crate) fn sent_back(code: &str, note: &str) {
+        let mut guard = RECORDER.lock().expect("the recorder");
+        let Some(r) = guard.as_mut() else {
+            return;
+        };
+        let value = serde_json::json!({
+            "kind": "check",
+            "case": r.case,
+            "step": r.step,
+            "code": code,
+            "note": note,
         });
         line(r, &value);
     }

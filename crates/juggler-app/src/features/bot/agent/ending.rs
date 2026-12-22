@@ -64,6 +64,11 @@ impl Run<'_, '_> {
                     self.answer_failed = true;
                     self.redraft_only = false;
                     self.retry = Some(self.told(args, Refusal::RunOn));
+                    #[cfg(test)]
+                    crate::features::ai::engines::record::sent_back(
+                        Refusal::RunOn.code(),
+                        self.retry.as_deref().unwrap_or_default(),
+                    );
                     self.first_draft = Some(args.clone());
                     return Next::Again;
                 }
@@ -86,6 +91,11 @@ impl Run<'_, '_> {
                 // reads): what the send-back asks may need one.
                 self.redraft_only = false;
                 self.retry = Some(self.told(args, refusal));
+                #[cfg(test)]
+                crate::features::ai::engines::record::sent_back(
+                    refusal.code(),
+                    self.retry.as_deref().unwrap_or_default(),
+                );
                 // A sub-agent's, a background job's or a report's run keeps
                 // its checked first draft for its caller; a chat turn never
                 // shows a refused draft (0.5.9). Never a question back
@@ -384,6 +394,8 @@ impl Run<'_, '_> {
         outcome: &str,
         refs: &[String],
     ) {
+        #[cfg(test)]
+        crate::features::ai::engines::record::answered(outcome);
         self.record(
             sink,
             StepRecord {
