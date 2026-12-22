@@ -711,8 +711,8 @@ fn the_persona_bank_on_the_real_engine() {
 }
 
 /// 0.5.11: questions of one's own on the fixtures picked, each its own
-/// topic on the Bot page (on `install_old`, in its old conversation), on
-/// the real engine: `AIJ_BANK_ASK` holds them, split by `|`;
+/// topic on the Bot page (on `install_old`, in its old conversation) and
+/// asked twice in a row, on the real engine: `AIJ_BANK_ASK` holds them, split by `|`;
 /// `AIJ_BANK_PERSONA` the fixtures. Prints each reply as one JSON line
 /// (`asked:`), for a person or a scorer to read.
 #[test]
@@ -736,12 +736,15 @@ fn questions_of_ones_own_on_the_real_engine() {
             crate::features::ai::engines::record::case(&format!(
                 "asked \u{b7} {persona} \u{b7} {question:?}"
             ));
-            let (review, kept) = ask(&fx, &service, &here, question, false);
-            let reply = kept.as_ref().map(|(kept, _)| kept.words.clone());
-            println!(
-                "asked: {}",
-                serde_json::json!({"fixture": persona, "question": question, "reply": reply, "review": review})
-            );
+            // Each asked twice in a row, as the maintainer asked.
+            for turn in 1..=2 {
+                let (review, kept) = ask(&fx, &service, &here, question, turn > 1);
+                let reply = kept.as_ref().map(|(kept, _)| kept.words.clone());
+                println!(
+                    "asked: {}",
+                    serde_json::json!({"fixture": persona, "question": question, "turn": turn, "reply": reply, "review": review})
+                );
+            }
         }
     }
     service.release();
