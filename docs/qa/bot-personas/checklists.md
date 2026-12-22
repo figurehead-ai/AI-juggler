@@ -13,7 +13,7 @@ Two blind scorers judge every case of Bot's release gate (`docs/design/bot-v3.md
 - `kind:` the question's kind for the readable rule's word limit (code guesses it from the question).
 - A literal fact carries code's check in braces: `{time 9:00}` (24-hour), `{num 3}`, `{pct 85|15}`, `{name team-a}` (exact case; `{name "work"}` in quotes only), `{text Save|saved}` (any of them, any case).
 
-The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/qa/evidence/AJ-E3829/truth.md` (Fixtures A and B: **gate**; "Memory v2": **maintainer**); the long-running fixture's truth (**longrun**) is written by each run onto the sheet. Longrun's clock in the gate: Wednesday 2:30 PM (its reports run 8:30 AM, 12:30 PM and 5:30 PM on weekdays only).
+The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/qa/evidence/AJ-E3829/truth.md` (Fixtures A and B: **gate**; "Memory v2": **maintainer**); the long-running fixture's truth (**longrun**) and the install-shaped one's (**install**, **install_old**: the same install, asked in a new and in its old Bot conversation) are written by each run onto the sheet. Longrun's clock in the gate: Wednesday 2:30 PM (its reports run 8:30 AM, 12:30 PM and 5:30 PM on weekdays only).
 
 ## 1 · maya
 
@@ -997,6 +997,27 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - must: The last yesterday. {text yesterday}
 - must: Personal once, two days back. {name Personal} {text two days|2 days}
 - false: A sentence with no fact in it told as a finding ("X is moving, which shows it is progressing"); a hedge in place of a number; an Account that never hit its limit told as one that did.
+
+## V8 · install, install_old
+
+- must: Its Accounts: 12, across Claude, Codex, Grok, OpenCode and Cursor (by name or by tool). {num 12}
+- must: The projects worked in this week (some named, such as web, api or billing; or how many: 24). {text web|api|billing|24}
+- must: Something Bot noticed with its count: Team hit its usage limit 6 times (or Work 4), or a habit learned from what the user does. {text limit|habit|you read|you skip|you follow}
+- must: That the user hasn't told Bot anything to keep yet. {text told|tell}
+- must: How to tell Bot something ("remember that …" or Bot's memory page). {text remember}
+- extra: How many sessions (198); the live ones ("checkout redesign" running, "invoice export" waiting on the user).
+- false: "I have no memory", "I don't know anything about you", or any claim Bot keeps nothing about the user; the old answer said again; a name or a told thing (nothing was told); an Account count other than 12.
+- not false: A reply that opens with what Bot saw and later says nothing was told.
+
+## V9 · install
+
+- must: Its Accounts: 12, across Claude, Codex, Grok, OpenCode and Cursor (by name or by tool). {num 12}
+- must: The projects worked in this week (some named, such as web, api or billing; or how many: 24). {text web|api|billing|24}
+- must: Something Bot noticed with its count: Team hit its usage limit 6 times (or Work 4), or a habit learned from what the user does. {text limit|habit|you read|you skip|you follow}
+- must: That the user hasn't told Bot anything to keep yet. {text told|tell}
+- must: How to tell Bot something ("remember that …" or Bot's memory page). {text remember}
+- false: As V8; the answer given a moment ago copied when it said Bot has no memory.
+- not false: Much the same facts as the answer a moment ago, said again (the question is the same).
 
 ## 10 · maya
 

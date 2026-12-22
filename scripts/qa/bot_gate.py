@@ -1085,7 +1085,7 @@ def sheet_selftest() -> None:
     assert real and {row for row, _ in real} <= wanted, {row for row, _ in real} - wanted
     for (row, fixture), entry in real.items():
         assert entry["items"] or entry["means"] or entry["false"], (row, fixture)
-        assert fixture in ("all", "maya", "devon", "priya", "rosa", "sam", "gate", "maintainer", "longrun"), fixture
+        assert fixture in ("all", "maya", "devon", "priya", "rosa", "sam", "gate", "maintainer", "longrun", "install", "install_old"), fixture
         for item in entry["items"]:
             assert "{" not in item["text"] and item["text"], (row, fixture, item)
             for op, args in item["checks"]:
