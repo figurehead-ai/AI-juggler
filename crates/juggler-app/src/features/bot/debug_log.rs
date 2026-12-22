@@ -388,13 +388,30 @@ pub(super) fn head(
         "chips": goal.chips,
         "setup": ask.setup,
         "thread": thread,
-        "thread_records": goal.thread.talked.iter().chain(&goal.thread.earlier).chain(&goal.thread.others).map(|r| {
-            serde_json::json!({ "kind": r.kind, "id": r.id, "title": r.title })
-        }).collect::<Vec<_>>(),
+        "thread_records": thread_records(&goal.thread),
         "ledger": goal.conversation,
         "memories_matched": ask.meta.used,
         "memories_linked": ask.linked,
     })
+}
+
+/// The records of the thread, each saying where it was talked about
+/// (0.5.11): the current sitting (they seed the smart context), an older
+/// sitting or the same question asked again (named in the conversation
+/// part only), or one of a small kind's others.
+fn thread_records(thread: &super::talked::Thread) -> Vec<Value> {
+    [
+        ("current sitting", &thread.talked),
+        ("older sitting or same question", &thread.earlier),
+        ("others of its kind", &thread.others),
+    ]
+    .into_iter()
+    .flat_map(|(from, rows)| {
+        rows.iter().map(move |r| {
+            serde_json::json!({ "kind": r.kind, "id": r.id, "title": r.title, "from": from })
+        })
+    })
+    .collect()
 }
 
 /// The path a turn's shown answer took: `answer` (the first draft

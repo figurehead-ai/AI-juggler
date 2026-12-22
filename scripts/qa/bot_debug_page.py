@@ -95,7 +95,10 @@ def head_md(data: dict) -> list[str]:
     out.append("")
     if data.get("thread_records"):
         out += ["**Records talked about**", ""]
-        out += [f"- {r.get('kind')} `{r.get('id')}`: {r.get('title')}" for r in data["thread_records"]]
+        out += [
+            f"- {r.get('kind')} `{r.get('id')}`: {r.get('title')}" + (f" ({r['from']})" if r.get("from") else "")
+            for r in data["thread_records"]
+        ]
         out.append("")
     if data.get("ledger"):
         out += ["**Earlier in the conversation (ledger)**", ""] + [f"- {l}" for l in data["ledger"]] + [""]

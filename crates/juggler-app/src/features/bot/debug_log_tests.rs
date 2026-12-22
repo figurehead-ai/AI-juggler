@@ -295,3 +295,30 @@ fn a_conversation_with_records_left_out_is_byte_identical_with_the_log() {
     let turns = on_lines.iter().filter(|l| l["kind"] == "turn").count();
     assert_eq!(turns, 2, "one turn per question");
 }
+
+/// 0.5.11: each record of the thread says where it was talked about, so a
+/// reviewer tells an older sitting's records (the conversation part only)
+/// from the current sitting's (the smart context's seeds).
+#[test]
+fn the_thread_records_say_where_they_were_talked_about() {
+    use crate::features::bot::dto::BotRowKind;
+    use crate::features::bot::world::empty_row;
+    let row = |id: &str| empty_row(BotRowKind::Account, id.to_owned(), id.to_owned());
+    let thread = crate::features::bot::talked::Thread {
+        talked: vec![row("Work")],
+        earlier: vec![row("Team")],
+        ..crate::features::bot::talked::Thread::default()
+    };
+    let records = thread_records(&thread);
+    let from: Vec<(&str, &str)> = records
+        .iter()
+        .map(|r| (r["title"].as_str().unwrap(), r["from"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        from,
+        [
+            ("Work", "current sitting"),
+            ("Team", "older sitting or same question")
+        ]
+    );
+}
