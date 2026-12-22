@@ -11,7 +11,7 @@ use crate::features::bot::fake::{Fake, ScriptStep};
 
 /// Each fixture's now: as its persona file says it (the fixtures with no
 /// clock in their spec on the run's clock).
-const NOWS: [(&str, &str, &str); 8] = [
+const NOWS: [(&str, &str, &str); 10] = [
     (
         "maya",
         "Now: Tuesday, 8 December 2026, 1:05 PM",
@@ -49,6 +49,16 @@ const NOWS: [(&str, &str, &str); 8] = [
     ),
     (
         "longrun",
+        "Now: Wednesday, 9 December 2026, 2:30 PM",
+        "Europe/London",
+    ),
+    (
+        "install",
+        "Now: Wednesday, 9 December 2026, 2:30 PM",
+        "Europe/London",
+    ),
+    (
+        "install_old",
         "Now: Wednesday, 9 December 2026, 2:30 PM",
         "Europe/London",
     ),

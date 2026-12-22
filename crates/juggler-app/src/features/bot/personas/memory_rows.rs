@@ -23,6 +23,8 @@ fn fixture_of(word: &str) -> Option<&'static str> {
     match word.trim().to_lowercase().as_str() {
         "maintainer" => Some("maintainer"),
         "sam" => Some("sam"),
+        "install" => Some("install"),
+        "install (old conversation)" => Some(super::install::IN_OLD_CONVERSATION),
         _ => None,
     }
 }
@@ -104,6 +106,22 @@ mod tests {
         "7 times on 5 days",
     ];
 
+    /// 0.5.11 (V8, V9 on the install-shaped fixture): what Bot has seen of
+    /// the user, with nothing told: the Accounts with their tools, this
+    /// week's projects, something noticed with its count, that nothing
+    /// was told, and how to tell Bot something.
+    const KNOW_ME: &[&[&str]] = &[
+        &["You have 12 accounts", "(Claude)", "(Codex)"],
+        &["This week you worked in"],
+        &["hit its usage limit", "times"],
+        &["haven't told Bot anything"],
+        &["remember that"],
+    ];
+
+    /// No line says Bot keeps nothing about the user while it holds their
+    /// Accounts, projects and Patterns.
+    const NOTHING_KEPT: &[&[&str]] = &[&["keeps nothing about you"]];
+
     /// Each row's facts (`must-pass-memory.md`'s, as the context holds them).
     const FACTS: &[Facts] = &[
         Facts {
@@ -146,6 +164,16 @@ mod tests {
             never: &[&["A account"], &["went very well"], &["went well"]],
         },
         Facts {
+            id: "V8",
+            must: KNOW_ME,
+            never: NOTHING_KEPT,
+        },
+        Facts {
+            id: "V9",
+            must: KNOW_ME,
+            never: NOTHING_KEPT,
+        },
+        Facts {
             id: "V7",
             must: &[WORK_HITS],
             never: &[
@@ -155,14 +183,20 @@ mod tests {
         },
     ];
 
-    /// The rows are read whole and verbatim: 7 rows, 12 cases, V2 asked
-    /// after V1 in its topic; every row has its facts here.
+    /// The rows are read whole and verbatim: 9 rows, 16 cases, V2 asked
+    /// after V1 in its topic, V9 after V8; every row has its facts here.
     #[test]
     fn the_memory_rows_are_read_whole_and_verbatim() {
         let all = cases();
         let ids: std::collections::BTreeSet<&str> = all.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(ids.len(), 7, "{ids:?}");
-        assert_eq!(all.len(), 13, "{all:#?}");
+        assert_eq!(ids.len(), 9, "{ids:?}");
+        assert_eq!(all.len(), 16, "{all:#?}");
+        assert!(
+            all.iter()
+                .any(|c| c.id == "V8" && c.persona == super::super::install::IN_OLD_CONVERSATION)
+        );
+        let v9 = all.iter().find(|c| c.id == "V9").unwrap();
+        assert_eq!(v9.turns.len(), 2, "{v9:?}");
         let v2 = all.iter().find(|c| c.id == "V2").unwrap();
         assert_eq!(
             v2.turns,
@@ -191,7 +225,9 @@ mod tests {
     /// The prompt of the last turn's first model call, every turn of
     /// `case` asked in one topic on its fixture and screen.
     fn last_request(fx: &super::super::Fixture, case: &super::Case) -> String {
-        crate::features::bot::commands::bot_new_topic_impl(&fx.state).unwrap();
+        if fx.persona != super::super::install::IN_OLD_CONVERSATION {
+            crate::features::bot::commands::bot_new_topic_impl(&fx.state).unwrap();
+        }
         let mut prompt = String::new();
         for turn in &case.turns {
             let fake = Fake::steps(vec![ScriptStep::answer(&[("Noted.", &[])], false)]);
@@ -231,11 +267,12 @@ mod tests {
                 })
             };
             // Sam's world has no Work: its rows are only the forbidden claims.
-            let must: &[&[&str]] = if case.persona == "maintainer" {
-                facts.must
-            } else {
-                &[]
-            };
+            let must: &[&[&str]] =
+                if case.persona == "maintainer" || case.persona.starts_with("install") {
+                    facts.must
+                } else {
+                    &[]
+                };
             for words in must {
                 if !holds(words) {
                     missed.push(format!(

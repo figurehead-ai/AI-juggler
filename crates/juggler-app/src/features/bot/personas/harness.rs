@@ -226,7 +226,9 @@ fn ask(
     question: &str,
     follow_up: bool,
 ) -> (String, Option<Asked>) {
-    if !follow_up {
+    // 0.5.11: the install-shaped fixture's old conversation is asked in,
+    // as the maintainer asked in theirs.
+    if !follow_up && fx.persona != super::install::IN_OLD_CONVERSATION {
         crate::features::bot::commands::bot_new_topic_impl(&fx.state).unwrap();
     }
     let model = rm::Watched::new(service, &fx.state);
@@ -534,6 +536,9 @@ fn truth_of(fx: &Fixture) -> serde_json::Value {
         "longrun" => {
             serde_json::json!({"fixture_truth": "longrun", "truth": super::longrun::truth(fx)})
         }
+        "install" | "install_old" => {
+            serde_json::json!({"fixture_truth": fx.persona, "truth": super::install::truth(fx)})
+        }
         "gate" | "maintainer" => serde_json::json!({
             "fixture_truth": fx.persona,
             "file": "docs/qa/evidence/AJ-E3829/truth.md",
@@ -703,6 +708,43 @@ fn the_persona_bank_on_the_real_engine() {
     std::fs::write(&path, &out).unwrap();
     service.release();
     println!("bank: review file {}", path.display());
+}
+
+/// 0.5.11: questions of one's own on the fixtures picked, each its own
+/// topic on the Bot page (on `install_old`, in its old conversation), on
+/// the real engine: `AIJ_BANK_ASK` holds them, split by `|`;
+/// `AIJ_BANK_PERSONA` the fixtures. Prints each reply as one JSON line
+/// (`asked:`), for a person or a scorer to read.
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; questions of one's own"]
+fn questions_of_ones_own_on_the_real_engine() {
+    let asked: Vec<String> = std::env::var("AIJ_BANK_ASK")
+        .unwrap_or_default()
+        .split('|')
+        .map(|q| q.trim().to_owned())
+        .filter(|q| !q.is_empty())
+        .collect();
+    let service = rm::service();
+    crate::features::ai::service::share_for_test(rm::service());
+    if let Some(requests) = std::env::var_os("AIJ_BANK_REQUESTS") {
+        crate::features::ai::engines::record::start(std::path::Path::new(&requests), false);
+    }
+    for persona in listed("AIJ_BANK_PERSONA") {
+        for question in &asked {
+            let fx = super::fixture(&persona).unwrap();
+            let here = here_of(&fx, &Screen::Bot);
+            crate::features::ai::engines::record::case(&format!(
+                "asked \u{b7} {persona} \u{b7} {question:?}"
+            ));
+            let (review, kept) = ask(&fx, &service, &here, question, false);
+            let reply = kept.as_ref().map(|(kept, _)| kept.words.clone());
+            println!(
+                "asked: {}",
+                serde_json::json!({"fixture": persona, "question": question, "reply": reply, "review": review})
+            );
+        }
+    }
+    service.release();
 }
 
 /// 0.5.9 (rows 63–65, the coordinator's ruling): the bank's stored-key rows

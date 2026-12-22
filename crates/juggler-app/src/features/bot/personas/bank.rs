@@ -630,5 +630,5 @@ fn every_must_pass_row_is_scored() {
         .filter(|c| c.set == "memory" && c.key.is_some())
         .map(|c| c.id.as_str())
         .collect();
-    assert_eq!(memory.len(), 7, "V1 to V7: {memory:?}");
+    assert_eq!(memory.len(), 9, "V1 to V9: {memory:?}");
 }
