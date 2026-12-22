@@ -614,7 +614,7 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
     if args.plain {
         let text: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
         let text = super::given::tidy(&text.join("\n"));
-        let mut split: Vec<String> = super::given::sentences(&text)
+        let split: Vec<String> = super::given::sentences(&text)
             .into_iter()
             .map(|s| unmarked(&s).to_owned())
             .filter(|s| !s.is_empty())
