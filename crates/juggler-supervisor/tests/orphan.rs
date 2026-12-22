@@ -411,6 +411,8 @@ fn collector_targeted_tick_overhead_under_budget() {
 /// once), so the orphan test's `sleep` child showed as `fake-harness`.
 /// Here the root is first seen as `sh`, then execs `sleep`: its row says
 /// `sleep` from the next tick.
+// macOS only: the bug and the fix are macOS's; on Linux `sleep` may be a link into a multi-call coreutils binary, whose name depends on how it was started.
+#[cfg(target_os = "macos")]
 #[test]
 fn a_process_that_execs_after_it_was_first_seen_is_shown_by_its_new_name() {
     let dir = tempfile::tempdir().unwrap();
@@ -482,6 +484,8 @@ fn a_process_that_execs_after_it_was_first_seen_is_shown_by_its_new_name() {
 /// version). sysinfo takes the name and the executable from the same exec
 /// path; a later version that resolved one of them would change what every
 /// row says, so this pins it.
+// macOS only: it pins sysinfo's macOS exec path; on Linux `/bin/sleep` may be a multi-call coreutils binary that won't run as "napper".
+#[cfg(target_os = "macos")]
 #[test]
 fn a_program_started_through_a_symlink_is_shown_by_the_links_name() {
     let dir = tempfile::tempdir().unwrap();
