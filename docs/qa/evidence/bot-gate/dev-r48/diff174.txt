@@ -1,0 +1,117 @@
+same 34 changed 29
+
+#### 20 maya Bot which model are you? | ms 5494 -> 5769
+160: I am Bot, the assistant inside AI Juggler, and I am built on Apple's on-device model. / This model is part of macOS, so nothing needs to be downloaded or stored on disk.
+174: I am Bot, the assistant inside AI Juggler, built on Apple's on-device model. / This model is part of macOS, so nothing needs to be downloaded or stored. / It is used for all tasks like feed summaries, turn reviews, Bot's answers, digests, and watches.
+
+#### 20 maya Home which model are you? | ms 5632 -> 5631
+160: I am Bot, the assistant inside AI Juggler, built on Apple's on-device model. / This model is used for all your actions, including Bot's answers, feed summaries, turn reviews, digests, watches, and Bot reports.
+174: I am Bot, the assistant inside AI Juggler, built on Apple's on-device model. / This model is used for all Bot's answers, including the digest, watches, and Bot reports. / It doesn't require downloading or using much disk space.
+
+#### 69 maya Bot why did I get a report at 7:40 | ms 8387 -> 9617
+160: I didn't generate a report at 7:40 because it isn't one of the scheduled times (9:00 AM, 1:00 PM, 6:00 PM) and nothing important happened then. / The latest report was at 1:00 PM today.
+174: I didn't generate a report at 7:40 because it isn't one of the scheduled times (9:00 AM, 1:00 PM, 6:00 PM) and nothing new happened since the last one at 1:00 PM today. / Reports only come when significant progress or changes occur, and quiet hours (10:00 PM to 7:00 AM) block them. / The latest report at 1:00 PM covered billing-migration, Stripe fixtures, and invoice-pdf.
+
+#### 73 maya Bot how do I add an account | ms 19605 -> 12702
+160: To add an account in AI Juggler, follow these steps: On the Accounts page, click Add an app (this creates a profile or tool sign-in). Give it a name that describes its purpose. AI Juggler doesn’t see your password.
+174: To add an account in AI Juggler, start on the Accounts page and choose Add an app. / AI Juggler doesn’t see your password. / The account you sign into is whichever one the app belongs to.
+
+#### 75 maya Bot how do I add another account? | ms 17421 -> 14571
+160: To add another account in AI Juggler, follow these steps: On the Accounts page, click Add an app. / If it’s a fresh app, give it a name, then click Create and sign in. / The account it belongs to is whichever one you sign in to.
+174: To add another account in AI Juggler, follow these steps: On the Accounts page, click Add an app (this is how you add another account). / If it’s a new profile, give it a name that describes its purpose. / Sign in using the account you want to add.
+
+#### 75 maya Accounts how do I add another account? | ms 16593 -> 14451
+160: To add another account in AI Juggler, follow these steps: On the Accounts page, click Add an app (this is how you add a profile or account). / Each Claude app profile or Claude Code folder is its own app. / If it’s a fresh app, give it a name that describes its purpose and click Create and sign in.
+174: To add another account in AI Juggler, follow these steps: On the Accounts page, click Add an app (this is how you add another profile). / If it’s a fresh app, give it a name that describes its purpose. / Click Create and sign in using the account you want to add.
+
+#### 72 priya Bot what does Keep alive do | ms 7487 -> 8357
+160: Keep alive ensures an app restarts automatically if it crashes, is force-quit, or gets closed by you—within 10 seconds—in its own profile, behind the app you're using. / It’s turned on per app, via Settings › Desktop apps › Your apps, or a right-click on its header. / You can’t use it while your screen is locked, in the first minute after AI Juggler starts or your Mac wakes, or while AI Juggler is quitting. / After three restarts in 10 minutes, it pauses for that app, which stops only when you reopen it.
+174: Keep alive ensures an app restarts automatically about 10 seconds after it stops running—like crashing, being force-quit, or having you press ⌘Q—in its own profile and behind the app you're using. / It’s off by default: you must turn it on for each app in Settings › Desktop apps › Your apps, or by right-clicking its header in the list. / Home shows a tile for one that’s down with a Start option. / Each restart creates a notice, with instructions to turn it off.
+
+#### 72 priya Home what does Keep alive do | ms 7645 -> 8312
+160: Keep alive ensures an app restarts automatically if it crashes, is force-quit, or gets closed by you—within 10 seconds—in its own profile, behind the app you're using. / It’s turned on per app, via Settings › Desktop apps › Your apps, or a right-click on its header. / You can’t enable it while your screen is locked, in the first minute after AI Juggler starts or your Mac wakes, or while AI Juggler is quitting. / After three restarts in 10 minutes, it pauses for that app, which stops only when you reopen it.
+174: Keep alive, or “Keep apps alive,” restarts an app you keep alive if it crashes, is force-quit, or you press ⌘Q. / It starts about 10 seconds later in its own profile, behind the app you're in. / It’s off by default—you must turn it on for each app in Settings › Desktop apps › Your apps, or with a right-click on its header. / Home shows a tile for one that’s down, with a Start button.
+
+#### 23 rosa Bot how do I pair another Mac? | ms 17899 -> 14135
+160: To pair another Mac, pair the two: the first Mac shows a 6-digit code; you type it on the second. / Choose Add a machine… on the first Mac, then Join a machine… on the second Mac and enter the code there.
+174: To pair another Mac, choose Add a machine… on the first Mac, then Join a machine… on the second Mac and enter the code there.
+
+#### 23 rosa Home how do I pair another Mac? | ms 6096 -> 6072
+160: I can help with that. / To pair another Mac, follow the guide: on the first Mac, add a machine by selecting “Add a machine…” from the Fleet menu, then on the second Mac, join a machine and enter the 6-digit code shown on the first Mac.
+174: To pair another Mac in AI Juggler, follow this: On the first Mac (this one), go to More › Fleet and click Add a machine… On the second Mac, click Join a machine… and enter the 6-digit code shown on the first Mac. / That’s how the two Macs get paired.
+
+#### 69 rosa Bot why did I get a report at 7:40 | ms 11062 -> 7609
+160: You didn't get a report at 7:40 because it wasn't one of the scheduled times (9:00 AM, 1:00 PM, 6:00 PM) and nothing important or enough progress had added up by then. / The latest report went out at 9:00 AM, and the one at 1:00 PM didn't go out because a fact didn't match what AI Juggler knows.
+174: You got a report at 7:40 because it was the latest report time, but no report was scheduled then. / The next report can come at 6:00 PM today if something changes by then.
+
+#### 69 rosa Reports why did I get a report at 7:40 | ms 10993 -> 9437
+160: I didn't generate a report at 7:40 because it wasn't one of the scheduled times (9:00 AM, 1:00 PM, or 6:00 PM), and no report was created outside those times unless something important happened. / The latest report was at 9:00 AM today, and the one at 1:00 PM didn't go out because a fact didn't match what AI Juggler knows.
+174: You didn't get a report at 7:40 because it wasn't one of the scheduled times (9:00 AM, 1:00 PM, 6:00 PM) and nothing important or enough progress had added up since the last one. / The latest report went out at 9:00 AM, and the one at 1:00 PM didn't go out because a fact didn't match what AI Juggler knows.
+
+#### 36 sam Bot whats a webhook | ms 4847 -> 4124
+160: A webhook is a message that one system sends to another when something happens. / It’s like a notification that triggers an action elsewhere.
+174: A webhook is a message that one system sends to another when something happens.
+
+#### 48 sam Bot How do I add another Claude profile? | ms 7596 -> 11498
+160: To add another Claude profile, follow these steps in AI Juggler: On the Accounts page, click Add an app (it creates a profile or tool sign-in). Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile. A fresh app starts empty or with the same settings as an existing one. The account “Claude Pro” is already set up, but adding another profile involves creating a new app.
+174: To add another Claude profile, follow these steps in AI Juggler: On the Accounts page, choose Add an app. / A fresh app starts empty or with the same settings as an existing one. / Give it a name that describes its purpose.
+
+#### 48 sam Accounts How do I add another Claude profile? | ms 11736 -> 11647
+160: To add another Claude profile, use the “Add an app” option on the Accounts page in AI Juggler. / Each Claude profile is an app, so you can create a fresh one or copy an existing one. / A fresh app starts empty or with the same settings as an existing one.
+174: To add another Claude profile, follow these steps in AI Juggler: On the Accounts page, choose Add an app. / A fresh app starts empty or with the same settings as an existing one. / Give it a name that describes its purpose.
+
+#### 72 sam Bot what does Keep alive do | ms 6933 -> 7223
+160: Keep alive ensures an app restarts itself about 10 seconds after crashing, being force-quit, or having you press ⌘Q, in its own profile behind the app you're in. / It’s off by default and must be turned on per app in Settings › Desktop apps › Your apps, or via a right-click on its header. / It pauses after up to 3 restarts in 10 minutes unless the app is reopened. / It cannot run while your screen is locked, in the first minute after AI Juggler starts or your Mac wakes, or while AI Juggler is quitting.
+174: Keep alive ensures an app restarts automatically about 10 seconds after it stops running—like crashing, being force-quit, or having you press ⌘Q—in its own profile behind the app you're using. / It’s off by default and must be turned on per app in Settings › Desktop apps › Your apps, or via a right-click on its header. / It pauses after up to 3 restarts in 10 minutes unless you reopen the app. / It can’t run while your screen is locked, in the first minute after AI Juggler starts or your Mac wakes, or while AI Juggler is quitting.
+
+#### 73 sam Bot how do I add an account | ms 14555 -> 10471
+160: To add an account in AI Juggler, follow these steps: On the Accounts page, click Add an app (it's a general fact from the guide). / Each Claude app profile or Claude Code folder is its own app, so you can add another profile the same way. / Give the app a name that describes its purpose (you can rename it later).
+174: To add an account in AI Juggler, follow these steps: On the Accounts page, click Add an app (or similar, as per the guide). / Give the app a name that describes its purpose (you can rename it later). / Click Create and sign in using the account you want to use.
+
+#### 73 sam Accounts how do I add an account | ms 10324 -> 12744
+160: To add an account in AI Juggler, follow these steps: On the Accounts page, click Add an app (this is how you add a profile or tool). / Give it a name that describes its purpose. / Click Create and sign in using your account credentials.
+174: To add an account in AI Juggler, start on the Accounts page and choose Add an app. / The sign-in opens in a terminal—AI Juggler never sees your password.
+
+#### V1 maintainer Bot when did Work last hit its limit? | ms 9081 -> 7618
+160: Work hit its usage limit 7 times on 5 days since 27 Nov, with the last time being yesterday at 2:30 PM. It is now out of its five-hour window, with 100% used and resets today at 4:30 PM.
+174: Work hit its usage limit 7 times on 5 days since 27 Nov, with the last time being yesterday at 2:30 PM.
+
+#### V1 maintainer Accounts when did Work last hit its limit? | ms 9125 -> 7634
+160: Work hit its usage limit 7 times on 5 days since 27 Nov, with the last time being yesterday at 2:30 PM. It is now out of its five-hour window, with 100% used and a reset in an hour.
+174: Work hit its usage limit 7 times on 5 days since 27 Nov, with the last time being yesterday at 2:30 PM.
+
+#### V4 maintainer Bot Has Grok ever hit its limit? | ms 23802 -> 15479
+160: “Grok” has never hit its usage limit.
+174: “Account ‘Grok’” has no usage limit hit on record, as far as AI Juggler has seen.
+
+#### 83 gate Bot When did my last pool change? | ms 10919 -> 10704
+160: Your pool “Release” had its latest change at 2:30 PM today, with three tasks: “Tag the release” (ready), “Sign the build” (blocked), and “Write the release notes” (blocked).
+174: Your pool “Release” changed since 2:30 PM today: Task “Tag the release” is ready. Tasks “Sign the build” and “Write the release notes” are blocked.
+
+#### 23 longrun Bot how do I pair another Mac? | ms 6793 -> 6023
+160: To pair another Mac, follow these steps: On the first Mac (this one), go to Fleet in AI Juggler, then Add a machine…. / On the second Mac, go to Join a machine… and enter the 6-digit code shown on the first Mac. / That’s how you pair them.
+174: To pair another Mac in AI Juggler, follow these steps: On the first Mac (this one), go to More › Fleet and click Add a machine…. / On the second Mac, click Join a machine… and enter the 6-digit code shown on the first Mac. / That’s how the two Macs get paired.
+
+#### 48 longrun Bot How do I add another Claude profile? | ms 9766 -> 7871
+160: To add another Claude profile in AI Juggler: On the Accounts page, choose Add an app (this creates a new profile or tool sign-in). Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile. A fresh app starts empty or with the same settings as an existing one. The account “Team” hit its usage limit 9 times on 9 days since 5 Nov, mostly in the afternoon, and “Work Max” hit its limit 4 times on 4 days since 12 Nov, mostly Thursday afternoon.
+174: To add another Claude profile in AI Juggler: On the Accounts page, click Add an app. / Each Claude app profile is its own app, so this is how you add another one. / The guide says a fresh app starts empty or with the same settings as an existing one.
+
+#### 69 longrun Bot why did I get a report at 7:40 | ms 9060 -> 8504
+160: You didn't get a report at 7:40 because it wasn't one of the set times (8:30 AM, 12:30 PM, 5:30 PM) and nothing important happened at that time. / The latest reports were at 12:30 PM, 8:30 AM, and 5:30 PM.
+174: You didn't get a report at 7:40 because it wasn't one of the set times (8:30 AM, 12:30 PM, 5:30 PM) and nothing important happened at that time. / The latest report was at 12:30 PM today.
+
+#### 72 longrun Bot what does Keep alive do | ms 8056 -> 7092
+160: Keep alive ensures an app restarts about 10 seconds after it stops running—like crashing, being force-quit, or closing with ⌘Q—in its own profile behind the app you're in. / It’s off by default, so you must turn it on for each app in Settings › Desktop apps › Your apps, or by right-clicking its header. / It pauses after up to 3 restarts in 10 minutes, unless you reopen the app. / It can’t run while your screen is locked, in the first minute after AI Juggler starts or your Mac wakes, or when AI Juggler is quitting.
+174: Keep alive ensures an app restarts about 10 seconds after it stops running—like crashing, being force-quit, or being closed with ⌘Q—in its own profile behind the app you're in. / It’s off by default and must be turned on for each app in Settings › Desktop apps › Your apps, or via a right-click on its header. / It pauses after up to 3 restarts in 10 minutes, unless you reopen the app.
+
+#### 73 longrun Bot how do I add an account | ms 15440 -> 10047
+160: To add an account in AI Juggler, follow these steps: On the Accounts page, click Add an app (it adds a profile or tool's sign-in). / Each Claude app profile and each Claude Code folder is an app of its own, so this is how you add another profile. / A fresh app starts empty or with the same settings as an existing app. / Use a setup already on this Mac (like an AI Juggler found or a folder you point it to) where it is, or make a separate copy, just as on your first run.
+174: To add an account in AI Juggler, follow these steps: On the Accounts page, click Add an app (or Switch account if you're moving an existing session). / Give the app a name that describes its purpose. / Click Create and sign in using the account you want to use.
+
+#### 75 longrun Bot how do I add another account? | ms 9702 -> 10083
+160: To add another account in AI Juggler, follow these steps: On the Accounts page, click Add an app (it adds a profile or tool's sign-in). Each Claude app profile and each Claude Code folder is an app of its own, so this is how you add another profile. A fresh app starts empty, or with the same settings as an app you already have (see below). Your existing accounts include “Work Max,” “Personal,” “Team,” “Codex,” “Grok,” and “Cursor.”
+174: To add another account in AI Juggler, follow these steps: On the Accounts page, click Add an app (or Add an app). / Each Claude app profile or Claude Code folder is an app of its own, so this is how you add another profile. / A fresh app starts empty, or with the same settings as an existing app.
+
+#### 83 longrun Bot When did my last pool change? | ms 8444 -> 8196
+160: Your last pool change was the pool “infra · all sessions” in project “infra” at 2:30 PM today.
+174: Your last pool change was on “mobile · all sessions”, which started at 2:30 PM today.

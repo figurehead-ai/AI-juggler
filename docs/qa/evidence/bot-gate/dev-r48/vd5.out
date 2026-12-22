@@ -1,0 +1,92 @@
+================ 75 · maya · Bot step 1
+### D5 (keep place words, drop 'this is how an App is added')
+CALLS [{"arguments": {"query": "Add another account"}, "name": "guide"}]
+
+================ 75 · maya · Bot step 2
+### D5 (keep place words, drop 'this is how an App is added')
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click **Add an app**.
+2. Choose the tool you want to add (e.g., Claude or Claude Code).
+3. A fresh app starts empty or with the same settings as an existing one.
+4. Give it a name that describes its purpose.
+5. Click **Create** and sign in using your usual settings.
+
+Each Claude app profile or Claude Code folder is its own app, so you can copy one existing app or start fresh.
+
+================ 75 · maya · Accounts step 1
+### D5 (keep place words, drop 'this is how an App is added')
+CALLS [{"name": "guide", "arguments": {"query": "Add another account"}}]
+
+================ 75 · maya · Accounts step 2
+### D5 (keep place words, drop 'this is how an App is added')
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click **Add an app**.
+2. Choose the tool or profile you want to add (each Claude app profile or Claude Code folder counts as an app).
+3. If it’s a fresh app, give it a name that describes its purpose and click **Create and sign in**. The account you sign in with owns it, and the sign-in opens in a terminal—AI Juggler doesn’t store your password.
+4. If you already have an identical app, start with the same settings and copy from it.
+
+Your existing accounts—“Work Max,” “Personal Max,” and “ChatGPT Plus”—can be managed using these methods.
+
+================ 75 · longrun · Bot step 1
+### D5 (keep place words, drop 'this is how an App is added')
+To add another account in AI Juggler, follow these steps:
+
+1. On the **Accounts page**, click **Add an app** (it adds a profile or tool's sign-in).
+2. Each Claude app profile and each Claude Code folder is an app of its own, so this is how you add another profile.
+3. A fresh app starts empty, or with the same settings as an app you already have (see below).
+
+The guide also mentions that this is how you add another profile, and it's done by selecting the tool on the Accounts page.
+
+================ 48 · sam · Bot step 1
+### D5 (keep place words, drop 'this is how an App is added')
+To add another Claude profile, follow these steps in AI Juggler:
+
+1. On the Accounts page, choose **Add an app**.
+2. Select the tool for a new Claude profile.
+3. Each Claude app profile and Claude Code folder is an app of its own, so this is how you add another profile. A fresh app starts empty, or with the same settings as an app you already have.
+
+Regarding “Claude Pro,” it is currently at 100% usage, with a 0% remaining five-hour window and a 36% remaining weekly window. The account is not open now, and sessions like “rsvp-form,” “plant-swap · started yesterday 10:30 AM,” and “wedding-site · started yesterday 10:30 AM” are connected to it.
+
+================ 48 · sam · Bot step 2
+### D5 (keep place words, drop 'this is how an App is added')
+To add another Claude profile, follow these steps in AI Juggler:
+
+1. On the Accounts page, choose **Add an app**.
+2. Select the tool (Claude).
+3. A fresh app starts empty or with the same settings as an existing one.
+4. Give it a name that describes its purpose.
+5. Open it to see what comes with it, then pick another app to copy from if needed.
+6. For a profile needing a secret or sign-in, start unticked and follow the instructions.
+
+Your account “Claude Pro” is already set up, and you can use its settings or create a separate copy.
+
+================ 48 · sam · Accounts step 1
+### D5 (keep place words, drop 'this is how an App is added')
+CALLS [{"name": "guide", "arguments": {"query": "Add an app"}}]
+
+================ 48 · sam · Accounts step 2
+### D5 (keep place words, drop 'this is how an App is added')
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app**.
+2. Select the tool, which is a new Claude profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+4. Give it a name, then create and sign in.
+
+The account it belongs to is whichever one you sign in to.
+
+================ 48 · longrun · Bot step 1
+### D5 (keep place words, drop 'this is how an App is added')
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose Add an app.
+2. Each Claude app profile and Claude Code folder is an app of its own. A fresh app starts empty or with the same settings as an existing one.
+
+For your accounts:
+- Account “Team” hit its usage limit 9 times on 9 days since 5 Nov, mostly in the afternoon.
+- Account “Work Max” hit its usage limit 4 times on 4 days since 12 Nov, mostly Thursday afternoon.
+
+You can add another profile by following the guide steps, as each profile is an app.
+

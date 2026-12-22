@@ -1,0 +1,112 @@
+diff --git a/crates/juggler-app/src/features/bot/abilities.rs b/crates/juggler-app/src/features/bot/abilities.rs
+index cb6cb99c6..04147b026 100644
+--- a/crates/juggler-app/src/features/bot/abilities.rs
++++ b/crates/juggler-app/src/features/bot/abilities.rs
+@@ -623,10 +623,13 @@ pub const ABILITIES: [Ability; 78] = [
+     // profile?" was offered "Rename app…", the table having no way in).
+     // 0.5.10 (AJ-E3888, must 73: "how do I add an account" had no way in
+     // either; the account is whichever one the added app signs in to).
++    // 0.5.11 (must 48, a fact said twice): its place says only where it
++    // is. What it adds is `makes=` and the guide's passage; said a third
++    // time here, Apple's model ended its answer by saying it again.
+     act(
+         "screen.add-app",
+         "Add an app",
+-        "at the top of the Accounts page (it adds a profile or a tool's sign-in)",
++        "at the top of the Accounts page",
+         &[
+             "add an app or a profile",
+             "add another Claude profile",
+@@ -866,7 +869,10 @@ pub const MAKES: [(&str, &[crate::features::ai::kinds::Kind], &str); 13] = {
+         (
+             "screen.add-app",
+             &[Kind::App, Kind::Account],
+-            "this is how an App is added; an Account comes with the App you add",
++            // 0.5.11 (must 48): `makes=apps` already says it adds an App;
++            // the note says only what that doesn't: which Account it is
++            // (the guide's "whichever one you sign in to").
++            "the Account is whichever one the App you add signs in to",
+         ),
+         (
+             "screen.pair",
+diff --git a/crates/juggler-app/src/features/bot/agent/figures.rs b/crates/juggler-app/src/features/bot/agent/figures.rs
+index 21f95106d..60936ac86 100644
+--- a/crates/juggler-app/src/features/bot/agent/figures.rs
++++ b/crates/juggler-app/src/features/bot/agent/figures.rs
+@@ -458,7 +458,7 @@ mod tests {
+     const ALERTS: &str = "- Alerts and the notification centre, a feature of AI Juggler, now (read by code, why: the question says \u{201c}unread\u{201d}): Needing you now: 0 (2 unread, 0 snoozed, 0 muted); Alerts and the notification centre is changed in the notification centre (the bell), where an item is snoozed or muted; Not inside quiet hours now; Earlier notifications kept: 8; The latest: \u{201c}Pull request 8 in acme/web-app is closed\u{201d}, 2:01 AM today; AI Juggler's own notices: none now; This Mac: Plenty of room; Usage warnings needing you: 1; Cleanup alerts: 0.\n- Every one of your notifications (read by code, complete: 9): \u{201c}Pull request 8 in acme/web-app is closed\u{201d}, \u{201c}team-a is almost out of room\u{201d}; and 7 more";
+ 
+     /// Run 8's 171: the backups line, word for word.
+-    const BACKUPS: &str = "- From the guide, \u{201c}Moves\u{201d} \u{203a} Backups and how long they're kept (general, a fact here about this user wins): Keep move backups for (Settings \u{203a} Desktop apps \u{203a} Moves): 1 day, 7 days (the default), 30 days or Until you delete them.\n- Backups, a feature of AI Juggler, now (read by code, why: the question says \u{201c}backups\u{201d}): A backup to a file is made with Back up now, whenever you choose; Backups is changed in Settings \u{203a} Advanced; Move backups kept (Undo works from them): 2, taking 3 MB in all; Of those 2, made more than a day ago: 1, taking 1 MB of the 3 MB; How long they're kept: Settings \u{203a} Desktop apps \u{203a} Moves.";
++    const BACKUPS: &str = "- From the guide, in general (a fact here about this user wins), \u{201c}Moves\u{201d} \u{203a} Backups and how long they're kept: Keep move backups for (Settings \u{203a} Desktop apps \u{203a} Moves): 1 day, 7 days (the default), 30 days or Until you delete them.\n- Backups, a feature of AI Juggler, now (read by code, why: the question says \u{201c}backups\u{201d}): A backup to a file is made with Back up now, whenever you choose; Backups is changed in Settings \u{203a} Advanced; Move backups kept (Undo works from them): 2, taking 3 MB in all; Of those 2, made more than a day ago: 1, taking 1 MB of the 3 MB; How long they're kept: Settings \u{203a} Desktop apps \u{203a} Moves.";
+ 
+     /// Run 8's 177: the cleanup line and the processes listing.
+     const PROCESSES: &str = "- Automatic cleanup, a feature of AI Juggler, now (read by code, why: the question says \u{201c}clean\u{201d}): No app has an automatic cleanup rule on (each is off until you turn it on), so nothing is stopped by itself; Automatic cleanup is changed on the Processes page, under Automatic cleanup, for each app; Left behind: 6 processes; Didn't stop when asked: 1 process; To clean up in all, on the Processes page: 7 of your 12 processes; Automatic cleanup: off (no Account's settings turn it on); Stops waiting for you to decide on them: 0; Cleanup alerts: 0.\n- Every one of your processes (read by code, complete: 12): \u{201c}cargo test \u{b7} left behind\u{201d}, \u{201c}claude \u{b7} running\u{201d}; no other processes; 7 to clean up: 6 left behind, 1 didn't stop";
+diff --git a/crates/juggler-app/src/features/bot/tools/guide_chunks.rs b/crates/juggler-app/src/features/bot/tools/guide_chunks.rs
+index 74c666049..c39814cae 100644
+--- a/crates/juggler-app/src/features/bot/tools/guide_chunks.rs
++++ b/crates/juggler-app/src/features/bot/tools/guide_chunks.rs
+@@ -618,8 +618,11 @@ pub fn passage(
+         Some(at) if whole => said_text(&section_text(all, *at), first_room),
+         _ => said(first, first_room),
+     };
++    // 0.5.11 (must 48 on the long-running fixture: "choose Add an app
++    // (general)"): the line's note on how to weigh the guide comes before
++    // its place, so it never reads as a gloss on the heading's words.
+     let mut line = format!(
+-        "{PASSAGE_LEAD} {} (general, a fact here about this user wins): {first_said}",
++        "{PASSAGE_LEAD} in general (a fact here about this user wins), {}: {first_said}",
+         place(first)
+     );
+     if let Some(second) = chosen.get(1) {
+diff --git a/crates/juggler-app/src/features/bot/tools/guide_tests.rs b/crates/juggler-app/src/features/bot/tools/guide_tests.rs
+index 449abc573..2b597de1d 100644
+--- a/crates/juggler-app/src/features/bot/tools/guide_tests.rs
++++ b/crates/juggler-app/src/features/bot/tools/guide_tests.rs
+@@ -103,7 +103,9 @@ fn the_passages_come_by_score_from_their_start() {
+     let one = meant(&[(add, chunks::MEANT_FLOOR + 0.2), (usual, 0.1)]);
+     let line = passage("How do I add another Claude profile?", Some(&one)).unwrap();
+     assert!(
+-        line.starts_with("From the guide, \u{201c}Accounts and apps\u{201d} \u{203a} Add an app ("),
++        line.starts_with(
++            "From the guide, in general (a fact here about this user wins), \u{201c}Accounts and apps\u{201d} \u{203a} Add an app: "
++        ),
+         "{line}"
+     );
+     assert!(
+@@ -174,7 +176,10 @@ fn the_meaning_path_ranks_the_chunks_end_to_end() {
+         ("usage-and-limits", "Monthly caps")
+     );
+     assert!(
+-        line.starts_with(&format!("{PASSAGE_LEAD} {} (", place(best))),
++        line.starts_with(&format!(
++            "{PASSAGE_LEAD} in general (a fact here about this user wins), {}: ",
++            place(best)
++        )),
+         "{line}"
+     );
+ }
+@@ -187,7 +192,9 @@ fn the_meaning_path_ranks_the_chunks_end_to_end() {
+ fn without_embeddings_the_words_rank_the_passages() {
+     let line = passage("How do I make a watch?", None).unwrap();
+     assert!(
+-        line.starts_with("From the guide, \u{201c}Watches\u{201d}"),
++        line.starts_with(
++            "From the guide, in general (a fact here about this user wins), \u{201c}Watches\u{201d}"
++        ),
+         "{line}"
+     );
+     for none in NOT_GUIDE {
+@@ -215,9 +222,9 @@ fn the_smart_context_carries_the_passage() {
+     let read = |q: &str| reads.smart_context(&SmartAsk::of(q, true, None)).unwrap();
+     let lines = read("How do I make a watch?");
+     assert!(
+-        lines
+-            .last()
+-            .is_some_and(|l| l.starts_with("From the guide, \u{201c}Watches\u{201d}")),
++        lines.last().is_some_and(|l| l.starts_with(
++            "From the guide, in general (a fact here about this user wins), \u{201c}Watches\u{201d}"
++        )),
+         "{lines:#?}"
+     );
+     assert!(!read("thx").iter().any(|l| l.starts_with("From the guide")));
