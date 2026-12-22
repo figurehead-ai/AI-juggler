@@ -244,6 +244,12 @@ fn old_answers_are_dropped_across_a_pause_and_kept_within_a_sitting() {
     assert!(names(&t.earlier).contains(&"Work Max"), "{:?}", t.earlier);
     assert!(t.talked.is_empty() && t.others.is_empty(), "{t:?}");
     assert!(t.current.iter().all(|joined| !joined), "{t:?}");
+    // Bot debug log says why each answer was left out.
+    assert_eq!(
+        t.left_out.last().cloned().flatten().as_deref(),
+        Some("Bot's answer left out: older sitting (31 min ago)"),
+        "{t:?}"
+    );
     // A pause of just the limit still counts as the sitting.
     let edge = Asked {
         now_ms: NEWEST + SITTING_GAP_MS,
@@ -276,6 +282,12 @@ fn the_same_question_asked_again_never_gets_its_old_answer() {
     assert_eq!(
         t.recent,
         [("What do you know about me ?".to_owned(), String::new())]
+    );
+    assert_eq!(
+        t.left_out,
+        [Some(
+            "Bot's answer left out: same question asked again".to_owned()
+        )]
     );
     // A follow-up isn't the same question: the answer it follows stays.
     let t = thread(&turns, Some(&w), &next());

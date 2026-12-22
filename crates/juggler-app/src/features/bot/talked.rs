@@ -171,6 +171,11 @@ pub struct Thread {
     /// current sitting and asks something else ([`joins`]): only such an
     /// exchange joins what the smart context searches by meaning.
     pub current: Vec<bool>,
+    /// 0.5.11 (Bot debug log): for each of [`Self::recent`], why Bot's
+    /// answer was left out of it, when the sitting rule left it out
+    /// ("Bot's answer left out: older sitting (95 min ago)", "… same
+    /// question asked again").
+    pub left_out: Vec<Option<String>>,
     /// The records talked about in the current sitting, newest first, as
     /// they are now: they seed the smart context.
     pub talked: Vec<BotRowInfo>,
@@ -204,6 +209,7 @@ fn joins(at: usize, sitting: usize, turn: &Turn, asked: &Asked) -> bool {
 pub fn thread(turns: &[Turn], world: Option<&World>, asked: &Asked) -> Thread {
     let kept: Vec<&Turn> = turns.iter().filter(|t| !t.redacted).collect();
     let sitting = in_sitting(&kept, asked.now_ms);
+    let mut left_out: Vec<Option<String>> = Vec::new();
     let (recent, current): (Vec<(String, String)>, Vec<bool>) = kept
         .iter()
         .take(RECENT)
@@ -216,6 +222,16 @@ pub fn thread(turns: &[Turn], world: Option<&World>, asked: &Asked) -> Thread {
             } else {
                 String::new()
             };
+            left_out.push((!joined).then(|| {
+                if at < sitting {
+                    "Bot's answer left out: same question asked again".to_owned()
+                } else {
+                    format!(
+                        "Bot's answer left out: older sitting ({} min ago)",
+                        asked.now_ms.saturating_sub(t.at_ms) / 60_000
+                    )
+                }
+            }));
             ((cut_words(&t.question, QUESTION_WORDS), said), joined)
         })
         .unzip();
@@ -240,6 +256,7 @@ pub fn thread(turns: &[Turn], world: Option<&World>, asked: &Asked) -> Thread {
     Thread {
         recent,
         current,
+        left_out,
         talked,
         earlier,
         others,

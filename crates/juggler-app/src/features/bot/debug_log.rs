@@ -355,11 +355,13 @@ pub(super) fn head(
         .enumerate()
         .map(|(i, (asked, said))| {
             // An exchange sent with no answer of Bot's says why, so a
-            // reader never takes it for Bot not seeing its replies.
-            let left_out = said
-                .trim()
-                .is_empty()
-                .then_some("Bot's answer left out: none was kept for that question");
+            // reader never takes it for Bot not seeing its replies: the
+            // sitting rule's reason when it left the answer out.
+            let left_out = goal.thread.left_out.get(i).cloned().flatten().or_else(|| {
+                said.trim()
+                    .is_empty()
+                    .then(|| "Bot's answer left out: none was kept for that question".to_owned())
+            });
             serde_json::json!({
                 "asked": asked,
                 "said": said,
