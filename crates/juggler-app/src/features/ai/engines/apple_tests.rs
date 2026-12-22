@@ -443,10 +443,15 @@ fn a_plain_answer_is_measured_on_both_sdks() {
     let guarded = SOURCE
         .matches("#if canImport(FoundationModels, _version: 2.0)")
         .count();
+    // 0.5.11 (#312): the native-tools step is counted too, so a reply
+    // the token limit stopped partway is sent as "length", never "stop".
     assert_eq!(
-        guarded, 3,
-        "the sampling label, the token count and macOS 27's error type"
+        guarded, 4,
+        "the sampling label, the token counts (plain and native tools) and macOS 27's error type"
     );
+    assert!(SOURCE.contains(
+        "return (response.content, response.usage.output.totalTokenCount >= limit ? \"length\" : \"stop\", [])\n            }"
+    ));
     // 0.5.10 (memory V4 on the real model): macOS 27's own error type is
     // read as the older one is, so a guardrail hit gets the permissive
     // retry instead of failing as the helper's crash.

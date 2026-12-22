@@ -242,6 +242,13 @@ func generate(_ request: [String: Any], permissive: Bool, resample: Bool = false
         // Native tools: the step ends at the calls (each tool throws StepEnd once recorded), or in text.
         do {
             let response = try await session.respond(to: prompt, options: options)
+            // 0.5.11 (#312, recorded on the gate's rows 9, 3 and 43: replies cut mid-sentence were sent as "stop"):
+            // counted where the framework counts (macOS 27), "length" at the token limit, as the plain path says.
+            #if canImport(FoundationModels, _version: 2.0)
+            if #available(macOS 27.0, *) {
+                return (response.content, response.usage.output.totalTokenCount >= limit ? "length" : "stop", [])
+            }
+            #endif
             return (response.content, "stop", [])
         } catch {
             let calls = box.all()

@@ -301,7 +301,13 @@ impl Malformed {
 /// its records are cited by code, `super::given`).
 fn replied(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, Malformed> {
     let text = draft.text.trim();
-    if text.is_empty() || draft.finish != Finish::Stop || !offered.iter().any(|o| o.name == ANSWER)
+    // 0.5.11 (#312): a reply the model's token limit stopped partway is
+    // still its reply, marked `cut`: the loop sends it back once as too
+    // long (`ending.rs`); code never trims or finishes it.
+    let cut = draft.finish == Finish::Length;
+    if text.is_empty()
+        || !(draft.finish == Finish::Stop || cut)
+        || !offered.iter().any(|o| o.name == ANSWER)
     {
         return Err(Malformed::Shape);
     }
@@ -311,6 +317,7 @@ fn replied(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, Mal
             "sentences": [{ "text": text, "refs": [] }],
             "about_their_work": false,
             "plain": true,
+            "cut": cut,
         }),
     }])
 }
@@ -525,6 +532,24 @@ mod parse_tests {
             usage: crate::features::ai::engine::Usage::default(),
             calls: Vec::new(),
         }
+    }
+
+    /// 0.5.11 (#312): a reply the token limit stopped partway is still
+    /// the model's reply, marked cut for the loop; any other unfinished
+    /// text stays malformed.
+    #[test]
+    fn a_reply_stopped_at_the_limit_is_a_cut_reply() {
+        let mut cut = draft("The task changelog became ready. The session \u{201c}");
+        cut.finish = Finish::Length;
+        let calls = parse_for(&cut, &offered(), "").unwrap();
+        assert_eq!(calls[0].name, ANSWER);
+        assert_eq!(calls[0].arguments["cut"], json!(true));
+        assert_eq!(calls[0].arguments["plain"], json!(true));
+        let whole = parse_for(&draft("All quiet."), &offered(), "").unwrap();
+        assert_eq!(whole[0].arguments["cut"], json!(false));
+        let mut other = draft("maybe whole");
+        other.finish = Finish::Calls;
+        assert!(parse_for(&other, &offered(), "").is_err());
     }
 
     fn offered() -> Vec<Offered> {

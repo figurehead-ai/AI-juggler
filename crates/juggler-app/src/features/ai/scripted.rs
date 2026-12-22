@@ -20,6 +20,8 @@ pub enum ScriptStep {
     Native(Vec<ToolCallDraft>),
     /// The engine fails.
     Fail(AiFailure),
+    /// Text the model's token limit stopped partway ([`Finish::Length`]).
+    Cut(String),
 }
 
 impl ScriptStep {
@@ -72,6 +74,12 @@ impl ScriptStep {
                 calls: calls.clone(),
             }),
             Self::Fail(failure) => Err(*failure),
+            Self::Cut(text) => Ok(Draft {
+                text: text.clone(),
+                finish: Finish::Length,
+                usage: Usage::default(),
+                calls: Vec::new(),
+            }),
         }
     }
 }

@@ -67,6 +67,11 @@ struct AnswerArgs {
     /// the step's context ([`super::given`]), its records cited by code.
     #[serde(default)]
     plain: bool,
+    /// 0.5.11 (#312): the plain reply stopped at the model's token limit
+    /// (`protocol::replied`); read by the loop, never by the checks.
+    #[serde(default)]
+    #[allow(dead_code, reason = "read from the arguments by the loop (ending.rs)")]
+    cut: bool,
     /// AJ-E3879: the acts the answer says Bot did ([`super::did`]), read
     /// leniently by [`super::did::of`] from the arguments themselves.
     #[serde(default, rename = "did")]
@@ -179,6 +184,10 @@ pub enum Refusal {
     /// many words or sentences, or facts strung with "; ". Sent back once
     /// to be reshaped; the redraft ships as it is, whole.
     RunOn,
+    /// 0.5.11 (#312): the reply stopped partway at the model's token limit
+    /// (`protocol::replied`). Sent back once, whatever its shape; the
+    /// redraft ships as it is, whole.
+    Cut,
 }
 
 impl Refusal {
@@ -199,6 +208,7 @@ impl Refusal {
             Self::NothingTold => "nothing_told",
             Self::WalkPushed => "walk_pushed",
             Self::RunOn => "run_on",
+            Self::Cut => "cut",
             Self::NotCalled => "not_called",
             Self::NoReading => "no_reading",
             Self::HasReading => "has_reading",
@@ -226,7 +236,10 @@ impl Refusal {
                 "Your answer wasn't in the answer's shape: one to three sentences, each with its handles."
             }
             Self::RunOn => {
-                "Your answer was hard to read: too long, a long sentence, or facts strung together with \u{201c};\u{201d}. Write the same facts again: the answer to the question first, in one short sentence, then at most three short sentences, one fact each."
+                "Your answer was hard to read: too long, a long sentence, or facts strung together with \u{201c};\u{201d}. Write it again in at most four short sentences and under 80 words: the answer to the question first, in one short sentence, then up to three facts, one a sentence."
+            }
+            Self::Cut => {
+                "Your answer was too long and stopped partway. Write it again in at most four short sentences and under 80 words: the answer to the question first, in one short sentence, then up to three facts, one a sentence."
             }
             Self::UnknownRef => {
                 "Your answer cited a handle no tool gave in this conversation. Cite only handles from the results."
