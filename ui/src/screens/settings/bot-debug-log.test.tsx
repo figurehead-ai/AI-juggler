@@ -19,8 +19,8 @@ describe("0.5.11 — Bot debug log", () => {
     const { findByTestId, getByTestId } = render(<BotDebugLogSection />);
     const row = await findByTestId("bot-debug-log");
     expect(row.textContent).toContain(BOT_DEBUG_HINT);
-    expect(BOT_DEBUG_HINT).toContain("on this computer only");
-    expect(BOT_DEBUG_HINT).toContain("Never sent anywhere");
+    expect(BOT_DEBUG_HINT).toContain("on this computer only, never sent anywhere");
+    expect(BOT_DEBUG_HINT).not.toMatch(/\bturns?\b|full request/);
     expect(getByTestId("bot-debug-log-switch").getAttribute("aria-checked")).toBe("false");
     expect(getByTestId("bot-debug-file").textContent).toContain("nothing to show or clear yet");
     expect(getByTestId("bot-debug-reveal").hasAttribute("disabled")).toBe(true);
@@ -32,11 +32,11 @@ describe("0.5.11 — Bot debug log", () => {
     expect(getByTestId("bot-debug-log").textContent).toContain("On from the next question.");
   });
 
-  it("with turns kept: its size, then Clear empties it", async () => {
+  it("with questions kept: its size, then Clear empties it", async () => {
     w().__AIJ_BOT_DEBUG__ = { on: true, bytes: 3 * 1024 * 1024, turns: 12 };
     const { findByTestId, getByTestId } = render(<BotDebugLogSection />);
     const file = await findByTestId("bot-debug-file");
-    expect(file.textContent).toContain("12 turns");
+    expect(file.textContent).toContain("12 questions");
     expect(file.textContent).toContain("At most 20 MB");
     expect(getByTestId("bot-debug-reveal").hasAttribute("disabled")).toBe(false);
     await act(async () => {
@@ -45,7 +45,7 @@ describe("0.5.11 — Bot debug log", () => {
     expect(getByTestId("bot-debug-file").textContent).toContain("Empty");
   });
 
-  it("words for one turn", () => {
-    expect(botDebugFileWords({ on: false, bytes: 900, turns: 1 })).toMatch(/^1 turn, /);
+  it("words for one question", () => {
+    expect(botDebugFileWords({ on: false, bytes: 900, turns: 1 })).toMatch(/^1 question, /);
   });
 });

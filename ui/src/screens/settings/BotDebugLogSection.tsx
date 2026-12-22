@@ -1,8 +1,8 @@
 /**
- * 0.5.11: Settings › Advanced › Bot debug log. Off by default; on, each
- * Bot turn's full request (what the model was given), its tools, drafts,
- * checks and what was shown go to a file on this Mac only, so a wrong
- * answer can be traced. Its size, Clear and Show in Finder are always
+ * 0.5.11: Settings › Advanced › Bot debug log. Off by default; on, for
+ * each question asked, what Bot was given, its tools, drafts, checks and
+ * what was shown go to a file on this computer only, so a wrong answer can
+ * be traced. Its size, Clear and Show in Finder are always
  * shown, disabled with the reason while the file is empty.
  */
 import { useEffect, useState, type JSX } from "react";
@@ -16,13 +16,13 @@ import { IconFolderOpen } from "../../components/icons-actions";
 
 /** What the switch says "on" does. */
 export const BOT_DEBUG_HINT =
-  "Records each Bot turn's full request (what the model was given), its tools, drafts, checks and what was shown, into a file on this computer only. Never sent anywhere.";
+  "For every question you ask Bot, saves what it was given (instructions, conversation, context and memory), the tools it used, every draft and check, and the answer you saw. Saved in a file on this computer only, never sent anywhere.";
 
-/** The file's line: its size and turns, or why its buttons are off. */
+/** The file's line: its size and questions, or why its buttons are off. */
 export function botDebugFileWords(info: BotDebugLogInfo): string {
   if (info.bytes === 0) return "Empty: nothing to show or clear yet.";
-  const turns = `${info.turns.toLocaleString()} ${info.turns === 1 ? "turn" : "turns"}`;
-  return `${turns}, ${byteSize(info.bytes)}. At most 20 MB: the oldest turns go first.`;
+  const questions = `${info.turns.toLocaleString()} ${info.turns === 1 ? "question" : "questions"}`;
+  return `${questions}, ${byteSize(info.bytes)}. At most 20 MB: the oldest questions go first.`;
 }
 
 export function BotDebugLogSection(): JSX.Element {

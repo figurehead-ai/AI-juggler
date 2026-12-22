@@ -124,17 +124,15 @@ tools' errors, never what's in a conversation.
 
 ## Bot debug log
 
-**Bot debug log** is for finding out why Bot gave the answer it did. On, it
-records each Bot turn's full request (what the model was given: its
-instructions, the conversation, the screen, what Bot knows about you and the
-context it picked, with why each part came in), the tools it offered and
-called with their results, every draft, every check's verdict, and what was
-finally shown.
+**Bot debug log** is for finding out why Bot gave the answer it did. On,
+for every question you ask Bot, it saves what Bot was given (instructions,
+conversation, context and memory, with why each part came in and what was
+left out), the tools it used, every draft and check, and the answer you saw.
 
 - Off by default. It stays on until you turn it off.
 - The file is on this Mac only, readable by you only. It never goes with a
   bug report or diagnostics, and nothing sends it anywhere.
-- At most 20 MB: the oldest turns go first. **Show in Finder** opens its
+- At most 20 MB: the oldest questions go first. **Show in Finder** opens its
   folder; **Clear** deletes it.
 
 ## Before you uninstall
