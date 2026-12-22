@@ -267,7 +267,7 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals) -> Memo
     } else {
         0
     };
-    out.push((
+    let kept = (
         Source::Bot,
         kept_line(
             (own.iter().map(|r| r.subject_key.as_str()), told.len()),
@@ -277,15 +277,23 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals) -> Memo
                 .map(|(n, words, _)| (*n, *words))
                 .collect::<Vec<_>>(),
         ),
-    ));
+    );
     let first_act = learning_since(&storage);
     let anything_told = !(own.is_empty() && told.is_empty());
+    // 0.5.11 (the reviewer: a copying model reads the first line first):
+    // with something told, the counts lead; with nothing told ("Bot keeps
+    // 0 things you told it …"), they follow what Bot noticed, beside the
+    // line that nothing was told. Order only, by whether anything was told.
+    let mut kept = Some(kept);
+    if anything_told {
+        out.extend(kept.take());
+    }
     let any_row = kinds.iter().any(|(n, _, _)| *n > 0);
     // 0.5.11 (the maintainer's "What do you know about me ?" answered "I
     // have no memory of what you've done"): "Bot keeps nothing about you"
     // only when the user has no records either; with Accounts, projects or
     // sessions, Bot knows those (the `<user>` block says them), and the
-    // line above already counts the memories at 0.
+    // counts line says the memories are at 0.
     let holds_records = totals.iter().any(|(_, n)| *n > 0);
     if !anything_told && noticed == 0 && !any_row && !holds_records {
         out.push((Source::Bot, nothing_kept_line(learning, first_act)));
@@ -314,6 +322,7 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals) -> Memo
         }
         more_line(*n, listed.len().min(NAMED_MAX), *words, out);
     }
+    out.extend(kept.take());
     if !anything_told {
         told_lines(&told, &prefs, (now, anything_told), out);
     }
@@ -927,8 +936,17 @@ mod tests {
         // keep something, and where all of it is. 0.5.11: the user has
         // records (3 Accounts, 2 sessions), so no line says Bot keeps
         // nothing about them; with none, it does, and why.
+        // Nothing told: the counts follow what Bot noticed, never first.
+        let counts = said
+            .iter()
+            .position(|l| l.starts_with("- Bot keeps 0 things you told it and 0 things it noticed"))
+            .unwrap();
         assert!(
-            said[0].starts_with("- Bot keeps 0 things you told it and 0 things it noticed"),
+            counts
+                > said
+                    .iter()
+                    .position(|l| l.starts_with("- Learning from what you do"))
+                    .unwrap(),
             "{said:?}"
         );
         assert!(
@@ -937,7 +955,7 @@ mod tests {
         );
         let bare = super::lines(&state, "memory", true, 0, &[]);
         assert_eq!(
-            bare.get(1).map(String::as_str),
+            bare.first().map(String::as_str),
             Some(
                 "- Bot keeps nothing about you yet: you haven't told it anything, and learning from what you do has just started."
             )
@@ -1036,7 +1054,9 @@ mod tests {
             "{tagged:?}"
         );
         assert!(
-            tagged[0].1.starts_with("- Bot keeps 0 things"),
+            tagged
+                .iter()
+                .any(|(_, l)| l.starts_with("- Bot keeps 0 things")),
             "{tagged:?}"
         );
         tell_one(&state);
