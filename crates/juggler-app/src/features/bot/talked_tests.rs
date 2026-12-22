@@ -324,3 +324,99 @@ fn asked_again_is_by_the_words_or_the_meaning() {
     assert_eq!(again, ["t1", "t2"]);
     assert!(super::asked_again(&near, "and the other one?", BotLang::En, &turns).is_empty());
 }
+
+/// 0.5.11 (the reviewer's check on [`super::SAME_MEANING`]): near
+/// questions that ask different things, true repeats and real follow-ups
+/// on Apple's sentence embeddings, each pair's score printed. Different
+/// things and follow-ups stay under the bar; a repeat in the same words is
+/// caught whatever its score.
+#[test]
+#[ignore = "needs the built helper: AIJ_APPLE_AI_HELPER=<helper> cargo test … talked::tests::apple -- --ignored --nocapture"]
+fn apple_embeddings_tell_a_question_asked_again() {
+    use crate::features::bot::dto::BotLang;
+    use crate::features::bot::fake::AppleHelper;
+    use crate::features::bot::model::BotModel as _;
+    let model = AppleHelper::probed("apple_builtin (the built helper)", false);
+    let different = [
+        ("how much room on Work Max", "how much room on Personal Max"),
+        ("what did api do last", "what did web do last"),
+        ("how much is left on Work?", "how much is left on Personal?"),
+        ("is the api session done?", "is the web session done?"),
+        ("when does Work reset?", "when does Personal reset?"),
+        (
+            "what is the shop session doing?",
+            "what is the billing session doing?",
+        ),
+        (
+            "how many sessions ran today?",
+            "how many sessions ran yesterday?",
+        ),
+        (
+            "which account hit its limit most?",
+            "which account has the most room?",
+        ),
+        (
+            "what do you know about me?",
+            "what do you know about the api project?",
+        ),
+        ("what do you know about me?", "what's my name?"),
+    ];
+    let follow_ups = [
+        ("What do you know about me ?", "shorter please"),
+        ("What do you know about me ?", "and the other one?"),
+        (
+            "What do you know about me ?",
+            "how do I tell you something?",
+        ),
+        ("how much room on Work Max", "and Personal?"),
+        ("what did api do last", "why?"),
+        ("what did api do last", "and before that?"),
+        (
+            "which account has the most room?",
+            "is that enough for a long session?",
+        ),
+    ];
+    let repeats = [
+        ("What do you know about me ?", "What do you know about me ?"),
+        ("What do you know about me ?", "what do you know about me"),
+        (
+            "What do you know about me ?",
+            "what do you remember about me?",
+        ),
+        (
+            "What do you know about me ?",
+            "Tell me what you know about me.",
+        ),
+        ("what needs me?", "what needs me right now?"),
+        (
+            "how much room on Work Max",
+            "how much room is left on Work Max?",
+        ),
+        ("what did api do last", "what did the api session do last?"),
+    ];
+    let score = |a: &str, b: &str| {
+        let v = model.embed(&[a.to_owned(), b.to_owned()], "en").unwrap();
+        crate::features::bot::meaning::cosine(&v[0].sentence, &v[1].sentence)
+    };
+    let mut over = Vec::new();
+    for (kind, pairs) in [
+        ("different", &different[..]),
+        ("follow-up", &follow_ups[..]),
+        ("repeat", &repeats[..]),
+    ] {
+        for (a, b) in pairs {
+            let s = score(a, b);
+            println!("{kind:9} {s:.3}  {a:?} ~ {b:?}");
+            if kind != "repeat" && s >= super::SAME_MEANING {
+                over.push(format!("{a} ~ {b}: {s:.3}"));
+            }
+        }
+    }
+    assert!(over.is_empty(), "under the bar: {over:?}");
+    // The same words retyped are caught by the words, whatever their score.
+    let turns = vec![turn(0, "What do you know about me ?", &[], "an answer")];
+    assert_eq!(
+        super::asked_again(&model, "what do you know about me", BotLang::En, &turns),
+        vec!["t0".to_owned()]
+    );
+}

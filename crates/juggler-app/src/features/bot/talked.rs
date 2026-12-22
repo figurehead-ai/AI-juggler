@@ -59,12 +59,20 @@ pub const SITTING_GAP_MS: i64 = 30 * 60_000;
 
 /// 0.5.11: an earlier question asks the same thing as this one when its
 /// sentence vector is at least this near ([`super::meaning::cosine`] on
-/// the engine's own embeddings). Set on Apple's sentence embeddings: the
-/// same question retyped ("What do you know about me ?" and "what do you
-/// know about me") 0.91, reworded ("what do you remember about me?")
-/// 0.95; a follow-up ("shorter please", "and the other one?") 0.25 to
-/// 0.54, another question ("how many accounts do I have?") 0.56.
-pub const SAME_MEANING: f32 = 0.9;
+/// the engine's own embeddings). Picked from measured pairs on Apple's
+/// sentence embeddings (`apple_embeddings_tell_a_question_asked_again`):
+/// near questions that ask different things reach 0.93 ("how much is
+/// left on Work?" / "… on Personal?" 0.932, "how much room on Work Max" /
+/// "… Personal Max" 0.927, "how many sessions ran today?" / "…
+/// yesterday?" 0.921), so meaning alone has no gap between them and a
+/// reworded repeat ("Tell me what you know about me." 0.817). The bar
+/// sits just above the highest different-thing pair: a near rewording
+/// ("what do you remember about me?" 0.951) counts, the same words
+/// retyped are caught by the words, and a looser rewording keeps its old
+/// answer, as before. Follow-ups score 0.24 to 0.60. A false match only
+/// drops Bot's earlier answer from the thread; its question and the
+/// records talked about stay.
+pub const SAME_MEANING: f32 = 0.94;
 
 /// 0.5.11: this question against the conversation before it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
