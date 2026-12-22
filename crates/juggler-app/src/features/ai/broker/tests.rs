@@ -29,6 +29,9 @@ struct Fake {
     /// Each generation's prompt as it ended (whatever its result), in
     /// order: recorded before the worker tells the actor it finished.
     ended: Mutex<Vec<String>>,
+    /// While set, a generation doesn't end on its own (past `gen_ms`): the
+    /// test lets it go, so an order is checked with no clock.
+    hold: AtomicBool,
 }
 
 impl Fake {
@@ -70,7 +73,7 @@ impl AiEngine for Fake {
             if Instant::now() >= stop.deadline() {
                 break Err(EngineError::TimedOut);
             }
-            if Instant::now() >= until {
+            if Instant::now() >= until && !self.hold.load(Ordering::SeqCst) {
                 break Ok(Draft {
                     text: "fine".to_owned(),
                     finish: Finish::Stop,
@@ -262,25 +265,27 @@ fn one_model_never_loads_twice() {
     assert_eq!(rig.fake.most_in_flight.load(Ordering::SeqCst), 1);
 }
 
+/// Ordered, never timed (0.5.11: a 40 ms bound failed at 41.19 ms on a
+/// CI runner): "running" is held until the test lets it go, so the
+/// cancelled waiter must return while only "running" has started and
+/// nothing has ended.
 #[test]
 fn a_cancelled_waiter_frees_its_slot() {
     let rig = rig(80);
+    rig.fake.hold.store(true, Ordering::SeqCst);
     let running = rig.client.submit(ask(AiJob::Bot, "running", 50));
     until(|| rig.fake.gens.load(Ordering::SeqCst) == 1);
     let one = rig.client.submit(ask(AiJob::Bot, "one", 50));
     let two = rig.client.submit(ask(AiJob::Bot, "two", 50));
     let three = rig.client.submit(ask(AiJob::Bot, "three", 50));
-    let cancelled = Instant::now();
     two.cancel();
     assert_eq!(
         two.wait().err(),
         Some(BrokerError::Failed(AiFailure::TimedOut))
     );
-    assert!(
-        cancelled.elapsed() < Duration::from_millis(40),
-        "{:?}",
-        cancelled.elapsed()
-    );
+    assert_eq!(rig.fake.gens.load(Ordering::SeqCst), 1);
+    assert!(rig.fake.ended().is_empty(), "{:?}", rig.fake.ended());
+    rig.fake.hold.store(false, Ordering::SeqCst);
     running.wait().unwrap();
     one.wait().unwrap();
     three.wait().unwrap();
