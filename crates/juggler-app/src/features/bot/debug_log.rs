@@ -16,7 +16,7 @@
 //!   backups read an allowlist of their own, and its commands are `Write`
 //!   (never on the read-only test bridge).
 //! - **No sign-in material.** Every string is passed through the same key
-//!   detectors the error log uses ([`crate::error_log::without_keys`])
+//!   detectors the error log uses (`crate::error_log::without_keys`)
 //!   before it is written; nothing reads the environment, headers,
 //!   cookies or the keychain to begin with. The file is the owner's alone.
 //! - **It changes no answer.** It only watches: it reads no clock the
