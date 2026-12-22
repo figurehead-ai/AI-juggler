@@ -115,6 +115,7 @@ fn a_follow_up_is_given_its_thread_above_the_screen() {
             )],
             talked: vec![account("work", 100)],
             others: vec![account("team", 42)],
+            ..Thread::default()
         },
         ..on_home("and the other one?")
     };
@@ -145,6 +146,7 @@ fn a_follow_up_is_given_its_thread_above_the_screen() {
             recent: vec![("is web done".to_owned(), "No, web asks you.".to_owned())],
             talked: vec![world.sessions[0].clone()],
             others: vec![world.sessions[1].clone()],
+            ..Thread::default()
         },
         ..on_home("and the other one?")
     };

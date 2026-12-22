@@ -386,7 +386,7 @@ pub(super) fn head(
         "chips": goal.chips,
         "setup": ask.setup,
         "thread": thread,
-        "thread_records": goal.thread.talked.iter().chain(&goal.thread.others).map(|r| {
+        "thread_records": goal.thread.talked.iter().chain(&goal.thread.earlier).chain(&goal.thread.others).map(|r| {
             serde_json::json!({ "kind": r.kind, "id": r.id, "title": r.title })
         }).collect::<Vec<_>>(),
         "ledger": goal.conversation,

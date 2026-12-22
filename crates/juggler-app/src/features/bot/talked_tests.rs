@@ -239,7 +239,11 @@ fn old_answers_are_dropped_across_a_pause_and_kept_within_a_sitting() {
     let t = thread(&turns, Some(&w), &later);
     assert_eq!(t.recent.len(), RECENT);
     assert!(t.recent.iter().all(|(_, said)| said.is_empty()), "{t:?}");
-    assert!(names(&t.talked).contains(&"Work Max"), "{:?}", t.talked);
+    // 0.5.11: an older sitting's records are named in the conversation
+    // part only, never seeds, and no exchange joins the search.
+    assert!(names(&t.earlier).contains(&"Work Max"), "{:?}", t.earlier);
+    assert!(t.talked.is_empty() && t.others.is_empty(), "{t:?}");
+    assert!(t.current.iter().all(|joined| !joined), "{t:?}");
     // A pause of just the limit still counts as the sitting.
     let edge = Asked {
         now_ms: NEWEST + SITTING_GAP_MS,

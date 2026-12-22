@@ -14,6 +14,9 @@
 //!   it is asked to be answered again. An older or repeated turn gives its
 //!   question and the records it talked about, never Bot's old words. By
 //!   time and by the questions themselves, never by what the words say.
+//!   The same rule ([`joins`]) decides which exchange joins what the
+//!   smart context searches by meaning, and which records talked about
+//!   seed it: an older sitting's are named in the conversation part only.
 //! - **Talked about**: the records the last answers cited or named,
 //!   newest turn first and, within a turn, in the order the answer named
 //!   them ("first one" is the first one said). Each is read again from
@@ -164,48 +167,81 @@ fn in_sitting(kept: &[&Turn], now_ms: i64) -> usize {
 pub struct Thread {
     /// The last exchanges, oldest first: the question and what Bot said.
     pub recent: Vec<(String, String)>,
-    /// The records talked about, newest first, as they are now.
+    /// 0.5.11: for each of [`Self::recent`], whether it is of the
+    /// current sitting and asks something else ([`joins`]): only such an
+    /// exchange joins what the smart context searches by meaning.
+    pub current: Vec<bool>,
+    /// The records talked about in the current sitting, newest first, as
+    /// they are now: they seed the smart context.
     pub talked: Vec<BotRowInfo>,
-    /// The other records of a small kind talked about, as they are now.
+    /// 0.5.11 (the reviewer: an old conversation brought another day's
+    /// records into "What do you know about me?"): the records talked
+    /// about in an older sitting or under the same question, newest
+    /// first, as they are now: named in the conversation part only (so
+    /// "the other one" after lunch has something to point at), never a
+    /// seed of the smart context, the room section or the others' lines.
+    pub earlier: Vec<BotRowInfo>,
+    /// The other records of a small kind talked about in the current
+    /// sitting, as they are now.
     pub others: Vec<BotRowInfo>,
 }
 
+/// 0.5.11: whether the kept turn `turn`, the `at`-th newest, joins this
+/// question's context: it is of the current sitting (the newest
+/// `sitting`, [`SITTING_GAP_MS`]) and asks something else than the
+/// question now ([`Asked::again`]). The one rule for Bot's earlier words,
+/// the records talked about and what the smart context searches by
+/// meaning.
+fn joins(at: usize, sitting: usize, turn: &Turn, asked: &Asked) -> bool {
+    at < sitting && !asked.again.contains(&turn.id)
+}
+
 /// The thread of `turns` (the topic's kept turns, newest first) against
-/// the records now, for the question `asked`: Bot's words of the current
-/// sitting only, and never those answering the same question before.
+/// the records now, for the question `asked`: Bot's words and the
+/// records talked about of the current sitting only ([`joins`]), never
+/// those answering the same question before.
 #[must_use]
 pub fn thread(turns: &[Turn], world: Option<&World>, asked: &Asked) -> Thread {
     let kept: Vec<&Turn> = turns.iter().filter(|t| !t.redacted).collect();
     let sitting = in_sitting(&kept, asked.now_ms);
-    let recent = kept
+    let (recent, current): (Vec<(String, String)>, Vec<bool>) = kept
         .iter()
         .take(RECENT)
         .enumerate()
         .rev()
         .map(|(at, t)| {
-            let said = if at < sitting && !asked.again.contains(&t.id) {
+            let joined = joins(at, sitting, t, asked);
+            let said = if joined {
                 cut_words(t.shown.as_deref().unwrap_or_default(), ANSWER_WORDS)
             } else {
                 String::new()
             };
-            (cut_words(&t.question, QUESTION_WORDS), said)
+            ((cut_words(&t.question, QUESTION_WORDS), said), joined)
         })
-        .collect();
+        .unzip();
     let mut talked: Vec<BotRowInfo> = Vec::new();
-    for turn in &kept {
+    let mut earlier: Vec<BotRowInfo> = Vec::new();
+    let said = |list: &[BotRowInfo], row: &BotRowInfo| {
+        list.iter().any(|t| t.kind == row.kind && t.id == row.id)
+    };
+    for (at, turn) in kept.iter().enumerate() {
+        let joined = joins(at, sitting, turn, asked);
         for row in named_in(turn, world) {
-            if talked.len() >= TALKED_MAX {
-                break;
+            if said(&talked, &row) || said(&earlier, &row) {
+                continue;
             }
-            if !talked.iter().any(|t| t.kind == row.kind && t.id == row.id) {
-                talked.push(row);
+            let list = if joined { &mut talked } else { &mut earlier };
+            if list.len() < TALKED_MAX {
+                list.push(row);
             }
         }
     }
     let others = world.map_or_else(Vec::new, |w| others_of(&talked, w));
     Thread {
         recent,
+        current,
         talked,
+        earlier,
         others,
     }
 }

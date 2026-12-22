@@ -524,4 +524,83 @@ mod tests {
             fx.notes
         );
     }
+
+    /// The first prompt of one ask on the Bot page, in a new conversation
+    /// or (`old`) in the three-week one.
+    fn first_prompt(question: &str, old: bool) -> String {
+        let fx = super::build("install");
+        if !old {
+            crate::features::bot::commands::bot_new_topic_impl(&fx.state).unwrap();
+        }
+        let fake = Fake::steps(vec![ScriptStep::answer(&[("Noted.", &[])], false)]);
+        let mut input = rm::input(question, None);
+        input.here = Some(super::super::here_of(&fx, &super::super::bank::Screen::Bot));
+        crate::features::bot::commands::bot_ask_with(&fx.state, &input, &fake).unwrap();
+        let requests = fake.requests.borrow();
+        requests[0].prompt.clone()
+    }
+
+    /// A prompt as its conversation part (the thread above the first
+    /// blank line, when it opens with one, and the ledger's "Earlier in
+    /// this conversation" block) and the rest, its record handles said as
+    /// one ("[r]": the conversation's records are issued theirs first).
+    fn halves(prompt: &str) -> (String, String) {
+        const LEDGER: &str = "Earlier in this conversation:";
+        let heads = [
+            "This conversation so far",
+            "Talked about, newest first",
+            "The others of those kinds",
+        ];
+        let (thread, rest) = if heads.iter().any(|h| prompt.starts_with(h)) {
+            prompt.split_once("\n\n").unwrap_or((prompt, ""))
+        } else {
+            ("", prompt)
+        };
+        let mut thread = thread.to_owned();
+        let rest = match rest.find(LEDGER) {
+            Some(at) => {
+                let end = rest[at..].find("\n\n").map_or(rest.len(), |e| at + e + 2);
+                thread.push_str(&rest[at..end]);
+                format!("{}{}", &rest[..at], &rest[end..])
+            }
+            None => rest.to_owned(),
+        };
+        let mut out = String::new();
+        let mut chars = rest.chars().peekable();
+        while let Some(c) = chars.next() {
+            out.push(c);
+            if c == '[' && chars.peek() == Some(&'r') {
+                out.push(chars.next().unwrap());
+                while chars.peek().is_some_and(char::is_ascii_digit) {
+                    chars.next();
+                }
+            }
+        }
+        (thread, out)
+    }
+
+    /// 0.5.11 (the reviewer on try 1's pages: in the old conversation
+    /// "What do you know about me?" got 4 to 8 more context lines, an
+    /// earlier question's guide lines and Account "Team"'s records with the
+    /// Accounts' room): turns of an older sitting name their records in
+    /// the conversation part only, and never join the smart context's
+    /// search. The same question in a new conversation and in an old one
+    /// is given the same lines; only the conversation part differs.
+    #[test]
+    fn an_old_conversation_changes_only_the_conversation_part() {
+        for question in [
+            "What do you know about me?",
+            "How well do you know me by now?",
+            "What have you figured out about me so far?",
+        ] {
+            let (new_thread, new_rest) = halves(&first_prompt(question, false));
+            let (old_thread, old_rest) = halves(&first_prompt(question, true));
+            assert!(new_thread.is_empty(), "{question}: {new_thread}");
+            assert!(
+                old_thread.contains("The user asked: "),
+                "{question}: {old_thread}"
+            );
+            assert_eq!(new_rest, old_rest, "{question}");
+        }
+    }
 }

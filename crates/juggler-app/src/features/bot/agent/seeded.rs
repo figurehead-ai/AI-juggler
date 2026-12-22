@@ -140,10 +140,11 @@ impl Run<'_, '_> {
                 .collect(),
             ..super::given::ThreadLines::default()
         };
-        for (rows, out) in [
-            (&thread.talked, &mut lines.talked),
-            (&thread.others, &mut lines.others),
-        ] {
+        // 0.5.11: an older sitting's records are named here only.
+        let talked: Vec<&crate::features::bot::dto::BotRowInfo> =
+            thread.talked.iter().chain(&thread.earlier).collect();
+        let others: Vec<&crate::features::bot::dto::BotRowInfo> = thread.others.iter().collect();
+        for (rows, out) in [(&talked, &mut lines.talked), (&others, &mut lines.others)] {
             for row in rows {
                 let handle = self.refs.issue(row);
                 out.push(format!(
@@ -1091,7 +1092,12 @@ pub(super) fn smart_context(
 /// (its question and what Bot said), so a follow-up is ranked by what the
 /// conversation is about, never kept to a subject by its words.
 pub(super) fn ranked_text(goal: &super::Goal) -> String {
-    match goal.thread.recent.last() {
+    // 0.5.11 (the reviewer: in an old conversation "What do you know about
+    // me?" was searched with a question from days ago): only an exchange
+    // of the current sitting that asks something else joins
+    // (`talked::Thread::current`).
+    let joined = goal.thread.current.last().copied().unwrap_or(false);
+    match goal.thread.recent.last().filter(|_| joined) {
         Some((asked, said)) => format!("{}\n{asked}\n{said}", goal.question),
         None => goal.question.clone(),
     }
