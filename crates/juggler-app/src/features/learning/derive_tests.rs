@@ -47,7 +47,7 @@ fn a_clear_pattern_on_a_group_is_a_like_and_a_negative_one_a_dislike() {
     assert_eq!(like.stance, Stance::Likes);
     assert!(like.confidence >= CLEAR, "{like:?}");
     assert_eq!(label(like, "failure"), "You read failure posts closely");
-    assert_eq!(why(like), "You pinned 4 and opened 6 in the last 1 week");
+    assert_eq!(why(like), "You pinned 4 and opened 6 over 7 days");
     let dislike = derived.iter().find(|d| d.subject_id == "usage").unwrap();
     assert_eq!(dislike.stance, Stance::Dislikes);
     assert_eq!(label(dislike, "usage"), "You skip usage posts");
@@ -161,7 +161,7 @@ fn a_pin_counts_as_three_and_unpinning_takes_it_back() {
     assert_eq!(derived[0].stance, Stance::CaresAbout);
     assert_eq!(derived[0].band(), "early");
     assert!(!derived[0].long());
-    assert_eq!(why(&derived[0]), "You pinned 1 in the last 1 week");
+    assert_eq!(why(&derived[0]), "You pinned 1 on one day");
     let mut undone = pin.clone();
     undone.push(obs("unpinned", "project", "web-app", None, NOW - HOUR / 2));
     assert!(derive(&undone, NOW, 0).is_empty());
