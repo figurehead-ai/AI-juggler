@@ -159,6 +159,36 @@ reply and the rows shown under it):
   - row 48's test.
 - The bar is the one above.
 
+**How the plain-whole PR is measured** (the PR after #311: code no longer
+cuts a plain reply to four sentences; the coordinator's bar and method of
+2026-12-21, committed before anyone scores; the result stands either way):
+- The base is main at 611827f1c, whose replies are 0.5.190's. Its sealed
+  verdict per case is delta-1's own scoring
+  (`bank-delta-1/own-verdicts.json`).
+- The head's full gate runs once. A reply word for word the base's is the
+  same on both sides and keeps that verdict for both.
+- Only the changed replies go on one blind sheet, each beside main's reply
+  to the same case, so both are judged in one sitting by the same two
+  scorers: `bot_gate_mixed.py delta 0.5.190 0.5.190 delta-1 <new> <label> -
+  1`.
+- Every row the sheet shows lost (main's row passes, the head's fails) gets
+  the 3-of-4 test: `bot_gate_mixed.py repeat <label> <rows> 4` writes three
+  more small sheets of those rows' changed cases, base beside head, each
+  with its own two blind scorers. A row is lost only when main passes it in
+  at least 3 of the 4 scorings and the head fails it in at least 3.
+- `tally <label>` gives the same-sitting counts, the head's own counts and
+  each repeated row's test.
+- The bar is #311's five points with main as the base:
+  1. D-201's floor.
+  2. Row 54 is kept.
+  3. No more false claims and no more unreadable cases than main in the
+     sitting.
+  4. No row lost by the 3-of-4 test.
+  5. CI green with the static stamp.
+- Longer replies are expected once the cut is gone. If the unreadable count
+  rises beside main, the PR holds and gets its second try; no trim comes
+  back in code.
+
 **0.5.190: the row-48 fix measured** (try 1, commit 94d194b65, on the
 committed delta method; Bot code at the head is the same). 21 replies
 changed from 0.5.160. The changed replies and row 48 were scored blind
