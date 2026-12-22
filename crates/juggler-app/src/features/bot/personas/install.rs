@@ -604,7 +604,7 @@ mod tests {
         }
     }
 
-    /// 0.5.11 (the reviewer on a33fdc8fd): on an install of 288 sessions,
+    /// 0.5.11 (the reviewer on a33fdc8fd): on an install of 198 sessions,
     /// the card's "Waiting on you" counts what Home's Needs you counts of
     /// the sessions (its one rule, `session_kind`), as Bot's own needs line
     /// for "what needs me?" does, never every session that once asked or
