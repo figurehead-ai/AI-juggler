@@ -86,28 +86,30 @@ export function RowPlaceholders({
 }
 
 /** D-103.6: Home's Needs you while it loads, as large as the card: its
- * first need (mark, title, why, what it asks; its buttons), the rest one
+ * first need shaped as a session's need card is (`NeedCardOf`: its mark,
+ * the who-and-where line, what it needs, its buttons; the same padding and
+ * line heights, so on a first run, with no height kept, one need arriving
+ * moves nothing; 0.5.11: the old first row was 31 px taller), the rest one
  * line each. `height`: the card's last height, so the same needs arriving
  * move nothing. */
 export function NeedsPlaceholder({ rows, height, label }: { rows: number; height: number | null; label: string }): JSX.Element {
   return (
     <output aria-label={label} aria-busy="true" data-testid="placeholder-need" data-rows={rows} className="flex flex-col">
       <span className="sr-only">{label}</span>
-      <div aria-hidden="true" className="flex flex-col gap-3 overflow-hidden rounded-xl border border-hairline bg-surface p-4" style={height ? { height } : undefined}>
-        <span className="flex items-start gap-3">
-          <Bone className="size-8 shrink-0 rounded-lg" />
+      <div aria-hidden="true" className="flex min-w-0 flex-col overflow-hidden rounded-xl bg-surface" style={height ? { height } : undefined}>
+        <span className="flex min-w-0 items-start gap-3 px-3.5 py-3">
+          <Bone className="size-[22px] shrink-0 rounded-md" />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <Line text="text-section" className="h-3.5 w-1/2" />
-            <Line text="text-xs" className="h-2.5 w-2/3" />
-            <Line text="text-meta" className="h-2.5 w-2/5" />
+            <Line text="text-meta" className="h-2.5 w-1/2" />
+            <Line text="text-body" className="h-3 w-2/3" />
+            <span className="mt-1.5 flex items-center gap-1">
+              <Bar className="h-7 w-28 rounded-lg" />
+              <Bar className="h-7 w-20 rounded-lg" />
+            </span>
           </span>
         </span>
-        <span className="flex items-center gap-2">
-          <Bar className="h-7 w-32 rounded-lg" />
-          <Bar className="h-7 w-44 rounded-lg" />
-        </span>
         {rows > 1 && (
-          <span className="flex flex-col border-t border-hairline/60 pt-1">
+          <span className="flex flex-col border-t border-hairline/60 px-3.5 pt-1">
             {Array.from({ length: rows - 1 }, (_, index) => (
               <span key={index} className="flex items-center gap-2.5 py-2">
                 <Bone className="size-6 shrink-0 rounded-md" />

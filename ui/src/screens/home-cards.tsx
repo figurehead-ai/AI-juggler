@@ -127,7 +127,10 @@ const HOME_CARDS: readonly HomeCard[] = [
     // load: nothing under it moves when they arrive.
     render: (ctx) => <PinnedZone ctx={ctx} />,
   },
-  { id: "parked", area: "left", render: (ctx) => ctx.parked.length > 0 && <ParkedCard ctx={ctx} /> },
+  // 0.5.11: under Needs you now, so it waits for that place's final size
+  // too (the feed below does, HomeFeed's `held`): its buttons never move
+  // under the pointer.
+  { id: "parked", area: "left", render: (ctx) => ctx.needsKnown && ctx.parked.length > 0 && <ParkedCard ctx={ctx} /> },
   { id: "feed", area: "left", render: (ctx) => ctx.feed },
   // 0.5.8: each App with its Account's runway, the column's one card
   // (Accounts with no App are on the Accounts page, not here).

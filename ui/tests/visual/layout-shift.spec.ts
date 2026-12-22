@@ -16,6 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { allStatuses, goTo, openRailSession, railViewAs } from "./fixtures";
 import { knownPlacesPreview, placesConversations } from "../../src/preview/places";
+import { STORY_T0, storyHome } from "./fixtures/home-feed";
 
 const T0 = 1_728_800_000_000;
 /** About zero: a shift a person could notice is ~0.05 and more. */
@@ -247,5 +248,63 @@ for (const theme of ["dark", "light"] as const) {
       });
       expect(line, `at ${width} px: one line, the summary whole`).toEqual({ lines: 1, cut: false, inside: true });
     }
+  });
+}
+
+/** 0.5.11 (CI a11y 6/6 on PR #312: "Remind me" opened no menu). On a first
+ * run, with no shape of Needs you now kept, Home's posts are drawn only
+ * once that place above them has its final size, whatever arrives: no
+ * need, one, or several. The first post's top, read every frame from the
+ * frame it appears in, never changes; before, it moved up 31 px as the
+ * one-need skeleton gave way, and a press on a post's button released over
+ * another element (the browser sends no click then). */
+for (const asking of [[], ["m-1"], ["m-1", "m-2", "m-6"]]) {
+  test(`Home's first post never moves as the needs arrive — ${asking.length} needs`, async ({ page }) => {
+    const story = storyHome(STORY_T0);
+    const conversations = (story.fixture as unknown as { conversations: Array<{ id: string; state: string | null }> }).conversations.map((one) => ({
+      ...one,
+      state: asking.includes(one.id) ? "asks_you" : one.state === "asks_you" ? "working" : one.state,
+    }));
+    await page.addInitScript(
+      ({ story: st, conversations: rows, now }) => {
+        const w = window as unknown as Record<string, unknown>;
+        w.__AIJ_FIXTURE__ = { ...st.fixture, conversations: rows };
+        w.__AIJ_FEED__ = st.feed;
+        w.__AIJ_SUMMARY__ = st.summary;
+        w.__AIJ_QUOTA_DISPLAY__ = st.quota;
+        w.__AIJ_PLACES__ = st.places;
+        w.__AIJ_MESSAGES__ = st.messages;
+        w.__AIJ_NOTICES__ = st.notices;
+        localStorage.setItem("aij.onboarding.dismissed", "1");
+        sessionStorage.setItem("aij.ready.skipped", "1");
+        const real = Date.now;
+        const start = real();
+        Date.now = () => now + (real() - start);
+        // The first post's top, each frame it changes, from its first frame.
+        const tops: number[] = [];
+        w.__AIJ_POST_TOPS__ = tops;
+        const look = () => {
+          const post = document.querySelector("[data-testid=feed-card]");
+          if (post) {
+            const top = Math.round(post.getBoundingClientRect().top);
+            if (tops[tops.length - 1] !== top) tops.push(top);
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      },
+      { story, conversations, now: STORY_T0 },
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await expect(page.getByTestId("feed-card").first()).toBeVisible();
+    await expect(page.getByTestId("placeholder-need")).toHaveCount(0);
+    await page.locator("html:not([data-loading-parts])").waitFor({ state: "attached" });
+    await expect(page.getByTestId("home-need-session")).toHaveCount(asking.length);
+    // A few more frames: anything still to come has come.
+    await page.waitForTimeout(500);
+    const tops = await page.evaluate(() => (window as unknown as { __AIJ_POST_TOPS__: number[] }).__AIJ_POST_TOPS__);
+    expect(tops, "the first post's top, each time it changed").toHaveLength(1);
   });
 }

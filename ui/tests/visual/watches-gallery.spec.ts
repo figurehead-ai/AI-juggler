@@ -314,7 +314,16 @@ for (const theme of ["dark", "light"] as const) {
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
+    // 0.5.11 (CI a11y 6/6, PR #312: the menu never came): Home's posts
+    // moved up once as Needs you now's skeleton gave way, and a press on
+    // Remind me released over another element (no click). The app now
+    // draws them only when that place is final (layout-shift.spec's
+    // "first post never moves"); this capture also waits for Home to
+    // settle: drawn, the needs in, every part's code here.
     const post = page.getByTestId("feed-card").first();
+    await expect(post).toBeVisible();
+    await expect(page.getByTestId("placeholder-need")).toHaveCount(0);
+    await page.locator("html:not([data-loading-parts])").waitFor({ state: "attached" });
     await post.getByTestId("feed-remind").click();
     await page.getByTestId("feed-remind-choice").nth(1).click();
     const toast = page.getByTestId("toast");

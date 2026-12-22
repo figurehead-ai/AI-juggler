@@ -344,6 +344,8 @@ export function HomeScreen({
     <HomeFeed
       stacked={false}
       now={now}
+      // 0.5.11: its posts wait for Needs you now's final size above them.
+      held={!needsNow.known}
       // Filled only once the needs are read and none waits (D-118: else the
       // first pinned need holds the one fill; an unread list counts as one).
       quiet={needsNow.known && allNeeds.length + capNeeds.caps.length + messageNeeds.length + taskNeeds.length === 0}
