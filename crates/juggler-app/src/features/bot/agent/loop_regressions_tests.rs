@@ -742,6 +742,61 @@ fn a_refused_claim_said_again_never_posts() {
     );
 }
 
+/// 0.5.11 (#312, recorded: the gate's rows 9, 3 and 43 ended mid-sentence
+/// at the model's token limit and were shown so): a reply the limit
+/// stopped partway goes back once, told it was too long and stopped
+/// partway, and the redraft is shown as it comes; a redraft cut again is
+/// shown too, never trimmed or finished by code.
+#[test]
+fn a_reply_stopped_at_the_limit_goes_back_once_and_the_redraft_shows() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    let question = "How often do you create Bot reports?";
+    let cut = "I create Bot reports at 9:00 AM, 1:00 PM and 6:00 PM. Each one is written only when \
+        something new happened. The next report can come at";
+    let whole = "Three times a day: 9:00 AM, 1:00 PM and 6:00 PM.";
+    let fake = Fake::steps(vec![
+        ScriptStep::call("about_bot", serde_json::json!({"topic": "reports"})),
+        ScriptStep::Cut(cut.to_owned()),
+        ScriptStep::Text(whole.to_owned()),
+    ]);
+    let turn = asked(&state, question, &fake);
+    let prompts = sent(&fake);
+    assert_eq!(fake.calls.get(), 3, "{turn:?}");
+    assert!(
+        prompts[2].contains("stopped partway"),
+        "the send-back says why: {}",
+        prompts[2]
+    );
+    assert!(
+        words(&turn).contains("Three times a day"),
+        "{}",
+        words(&turn)
+    );
+    assert!(!words(&turn).contains("can come at"), "{}", words(&turn));
+
+    // Cut again: sent back once only, and the redraft is shown as it is.
+    sent_back_once_then_shown(&state, question, cut, ScriptStep::Cut);
+}
+
+/// `question` drafted twice as `draft` (each step made by `step`, after a
+/// reports read): it goes back once only, and the redraft is shown as the
+/// model wrote it.
+fn sent_back_once_then_shown(
+    state: &Arc<AppState>,
+    question: &str,
+    draft: &str,
+    step: fn(String) -> ScriptStep,
+) {
+    let fake = Fake::steps(vec![
+        ScriptStep::call("about_bot", serde_json::json!({"topic": "reports"})),
+        step(draft.to_owned()),
+        step(draft.to_owned()),
+    ]);
+    let turn = asked(state, question, &fake);
+    assert_eq!(fake.calls.get(), 3, "sent back once only: {turn:?}");
+    assert!(words(&turn).contains("9:00 AM"), "{}", words(&turn));
+}
+
 /// 0.5.11 (the maintainer: "How often do you create bot reports?" came
 /// back as one ~130-word paragraph, its facts right but joined by "; "):
 /// a run-on answer goes back once to be reshaped, its facts already
@@ -789,14 +844,7 @@ fn a_run_on_answer_is_sent_back_once_to_be_reshaped() {
     );
 
     // A redraft that still runs on is shown as the model wrote it.
-    let fake = Fake::steps(vec![
-        ScriptStep::call("about_bot", serde_json::json!({"topic": "reports"})),
-        ScriptStep::Text(run_on.to_owned()),
-        ScriptStep::Text(run_on.to_owned()),
-    ]);
-    let turn = asked(&state, question, &fake);
-    assert_eq!(fake.calls.get(), 3, "sent back once only: {turn:?}");
-    assert!(words(&turn).contains("9:00 AM"), "{}", words(&turn));
+    sent_back_once_then_shown(&state, question, run_on, ScriptStep::Text);
 }
 
 /// 0.5.11: a feature node reaches the model as its head and one short

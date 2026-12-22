@@ -1,0 +1,8 @@
+bot-gate 0.5.200
+commit 180f5411b53f2e505902b03f1ff533c0c642e720
+date 2026-12-22T04:42Z
+mac 27.2.1 arm64
+asked: items all · fixtures all
+cases: 253 in docs/qa/evidence/bot-gate/bank-0.5.200-cases.jsonl
+SCORING PENDING: scripts/qa/bot_gate.py blind 0.5.200, two blind runs, then merge 0.5.200
+SCORED by the committed method for #312 (96158711e): the 43 changed replies on plain-1 beside main 0.5.190, the rest by delta-1's own verdicts; see bank-plain-1/tally.json. Try 1 of 2: the bar fails (false 47 > 38, unreadable 91 > 85, row 48 lost 0/4 against 4/4).

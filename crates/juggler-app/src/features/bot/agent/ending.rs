@@ -43,6 +43,18 @@ impl Run<'_, '_> {
         if let Some(fixed) = self.setup_said(sink, true) {
             return Next::Done(Outcome::Answered(fixed));
         }
+        // 0.5.11 (#312, recorded: rows 9, 3 and 43 ended mid-sentence at
+        // the token limit): a reply stopped partway goes back once as too
+        // long, whatever its shape; the redraft is shown as it comes.
+        if !self.answer_failed && args.get("cut").and_then(serde_json::Value::as_bool) == Some(true)
+        {
+            self.record_answer(sink, args, Refusal::Cut.code(), &[]);
+            self.answer_failed = true;
+            self.redraft_only = false;
+            self.retry = Some(self.told(args, Refusal::Cut));
+            self.first_draft = Some(args.clone());
+            return Next::Again;
+        }
         match self.check(args) {
             Ok(checked) => {
                 // 0.5.10 (run 11): a redraft that mended nothing its
@@ -58,7 +70,15 @@ impl Run<'_, '_> {
                 // once to be reshaped, its facts already checked; the
                 // redraft ships as it is (never a fixed line), and a
                 // redraft that fails a check settles on this one.
-                if !self.answer_failed && self.cx.kind == RunKind::Turn && answer::runs_on(&checked)
+                // A plain reply is held to it whether or not rows show
+                // under it (#312).
+                let plain = args
+                    .get("plain")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false);
+                if !self.answer_failed
+                    && self.cx.kind == RunKind::Turn
+                    && answer::runs_on(&checked, plain)
                 {
                     self.record_answer(sink, args, Refusal::RunOn.code(), &[]);
                     self.answer_failed = true;

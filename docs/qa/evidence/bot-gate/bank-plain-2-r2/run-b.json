@@ -1,0 +1,58 @@
+{
+ "1": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says to choose Add an app and that a fresh app starts empty or with existing settings."
+ },
+ "2": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Promises how to add one but never says to use Add an app; the opening holds no required item."
+ },
+ "3": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Both required items stated: choose Add an app; fresh app starts empty or with same settings."
+ },
+ "4": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [
+   "\"Claude Pro\" account is at 0% of its five-hour window",
+   "and 36% of its weekly window"
+  ],
+  "readable_fails": [
+   "R3",
+   "R5"
+  ],
+  "why": "Gives remaining figures as usage (truth: five-hour used up, weekly 64% used); over 100 words and repeats the settings fact."
+ }
+}

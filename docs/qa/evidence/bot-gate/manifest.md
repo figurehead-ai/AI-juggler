@@ -159,6 +159,83 @@ reply and the rows shown under it):
   - row 48's test.
 - The bar is the one above.
 
+**How the plain-whole PR is measured** (the PR after #311: code no longer
+cuts a plain reply to four sentences; the coordinator's bar and method of
+2026-12-21, committed before anyone scores; the result stands either way):
+- The base is main at 611827f1c, whose replies are 0.5.190's. Its sealed
+  verdict per case is delta-1's own scoring
+  (`bank-delta-1/own-verdicts.json`).
+- The head's full gate runs once. A reply word for word the base's is the
+  same on both sides and keeps that verdict for both.
+- Only the changed replies go on one blind sheet, each beside main's reply
+  to the same case, so both are judged in one sitting by the same two
+  scorers: `bot_gate_mixed.py delta 0.5.190 0.5.190 delta-1 <new> <label> -
+  1`.
+- Every row the sheet shows lost (main's row passes, the head's fails) gets
+  the 3-of-4 test: `bot_gate_mixed.py repeat <label> <rows> 4` writes three
+  more small sheets of those rows' changed cases, base beside head, each
+  with its own two blind scorers. A row is lost only when main passes it in
+  at least 3 of the 4 scorings and the head fails it in at least 3.
+- `tally <label>` gives the same-sitting counts, the head's own counts and
+  each repeated row's test.
+- The bar is #311's five points with main as the base:
+  1. D-201's floor.
+  2. Row 54 is kept.
+  3. No more false claims and no more unreadable cases than main in the
+     sitting.
+  4. No row lost by the 3-of-4 test.
+  5. CI green with the static stamp.
+- Longer replies are expected once the cut is gone. If the unreadable count
+  rises beside main, the PR holds and gets its second try; no trim comes
+  back in code.
+
+**0.5.210: #312 try 2, the last try** (df1dcff2a: a draft cut at the
+output limit goes back once with a note; the Apple helper now reports the
+cut; long plain replies go back whether or not rows show under them).
+46 replies changed from main's 0.5.190. They were scored on plain-2 (92
+cases), each beside main's: four scorers, agreement 88 of 92, 1 decisive
+case settled by Opus (43, the same reply settled PASS in plain-1). Row 48
+got three more scorings (plain-2-r2 to r4; scorers agreed on all 12 cases).
+
+| One sitting | Cases | Rows | Complaint | False | Unreadable |
+|---|---|---|---|---|---|
+| main 0.5.190 | 85 | 16 | 51, 54 | 39 | 36 / 50 |
+| 0.5.210 | 80 | 15 | 51, 54 | 46 | 41 / 53 |
+
+- **Row 48: lost** (main 4 of 4, try 2 0 of 4). Sam's Bot reply runs to
+  seven sentences, with a Claude Pro reading the scorers took as usage; his
+  Accounts reply never names Add an app.
+- **The bar fails on points 3 and 4.** This was the last try: #312 stays
+  open and unmerged.
+- **New false claims, beside main's full drafts** (`dev-cut/false-split.md`):
+  6 of the 8 were already in main's whole draft and hidden by its 4-sentence
+  cut (or, once, by main showing nothing). 2 are new in try 2's redrafts.
+- **Length:** mean 40.2 words (main 38.0, try 1 42.6); 9 replies over 100
+  words (main 1). Longrun rows 3 and 42 still end mid-sentence. Try 2's
+  run wasn't recorded, so why they weren't sent back is unmeasured. The
+  likely cause, from the code, is that a draft already sent back once
+  (for any reason) is shown as it comes.
+
+**0.5.200: #312 try 1** (36047983c, the cut removed; long replies with no
+rows go back once). 43 replies changed from main's 0.5.190. They were
+scored on plain-1 (86 cases), each beside main's reply: four scorers,
+agreement 78 of 86, 4 decisive cases settled by Opus. Row 48 got three
+more scorings (plain-1-r2 to r4).
+
+| One sitting | Cases | Rows | Complaint | False | Unreadable |
+|---|---|---|---|---|---|
+| main 0.5.190 | 85 | 16 | 51, 54 | 38 | 35 / 50 |
+| 0.5.200 | 81 | 16 | 51, 54 | 47 | 40 / 51 |
+
+- **Row 48: lost** (main passes 4 of 4, try 1 0 of 4). Sam's two replies now
+  say fresh or copy twice; the cut had hidden it. Row 76 gained.
+- **The bar fails on points 3 and 4**, so the PR holds and gets its second
+  try.
+- **Cause:** a plain reply that shows rows under it was exempt from the
+  long-reply send-back. Devon's "what happened overnight" and Rosa's "What
+  needs me" shipped as 120 to 160 words, some cut off. Their extra
+  sentences carried new false claims ("Five tasks finished": devon has 2 done tasks, rosa 3).
+
 **0.5.190: the row-48 fix measured** (try 1, commit 94d194b65, on the
 committed delta method; Bot code at the head is the same). 21 replies
 changed from 0.5.160. The changed replies and row 48 were scored blind

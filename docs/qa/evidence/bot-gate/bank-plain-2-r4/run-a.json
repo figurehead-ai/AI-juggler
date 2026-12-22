@@ -1,0 +1,57 @@
+{
+ "1": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says Add an app on Accounts and that a fresh app starts empty or with an existing one's settings."
+ },
+ "2": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [
+   "“Claude Pro” account is at 0% of its five-hour window"
+  ],
+  "readable_fails": [
+   "R3",
+   "R5"
+  ],
+  "why": "Five-hour window is used up, not at 0%; 102 words; the empty-or-copy fact is said twice."
+ },
+ "3": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Both required items stated plainly, answer first."
+ },
+ "4": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Never says Add an app; the first sentence is a lead-in that names no required fact."
+ }
+}

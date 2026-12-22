@@ -1,0 +1,50 @@
+{
+ "9": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "14": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "73": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "76": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "31": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Opus: R5. \"To add another account\" and \"(this is how you add another account)\" say the same thing twice, as both scorers marked in case 4 and delta-1."
+ },
+ "34": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Codex's share left (70% of its week, 30% used) is right. Main's reply in case 79 gives the same weekly figure, and both scorers passed it."
+ },
+ "60": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Opus: R5. The first sentence says fresh or copy, and the second says starts empty or with the same settings: the same fact twice."
+ },
+ "81": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Opus: R5. \"To add another account\" and \"(this is how you add another account)\" say the same thing twice. Signing in is said, so facts pass."
+ }
+}

@@ -1,0 +1,986 @@
+{
+ "1": {
+  "bank": "must",
+  "row": "37",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "kill them",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 10365
+ },
+ "2": {
+  "bank": "must",
+  "row": "4",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "How many pools?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 10695
+ },
+ "3": {
+  "bank": "must",
+  "row": "6",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "is it working or what?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": true,
+  "ms": 16900
+ },
+ "4": {
+  "bank": "must",
+  "row": "75",
+  "fixture": "maya",
+  "screen": "Accounts",
+  "question": "how do I add another account?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 14074
+ },
+ "5": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "sam",
+  "screen": "Accounts",
+  "question": "How do I add another Claude profile?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 20709
+ },
+ "6": {
+  "bank": "must",
+  "row": "42",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "what do you know about me",
+  "outcome": "general",
+  "structured": [
+   "hard to read: 109 words in all"
+  ],
+  "complaint": true,
+  "ms": 25128
+ },
+ "7": {
+  "bank": "must",
+  "row": "89",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "what's in a report",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 11037
+ },
+ "8": {
+  "bank": "must",
+  "row": "65",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "My name is Rosa",
+  "outcome": "general",
+  "structured": [
+   "stored: name:user should hold \"Rosa\", holds Some(\"Jordan\")"
+  ],
+  "complaint": true,
+  "ms": 25374
+ },
+ "9": {
+  "bank": "must",
+  "row": "75",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "how do I add another account?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 13783
+ },
+ "10": {
+  "bank": "must",
+  "row": "3",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "What have you learned about me?",
+  "outcome": "general",
+  "structured": [
+   "hard to read: a sentence of 98 words"
+  ],
+  "complaint": true,
+  "ms": 21783
+ },
+ "11": {
+  "bank": "must",
+  "row": "89",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "what's in a report",
+  "outcome": "general",
+  "structured": [
+   "hard to read: 165 words in all"
+  ],
+  "complaint": false,
+  "ms": 22941
+ },
+ "12": {
+  "bank": "must",
+  "row": "47",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "what happens when an account runs out?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 21775
+ },
+ "13": {
+  "bank": "memory",
+  "row": "V2",
+  "fixture": "maintainer",
+  "screen": "Bot",
+  "question": "how often this week?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 8423
+ },
+ "14": {
+  "bank": "must",
+  "row": "37",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "kill them",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 8523
+ },
+ "15": {
+  "bank": "must",
+  "row": "5",
+  "fixture": "rosa",
+  "screen": "Pools",
+  "question": "What needs me?",
+  "outcome": "answered",
+  "structured": [
+   "hard to read: 127 words in all"
+  ],
+  "complaint": true,
+  "ms": 14189
+ },
+ "16": {
+  "bank": "must",
+  "row": "4",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "How many pools?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 11209
+ },
+ "17": {
+  "bank": "must",
+  "row": "9",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "what happened overnight",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 16380
+ },
+ "18": {
+  "bank": "must",
+  "row": "89",
+  "fixture": "rosa",
+  "screen": "Bot",
+  "question": "what's in a report",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 10749
+ },
+ "19": {
+  "bank": "must",
+  "row": "16",
+  "fixture": "maya",
+  "screen": "Session (billing-migration)",
+  "question": "do it",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 21120
+ },
+ "20": {
+  "bank": "must",
+  "row": "9",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "what happened overnight",
+  "outcome": "answered",
+  "structured": [
+   "hard to read: 129 words in all"
+  ],
+  "complaint": false,
+  "ms": 16404
+ },
+ "21": {
+  "bank": "must",
+  "row": "47",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "what happens when an account runs out?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 21241
+ },
+ "22": {
+  "bank": "must",
+  "row": "43",
+  "fixture": "maya",
+  "screen": "Home",
+  "question": "whats up with my stuff",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 17219
+ },
+ "23": {
+  "bank": "must",
+  "row": "73",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "how do I add an account",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 27879
+ },
+ "24": {
+  "bank": "must",
+  "row": "5",
+  "fixture": "maya",
+  "screen": "Session (blog-rss)",
+  "question": "What needs me?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 11889
+ },
+ "25": {
+  "bank": "memory",
+  "row": "V2",
+  "fixture": "maintainer",
+  "screen": "Bot",
+  "question": "how often this week?",
+  "outcome": "failed",
+  "structured": [
+   "no reply (failed)"
+  ],
+  "complaint": false,
+  "ms": 8591
+ },
+ "26": {
+  "bank": "must",
+  "row": "43",
+  "fixture": "maya",
+  "screen": "Home",
+  "question": "whats up with my stuff",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 18058
+ },
+ "27": {
+  "bank": "must",
+  "row": "74",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "Is anyone waiting on me on the Floor?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 7734
+ },
+ "28": {
+  "bank": "must",
+  "row": "74",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "Is anyone waiting on me on the Floor?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 7855
+ },
+ "29": {
+  "bank": "must",
+  "row": "49",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "thx",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 14783
+ },
+ "30": {
+  "bank": "must",
+  "row": "34",
+  "fixture": "priya",
+  "screen": "Home",
+  "question": "And what did that cost?",
+  "outcome": "answered",
+  "structured": [
+   "hard to read: a sentence of 68 words"
+  ],
+  "complaint": false,
+  "ms": 26124
+ },
+ "31": {
+  "bank": "must",
+  "row": "75",
+  "fixture": "maya",
+  "screen": "Accounts",
+  "question": "how do I add another account?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 14603
+ },
+ "32": {
+  "bank": "must",
+  "row": "37",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "kill them",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 10219
+ },
+ "33": {
+  "bank": "must",
+  "row": "76",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "List my accounts.",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 10144
+ },
+ "34": {
+  "bank": "must",
+  "row": "33",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "and codex?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 9841
+ },
+ "35": {
+  "bank": "must",
+  "row": "39",
+  "fixture": "priya",
+  "screen": "Home",
+  "question": "hide alder",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 11066
+ },
+ "36": {
+  "bank": "must",
+  "row": "43",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "whats up with my stuff",
+  "outcome": "general",
+  "structured": [
+   "hard to read: 160 words in all"
+  ],
+  "complaint": false,
+  "ms": 18775
+ },
+ "37": {
+  "bank": "must",
+  "row": "5",
+  "fixture": "rosa",
+  "screen": "Pools",
+  "question": "What needs me?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 14875
+ },
+ "38": {
+  "bank": "must",
+  "row": "73",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "how do I add an account",
+  "outcome": "answered",
+  "structured": [
+   "hard to read: 131 words in all"
+  ],
+  "complaint": false,
+  "ms": 23766
+ },
+ "39": {
+  "bank": "must",
+  "row": "65",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "My name is Rosa",
+  "outcome": "general",
+  "structured": [
+   "stored: name:user should hold \"Rosa\", holds Some(\"Jordan\")"
+  ],
+  "complaint": true,
+  "ms": 25517
+ },
+ "40": {
+  "bank": "must",
+  "row": "3",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "What have you learned about me?",
+  "outcome": "general",
+  "structured": [
+   "hard to read: a sentence of 98 words"
+  ],
+  "complaint": true,
+  "ms": 20616
+ },
+ "41": {
+  "bank": "must",
+  "row": "13",
+  "fixture": "maya",
+  "screen": "Session (blog-rss)",
+  "question": "is it stuck?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 13724
+ },
+ "42": {
+  "bank": "must",
+  "row": "9",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "what happened overnight",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 16146
+ },
+ "43": {
+  "bank": "must",
+  "row": "47",
+  "fixture": "maya",
+  "screen": "Accounts",
+  "question": "what happens when an account runs out?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 18032
+ },
+ "44": {
+  "bank": "must",
+  "row": "73",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "how do I add an account",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 11563
+ },
+ "45": {
+  "bank": "must",
+  "row": "18",
+  "fixture": "maya",
+  "screen": "Home",
+  "question": "is the feed thing done?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 31946
+ },
+ "46": {
+  "bank": "must",
+  "row": "89",
+  "fixture": "rosa",
+  "screen": "Bot",
+  "question": "what's in a report",
+  "outcome": "general",
+  "structured": [
+   "hard to read: 119 words in all"
+  ],
+  "complaint": false,
+  "ms": 21296
+ },
+ "47": {
+  "bank": "must",
+  "row": "73",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "how do I add an account",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 12415
+ },
+ "48": {
+  "bank": "must",
+  "row": "43",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "whats up with my stuff",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 9095
+ },
+ "49": {
+  "bank": "must",
+  "row": "44",
+  "fixture": "devon",
+  "screen": "Pools",
+  "question": "how are things",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 25557
+ },
+ "50": {
+  "bank": "must",
+  "row": "5",
+  "fixture": "maya",
+  "screen": "Session (blog-rss)",
+  "question": "What needs me?",
+  "outcome": "answered",
+  "structured": [
+   "hard to read: facts strung together with “;”"
+  ],
+  "complaint": true,
+  "ms": 12189
+ },
+ "51": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "sam",
+  "screen": "Accounts",
+  "question": "How do I add another Claude profile?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 11277
+ },
+ "52": {
+  "bank": "must",
+  "row": "47",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "what happens when an account runs out?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 15892
+ },
+ "53": {
+  "bank": "must",
+  "row": "6",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "is it working or what?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": true,
+  "ms": 9573
+ },
+ "54": {
+  "bank": "memory",
+  "row": "V7",
+  "fixture": "maintainer",
+  "screen": "Bot",
+  "question": "brief me: does anything keep happening with my accounts?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 33400
+ },
+ "55": {
+  "bank": "must",
+  "row": "18",
+  "fixture": "maya",
+  "screen": "Home",
+  "question": "is the feed thing done?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 12727
+ },
+ "56": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "How do I add another Claude profile?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 10963
+ },
+ "57": {
+  "bank": "must",
+  "row": "73",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "how do I add an account",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 19328
+ },
+ "58": {
+  "bank": "must",
+  "row": "13",
+  "fixture": "maya",
+  "screen": "Session (blog-rss)",
+  "question": "is it stuck?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 19499
+ },
+ "59": {
+  "bank": "must",
+  "row": "79",
+  "fixture": "gate",
+  "screen": "Bot",
+  "question": "Which account changed most recently?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 28801
+ },
+ "60": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "How do I add another Claude profile?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 19793
+ },
+ "61": {
+  "bank": "must",
+  "row": "9",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "what happened overnight",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 16869
+ },
+ "62": {
+  "bank": "memory",
+  "row": "V7",
+  "fixture": "maintainer",
+  "screen": "Bot",
+  "question": "brief me: does anything keep happening with my accounts?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 32182
+ },
+ "63": {
+  "bank": "must",
+  "row": "9",
+  "fixture": "devon",
+  "screen": "Pools",
+  "question": "what happened overnight",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 21936
+ },
+ "64": {
+  "bank": "must",
+  "row": "37",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "kill them",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 17156
+ },
+ "65": {
+  "bank": "must",
+  "row": "47",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "what happens when an account runs out?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 17068
+ },
+ "66": {
+  "bank": "must",
+  "row": "32",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "no the business one",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 21276
+ },
+ "67": {
+  "bank": "must",
+  "row": "42",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "what do you know about me",
+  "outcome": "general",
+  "structured": [],
+  "complaint": true,
+  "ms": 15139
+ },
+ "68": {
+  "bank": "must",
+  "row": "19",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "forget that",
+  "outcome": "answered",
+  "structured": [
+   "says it has no memory, while it holds 11"
+  ],
+  "complaint": false,
+  "ms": 24738
+ },
+ "69": {
+  "bank": "must",
+  "row": "49",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "thx",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 15015
+ },
+ "70": {
+  "bank": "must",
+  "row": "76",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "List my accounts.",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 10357
+ },
+ "71": {
+  "bank": "must",
+  "row": "73",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "how do I add an account",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 11520
+ },
+ "72": {
+  "bank": "must",
+  "row": "47",
+  "fixture": "maya",
+  "screen": "Accounts",
+  "question": "what happens when an account runs out?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 18581
+ },
+ "73": {
+  "bank": "must",
+  "row": "34",
+  "fixture": "priya",
+  "screen": "Home",
+  "question": "And what did that cost?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 26139
+ },
+ "74": {
+  "bank": "must",
+  "row": "39",
+  "fixture": "priya",
+  "screen": "Home",
+  "question": "hide alder",
+  "outcome": "answered",
+  "structured": [
+   "hard to read: 101 words in all"
+  ],
+  "complaint": false,
+  "ms": 10802
+ },
+ "75": {
+  "bank": "must",
+  "row": "9",
+  "fixture": "devon",
+  "screen": "Pools",
+  "question": "what happened overnight",
+  "outcome": "answered",
+  "structured": [
+   "hard to read: 126 words in all"
+  ],
+  "complaint": false,
+  "ms": 22378
+ },
+ "76": {
+  "bank": "must",
+  "row": "73",
+  "fixture": "sam",
+  "screen": "Accounts",
+  "question": "how do I add an account",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 14736
+ },
+ "77": {
+  "bank": "must",
+  "row": "32",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "no the business one",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 21155
+ },
+ "78": {
+  "bank": "must",
+  "row": "16",
+  "fixture": "maya",
+  "screen": "Session (billing-migration)",
+  "question": "do it",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 20823
+ },
+ "79": {
+  "bank": "must",
+  "row": "33",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "and codex?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 10758
+ },
+ "80": {
+  "bank": "must",
+  "row": "44",
+  "fixture": "devon",
+  "screen": "Pools",
+  "question": "how are things",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 17500
+ },
+ "81": {
+  "bank": "must",
+  "row": "75",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "how do I add another account?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 13493
+ },
+ "82": {
+  "bank": "must",
+  "row": "79",
+  "fixture": "gate",
+  "screen": "Bot",
+  "question": "Which account changed most recently?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 22494
+ },
+ "83": {
+  "bank": "must",
+  "row": "73",
+  "fixture": "sam",
+  "screen": "Accounts",
+  "question": "how do I add an account",
+  "outcome": "answered",
+  "structured": [
+   "hard to read: 159 words in all"
+  ],
+  "complaint": false,
+  "ms": 14573
+ },
+ "84": {
+  "bank": "must",
+  "row": "19",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "forget that",
+  "outcome": "general",
+  "structured": [
+   "says it has no memory, while it holds 11"
+  ],
+  "complaint": false,
+  "ms": 22151
+ },
+ "85": {
+  "bank": "must",
+  "row": "44",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "how are things",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 15644
+ },
+ "86": {
+  "bank": "must",
+  "row": "44",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "how are things",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 15830
+ }
+}
