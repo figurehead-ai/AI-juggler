@@ -137,8 +137,14 @@ fn clauses(text: &str, draft: bool) -> Vec<Vec<Tok>> {
         }
         let w = std::mem::take(word);
         let lower = w.to_lowercase();
+        // Bot v3 step 9: a draft's number words are counts too ("two
+        // unread"), up to twenty.
         let tok = if draft && matches!(lower.as_str(), "no" | "zero") {
             Tok::Num(0, w)
+        } else if let Some(n) =
+            crate::features::bot::check::number_word(&lower).filter(|n| draft && *n <= 20)
+        {
+            Tok::Num(n, w)
         } else {
             Tok::Word(w)
         };
@@ -472,6 +478,15 @@ mod tests {
     fn run_8_figures_are_held_to_our_lines() {
         let unread = contradicted("You have 0 unread notifications.", &given(ALERTS)).unwrap();
         assert_eq!(unread.line, "2 unread");
+        // Bot v3 step 9: number words are counts too.
+        assert_eq!(
+            contradicted("You have three unread notifications.", &given(ALERTS)).map(|f| f.line),
+            Some("2 unread".to_owned())
+        );
+        assert_eq!(
+            contradicted("You have two unread notifications.", &given(ALERTS)),
+            None
+        );
         assert_eq!(
             contradicted("You have no unread notifications.", &given(ALERTS)).map(|f| f.line),
             Some("2 unread".to_owned())
