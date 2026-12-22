@@ -218,8 +218,14 @@ fn run_12_the_last_resort_pastes_no_line() {
     let said = parts.join(" ");
     assert!(!said.contains("no messages, made by AI Juggler"), "{said}");
     assert!(!said.contains("stopped"), "{said}");
+    // 0.5.11 (D-200): the last resort's own lead line over the records
+    // found, linked, is the one line that ends on a colon.
+    let lead = super::resort::lead(crate::features::bot::dto::BotLang::En);
     for part in &parts {
-        assert!(part.trim_end().ends_with(['.', '!', '?']), "{part}");
+        assert!(
+            part.trim_end().ends_with(['.', '!', '?']) || (part == lead && !turn.rows.is_empty()),
+            "{part}"
+        );
     }
 }
 

@@ -169,11 +169,10 @@ impl Run<'_, '_> {
                 .is_some_and(|(last, first)| refused::repeats(last, first, cx));
             (refused, repeated)
         });
-        // 0.5.10 (run 11, the coordinator's ruling): a repeat loses only
-        // the sentences refused; what checks stays, on every run.
-        if repeated && let Some(kept) = self.checked_left(sink, last, &refused) {
-            return Outcome::Answered(kept);
-        }
+        // 0.5.11 (D-200, the reviewers' q5: a refused draft said again had
+        // its first sentence cut and the rest shown): a repeat of a
+        // refused claim ends on the last resort below, never on a part of
+        // the draft.
         let kept = match last {
             Some(args) if !repeated => self.kept_draft(args),
             _ => self.fallback.take().map(|c| (c, "answer_first_draft")),

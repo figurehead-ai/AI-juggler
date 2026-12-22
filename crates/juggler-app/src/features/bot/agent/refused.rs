@@ -8,8 +8,9 @@
 //! refusals a run's drafts got are read again, the tone checks on, as the
 //! first draft was judged. A sentence of any draft that is refused alone
 //! for one of them never shows; a redraft that says a refused claim again
-//! keeps only its sentences that pass, else ends on the last resort
-//! ([`super::super::resort`]), never on that draft or a near copy of it.
+//! ends on the last resort ([`super::super::resort`]): the records found
+//! under the neutral line, never that draft, a near copy of it, or the
+//! sentences of it that pass (0.5.11, D-200).
 
 use super::answer::{CheckCx, Checked, Refusal, check, each_sentence};
 
@@ -127,75 +128,6 @@ pub fn same_draft(last: &serde_json::Value, first: &serde_json::Value) -> bool {
 }
 
 impl super::Run<'_, '_> {
-    /// 0.5.10 (run 11, the coordinator's ruling): a redraft that says a
-    /// refused claim again loses only the sentences the checks refused.
-    /// Every sentence of the last draft (then the first) that passes all
-    /// checks is kept, and the records found join it as linked rows when
-    /// what is left doesn't answer the question (its lead went, or the
-    /// refused claim was that it couldn't read what was asked). `None`
-    /// when no checked sentence is left: the caller ends on the last
-    /// resort.
-    pub(super) fn checked_left(
-        &mut self,
-        sink: &mut dyn super::RunSink,
-        last: Option<&serde_json::Value>,
-        refused: &[Refusal],
-    ) -> Option<Checked> {
-        let drafts: Vec<serde_json::Value> =
-            last.into_iter().chain(&self.first_draft).cloned().collect();
-        for draft in &drafts {
-            let without = self.with_cx(true, false, |cx| claiming(draft, refused, cx));
-            let kept = self.with_cx(true, false, |cx| {
-                super::super::partial::kept_sentences(draft, cx, &without).filter(|(c, _)| {
-                    !super::answer::asks_back_only(
-                        c.parts.iter().map(|p| p.text.as_str()),
-                        cx.sense,
-                    )
-                })
-            });
-            let Some((kept, lead)) = kept else {
-                continue;
-            };
-            let unanswered = !lead || refused.contains(&Refusal::Unread);
-            let kept = if unanswered {
-                self.found_rows_after(kept)
-            } else {
-                kept
-            };
-            let refs = self.checked_refs(&kept);
-            self.record_answer(sink, draft, "answer_checked_left", &refs);
-            return Some(kept);
-        }
-        None
-    }
-
-    /// `kept`, the model's own checked sentences as they are, with the
-    /// records the run found (a chat turn's) after its own rows as linked
-    /// rows: code adds records, never a sentence (Bot v3, principle 1).
-    pub(super) fn found_rows_after(&self, mut kept: Checked) -> Checked {
-        if self.cx.kind != super::RunKind::Turn {
-            return kept;
-        }
-        for handle in self.found_handles() {
-            let Some(row) = self.refs.row(&handle) else {
-                continue;
-            };
-            if row.title.trim().is_empty()
-                || kept
-                    .rows
-                    .iter()
-                    .any(|r| r.kind == row.kind && r.id == row.id)
-            {
-                continue;
-            }
-            kept.rows.push(row.clone());
-        }
-        kept.general = kept.rows.is_empty();
-        kept
-    }
-}
-
-impl super::Run<'_, '_> {
     /// Whether a redraft that passed mended nothing its send-back asked
     /// (0.5.10, run 11): after "you said you can't read …" it only left
     /// that sentence out (the thing asked still unsaid), or after "write
@@ -213,10 +145,11 @@ impl super::Run<'_, '_> {
         .then_some(refusal)
     }
 
-    /// How an unmended redraft ends: a read denied, its checked sentences
-    /// with the records found as linked rows; a language, the last resort
-    /// in the reader's language, never the draft. Another run's caller
-    /// reads `Unchecked`.
+    /// How an unmended redraft ends: a chat turn's on the last resort, the
+    /// records found as linked rows under the neutral line (the bare line
+    /// only when nothing was found), never the draft or a part of it
+    /// (0.5.11, D-200: code never cuts the model's words). Another run's
+    /// caller reads its checked sentences, or `Unchecked` for a language.
     pub(super) fn settled_unmended(
         &mut self,
         sink: &mut dyn super::RunSink,
@@ -231,15 +164,11 @@ impl super::Run<'_, '_> {
                 super::Outcome::Answered(checked)
             };
         }
-        let out = if language {
-            self.last_resort()
+        let out = self.last_resort();
+        let code = if out.rows.is_empty() {
+            "answer_none"
         } else {
-            self.found_rows_after(checked)
-        };
-        let code = match (language, out.rows.is_empty()) {
-            (false, _) => "answer_checked_left",
-            (true, false) => "answer_found",
-            (true, true) => "answer_none",
+            "answer_found"
         };
         let refs = self.checked_refs(&out);
         self.record_answer(sink, &serde_json::Value::Null, code, &refs);

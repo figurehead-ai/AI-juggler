@@ -274,7 +274,6 @@ fn ask(
                 | "answer_first_draft"
                 | "answer_second_draft"
                 | "answer_passing"
-                | "answer_checked_left"
                 | "answer_draft"
         )
     });

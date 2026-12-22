@@ -615,13 +615,13 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
     if args.plain {
         let text: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
         let text = super::given::tidy(&text.join("\n"));
-        let mut split: Vec<String> = super::given::sentences(&text)
+        let split: Vec<String> = super::given::sentences(&text)
             .into_iter()
             .map(|s| unmarked(&s).to_owned())
             .filter(|s| !s.is_empty())
             .collect();
-        super::counted::keep_a_total(&mut split, super::given::PLAIN_MAX);
-        split.truncate(super::given::PLAIN_MAX);
+        // 0.5.11 (D-200, the reviewers' q5): every sentence the model
+        // wrote is kept, never cut to a count.
         let text = split.join(" ");
         if super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some() {
             return Err(Refusal::Ungrounded);
