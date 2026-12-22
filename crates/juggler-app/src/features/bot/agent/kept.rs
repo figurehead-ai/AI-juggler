@@ -132,6 +132,50 @@ pub(in crate::features::bot::agent) fn users_act_as_own(
     })
 }
 
+/// Bot's own words saying it kept or forgot something ("I kept …", "I'll
+/// remember …", "I've forgotten …"): first person only, so "a forgotten
+/// memory leaves the world model" says nothing was done.
+pub(in crate::features::bot::agent) fn claims_memory_change(text: &str) -> bool {
+    const SAID: [&str; 20] = [
+        "i kept",
+        "i've kept",
+        "i have kept",
+        "i'll keep",
+        "i will keep",
+        "kept in mind",
+        "kept that",
+        "i'll remember",
+        "i will remember",
+        "i've noted",
+        "i have noted",
+        "i noted",
+        "i've saved",
+        "i saved",
+        "i forgot",
+        "i've forgotten",
+        "i have forgotten",
+        "i'll forget",
+        "i will forget",
+        "i've removed",
+    ];
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
+    // An offer is no claim (run 26: "Tell me something to keep in mind
+    // and I'll remember it." was refused as unkept, then nothing said).
+    // "Say “remember …” and I'll keep it." (Bot's own line) offers too.
+    let offer = lower.contains("tell me")
+        || lower.starts_with("if ")
+        || lower.contains(" if you")
+        || lower.starts_with("say ")
+        || lower.starts_with("when you")
+        || lower.contains(" when you ask");
+    // "I'll keep an eye on it" promises to watch: an act, judged as one.
+    // 0.5.10 (run 9, 275): "I've also noted …" is read by its grammar.
+    !offer
+        && !crate::features::bot::acting::keeps_watch(&lower)
+        && (SAID.iter().any(|said| lower.contains(said))
+            || crate::features::bot::acting::claimed_keep(text))
+}
+
 /// The words between "I" and its verb.
 const HELPING: [&str; 7] = ["have", "had", "also", "just", "already", "then", "really"];
 
