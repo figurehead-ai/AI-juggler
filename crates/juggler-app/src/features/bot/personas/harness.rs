@@ -585,6 +585,11 @@ fn the_persona_bank_on_the_real_engine() {
     // (`AIJ_BANK_NO_MODEL=1`: written, never sent).
     // `AIJ_BANK_REPLAY`: each step answered with a recorded run's draft,
     // no model called; what happened goes to `AIJ_BANK_REQUESTS`.
+    assert!(
+        std::env::var_os("AIJ_BANK_REPLAY").is_none()
+            || std::env::var_os("AIJ_BANK_REQUESTS").is_some(),
+        "AIJ_BANK_REPLAY needs AIJ_BANK_REQUESTS for what it writes"
+    );
     match (
         std::env::var_os("AIJ_BANK_REPLAY"),
         std::env::var_os("AIJ_BANK_REQUESTS"),
@@ -593,12 +598,11 @@ fn the_persona_bank_on_the_real_engine() {
             std::path::Path::new(&recorded),
             std::path::Path::new(&requests),
         ),
-        (Some(_), None) => panic!("AIJ_BANK_REPLAY needs AIJ_BANK_REQUESTS for what it writes"),
         (None, Some(requests)) => crate::features::ai::engines::record::start(
             std::path::Path::new(&requests),
             std::env::var("AIJ_BANK_NO_MODEL").is_ok_and(|v| v == "1"),
         ),
-        (None, None) => {}
+        (_, None) => {}
     }
     // `AIJ_BANK_QUESTIONS=off` (the ablation, AJ-E3886): the reasoning
     // questions left out; unset, as shipped (listed on every engine).
