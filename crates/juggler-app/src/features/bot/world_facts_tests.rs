@@ -187,7 +187,11 @@ fn a_find_says_each_records_pool_and_state() {
         "records",
         serde_json::json!({"action": "find", "kind": "sessions", "state": "any"}),
     );
-    let web = found
+    // 0.5.11: the question says "session", so the smart context holds
+    // the sessions too (`world::assemble::kind_records`); the find's own
+    // lines are its result's.
+    let result = found.split("Result of records").nth(1).unwrap_or_default();
+    let web = result
         .lines()
         .find(|l| l.contains("session \u{201c}web"))
         .unwrap_or_else(|| panic!("{found}"));

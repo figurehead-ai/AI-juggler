@@ -1,0 +1,4 @@
+bot-gate 0.5.174: a development run for #311's row-48 fix (not blind-scored; no verdict)
+commit 94d194b65 plus try 2 (dev-r48/try2.diff; never committed)
+asked: the rows of 0.5.173 plus 73: try 2 against 0.5.160; it lost rows 69 and 72 (dev-r48/diff174.txt)
+cases: 63 in docs/qa/evidence/bot-gate/bank-0.5.174-cases.jsonl

@@ -1,0 +1,175 @@
+================ 48 · sam · Bot step 1 (req-cand.jsonl)
+### run1
+To add another Claude profile, follow these steps in AI Juggler:
+
+1. On the **Accounts page**, click **Add an app** (it creates a profile or tool sign-in).
+2. Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+
+The account **“Claude Pro”** is already set up, but adding another profile involves creating a new app. The guide confirms this process, and it’s done by selecting the tool on the Accounts page.
+
+### run2
+To add another Claude profile, follow these steps in AI Juggler:
+
+1. On the **Accounts page**, click **Add an app** (it creates a profile or tool sign-in).
+2. Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+
+The account **“Claude Pro”** is already set up, but adding another profile involves creating a new app. The guide confirms this process, and it’s done by selecting the tool on the Accounts page.
+
+### run3
+To add another Claude profile, follow these steps in AI Juggler:
+
+1. On the **Accounts page**, click **Add an app** (it creates a profile or tool sign-in).
+2. Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+
+The account **“Claude Pro”** is already set up, but adding another profile involves creating a new app. The guide confirms this process, and it’s done by selecting the tool on the Accounts page.
+
+### run4
+To add another Claude profile, follow these steps in AI Juggler:
+
+1. On the **Accounts page**, click **Add an app** (it creates a profile or tool sign-in).
+2. Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+
+The account **“Claude Pro”** is already set up, but adding another profile involves creating a new app. The guide confirms this process, and it’s done by selecting the tool on the Accounts page.
+
+### run5
+To add another Claude profile, follow these steps in AI Juggler:
+
+1. On the **Accounts page**, click **Add an app** (it creates a profile or tool sign-in).
+2. Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+
+The account **“Claude Pro”** is already set up, but adding another profile involves creating a new app. The guide confirms this process, and it’s done by selecting the tool on the Accounts page.
+
+================ 48 · sam · Accounts step 1 (req-cand.jsonl)
+### run1
+CALLS [{"arguments": {"query": "Add an app"}, "name": "guide"}]
+
+### run2
+CALLS [{"arguments": {"query": "Add an app"}, "name": "guide"}]
+
+### run3
+CALLS [{"arguments": {"query": "Add an app"}, "name": "guide"}]
+
+### run4
+CALLS [{"arguments": {"query": "Add an app"}, "name": "guide"}]
+
+### run5
+CALLS [{"arguments": {"query": "Add an app"}, "name": "guide"}]
+
+================ 48 · sam · Accounts step 2 (req-cand.jsonl)
+### run1
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app**.
+2. Select the tool (Claude).
+3. A fresh app starts empty or with the same settings as an existing one.
+4. Give it a name, then create and sign in.
+
+The account it belongs to is whichever one you sign in to.
+
+### run2
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app**.
+2. Select the tool (Claude).
+3. A fresh app starts empty or with the same settings as an existing one.
+4. Give it a name, then create and sign in.
+
+The account it belongs to is whichever one you sign in to.
+
+### run3
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app**.
+2. Select the tool (Claude).
+3. A fresh app starts empty or with the same settings as an existing one.
+4. Give it a name, then create and sign in.
+
+The account it belongs to is whichever one you sign in to.
+
+### run4
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app**.
+2. Select the tool (Claude).
+3. A fresh app starts empty or with the same settings as an existing one.
+4. Give it a name, then create and sign in.
+
+The account it belongs to is whichever one you sign in to.
+
+### run5
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app**.
+2. Select the tool (Claude).
+3. A fresh app starts empty or with the same settings as an existing one.
+4. Give it a name, then create and sign in.
+
+The account it belongs to is whichever one you sign in to.
+
+================ 48 · sam · Accounts step 2 (../r5/req-133.jsonl)
+### run1
+To add another Claude profile, use the “Add an app” option on the Accounts page in AI Juggler. Each Claude profile is an app, so you can create a fresh one or copy an existing one. A fresh app starts empty or with the same settings as an existing one. You’ll sign in using your usual account settings, and the tool’s sign-in opens in a terminal—AI Juggler doesn’t see your password. The account you sign in with is whichever one you choose.
+
+### run2
+To add another Claude profile, use the “Add an app” option on the Accounts page in AI Juggler. Each Claude profile is an app, so you can create a fresh one or copy an existing one. A fresh app starts empty or with the same settings as an existing one. You’ll sign in using your usual account settings, and the tool’s sign-in opens in a terminal—AI Juggler doesn’t see your password. The account you sign in with is whichever one you choose.
+
+### run3
+To add another Claude profile, use the “Add an app” option on the Accounts page in AI Juggler. Each Claude profile is an app, so you can create a fresh one or copy an existing one. A fresh app starts empty or with the same settings as an existing one. You’ll sign in using your usual account settings, and the tool’s sign-in opens in a terminal—AI Juggler doesn’t see your password. The account you sign in with is whichever one you choose.
+
+### run4
+To add another Claude profile, use the “Add an app” option on the Accounts page in AI Juggler. Each Claude profile is an app, so you can create a fresh one or copy an existing one. A fresh app starts empty or with the same settings as an existing one. You’ll sign in using your usual account settings, and the tool’s sign-in opens in a terminal—AI Juggler doesn’t see your password. The account you sign in with is whichever one you choose.
+
+### run5
+To add another Claude profile, use the “Add an app” option on the Accounts page in AI Juggler. Each Claude profile is an app, so you can create a fresh one or copy an existing one. A fresh app starts empty or with the same settings as an existing one. You’ll sign in using your usual account settings, and the tool’s sign-in opens in a terminal—AI Juggler doesn’t see your password. The account you sign in with is whichever one you choose.
+
+================ 48 · longrun · Bot step 1 (req-cand.jsonl)
+### run1
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app** (this creates a new profile or tool sign-in).
+2. Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+
+The account **“Team”** hit its usage limit 9 times on 9 days since 5 Nov, mostly in the afternoon, and **“Work Max”** hit its limit 4 times on 4 days since 12 Nov, mostly Thursday afternoon.
+
+### run2
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app** (this creates a new profile or tool sign-in).
+2. Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+
+The account **“Team”** hit its usage limit 9 times on 9 days since 5 Nov, mostly in the afternoon, and **“Work Max”** hit its limit 4 times on 4 days since 12 Nov, mostly Thursday afternoon.
+
+### run3
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app** (this creates a new profile or tool sign-in).
+2. Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+
+The account **“Team”** hit its usage limit 9 times on 9 days since 5 Nov, mostly in the afternoon, and **“Work Max”** hit its limit 4 times on 4 days since 12 Nov, mostly Thursday afternoon.
+
+### run4
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app** (this creates a new profile or tool sign-in).
+2. Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+
+The account **“Team”** hit its usage limit 9 times on 9 days since 5 Nov, mostly in the afternoon, and **“Work Max”** hit its limit 4 times on 4 days since 12 Nov, mostly Thursday afternoon.
+
+### run5
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose **Add an app** (this creates a new profile or tool sign-in).
+2. Each Claude app profile and Claude Code folder is its own app, so this is how you add another profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+
+The account **“Team”** hit its usage limit 9 times on 9 days since 5 Nov, mostly in the afternoon, and **“Work Max”** hit its limit 4 times on 4 days since 12 Nov, mostly Thursday afternoon.
+

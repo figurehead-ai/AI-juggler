@@ -220,6 +220,13 @@ ALLOWED = (
     "crate::features::watches::model::Condition",
     "crate::features::watches::model::Param",
     "crate::features::watches::model::TargetKind",
+    # 0.5.11: how long ago, in words ("25 minutes ago"), pure text over two
+    # times, for the needs line's "has waited since".
+    "crate::features::ai::world::resolve::age_words",
+    # 0.5.11 (docs/design/bot-model-adapters.md): the answering model's
+    # adapter, constant data looked up by the model's id.
+    "crate::features::ai::engines::adapters::ModelAdapter",
+    "crate::features::ai::engines::adapters::for_model",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",

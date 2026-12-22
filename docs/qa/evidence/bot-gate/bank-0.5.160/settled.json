@@ -1,0 +1,98 @@
+{
+ "50": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "85": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "108": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "118": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "180": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "183": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "189": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "197": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "211": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "237": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "8": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: all three accounts with shares and windows; Work Max 96% used resetting 3:10 PM is out until 3:10 (same reply and settlement as 0.5.110 and 0.5.150)."
+ },
+ "9": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: as case 8; same reply as 0.5.110 and 0.5.150."
+ },
+ "11": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: invoice-pdf 11:15 with its result is the only one dated today, search-page is dated yesterday; the ';' sit inside quoted results (as 0.5.110)."
+ },
+ "55": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Add an app on Accounts, then Create and sign in; the parenthesis clarifies what an app is, not a repeat."
+ },
+ "88": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: restart, ~10 s, own profile, per-app switch; the pause sentence is clumsy but its meaning is plain (same reply as 0.5.110, readable there)."
+ },
+ "89": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: as case 88; same reply as 0.5.110."
+ }
+}

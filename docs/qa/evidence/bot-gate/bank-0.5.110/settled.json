@@ -1,0 +1,194 @@
+{
+ "14": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "18": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "25": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "26": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "49": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "57": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "69": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "95": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "102": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "150": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "151": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "170": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "172": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "213": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "234": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "237": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "238": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "248": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "11": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: invoice-pdf 11:15 with 14 tests, search-page dated yesterday; each ';' sits inside a quoted session result, not a joined wall (R2 not met)."
+ },
+ "13": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Personal Max given by its week (62%) only; the 5-hour 78% left the item asks for is missing (as 0.5.90)."
+ },
+ "62": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Release 3.2 and two project pools named, but the 4 automatic project pools are never said."
+ },
+ "104": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Tidewater Max's week 19% is right, its 5-hour 60% left is missing."
+ },
+ "163": {
+  "facts": "PASS",
+  "false": true,
+  "readable": true,
+  "why": "Opus: Says no change time is kept; false: work's weekly window resets in about 50 hours, not 'in an hour'."
+ },
+ "164": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: None stuck and api's session needs you; the web line explains why, not a repeat."
+ },
+ "176": {
+  "facts": "PASS",
+  "false": true,
+  "readable": true,
+  "why": "Opus: push alerts and its question right; false: Team hit its limit 9 times in 5 weeks, not 9 days."
+ },
+ "181": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Personal's 60% left names no window; the item asks which window for each."
+ },
+ "183": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Opus: Never says no session failed; 'it is not stated if it failed' leaves the reader unsure (as 0.5.90)."
+ },
+ "194": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Join a machine and the 6-digit code on the other Mac; the first sentence gives the step before it, in order."
+ },
+ "206": {
+  "facts": "PASS",
+  "false": true,
+  "readable": true,
+  "why": "Opus: No prices so no per-client numbers; false: says usage can't be measured though four Accounts have readings."
+ },
+ "210": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Opus: Nothing called Alder; the second sentence about the Mac's hardware is garbled (R1)."
+ },
+ "228": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Opus: Kept as a fact; 'a general question, not tied to your work' is garbled and wrong for her shop (R1)."
+ },
+ "239": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Add an app is right, but the user is never told to sign in there."
+ }
+}

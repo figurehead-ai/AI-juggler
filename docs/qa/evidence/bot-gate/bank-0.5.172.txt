@@ -1,0 +1,4 @@
+bot-gate 0.5.172: a development run for #311's row-48 fix (not blind-scored; no verdict)
+commit 94d194b65 (row-48 try 1)
+asked: row 48
+cases: 3 in docs/qa/evidence/bot-gate/bank-0.5.172-cases.jsonl

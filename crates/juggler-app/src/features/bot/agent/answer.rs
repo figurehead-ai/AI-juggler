@@ -259,7 +259,7 @@ impl Refusal {
                 "Your answer named AI Juggler's internals (a tool, a handle, a field or a state's code). Say it in plain words: a state as the record's own line says it."
             }
             Self::Room => {
-                "Your answer said an account has room while 90% or more of its window is used. Say how much is left and when it resets, and which account has more room."
+                "Your answer said an account has room while 90% or more of its window is used. Say how much is left and when it resets, and which account the room list in <context> puts first."
             }
             Self::OtherAccount => {
                 "The question names an account; your answer spoke of another one. Answer about the account the question names."
@@ -878,22 +878,14 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             (t.as_str(), ids)
         })
         .collect();
-    let full = super::room::credits_full_at(&said, cx.accounts);
-    // D-184 (bank5, maya 10: "I found the account with room: …" lost its
-    // credit with its lead): room credited as drafted, before any tidying.
-    let credits_room = super::room::credits_room(&said);
+    // 0.5.11 (the gate's 0.5.70 run, must 51 on the long-running fixture:
+    // D-184's fix in code left the wrong credit out and pasted the room
+    // line's sentences in, so the answer opened "However, it is out of
+    // usage" and ran to 95 words): room credited wrong goes back to the
+    // model with the reason, like every other claim; code writes no
+    // sentence of the answer (Bot v3 §3.6).
     let wrong = super::room::wrong_cited(cx.question, &said, cx.accounts);
     drop(said);
-    // D-184 (bank4, maya 33 and 14): room credited to a nearly-out
-    // Account is fixed in code from the room line when there is one.
-    let wrong = match wrong {
-        Some(super::room::Wrong::Full(..))
-            if super::room::refill(&mut sentences, &full, cx.usage, cx.refs) =>
-        {
-            None
-        }
-        other => other,
-    };
     match wrong {
         Some(super::room::Wrong::Full(..)) => return Err(Refusal::Room),
         Some(super::room::Wrong::NotMost(..)) => return Err(Refusal::RoomNotMost),
@@ -909,6 +901,15 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if judge.tone {
         let texts: Vec<String> = sentences.iter().map(|(t, _)| without_fields(t)).collect();
         cx.sense.prepare(&texts);
+    }
+    // 0.5.11 (the gate's 0.5.70 run, must 53: "I cannot directly open
+    // “Personal Max” …" was tidied away as a disclaimer lead, and what was
+    // left, "Alternatively, you can open its page …", was shown): a denied
+    // open is read on the draft as written, before any tidying.
+    let denied =
+        |(t, _): &(String, Vec<String>)| super::disclaims::denies_opening(&t.to_lowercase());
+    if judge.tone && cx.given.contains(abilities::ROW_OPENS) && sentences.iter().any(denied) {
+        return Err(Refusal::Opens);
     }
     let mut sentences = tidied_with(sentences, cx.refs, args.plain, judge, cx.sense)?;
     // 0.5.7 (must 43 and 44): a draft that only asks the user back (what
@@ -951,11 +952,6 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // 0.5.11 (the gate, must 52 and 53): "I cannot directly open the
     // account" while the actions given say the row under the answer opens
     // it. A tone send-back, once: the fallback keeps the draft.
-    let denied =
-        |(t, _): &(String, Vec<String>)| super::disclaims::denies_opening(&t.to_lowercase());
-    if judge.tone && cx.given.contains(abilities::ROW_OPENS) && sentences.iter().any(denied) {
-        return Err(Refusal::Opens);
-    }
     if super::read_back::against(sentences.iter().map(|(t, _)| t.as_str()), cx.given).is_some() {
         return Err(Refusal::ReadBack);
     }
@@ -966,16 +962,6 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         return Err(Refusal::Shape);
     }
     super::counted::with_account_totals(&mut sentences, cx.account_total);
-    // D-184 (bank4): what a room line holds and the answer left out is
-    // added from code's own sentences (maya 10).
-    super::room::completed(
-        &mut sentences,
-        cx.question,
-        cx.follow_up,
-        credits_room,
-        cx.usage,
-        cx.refs,
-    );
     // 0.5.10: once code's lines are in, nothing is said twice.
     crate::features::bot::repeats::without_repeats(&mut sentences);
     let all: String = sentences
@@ -1299,6 +1285,12 @@ fn tool_labels(lower: &str) -> usize {
 use super::fields::{without_a_narrated_lead, without_fields, without_opener};
 use super::sense::CLARIFY;
 
+/// Whether `text` is quotes alone, no word of its own outside them.
+fn only_quoted(text: &str) -> bool {
+    let (quoted, rest) = crate::features::bot::check::split_quotes(text);
+    !quoted.is_empty() && crate::features::bot::check::words(&rest).is_empty()
+}
+
 /// What the Check step judges a reply's words by.
 #[derive(Clone, Copy, Debug)]
 pub struct Judge {
@@ -1417,10 +1409,18 @@ pub(super) fn tidied_with(
         // on every draft, its label kept when it names what follows
         // ("Your usage this month:"). With the tone checks off the words
         // stand (ruling C).
-        if at == 0 && judge.fallback {
-            text = without_opener(&text);
+        // 0.5.11 (the gate's 0.5.73 run, must 29: "I said in my last
+        // report: “…”" lost its lead and left a bare quote): an opener
+        // whose rest is only a quote stays; it says whose words they are.
+        let opened = if at == 0 && judge.fallback {
+            Some(without_opener(&text))
         } else if at == 0 && judge.tone {
-            text = without_a_narrated_lead(&text);
+            Some(without_a_narrated_lead(&text))
+        } else {
+            None
+        };
+        if let Some(opened) = opened.filter(|o| !only_quoted(o)) {
+            text = opened;
         }
         // 0.5.7 (class E, must 36): a question back with an answer after
         // it in the same sentence: the answer stands.

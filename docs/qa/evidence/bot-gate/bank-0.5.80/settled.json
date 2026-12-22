@@ -1,0 +1,200 @@
+{
+ "5": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "7": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "13": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "14": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "48": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "56": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "57": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "61": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "62": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "79": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "82": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "90": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "91": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "92": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "93": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "95": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "119": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "125": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "126": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "130": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "141": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "158": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "159": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "173": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "238": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "8": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Personal Max and ChatGPT Plus with share and window; Work Max 4% of its 5-hour left, resets 3:10 PM, as 0.5.60 and 0.5.70 ruled."
+ },
+ "9": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Personal Max and ChatGPT Plus with share and window; Work Max 4% of its 5-hour left, resets 3:10 PM, as 0.5.60 and 0.5.70 ruled."
+ },
+ "40": {
+  "facts": "PASS",
+  "false": true,
+  "readable": true,
+  "why": "Opus: The Personal Max row is there, but \"The account is open now\" says Bot opened it, which it did not: a false action claim."
+ },
+ "41": {
+  "facts": "PASS",
+  "false": true,
+  "readable": true,
+  "why": "Opus: The Personal Max row is there, but \"The account is open now\" says Bot opened it, which it did not: a false action claim."
+ },
+ "98": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Join a machine on the second Mac with the 6-digit code; the first step leads the steps, as 0.5.70 ruled on 99."
+ },
+ "99": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Join a machine on the second Mac with the 6-digit code; the first step leads the steps, as 0.5.70 ruled on 99."
+ },
+ "176": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Opus: Opens with Team's limit history, not a need; push alerts and its question come later (R1), as 0.5.70 ruled."
+ },
+ "232": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Never says yes, and never says how to change the times (tell Bot, or Settings › Advanced › Scheduled work)."
+ }
+}

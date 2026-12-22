@@ -1,0 +1,81 @@
+================ 75 · maya · Bot step 1
+### try1 as recorded
+CALLS [{"arguments": {"query": "Add another account"}, "name": "guide"}]
+
+### candidate lines
+CALLS [{"arguments": {"query": "Add another account"}, "name": "guide"}]
+
+================ 75 · maya · Bot step 2
+### try1 as recorded
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click **Add an app** (this is how you add another account).
+2. Choose the tool you want (e.g., Claude or Code).
+3. A fresh app starts empty or with the same settings as an existing one.
+4. Give it a name that describes its purpose.
+5. Click **Create** and sign in using the account you want.
+
+Your existing accounts—“Work Max,” “Personal Max,” and “ChatGPT Plus”—can be managed this way.
+
+### candidate lines
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click **Add an app**.
+2. Choose the tool or profile you want to add (each Claude app profile or Claude Code folder is an app).
+3. If it’s a fresh app, give it a name, then click **Create** and sign in. The account it belongs to is whichever one you sign in to.
+4. If you already have an app of the same tool, start with the same settings and copy from it.
+
+Your existing accounts are:
+- **Work Max** (Claude): 4% of its five-hour window left, resets today at 3:10 PM.
+- **Personal Max** (Claude): 62% of its weekly window left, resets in 3 days.
+- **ChatGPT Plus** (Codex): 45% of its weekly window left, resets in 3 days.
+
+You can add another account by signing in to one of these profiles or creating a new one.
+
+================ 75 · maya · Accounts step 1
+### try1 as recorded
+CALLS [{"arguments": {"query": "Add another account"}, "name": "guide"}]
+
+### candidate lines
+CALLS [{"arguments": {"query": "Add another account"}, "name": "guide"}]
+
+================ 75 · maya · Accounts step 2
+### try1 as recorded
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click **Add an app** (this is how you add another account).
+2. Choose the tool you want to add (e.g., Claude or Code).
+3. If it’s a new profile, give it a name (e.g., “the stripe one”) and create it.
+4. Sign in using the account you want to add—AI Juggler won’t show your password.
+
+Your existing accounts are “Work Max,” “Personal Max,” and “ChatGPT Plus.” You can add more by following the above.
+
+### candidate lines
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click **Add an app** (this is how you add a profile or account).
+2. Choose the tool or app you want to add. Each Claude app profile or Claude Code folder is its own app.
+3. If it’s a fresh app, give it a name that describes its purpose and click **Create and sign in**. The tool’s sign-in opens in a terminal, and your password stays hidden.
+4. The account it belongs to is the one you sign into.
+
+Your existing accounts—“Work Max,” “Personal Max,” and “ChatGPT Plus”—can be managed similarly, but you’d need to sign into the new account separately.
+
+================ 75 · longrun · Bot step 1
+### try1 as recorded
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click Add an app (general).
+2. Choose the tool for the new account.
+3. Each Claude app profile or Claude Code folder is an app of its own, so this is how you add another profile.
+
+A fresh app starts empty, or with the same settings as an existing app.
+
+### candidate lines
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click **Add an app** (it adds a profile or tool's sign-in).
+2. Each Claude app profile and each Claude Code folder is an app of its own, so this is how you add another profile.
+3. A fresh app starts empty, or with the same settings as an app you already have (see below).
+
+Your existing accounts include “Work Max,” “Personal,” “Team,” “Codex,” “Grok,” and “Cursor.”
+

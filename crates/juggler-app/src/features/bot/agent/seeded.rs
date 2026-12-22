@@ -752,7 +752,10 @@ impl Run<'_, '_> {
         }) {
             self.room_in(sink, &why);
         }
-        let shipped_in = self.world.iter().any(|l| l.starts_with("What shipped ("));
+        let shipped_in = self
+            .world
+            .iter()
+            .any(|l| l.starts_with(ready::SHIPPED_HEAD));
         if !shipped_in
             && let Some(why) =
                 seed::seeded_by(&ready::SHIPPED, &question, here(false), meaning.as_ref())

@@ -109,3 +109,27 @@ pub(super) fn by_our_lines(text: &str, given: &str) -> bool {
                     && states.iter().all(|s| !kind.line.to_lowercase().contains(s.as_str())))
         })
 }
+
+#[cfg(test)]
+mod tests {
+    /// 0.5.11 (the gate's 0.5.70 run, must 79, Apple's draft word for
+    /// word): "none of the accounts keep a time of change" over the line
+    /// what changed lately gives is a fact our lines hold, never a denied
+    /// read; a kind the line doesn't name isn't.
+    #[test]
+    fn a_change_time_not_kept_is_held_by_our_line() {
+        let given = "- What changed lately, newest first (read by code, why: asked):\n  - pool \u{201c}Release\u{201d} [r4] since 2:30 PM today\n  - AI Juggler keeps no time of change for any account, so none is in this list";
+        assert!(super::by_our_lines(
+            "I cannot determine which account changed most recently because none of the accounts in AI Juggler keep a time of change.",
+            given
+        ));
+        assert!(super::by_our_lines(
+            "AI Juggler doesn't keep when an account changes.",
+            given
+        ));
+        assert!(!super::by_our_lines(
+            "I don't keep which sessions finished.",
+            given
+        ));
+    }
+}

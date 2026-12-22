@@ -442,7 +442,7 @@ fn must_79_81_what_changed_says_projects_and_untimed_accounts() {
             "{question}: {prompt}"
         );
         assert!(
-            prompt.contains("no account keeps a time of change"),
+            prompt.contains("AI Juggler keeps no time of change for any account"),
             "{question}: {prompt}"
         );
         assert!(
@@ -608,44 +608,44 @@ fn one_draft(who: &str, screen: &str, question: &str, draft: &str) -> (String, u
     (shown(&turn), steps)
 }
 
-/// D-184 (bank4): what a room line holds and a draft left out or got
-/// wrong is fixed in code, with no step: maya 10 (one Account named of
-/// three), maya 33 (room credited to Work Max at 96 % used). Devon 8:
-/// 0.5.11, the pools count is the Pools screen's 5, and the empty pool
-/// the screen hides is never added.
+/// 0.5.11 (the gate's 0.5.70 run, must 51 on the long-running fixture):
+/// D-184's fixes in code (a wrong credit left out and the room line's own
+/// sentences pasted in) are gone; code writes no sentence of the answer.
+/// Room credited to Work Max at 96 % used goes back to the model with the
+/// reason, and only the redraft shows; an answer naming one Account of
+/// three stands as the model wrote it. Devon 8: 0.5.11, the pools count
+/// is the Pools screen's 5, and the empty pool the screen hides is never
+/// added.
 #[test]
-fn what_the_room_line_or_the_pools_count_holds_is_completed_in_code() {
-    let (said, steps) = one_draft(
-        "maya",
-        "Accounts",
-        "which account has room",
-        "\u{201c}Personal Max\u{201d} has the most room: 62% of its weekly window is left.",
-    );
-    assert_eq!(steps, 1, "{said}");
+fn room_said_wrong_goes_back_and_code_adds_no_sentence() {
+    let one = "\u{201c}Personal Max\u{201d} has the most room: 62% of its weekly window is left.";
+    let (said, asks) = one_draft("maya", "Accounts", "which account has room", one);
+    assert_eq!(asks, 1, "{said}");
     assert!(
-        said.contains("ChatGPT Plus") && said.contains("Work Max"),
+        said.contains("Personal Max") && !said.contains("ChatGPT Plus"),
         "{said}"
     );
-    // Bank5, maya 10 run 1: the credit was in a lead tidied away.
-    let (said, _) = one_draft(
-        "maya",
-        "Accounts",
-        "which account has room",
-        "I found the account with room: \u{201c}Personal Max\u{201d} has 62% of its weekly window left, 38% used.",
-    );
-    assert!(said.contains("ChatGPT Plus"), "{said}");
-    let (said, steps) = one_draft(
-        "maya",
-        "Accounts",
-        "how much room on max",
-        "\u{201c}Work Max\u{201d} has 4% of its five-hour window left, 96% used. That\u{2019}s the account with room left.",
-    );
-    assert_eq!(steps, 1, "{said}");
+    let fx = super::fixture("maya").unwrap();
+    let wrong = "\u{201c}Work Max\u{201d} has 4% of its five-hour window left, 96% used. That\u{2019}s the account with room left.";
+    let right = "\u{201c}Work Max\u{201d} has 4% of its five-hour window left, 96% used. \u{201c}Personal Max\u{201d} has the most room: 62% of its weekly window is left.";
+    let model = Fake::steps(vec![
+        ScriptStep::Text(wrong.to_owned()),
+        ScriptStep::Text(right.to_owned()),
+    ]);
+    let turn = asked(&fx, "Accounts", "how much room on max", &model);
+    let said = shown(&turn);
+    let requests = model.requests.borrow();
+    assert_eq!(requests.len(), 2, "{said}");
     assert!(
-        said.contains("4%") && said.contains("Personal Max"),
-        "{said}"
+        requests[1]
+            .prompt
+            .contains("the room list in <context> puts first"),
+        "{}",
+        requests[1].prompt
     );
     assert!(!said.contains("with room left"), "{said}");
+    assert!(said.contains("Personal Max"), "{said}");
+    drop(requests);
     let (said, _) = one_draft(
         "devon",
         "Pools",
@@ -659,7 +659,8 @@ fn what_the_room_line_or_the_pools_count_holds_is_completed_in_code() {
 /// D-184 (bank4, maya 14 in both runs): "and the other one?" after Work
 /// Max had no room line, and "two accounts with room left: Work Max …
 /// and Personal Max …" stood; the Account talked about brings the room
-/// line, and the room credited to Work Max is left out.
+/// line, and the room credited to Work Max goes back (0.5.11: never cut
+/// in code), so only the redraft shows.
 #[test]
 fn the_other_account_after_one_talked_about_gets_the_room_line() {
     let fx = super::fixture("maya").unwrap();
@@ -667,10 +668,15 @@ fn the_other_account_after_one_talked_about_gets_the_room_line() {
         "\u{201c}Work Max\u{201d} has 4% of its five-hour window left, 96% used.".to_owned(),
     )]);
     let _ = asked(&fx, "Accounts", "how much room on work max", &first);
-    let model = Fake::steps(vec![ScriptStep::Text(
-        "I found two accounts with room left: \u{201c}Work Max\u{201d} (4% of its five-hour window left) and \u{201c}Personal Max\u{201d} (62% of its weekly window left)."
-            .to_owned(),
-    )]);
+    let model = Fake::steps(vec![
+        ScriptStep::Text(
+            "I found two accounts with room left: \u{201c}Work Max\u{201d} (4% of its five-hour window left) and \u{201c}Personal Max\u{201d} (62% of its weekly window left)."
+                .to_owned(),
+        ),
+        ScriptStep::Text(
+            "\u{201c}Personal Max\u{201d} has 62% of its weekly window left.".to_owned(),
+        ),
+    ]);
     let turn = asked(&fx, "Accounts", "and the other one?", &model);
     let said = words(&turn);
     let told = model.requests.borrow()[0].prompt.clone();

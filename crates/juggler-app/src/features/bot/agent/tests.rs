@@ -28,7 +28,7 @@ fn assert_answered(end: &RunEnd) {
 }
 
 /// A `records` call in a script.
-fn records(args: serde_json::Value) -> ScriptStep {
+pub(super) fn records(args: serde_json::Value) -> ScriptStep {
     ScriptStep::call("records", args)
 }
 
@@ -71,7 +71,7 @@ fn cx<'a>(
 }
 
 /// Each tool call's outcome, in order.
-fn tool_outcomes(end: &RunEnd) -> Vec<&str> {
+pub(super) fn tool_outcomes(end: &RunEnd) -> Vec<&str> {
     end.steps
         .iter()
         .filter(|s| s.kind == Some(StepKind::Tool))
@@ -95,7 +95,7 @@ impl RunSink for Kept {
 }
 
 /// `question` asked on Home.
-fn home(question: &str) -> Goal {
+pub(super) fn home(question: &str) -> Goal {
     Goal {
         place: Place {
             screen: Some("Home".to_owned()),
@@ -424,80 +424,6 @@ fn a_read_of_what_the_context_holds_says_so() {
     assert!(!told.contains("Already in your context"), "{told}");
 }
 
-/// The coordinator's ruling: what needs the user is a smart context
-/// section ranked like every other (0.5.7: on the whole question, Home
-/// adding to it), each record with its handle and why it came in (a step
-/// What Bot looked at shows); a question it doesn't rank for gets one line
-/// in brief, and its records stay context, never records checked.
-#[test]
-fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
-    let needs_line = "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. The account \u{201c}work\u{201d} [r2] runs low.";
-    let fake = Fake::steps(vec![ScriptStep::Text("3+5 equals 8.".to_owned())]);
-    let end = ask(&goal("what is 3+5"), &fake, RunKind::Turn);
-    assert!(
-        !fake.requests.borrow()[0]
-            .prompt
-            .contains("What needs you now (read by code")
-    );
-    assert_eq!(end.records_checked, 0);
-    let fake = Fake::steps(vec![web_asks()]);
-    let end = ask(&goal("what needs me"), &fake, RunKind::Turn);
-    let told = &fake.requests.borrow()[0].prompt;
-    // 0.5.7 (P2): what finished in the last day follows the needs.
-    assert!(
-        told.contains(&format!(
-            "{needs_line} (why: the question says \u{201c}needs\u{201d})\n  - finished in the last day: 1\n  - failed now: 0\n- Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r3] ("
-        )),
-        "{told}"
-    );
-    assert!(
-        told.contains("). (why: the question says \u{201c}needs\u{201d})"),
-        "{told}"
-    );
-    assert_eq!(tool_outcomes(&end).first().copied(), Some("ok"));
-    assert_eq!(end.steps[0].tool.as_deref(), Some("smart_context"));
-    assert_eq!(
-        end.steps[0].line.args,
-        ["the question says \u{201c}needs\u{201d}"]
-    );
-    // From Home: whole for a question about what waits ("anything for me
-    // to look at?"), not at all for any other ("thx").
-    let fake = Fake::steps(vec![web_asks()]);
-    let end = ask(&home("anything for me to look at?"), &fake, RunKind::Turn);
-    assert!(
-        fake.requests.borrow()[0]
-            .prompt
-            .contains(&format!("{needs_line} (why: "))
-            && fake.requests.borrow()[0]
-                .prompt
-                .contains("\n- Finished in the last day")
-    );
-    assert_eq!(end.steps[0].tool.as_deref(), Some("smart_context"));
-    // The control run, must 11: what finished, asked in its own words,
-    // gets the finished line. 0.5.11 (no keyword routing): its words never
-    // cut the needs away; whatever ranks comes, with the count as data.
-    let fake = Fake::steps(vec![web_asks()]);
-    let _ = ask(&goal("what finished today?"), &fake, RunKind::Turn);
-    let told = &fake.requests.borrow()[0].prompt;
-    assert!(
-        told.contains("- Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r3] ("),
-        "{told}"
-    );
-    let fake = Fake::steps(vec![web_asks()]);
-    let _ = ask(&home("thx"), &fake, RunKind::Turn);
-    let told = &fake.requests.borrow()[0].prompt;
-    assert!(!told.contains("What needs you now (read by code"), "{told}");
-    assert!(!told.contains("wait on you now"), "{told}");
-    let fake = Fake::steps(vec![
-        records(serde_json::json!({"action": "find", "words": "web"})),
-        web_asks(),
-    ]);
-    let _ = ask(&goal("what is web up to?"), &fake, RunKind::Turn);
-    let told = &fake.requests.borrow()[1].prompt;
-    assert!(!told.contains("What needs you now (read by code"), "{told}");
-    assert!(told.contains(", needs you"), "{told}");
-}
-
 pub(super) const STUFF: &str = "whats up with my stuff";
 const REMEMBERS: &str = "what do you remember about me?";
 const NEEDS: &str = "what needs me";
@@ -516,13 +442,19 @@ pub(super) fn aside_or_work(text: &str) -> crate::features::ai::engine::Embeddin
 /// one a section ranked for. The turn still runs the model's loop.
 #[test]
 fn the_screens_summary_comes_in_only_when_nothing_ranks() {
-    let needs_line = "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. The account \u{201c}work\u{201d} [r2] runs low. (why: asked on Home, where it is the screen's summary)";
+    let needs_line = format!(
+        "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. {} The account \u{201c}work\u{201d} [r2] runs low. (why: asked on Home, where it is the screen's summary)",
+        crate::features::bot::tests::web_waited()
+    );
     let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
     let end = ask(&home(STUFF), &fake, RunKind::Turn);
     let told = fake.requests.borrow()[0].prompt.clone();
-    assert!(told.contains(needs_line), "{told}");
+    assert!(told.contains(&needs_line), "{told}");
     assert!(told.contains("Finished in the last day"), "{told}");
-    assert!(!told.contains("What shipped ("), "{told}");
+    assert!(
+        !told.contains(crate::features::bot::ready::SHIPPED_HEAD),
+        "{told}"
+    );
     assert!(
         end.steps.iter().any(|s| s.line.key == "seeded_needs"),
         "What Bot looked at shows it"
@@ -638,11 +570,11 @@ fn a_record_at_its_limit_brings_the_room_and_what_shipped_joins_what_finished() 
     );
     let told = &fake.requests.borrow()[0].prompt;
     assert!(
-        told.contains("What shipped (pull requests on Home"),
+        told.contains("Pull requests on Home, newest first, and what shipped ("),
         "{told}"
     );
-    assert!(told.contains(", merged ("), "{told}");
-    assert_eq!(told.matches("What shipped (").count(), 1, "{told}");
+    assert!(told.contains(", merged (shipped) ("), "{told}");
+    assert_eq!(told.matches("and what shipped (").count(), 1, "{told}");
 }
 
 /// The real-install check: "what needs me" read each account in its own

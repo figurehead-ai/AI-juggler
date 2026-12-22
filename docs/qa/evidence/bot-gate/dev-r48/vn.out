@@ -1,0 +1,87 @@
+================ 75 · maya · Bot step 1
+### N1 note says sign-in
+CALLS [{"arguments": {"query": "Add another account"}, "name": "guide"}]
+
+================ 75 · maya · Bot step 2
+### N1 note says sign-in
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click **Add an app** (this is how you add another account).
+2. Choose the tool you want to add (e.g., Claude or Code).
+3. If it’s a fresh app, give it a name that describes its purpose.
+4. Sign in using the account you want to add. The tool’s sign-in opens in a terminal, and your password stays private.
+
+Your existing accounts—“Work Max,” “Personal Max,” and “ChatGPT Plus”—can be switched between sessions or added as separate profiles.
+
+================ 75 · maya · Accounts step 1
+### N1 note says sign-in
+CALLS [{"name": "guide", "arguments": {"query": "Add another account"}}]
+
+================ 75 · maya · Accounts step 2
+### N1 note says sign-in
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click **Add an app** (this is how you add another account).
+2. Choose the tool you want to add (e.g., Claude or Code).
+3. If it’s a fresh app, give it a name that describes its purpose.
+4. Click **Create** and sign in using the account you want to add.
+
+Each Claude app profile or Claude Code folder counts as an app, and the account you sign in with owns it.
+
+================ 75 · longrun · Bot step 1
+### N1 note says sign-in
+To add another account in AI Juggler, follow these steps:
+
+1. On the Accounts page, click **Add an app** (or **Add an app** at the top).
+2. Select the tool for the new account.
+3. Each Claude app profile and each Claude Code folder is an app of its own, so this is how you add another profile.
+4. A fresh app starts empty, or with the same settings as an app you already have (see below).
+
+If you're adding a new account, you can also **Switch account…** in an ended session's menu on History or in the session's menu (right-click its row on Home or in the sidebar, or ⌘K).
+
+================ 48 · sam · Bot step 1
+### N1 note says sign-in
+CALLS [{"name": "guide", "arguments": {"query": "Add an app"}}]
+
+================ 48 · sam · Bot step 2
+### N1 note says sign-in
+To add another Claude profile, follow these steps in AI Juggler:
+
+1. On the Accounts page, click **Add an app**.
+2. Choose the tool (Claude).
+3. Create a fresh app with a name that describes its purpose.
+4. Sign in using the account you want (e.g., “Claude Pro”).
+5. The tool’s sign-in opens in a terminal—AI Juggler doesn’t see your password.
+
+The account you sign in with is the one the new profile belongs to.
+
+================ 48 · sam · Accounts step 1
+### N1 note says sign-in
+CALLS [{"name": "guide", "arguments": {"query": "Add another Claude profile"}}]
+
+================ 48 · sam · Accounts step 2
+### N1 note says sign-in
+To add another Claude profile, follow these steps in AI Juggler:
+
+1. On the Accounts page, choose **Add an app**.
+2. Select the tool for the new profile.
+3. A fresh app starts empty or with the same settings as an existing one.
+4. Give it a name that describes its purpose.
+5. Open it to see what comes with it, then sign in using the account you want (e.g., “Claude Pro”).
+
+Each Claude app profile is its own app, and the account it belongs to is whichever one you sign in to.
+
+================ 48 · longrun · Bot step 1
+### N1 note says sign-in
+To add another Claude profile in AI Juggler:
+
+1. On the Accounts page, choose Add an app (general).
+2. Pick the tool for a new Claude app profile.
+3. Each Claude app profile and Claude Code folder is an app of its own, so this is how you add another profile. A fresh app starts empty, or with the same settings as an app you already have.
+
+For your accounts:
+- Account “Team” hit its usage limit 9 times on 9 days since 5 Nov, mostly in the afternoon.
+- Account “Work Max” hit its usage limit 4 times on 4 days since 12 Nov, mostly Thursday afternoon.
+
+You can also rename the app in the app's menu on Apps.
+

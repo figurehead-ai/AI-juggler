@@ -24,6 +24,9 @@ use crate::features::bot::user_card::{ACTS_LEAD, IN_CONTEXT, NOTICED_LEAD, TOLD_
 /// The tools' heading, where the request's instructions part ends.
 const TOOLS_HEAD: &str = "\n\nTools you may call this step:";
 
+/// The adapter examples' heading, after the shared instructions.
+const TUNING_HEAD: &str = "\n\nMore examples:";
+
 /// The text between `open` and `close` in `prompt` (tags left out).
 pub(super) fn block<'p>(prompt: &'p str, open: &str, close: &str) -> Option<&'p str> {
     let start = prompt.find(open)? + open.len();
@@ -141,6 +144,13 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
             .instructions
             .split_once(TOOLS_HEAD)
             .unwrap_or((request.instructions.as_str(), ""));
+        // 0.5.11 (`docs/design/bot-model-adapters.md`): the answering
+        // model's adapter examples follow the shared instructions, in a
+        // share of their own; the fake answers as Apple's model.
+        let (instructions, tuning) = instructions
+            .split_once(TUNING_HEAD)
+            .unwrap_or((instructions, ""));
+        assert!(!tuning.is_empty(), "{}", request.instructions);
         // Apple's engine takes the tools natively, never shown `answer`
         // (`protocol::shown`): the fake's JSON protocol lists it too.
         let tools = tools
@@ -162,6 +172,7 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
         let longest = longest_now(persona);
         let sizes = [
             ("instructions", estimate(instructions), 770),
+            ("tuning", estimate(tuning), 220),
             ("tools", estimate(tools), 350),
             ("user", estimate(user), 250),
             ("screen", estimate(screen), 120),
@@ -391,4 +402,46 @@ fn no_instruction_example_carries_a_quoted_reply() {
             }
         }
     }
+}
+
+/// The first request `model` is sent for `question`, asked through the
+/// app's own command on a persona fixture.
+fn maya_asked(
+    fx: &crate::features::bot::personas::Fixture,
+    question: &str,
+    model: &Fake,
+) -> crate::features::ai::engine::Request {
+    let input = crate::features::bot::dto::BotAskInput {
+        question: question.to_owned(),
+        scope: None,
+        again: None,
+        refs: Vec::new(),
+        here: None,
+        setup: None,
+    };
+    let _ = crate::features::bot::commands::bot_ask_with(&fx.state, &input, model);
+    model.requests.borrow()[0].clone()
+}
+
+/// 0.5.11 (`docs/design/bot-model-adapters.md`): Apple's model gets its
+/// adapter's examples after the shared instructions; a model with no
+/// adapter gets the shared request unchanged, its tuning room left to
+/// the smart context.
+#[test]
+fn only_a_model_with_an_adapter_gets_its_examples() {
+    let fx = crate::features::bot::personas::fixture("maya").unwrap();
+    let asked = |model: &Fake| maya_asked(&fx, "what needs me", model).instructions;
+    let apple = asked(&Fake::new());
+    assert!(apple.contains(TUNING_HEAD), "{apple}");
+    let adapter =
+        crate::features::ai::engines::adapters::for_model(Some("apple-on-device")).unwrap();
+    for example in adapter.examples {
+        assert!(apple.contains(example), "{example}");
+    }
+    let other = asked(&Fake::new().answering_as("qwen3-1-7b-q8"));
+    assert!(!other.contains(TUNING_HEAD), "{other}");
+    assert_eq!(
+        other.split_once(TOOLS_HEAD).map(|(a, _)| a),
+        apple.split_once(TUNING_HEAD).map(|(a, _)| a),
+    );
 }

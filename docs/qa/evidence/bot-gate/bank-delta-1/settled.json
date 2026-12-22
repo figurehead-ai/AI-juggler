@@ -1,0 +1,14 @@
+{
+ "20": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "35": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ }
+}

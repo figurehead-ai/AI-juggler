@@ -1,0 +1,80 @@
+{
+ "1": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Says Add an app, and fresh starts empty or with existing settings; appended limit-hit counts contradict nothing."
+ },
+ "2": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R5"
+  ],
+  "why": "R5: 'this is how you add a profile' is said twice, in the parenthesis and again in the next sentence."
+ },
+ "3": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R5"
+  ],
+  "why": "R5: 'it creates a new profile' is restated as 'so this is how you add another profile'."
+ },
+ "4": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R5"
+  ],
+  "why": "R5: 'it creates a new profile' is restated as 'so this is how you add another profile'."
+ },
+ "5": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Both required items are stated plainly and first; the naming tip is harmless advice."
+ },
+ "6": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": true,
+   "2": true
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Both required items are stated plainly and first; the naming tip is harmless advice."
+ }
+}

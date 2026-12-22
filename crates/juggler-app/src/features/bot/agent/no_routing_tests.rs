@@ -114,7 +114,8 @@ fn the_words_never_cut_or_switch_the_context() {
 /// Step 6: no aside path. Two turns read as asides by their meaning, one
 /// with the keeping words and one without, get the same context sections:
 /// no "About Bot itself:" card, the records kept; no word exempts a turn
-/// and no meaning strips one.
+/// and no meaning strips one. (0.5.11: a clearly aside meaning may move
+/// the question after the context; the sections stay the same.)
 #[test]
 fn no_word_or_meaning_sets_a_turn_aside() {
     use super::budget::RunKind;
@@ -134,7 +135,7 @@ fn no_word_or_meaning_sets_a_turn_aside() {
             .lines()
             .filter(|l| l.starts_with('<') && l.ends_with('>'))
             .map(str::to_owned)
-            .collect::<Vec<_>>()
+            .collect::<std::collections::BTreeSet<_>>()
     };
     assert_eq!(sections(TURNS[0]), sections(TURNS[1]));
 }
@@ -250,4 +251,28 @@ fn the_actions_on_the_named_records_kind_come_first() {
     if let Some(session) = prompt.find("\u{201c}Open its page\u{201d} in the session's menu") {
         assert!(card < session, "{prompt}");
     }
+}
+
+/// 0.5.11 (the 0.5.80 gate: "thx" read back the user's own work, and a
+/// webhook's answer took a second sentence from the context): a turn whose
+/// meaning is clearly aside says so as a data line and has its question
+/// after the context; every section stays. A turn about the user's work
+/// keeps the question before the context, with no such line.
+#[test]
+fn a_clearly_aside_turn_reads_its_question_last_with_every_section() {
+    use super::budget::RunKind;
+    use super::tests::{ASIDES, STUFF, aside_or_work, ask, goal, web_asks};
+    let first = |question: &str| {
+        let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+        let _ = ask(&goal(question), &fake, RunKind::Turn);
+        fake.requests.borrow()[0].prompt.clone()
+    };
+    let aside = first(ASIDES[1]);
+    assert!(aside.contains(super::prompt::ASIDE_READ), "{aside}");
+    let question = aside.find("Question:").expect("the question");
+    if let Some(context) = aside.find("<context>") {
+        assert!(context < question, "{aside}");
+    }
+    let work = first(STUFF);
+    assert!(!work.contains(super::prompt::ASIDE_READ), "{work}");
 }

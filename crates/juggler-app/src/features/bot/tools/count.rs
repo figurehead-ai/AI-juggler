@@ -589,17 +589,32 @@ pub fn needs_line_of(
             }
             told += 1;
             asks_named += 1;
-            said.push(row.quote.as_deref().map_or_else(
-                // Named as every other item is ("The session “e2e-flake”
-                // [r1] …"): the final bank, must 9 and 15, "The login-flow
-                // session [r4] asks" was the one item left out.
-                || format!("The {noun} \u{201c}{title}\u{201d}{cite} is waiting on you."),
-                |quote| {
+            // 0.5.11 (the 0.5.70 gate's dropped facts, devon 44 and maya
+            // 26: "how long has it waited" was in no request): how long it
+            // has waited, a sentence of its own after what it asks.
+            let waited = row
+                .at_ms
+                .filter(|at| *at <= now_ms)
+                .map_or(String::new(), |at| {
                     format!(
-                        "The {noun} \u{201c}{title}\u{201d}{cite} asks: \u{201c}{quote}\u{201d}"
+                        " It has waited since {} ({}).",
+                        crate::features::bot::environment::time_words(at, now_ms),
+                        crate::features::ai::world::resolve::age_words(now_ms, at)
                     )
-                },
-            ));
+                });
+            said.push(
+                row.quote.as_deref().map_or_else(
+                    // Named as every other item is ("The session “e2e-flake”
+                    // [r1] …"): the final bank, must 9 and 15, "The login-flow
+                    // session [r4] asks" was the one item left out.
+                    || format!("The {noun} \u{201c}{title}\u{201d}{cite} is waiting on you."),
+                    |quote| {
+                        format!(
+                            "The {noun} \u{201c}{title}\u{201d}{cite} asks: \u{201c}{quote}\u{201d}"
+                        )
+                    },
+                ) + &waited,
+            );
             continue;
         }
         let (one, many) = need_words(row, now_ms);

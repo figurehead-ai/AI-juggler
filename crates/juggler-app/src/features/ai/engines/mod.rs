@@ -20,6 +20,7 @@
 //! Apple helper is never started; the local engine has no helper there
 //! yet, and the server stub serves nothing (D-52).
 
+pub mod adapters;
 pub mod apple;
 pub mod helper;
 pub mod local;

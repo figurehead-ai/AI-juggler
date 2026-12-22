@@ -31,8 +31,12 @@ pub(super) fn untimed_kinds(kinds: &[&[crate::features::bot::dto::BotRowInfo]]) 
         .filter_map(|rows| {
             let first = rows.first()?;
             rows.iter().all(|r| r.at_ms.is_none()).then(|| {
+                // 0.5.11 (the gate's 0.5.70 run, must 79: "none of the
+                // accounts keep a time of change" went back as a denied
+                // read twice): said as our other lines say a fact not kept,
+                // so the answer that says it is held to it.
                 format!(
-                    "no {} keeps a time of change: AI Juggler records none, so none is in this list",
+                    "AI Juggler keeps no time of change for any {}, so none is in this list",
                     crate::features::bot::tools::count::kind_noun(first.kind)
                 )
             })

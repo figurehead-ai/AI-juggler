@@ -268,6 +268,14 @@ fn the_gate_53_a_denied_open_goes_back_when_its_row_opens_it() {
             .err(),
         Some(Refusal::Opens)
     );
+    // 0.5.11 (the gate's 0.5.70 run, must 53 on Bot, Apple's draft word
+    // for word): the denial led a longer answer and was tidied away as a
+    // lead before the check read it; it is read on the draft as written.
+    assert_eq!(
+        turn.plain("I cannot directly open \u{201c}Personal Max\u{201d} because it is an account, and I cannot directly open accounts in AI Juggler. However, you can open its page on the account's card in the Accounts section. Alternatively, you can open its page in an ended session's menu on History.")
+            .err(),
+        Some(Refusal::Opens)
+    );
     let right = "Here is \u{201c}Personal Max\u{201d}: one click on its row under this answer opens its page.";
     assert!(turn.plain(right).is_ok(), "{:?}", turn.plain(right));
     let plain = "- Account \u{201c}Personal Max\u{201d} [r1], 62% left of its weekly window now (38% used), resets in 3 days (why: named in your question)";
@@ -297,4 +305,17 @@ fn the_gate_31_a_quoted_wire_state_goes_back() {
     );
     let right = "The session \u{201c}billing-migration\u{201d} has reached its limit.";
     assert!(turn.plain(right).is_ok(), "{:?}", turn.plain(right));
+}
+
+/// 0.5.11 (the gate's 0.5.73 run, must 29 on the long-running fixture,
+/// Apple's draft word for word): Bot quoting what its own last report said
+/// is the answer, never talk of its own steps.
+#[test]
+fn the_gate_29_quoting_its_own_last_report_stands() {
+    let given = "- About you, Bot (reports): The report at 12:30 PM today went out.\n- About you, Bot (reports): The last posted report (12:30 PM today) said: \u{201c}'checkout flow' moved forward on web.\u{201d} \u{201c}Team is near its weekly limit.\u{201d}";
+    let turn = Turn::new("what did you say in your last report", given, &[]);
+    let said = turn.plain("I said in my last report: \u{201c}'checkout flow' moved forward on web.\u{201d} \u{201c}Team is near its weekly limit.\u{201d}");
+    assert!(said.is_ok(), "{said:?}");
+    let said = turn.plain("My last report, at 12:30 PM today, said that \u{201c}checkout flow\u{201d} moved forward on web and that Team is near its weekly limit.");
+    assert!(said.is_ok(), "{said:?}");
 }

@@ -63,8 +63,11 @@ pub fn answer_shape_for(acts: &[&str]) -> Value {
                         ),
                     ],
                 ),
+                // 0.5.11 (the 0.5.70 gate's dropped facts, longrun 48: the
+                // text promises four sentences and the list held three, so
+                // a third fact was cut): as many as the text says.
                 1,
-                3,
+                4,
             ),
         ),
         (

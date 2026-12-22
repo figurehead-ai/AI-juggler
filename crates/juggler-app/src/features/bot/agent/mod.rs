@@ -461,6 +461,10 @@ struct Run<'a, 'm> {
     draft: Option<ConfirmDraft>,
     sub_records: Vec<(crate::features::ai::tools::RefKind, String)>,
     protocol: ToolProtocol,
+    /// 0.5.11: the answering model's adapter, if any ([`prompt::tuning`]).
+    adapter: Option<&'static crate::features::ai::engines::adapters::ModelAdapter>,
+    /// 0.5.11: the turn's meaning is clearly aside ([`sense::clearly_aside`]).
+    aside: bool,
     slice: Option<Slice>,
     slice_steps: u32,
     slice_started: Instant,
@@ -554,12 +558,16 @@ pub fn run_from(
         draft: None,
         sub_records: Vec::new(),
         protocol: model.tool_protocol(),
+        adapter: crate::features::ai::engines::adapters::for_model(
+            model.status().model_id.as_deref(),
+        ),
         slice,
         slice_steps: 0,
         slice_started: Instant::now(),
         done: carried.done,
         waiting: carried.waiting,
         queried_kinds: Vec::new(),
+        aside: false,
     };
     // 0.5.5 J22 §2.2: the capability card, counted once by code at the
     // start; its counts are checked as `count`'s are.
@@ -642,11 +650,15 @@ impl Run<'_, '_> {
         if cx.kind != RunKind::Sub {
             self.now_facts = cx.reads.now_facts();
         }
+        // Bot v3 §3.4: a question whose meaning (embeddings, never a word
+        // list) is about the user seeds their own node at full weight.
+        let about_user =
+            cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
+        // 0.5.11: only the request's order and one data line follow it.
+        self.aside = cx.kind != RunKind::Sub
+            && !about_user
+            && sense::clearly_aside(self.model, &goal.question, goal.lang);
         self.world = if goal.context.is_empty() {
-            // Bot v3 §3.4: a question whose meaning (embeddings, never a word
-            // list) is about the user seeds their own node at full weight.
-            let about_user =
-                cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
             let lines = seeded::smart_context(
                 cx,
                 goal,
@@ -823,6 +835,11 @@ impl Run<'_, '_> {
     fn request(&self, offered: &[Offered]) -> Result<Request, context::CoreOverflow> {
         let sub = self.cx.kind == RunKind::Sub;
         let mut goal = prompt::goal(&self.goal.question, &self.refs, sub, &self.goal.here);
+        if self.aside {
+            // 0.5.11: what the turn's meaning read, as a data line (the
+            // model still decides what to say and whether to read).
+            goal.insert(1, prompt::ASIDE_READ.to_owned());
+        }
         // Bot v3 §3.1: `<now>` (time, quiet hours, next report) is its own
         // block beside every question; a word list would miss "is it Friday?".
         let this = self.this_computer_line();
@@ -879,6 +896,7 @@ impl Run<'_, '_> {
                 )],
                 ..Piece::default()
             },
+            prompt::tuning(self.adapter),
             Piece {
                 section: "tools",
                 heading: Some("Tools you may call this step:".to_owned()),
@@ -938,20 +956,12 @@ impl Run<'_, '_> {
                 .any(|(section, n)| *n > 0 && results.contains(section))
                 || assembled.dropped.iter().any(|s| results.contains(s)),
         );
-        let mut prompt = assembled.text(&[
-            "thread",
-            "you",
-            "here",
-            "now",
-            "goal",
-            "card",
-            "world",
-            "scratchpad",
-            "last_result",
-            "ledger",
-            "earlier_results",
-            "conversation",
-        ]);
+        let order = prompt::sections(self.aside);
+        let mut prompt = if self.aside {
+            assembled.text_in(&order)
+        } else {
+            assembled.text(&order)
+        };
         prompt.push_str("\n\nYour next step:");
         let max_tokens = if self.cx.lane.is_some_and(Lane::background) {
             self.row.output.min(BG_OUTPUT_MAX)
@@ -959,7 +969,8 @@ impl Run<'_, '_> {
             self.row.output
         };
         Ok(Request {
-            instructions: assembled.text(&["instructions", "tools"]),
+            // 0.5.11: tuning's share is spare, last in the row, read here.
+            instructions: assembled.text_in(&["instructions", "tuning", "tools"]),
             prompt,
             shape: Some(protocol::step_shape(offered)),
             max_tokens,

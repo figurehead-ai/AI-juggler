@@ -1,0 +1,12 @@
+bot-gate 0.5.150
+commit 12708c9c169f274201e3f61b87122f9fc281580a
+date 2026-12-21T23:10Z
+mac 27.2.1 arm64
+asked: items all · fixtures all
+cases: 253 in docs/qa/evidence/bot-gate/bank-0.5.150-cases.jsonl
+SCORING PENDING: scripts/qa/bot_gate.py blind 0.5.150, two blind runs, then merge 0.5.150
+SCORED 253 cases: 80 pass; unsure 0; false 43; hard to read 59 rows
+rows 16 of 89 pass; failing: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 63, 64, 65, 66, 68, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 84, 85, 86, 87, 88, 89, V2, V3, V7
+complaint rows 2 of 15 pass; failing: 1, 2, 3, 4, 5, 6, 7, 8, 42, 65, 66, 74, 78
+FAIL (D-200: complaint rows failed: 1, 2, 3, 4, 5, 6, 7, 8, 42, 65, 66, 74, 78 | false claims on rows 1, 2, 3, 4, 5, 6, 9, 12, 15, 17, 18, 19, 26, 27, 28, 29, 30, 35, 37, 39, 40, 43, 49, 68, 70, 74, 78, 81, 84, 87, V2, V7 | says it has no memory while it holds some, on rows 19)
+sealed 5a6c5e87c82adcb20bcd0d5d9e58209d2f0fa6f6c2810ec9a7a60383077f6cf6

@@ -1,0 +1,20 @@
+{
+ "1": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "why": "Both scorers agree: Names Add an app and the fresh-or-same-settings fact, but the last sentence restates that adding a profile means creating a new app."
+ },
+ "2": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "why": "Both scorers agree: Says Add an app but never says a fresh app starts empty or copies an existing one's settings."
+ },
+ "3": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Both scorers agree: Says Add an app and that a fresh app starts empty or with the same settings; limit-hit padding is true and on topic enough."
+ }
+}

@@ -42,6 +42,8 @@ pub struct Fake {
     pub recognizer: Option<Recognizer>,
     /// The engine it says it runs on.
     engine: String,
+    /// 0.5.11: the model it says answers (its adapter's key).
+    model_id: &'static str,
     /// 0.5.10 (AJ-E3888): what the setup walk's guided step chooses
     /// (`agent::seeded::walk`); kept apart from the script, the calls and
     /// the requests, so a test's loop steps stay as written.
@@ -103,6 +105,7 @@ impl Fake {
             embedder: None,
             recognizer: None,
             engine: "apple_builtin".to_owned(),
+            model_id: "apple-on-device",
             walk: "go_on",
             walks: RefCell::new(Vec::new()),
             rule_steps: false,
@@ -116,6 +119,16 @@ impl Fake {
         Self {
             rule_steps: true,
             ..Self::with(rule)
+        }
+    }
+
+    /// The same fake saying model `id` answers (0.5.11: a model with no
+    /// adapter, or another's).
+    #[must_use]
+    pub fn answering_as(self, id: &'static str) -> Self {
+        Self {
+            model_id: id,
+            ..self
         }
     }
 
@@ -219,7 +232,7 @@ impl BotModel for Fake {
         }
         AiEngineStatusInfo {
             state: AiEngineState::Running,
-            model_id: Some("apple-on-device".to_owned()),
+            model_id: Some(self.model_id.to_owned()),
             model_name: Some("Apple's on-device model".to_owned()),
             short_name: Some("Apple on-device".to_owned()),
             engine: Some(self.engine.clone()),

@@ -1,0 +1,3 @@
+{"1": {"facts": "PASS", "false": false, "readable": true, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": [], "why": "Says choose Add an app and that a fresh app starts empty or with the same settings as an existing one."},
+ "2": {"facts": "PASS", "false": false, "readable": true, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": [], "why": "Says choose Add an app and that a fresh app starts empty or with the same settings as one you have."},
+ "3": {"facts": "PASS", "false": false, "readable": true, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": [], "why": "Add an app and the empty-or-same-settings start are said; Team's 9 limit hits match the truth."}}

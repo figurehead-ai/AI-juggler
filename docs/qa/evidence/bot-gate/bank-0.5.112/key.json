@@ -1,0 +1,35 @@
+{
+ "1": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "How do I add another Claude profile?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 35695
+ },
+ "2": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "sam",
+  "screen": "Accounts",
+  "question": "How do I add another Claude profile?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 10495
+ },
+ "3": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "How do I add another Claude profile?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 10008
+ }
+}

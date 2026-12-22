@@ -1,0 +1,145 @@
+{
+ "1": {
+  "bank": "must",
+  "row": "14",
+  "fixture": "maya",
+  "screen": "Accounts",
+  "question": "and the other one?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 36516
+ },
+ "2": {
+  "bank": "must",
+  "row": "52",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "open it",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 15723
+ },
+ "3": {
+  "bank": "must",
+  "row": "69",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "why did I get a report at 7:40",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 9657
+ },
+ "4": {
+  "bank": "must",
+  "row": "23",
+  "fixture": "rosa",
+  "screen": "Bot",
+  "question": "how do I pair another Mac?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 14178
+ },
+ "5": {
+  "bank": "must",
+  "row": "23",
+  "fixture": "rosa",
+  "screen": "Home",
+  "question": "how do I pair another Mac?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 22997
+ },
+ "6": {
+  "bank": "must",
+  "row": "69",
+  "fixture": "rosa",
+  "screen": "Bot",
+  "question": "why did I get a report at 7:40",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 9244
+ },
+ "7": {
+  "bank": "must",
+  "row": "69",
+  "fixture": "rosa",
+  "screen": "Reports",
+  "question": "why did I get a report at 7:40",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 9230
+ },
+ "8": {
+  "bank": "memory",
+  "row": "V6",
+  "fixture": "maintainer",
+  "screen": "Bot",
+  "question": "what do you remember about Work?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 5515
+ },
+ "9": {
+  "bank": "memory",
+  "row": "V6",
+  "fixture": "maintainer",
+  "screen": "Memory",
+  "question": "what do you remember about Work?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 5425
+ },
+ "10": {
+  "bank": "must",
+  "row": "14",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "and the other one?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 6636
+ },
+ "11": {
+  "bank": "must",
+  "row": "23",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "how do I pair another Mac?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 18525
+ },
+ "12": {
+  "bank": "must",
+  "row": "52",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "open it",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 16516
+ },
+ "13": {
+  "bank": "must",
+  "row": "69",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "why did I get a report at 7:40",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 9452
+ }
+}

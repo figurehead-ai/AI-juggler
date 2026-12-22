@@ -224,11 +224,32 @@ pub const USER: Anchors = Anchors {
     ],
 };
 
-/// The turn's meaning against [`USER`], [`ASIDE`] and [`WORK`].
-const ABOUT: [Anchors; 3] = [USER, ASIDE, WORK];
+/// 0.5.11 (the gate's 0.5.70 run, must 29, 66, 73 and 86: questions about
+/// Bot or AI Juggler themselves, how to do something there, or an order
+/// to change how Bot works landed nearest [`USER`] for want of their own
+/// class, and Bot's whole memory led the context): a turn about the app
+/// and Bot, held against [`USER`]. Written for it, none from the bank.
+pub const APP: Anchors = Anchors {
+    key: "app",
+    lines: &[
+        "How do I set up a new profile?",
+        "Where do I change the notification sound?",
+        "How often do you post updates?",
+        "What did your latest summary say?",
+        "Make your updates shorter.",
+        "Which model are you running on?",
+        "How does moving a chat to another account work?",
+        "Where are the backup settings?",
+        "What can you do for me?",
+        "Turn off the evening summary.",
+    ],
+};
+
+/// The turn's meaning against [`USER`], [`ASIDE`], [`WORK`] and [`APP`].
+const ABOUT: [Anchors; 4] = [USER, ASIDE, WORK, APP];
 
 /// Whether a turn's whole meaning is about the user themselves: nearer
-/// [`USER`] than both [`ASIDE`] and [`WORK`], by the engine's embeddings.
+/// [`USER`] than [`ASIDE`], [`WORK`] and [`APP`], by the engine's embeddings.
 /// False when the engine has none now, or in another language. It only
 /// decides how strongly the user's own node seeds the smart context
 /// (Bot v3 §3.4); the `<user>` block is there on every turn.
@@ -246,12 +267,15 @@ pub fn about_user(model: &dyn BotModel, turn: &str, lang: BotLang) -> bool {
     let Some(near) = near.of.into_iter().next() else {
         return false;
     };
-    let (Some(user), Some(aside), Some(work)) =
-        (near.get("user"), near.get("aside"), near.get("work"))
-    else {
+    let (Some(user), Some(aside), Some(work), Some(app)) = (
+        near.get("user"),
+        near.get("aside"),
+        near.get("work"),
+        near.get("app"),
+    ) else {
         return false;
     };
-    *user > aside.max(*work)
+    *user > aside.max(*work).max(*app)
 }
 
 /// A turn about the user's own work, however vague, held against
@@ -288,6 +312,23 @@ const TURN: [Anchors; 2] = [ASIDE, WORK];
 /// as aside. Moving the margin either way trades one side's misses for
 /// the other's.
 pub const ASIDE_BY: f32 = 0.0;
+
+/// How much nearer to [`ASIDE`] than to [`WORK`] a turn is read as
+/// clearly aside (0.5.11: where its question goes in the request, never
+/// what goes in). Measured on macOS's embedding through the real helper
+/// on lines written for it, none from the bank: thanks and small talk
+/// read +0.11 to +0.33; plain questions about the user's own plans,
+/// sessions and reports at most +0.08 ("keep reports brief"), several of
+/// them above [`ASIDE_BY`].
+pub const ASIDE_CLEAR: f32 = 0.10;
+
+/// Whether a turn's meaning is clearly aside: nearer [`ASIDE`] than
+/// [`WORK`] by more than [`ASIDE_CLEAR`] (0.5.11, the 0.5.80 gate's
+/// "thx" recaps). Only where the question sits and one data line follow
+/// it, never what goes in.
+pub fn clearly_aside(model: &dyn BotModel, question: &str, lang: BotLang) -> bool {
+    about_work(model, question, lang).is_some_and(|(_, margin)| margin > ASIDE_CLEAR)
+}
 
 /// Whether a turn is about the user's work by its meaning, with its
 /// margin (aside's nearness less work's): `None` when the engine has no

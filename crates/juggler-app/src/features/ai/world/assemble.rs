@@ -484,6 +484,55 @@ pub fn named_records(world: &World, question: &str) -> Vec<(&'static str, String
     out
 }
 
+/// The entity kinds of the pack (Bot memory v2 §4: kinds are data) the
+/// question says by name, one or many ("my accounts", "a session"), each
+/// with the word it said: the one reading [`kind_patterns`] and
+/// [`kind_records`] share.
+fn kinds_said(question: &str) -> Vec<(&'static str, String)> {
+    let asked = words(question);
+    super::pack::entity_kinds()
+        .filter_map(|kind| {
+            [kind.to_owned(), format!("{kind}s")]
+                .into_iter()
+                .find(|word| asked.contains(&format!(" {word} ")))
+                .map(|word| (kind, word))
+        })
+        .collect()
+}
+
+/// The most records of one kind the question says that seed the walk.
+const KIND_SEEDS: usize = 4;
+/// How strongly each seeds: below a record named (1.0), above what one
+/// step of the walk reaches (0.7).
+const KIND_SEED: f32 = 0.8;
+
+/// 0.5.11 (CI's run of `which_pool_has_the_most_tasks_keeps_a_right_draft`,
+/// and any Mac without the embedding asset: "which pool has the most
+/// tasks" named no record, and with no embeddings nothing found a pool or
+/// a task by meaning, so the context held neither): for each entity kind
+/// the question says, its records, the most recently active first, at most
+/// [`KIND_SEEDS`] a kind, each with its seed weight and the word that
+/// brought it. Only added to what the walk starts from; ranking still
+/// decides what goes in, on every engine.
+fn kind_records(world: &World, question: &str) -> Vec<(String, f32, String)> {
+    let mut out = Vec::new();
+    for (kind, word) in kinds_said(question) {
+        let mut rows: Vec<&BotRowInfo> = world
+            .named_rows()
+            .filter(|row| {
+                super::pack::entity_of_row(row.kind.wire()).is_some_and(|k| k.name == kind)
+            })
+            .collect();
+        rows.sort_by_key(|row| std::cmp::Reverse(row.at_ms.unwrap_or(i64::MIN)));
+        out.extend(
+            rows.into_iter()
+                .take(KIND_SEEDS)
+                .map(|row| (row_key(row), KIND_SEED, word.clone())),
+        );
+    }
+    out
+}
+
 /// How far back [`kind_patterns`] looks: a Pattern last seen before
 /// this no longer "keeps happening".
 const KIND_PATTERNS_MS: i64 = 30 * 86_400_000;
@@ -499,11 +548,9 @@ fn kind_patterns(
     let Some(pattern) = super::pack::Sort::Pattern.node_kind() else {
         return Vec::new();
     };
-    let asked = words(question);
-    let said: Vec<&str> = super::pack::entity_kinds()
-        .filter(|kind| {
-            asked.contains(&format!(" {kind} ")) || asked.contains(&format!(" {kind}s "))
-        })
+    let said: Vec<&str> = kinds_said(question)
+        .into_iter()
+        .map(|(kind, _)| kind)
         .collect();
     if said.is_empty() {
         return Vec::new();
@@ -695,6 +742,18 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     if named_none && super::ablation::on(super::ablation::Piece::Patterns) {
         for (key, weight) in kind_patterns(&reader, ask.question, now) {
             if !given.iter().any(|(k, _)| *k == key) {
+                given.push((key, weight));
+            }
+        }
+    }
+    // 0.5.11: a question that says a kind of record and names none of
+    // them brings that kind's records too (`kind_records`), on every
+    // engine, so a Mac with no embeddings still reaches them.
+    let mut kind_word: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    if named_none {
+        for (key, weight, word) in kind_records(ask.world, ask.question) {
+            if !given.iter().any(|(k, _)| *k == key) {
+                kind_word.insert(key.clone(), word);
                 given.push((key, weight));
             }
         }
@@ -957,13 +1016,15 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             // "named in your question", the ones talked about before, the
             // user's own node and the topic's too; Bot said so back.
             let from = if talked.contains(origin) {
-                "talked about"
+                "talked about".to_owned()
             } else if origin == super::link::USER_KEY {
-                "about you"
+                "about you".to_owned()
+            } else if let Some(word) = kind_word.get(origin) {
+                format!("the question says \u{201c}{word}\u{201d}")
             } else {
-                "the current topic"
+                "the current topic".to_owned()
             };
-            from.clone_into(&mut it.why);
+            it.why = from;
         }
         out.items.push(it);
         if let Some((kind, key)) = resolved.record.clone() {

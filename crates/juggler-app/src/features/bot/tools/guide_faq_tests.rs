@@ -129,6 +129,10 @@ fn the_line_points_at_its_section() {
 /// The lookup stays inside the context builder's budget (W5's: a whole
 /// smart context in under 14 ms on the large world): an FAQ line, the
 /// passage's choice included, well under it, the index built once.
+/// 0.5.11 (CI's loaded runner measured 5.9 ms by the wall clock, a Mac
+/// 1.5 ms, on a path this release didn't change): this thread's CPU time,
+/// as the world's budget tests measure, after a warm-up, the median of
+/// seven rounds; the 5 ms limit stays.
 #[test]
 fn a_lookup_stays_inside_the_context_budget() {
     let asked = [
@@ -139,12 +143,44 @@ fn a_lookup_stays_inside_the_context_budget() {
         "which session started first",
         "can work move to my other account automatically?",
     ];
-    let _ = line(asked[0], None);
-    let started = std::time::Instant::now();
     for question in asked {
         let _ = line(question, None);
     }
-    let each = started.elapsed() / u32::try_from(asked.len()).unwrap();
-    eprintln!("an FAQ line takes {each:?}");
+    let mut rounds: Vec<std::time::Duration> = (0..7)
+        .map(|_| {
+            let started = cpu_time::ThreadTime::now();
+            for question in asked {
+                let _ = line(question, None);
+            }
+            started.elapsed() / u32::try_from(asked.len()).unwrap()
+        })
+        .collect();
+    rounds.sort();
+    let each = rounds[rounds.len() / 2];
+    eprintln!("an FAQ line takes {each:?} of CPU time (median of {rounds:?})");
     assert!(each < std::time::Duration::from_millis(5), "{each:?}");
+}
+
+/// 0.5.11 (the gate's 0.5.70 run, must 72: the section's list, where "at
+/// most 3 times in 10 minutes" is, was a chunk of its own and never came):
+/// a question the FAQ answers whole reads its section on past its first
+/// chunk, by either of the section's own questions; the passage stays in
+/// its room.
+#[test]
+fn an_faq_question_reads_its_whole_section() {
+    for asked in [
+        "what does Keep alive do",
+        "Will an app I keep alive start again if it quits?",
+    ] {
+        let said = super::super::passage(asked, None).unwrap();
+        assert!(
+            said.contains("At most 3 times in 10 minutes"),
+            "{asked}: {said}"
+        );
+        assert!(said.contains("off by default"), "{asked}: {said}");
+        assert!(
+            said.chars().count() < super::super::PASSAGE_CHARS * 3 + 200,
+            "{said}"
+        );
+    }
 }

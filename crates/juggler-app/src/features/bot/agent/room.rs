@@ -482,7 +482,17 @@ pub fn wrong_cited(
 fn credited(question: &str, sentences: &[(&str, Vec<String>)], accounts: &[&Row]) -> Option<Wrong> {
     let ranking = ranked(accounts.iter().copied());
     let top = ranking.first()?;
-    let asked = accounts.iter().any(|r| names(question, &r.title));
+    // 0.5.11 (the 0.5.102 run, must 33 on Maya's Accounts screen: "and
+    // codex?" answered with “ChatGPT Plus”, the Codex Account, went back
+    // as crediting less than the most): an Account the question names by
+    // the tool it signs in to is asked about, as one named by its name is.
+    let asked = accounts.iter().any(|r| {
+        names(question, &r.title)
+            || r.provider
+                .as_deref()
+                .and_then(crate::features::bot::ready::tool_word)
+                .is_some_and(|tool| names(question, &tool))
+    });
     let credited: Vec<&Row> = crediting(sentences, accounts)
         .into_iter()
         .map(|(_, row)| row)
@@ -554,125 +564,6 @@ fn crediting<'r>(sentences: &[(&str, Vec<String>)], accounts: &[&'r Row]) -> Vec
     out
 }
 
-/// D-184 (bank4, maya 33 and 14: a room answer crediting an Account at
-/// 96 % went back, a step, or the follow-up's "two accounts with room
-/// left: Work Max … and Personal Max …" stood): the sentences that credit
-/// a nearly-out Account with room, by index, so code can leave them out.
-#[must_use]
-pub fn credits_full_at(sentences: &[(&str, Vec<String>)], accounts: &[Row]) -> Vec<usize> {
-    let accounts: Vec<&Row> = accounts
-        .iter()
-        .filter(|r| r.kind == BotRowKind::Account && !r.name_hidden)
-        .collect();
-    let mut out: Vec<usize> = crediting(sentences, &accounts)
-        .into_iter()
-        .filter(|(_, row)| fullest(row).is_some_and(|u| u >= FULL))
-        .map(|(at, _)| at)
-        .collect();
-    out.dedup();
-    out
-}
-
-/// Whether a sentence of the draft, as written, credits something with
-/// room (a lead like "I found the account with room:" is tidied away
-/// later, its credit with it).
-#[must_use]
-pub fn credits_room(sentences: &[(&str, Vec<String>)]) -> bool {
-    sentences
-        .iter()
-        .any(|(t, _)| !t.trim_end().ends_with('?') && (claims_room(t) || credits(t)))
-}
-
-/// The room line's sentence for row `at` of `verdict`, with the handle of
-/// its Account (the run's ref table issued one when the line came in).
-fn line_sentence(
-    verdict: &crate::features::bot::usage::Verdict,
-    at: usize,
-    refs: &crate::features::ai::tools::refs::RefTable,
-) -> Option<(String, Vec<String>)> {
-    let n = u32::try_from(at + 1).ok()?;
-    let (sentence, _) = verdict.sentences.iter().find(|(_, cites)| cites == &[n])?;
-    let row = verdict.rows.get(at)?;
-    let handle = refs.handle_of(crate::features::ai::tools::RefKind::Account, &row.id);
-    Some((sentence.clone(), handle.into_iter().collect()))
-}
-
-/// D-184 (bank4, maya 33 and 14): a room answer that credited a
-/// nearly-out Account, fixed in code instead of a send-back (a step):
-/// those sentences left out, and the room line's sentence for the Account
-/// with the most room added when the rest doesn't name it. `false` when
-/// it can't (no room line this run, or nothing would be left), and the
-/// send-back stands.
-pub(super) fn refill(
-    sentences: &mut Vec<(String, Vec<String>)>,
-    full: &[usize],
-    verdict: Option<&crate::features::bot::usage::Verdict>,
-    refs: &crate::features::ai::tools::refs::RefTable,
-) -> bool {
-    let Some(verdict) = verdict else {
-        return false;
-    };
-    let top = verdict.most_room().and_then(|at| {
-        Some((
-            verdict.rows.get(at)?.title.clone(),
-            line_sentence(verdict, at, refs)?,
-        ))
-    });
-    let kept: Vec<(String, Vec<String>)> = sentences
-        .iter()
-        .enumerate()
-        .filter(|(at, _)| !full.contains(at))
-        .map(|(_, s)| s.clone())
-        .collect();
-    let mut kept = kept;
-    if let Some((title, line)) = top
-        && !kept.iter().any(|(t, _)| names(t, &title))
-    {
-        kept.push(line);
-    }
-    if kept.is_empty() || kept.len() == sentences.len() && full.is_empty() {
-        return false;
-    }
-    *sentences = kept;
-    true
-}
-
-/// D-184 (bank4, maya 10 in both runs: "which account has room" said only
-/// "“Personal Max” has 62% …" while the room line held three): a room
-/// answer naming fewer Accounts than the room line holds gets the line's
-/// sentences for the rest, in code. Only on a thread's first turn, when
-/// the question names no Account and the draft credited room (`credited`;
-/// "and the other one?" asks for one).
-pub(super) fn completed(
-    sentences: &mut Vec<(String, Vec<String>)>,
-    question: &str,
-    follow_up: bool,
-    credited: bool,
-    verdict: Option<&crate::features::bot::usage::Verdict>,
-    refs: &crate::features::ai::tools::refs::RefTable,
-) {
-    let Some(verdict) = verdict else { return };
-    if follow_up || !credited || verdict.rows.iter().any(|r| names(question, &r.title)) {
-        return;
-    }
-    let all: String = sentences
-        .iter()
-        .map(|(t, _)| t.as_str())
-        .collect::<Vec<_>>()
-        .join(" ");
-    let named = |title: &str| names(&all, title);
-    if !verdict.rows.iter().any(|r| named(&r.title)) {
-        return;
-    }
-    for (at, row) in verdict.rows.iter().enumerate() {
-        if !named(&row.title)
-            && let Some(line) = line_sentence(verdict, at, refs)
-        {
-            sentences.push(line);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Wrong, ranked, wrong, wrong_cited};
@@ -699,6 +590,26 @@ mod tests {
                 &accounts
             ),
             None
+        );
+    }
+
+    /// The 0.5.102 run, must 33: "and codex?" names the Codex Account by
+    /// its tool, so crediting it isn't crediting less than the most.
+    #[test]
+    fn an_account_asked_by_its_tool_may_be_credited() {
+        let codex = crate::features::bot::dto::BotRowInfo {
+            provider: Some("codex".to_owned()),
+            ..account("ChatGPT Plus", 55)
+        };
+        let accounts = [account("Personal Max", 38), codex];
+        let credit = ["\u{201c}ChatGPT Plus\u{201d} has room: 45% left."];
+        assert_eq!(wrong("and codex?", &credit, &accounts), None);
+        assert_eq!(
+            wrong("which account has room", &credit, &accounts),
+            Some(Wrong::NotMost(
+                "ChatGPT Plus".to_owned(),
+                "Personal Max".to_owned()
+            ))
         );
     }
 

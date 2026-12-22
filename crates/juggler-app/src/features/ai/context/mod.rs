@@ -16,7 +16,11 @@
 //! - **elastic** (Bot v3 §3.1): one droppable section, the smart context,
 //!   takes all the room the others leave. Unused core room flows to it,
 //!   and on later steps the results' sections take theirs first, so it
-//!   shrinks as they grow; its share is only the least it is promised.
+//!   shrinks as they grow; its share is only the least it is promised;
+//! - **spare** (0.5.11, `docs/design/bot-model-adapters.md`): a section
+//!   that reserves nothing and takes only the room the elastic one
+//!   leaves, at most its share. A model's adapter examples are one: an
+//!   enhancement that gives way to the smart context, never a cut of it.
 //!
 //! Rows are compiled data, one per window ([`BudgetRow`]); a request picks
 //! the largest row its engine's window holds ([`row_for`]). `BotStep` is
@@ -38,6 +42,9 @@ pub struct Share {
     pub tokens: u32,
     /// Takes all the room the other sections leave (Bot v3 §3.1).
     pub elastic: bool,
+    /// Reserves nothing: takes the room the elastic section leaves, at
+    /// most its share (0.5.11).
+    pub spare: bool,
 }
 
 /// A budget row: the sections' shares for one window.
@@ -72,13 +79,16 @@ impl BudgetRow {
             .saturating_sub(core)
     }
 
-    /// Every share, the output and the margin together.
+    /// Every share a section is promised, the output and the margin
+    /// together (a spare share is promised nothing).
     #[must_use]
     pub const fn total(&self) -> u32 {
         let mut sum = self.output + self.margin;
         let mut i = 0;
         while i < self.shares.len() {
-            sum += self.shares[i].tokens;
+            if !self.shares[i].spare {
+                sum += self.shares[i].tokens;
+            }
             i += 1;
         }
         sum
@@ -98,6 +108,7 @@ const fn core(section: &'static str, tokens: u32) -> Share {
         drop: 0,
         tokens,
         elastic: false,
+        spare: false,
     }
 }
 
@@ -108,6 +119,7 @@ const fn droppable(section: &'static str, drop: u8, tokens: u32) -> Share {
         drop,
         tokens,
         elastic: false,
+        spare: false,
     }
 }
 
@@ -118,6 +130,18 @@ const fn elastic(section: &'static str, drop: u8, tokens: u32) -> Share {
         drop,
         tokens,
         elastic: true,
+        spare: false,
+    }
+}
+
+const fn spare(section: &'static str, drop: u8, tokens: u32) -> Share {
+    Share {
+        section,
+        core: false,
+        drop,
+        tokens,
+        elastic: false,
+        spare: true,
     }
 }
 
@@ -134,7 +158,12 @@ const fn elastic(section: &'static str, drop: u8, tokens: u32) -> Share {
 /// 0.5.10's again, 770 (they measured 84 of 253 on the gate against 51
 /// for slice 3's 450-token text); their room comes from the smart
 /// context's least share (on a first step it still takes every token
-/// the others leave).
+/// the others leave). 0.5.11 (`docs/design/bot-model-adapters.md`, the
+/// 0.5.80 gate: a core `tuning` share of 220 came out of the smart
+/// context's room, which is the room its lines are chosen in, and facts
+/// 0.5.70's context held went missing): a model's adapter examples are a
+/// spare share, placed after the smart context in the room it leaves, so
+/// they never cut it.
 pub const BOT_STEP: [BudgetRow; 2] = [
     BudgetRow {
         name: "bot_step",
@@ -154,6 +183,7 @@ pub const BOT_STEP: [BudgetRow; 2] = [
             droppable("ledger", 3, 130),
             droppable("earlier_results", 2, 100),
             droppable("conversation", 1, 50),
+            spare("tuning", 6, 220),
         ],
         output: 250,
         margin: 196,
@@ -176,6 +206,7 @@ pub const BOT_STEP: [BudgetRow; 2] = [
             droppable("ledger", 3, 400),
             droppable("earlier_results", 2, 500),
             droppable("conversation", 1, 250),
+            spare("tuning", 6, 220),
         ],
         output: 300,
         margin: 292,
@@ -270,6 +301,22 @@ impl Assembled {
             .collect::<Vec<_>>()
             .join("\n\n")
     }
+
+    /// The sections `of`, in the order `of` names them (0.5.11: a spare
+    /// share is placed last in its row but read where the request puts
+    /// it, and an aside turn's question goes after its context).
+    #[must_use]
+    pub fn text_in(&self, of: &[&str]) -> String {
+        of.iter()
+            .filter_map(|want| {
+                self.sections
+                    .iter()
+                    .find(|(s, text)| s == want && !text.is_empty())
+                    .map(|(_, text)| text.as_str())
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
 }
 
 fn tokens_of(text: &str) -> u32 {
@@ -295,18 +342,22 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
         .collect();
     let mut used: u32 = cores.iter().map(|(_, _, t)| *t).sum();
     // The fixed droppable sections first, then the elastic one, which
-    // takes all the room they leave (Bot v3 §3.1).
+    // takes all the room they leave (Bot v3 §3.1), then a spare one in
+    // the room the elastic one leaves.
     let order = row
         .shares
         .iter()
-        .filter(|s| !s.core && !s.elastic)
-        .chain(row.shares.iter().filter(|s| s.elastic));
+        .filter(|s| !s.core && !s.elastic && !s.spare)
+        .chain(row.shares.iter().filter(|s| s.elastic))
+        .chain(row.shares.iter().filter(|s| s.spare));
     for share in order {
         let Some(piece) = pieces.iter().find(|p| p.section == share.section) else {
             continue;
         };
         let share_tokens = if share.elastic {
             room.saturating_sub(used)
+        } else if share.spare {
+            share.tokens.min(room.saturating_sub(used))
         } else {
             shares
                 .iter()
@@ -476,7 +527,7 @@ fn droppable_room(
     let mut shares: Vec<(&'static str, u8, u32)> = row
         .shares
         .iter()
-        .filter(|s| !s.core)
+        .filter(|s| !s.core && !s.spare)
         .map(|s| (s.section, s.drop, s.tokens))
         .collect();
     shares.sort_by_key(|(_, drop, _)| *drop);

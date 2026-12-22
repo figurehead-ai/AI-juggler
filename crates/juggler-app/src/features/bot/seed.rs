@@ -152,6 +152,13 @@ fn relevance_of(label_text: &str, question: &str, names: &[String]) -> Option<Ma
     for pair in all.windows(2) {
         let [a, b] = pair else { continue };
         let content = |w: &str| w.chars().count() >= 4 && !COMMON.contains(&w);
+        // 0.5.11 (the gate's 0.5.70 run, must 51: "which account has the
+        // most usage left" matched "the most recent change" by "the most",
+        // and what changed lately led the context): an article and a word
+        // are that word alone, which the words' cover already weighs.
+        if ARTICLES.contains(&a.as_str()) {
+            continue;
+        }
         if (content(a) || content(b))
             && label_all
                 .windows(2)
@@ -364,6 +371,9 @@ fn one_typo(a: &str, b: &str) -> bool {
     (rest_short.is_some() && rest_short == rest_long) || i == short.len()
 }
 
+/// Articles: a phrase opening with one is its next word alone.
+const ARTICLES: [&str; 3] = ["the", "a", "an"];
+
 /// Three-letter words too common to name a record by.
 const SHORT_COMMON: [&str; 20] = [
     "the", "and", "for", "you", "are", "was", "any", "how", "why", "its", "not", "can", "all",
@@ -472,5 +482,25 @@ mod tests {
         let apart = "keep a client's project apart from the other pools";
         assert!(super::relevance_in(apart, "and the other one?", &[]).is_none());
         assert!(super::relevance_in(apart, "keep this project apart", &[]).is_some());
+    }
+
+    /// 0.5.11 (the gate's 0.5.70 run, must 51): an article and a word
+    /// match as that word alone, so "the most" of a ranking question never
+    /// brings in what changed lately; a question about recent change still
+    /// does, by its words.
+    #[test]
+    fn an_article_led_phrase_is_its_word_alone() {
+        let recent = crate::features::bot::features::RECENT.label;
+        let score = |q: &str| super::relevance_in(recent, q, &[]).map_or(0.0, |m| m.score);
+        for asked in [
+            "which account has the most usage left",
+            "which project has the most sessions",
+            "who used the most this week",
+        ] {
+            assert!(score(asked) < RANKS, "{asked}: {}", score(asked));
+        }
+        for asked in ["what changed most recently?", "anything changed lately?"] {
+            assert!(score(asked) >= RANKS, "{asked}: {}", score(asked));
+        }
     }
 }
