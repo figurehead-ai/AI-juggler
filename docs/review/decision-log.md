@@ -4594,3 +4594,16 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - **Beta and Stable also need all 15 complaint rows to pass.** The bar isn't lowered, only the measurement changes, so Beta stays blocked until Bot is actually good.
   - **The rule lives in the baseline file:** `bot_gate.py baseline` writes the run, the sheet, the clock, the rows, the complaint rows and the rule (`rows_must`, `complaint_must`). `merge` reads the floor from it, never from a number in code, and a baseline without a rule holds the strictest.
 - **Where:** `scripts/qa/bot_gate.py` (`FLOOR_RULE`, `score`, `keep_baseline`, selftest), `docs/qa/evidence/bot-gate/baseline.json`, `docs/qa/evidence/bot-gate/manifest.md`, `docs/RELEASING.md`.
+
+### D-202 — Bot v3: no best effort on what is designed; tries count only once every designed part works in the log (2026-12-22)
+
+- **Why:** question 1 ("What do you know about me?") was given two tries. Its try-2 debug logs showed designed parts not working: memory reached the request only for some wordings, the fix-it note was the wrong one for most refusals, and the last resort gave a bare line while the context held records. Those were counted as tries at answer quality when they were unfinished building.
+- **The ruling** (the maintainer, 2026-12-22): "look you keep working as long as things are not implemented as we planned. … there is no best effort on planned and already spec-ed out architecture. Once you implement it and things still are not good results than you do best effort. For example if bot is not reading memory, well you don't do best effort on that, you implement it as architected."
+  - **Is it built as designed?** No try limit and no asking. Work on it until a debug log shows every designed part on the question's path working.
+  - **Are the answers good enough?** Tries (and best effort, as in the standing "best now, optimise later" rule) count only from the first run where every designed part on the question's path works in the log.
+  - Question 1's tries 1 and 2 were building work, not tries.
+  - A part's status comes from the debug log, never from the code or a status table.
+  - The reviewers first answer from the log "did every designed part work?", and only then "is the answer good?".
+  - If the design itself looks wrong, the measurement goes to the maintainer; the design is never changed quietly.
+  - It holds for all of Bot v3, not only question 1, and goes into every brief.
+- **Where:** `docs/design/bot-v3.md`, `docs/design/bot-north-star.md`; Bot evaluations in `docs/RELEASING.md`.
