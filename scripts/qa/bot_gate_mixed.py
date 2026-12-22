@@ -46,6 +46,23 @@ both in the same sitting, so any scorer's leaning falls on both runs alike.
       own counts, and each repeated row's test. The result stands either
       way.
 
+  When <prev> is <base> (the PR after a merge: main's own last gate is the
+  base; the coordinator's method, 2026-12-21), <prev_mixed> is that gate's
+  own delta label, whose `own-verdicts.json` holds the base's sealed
+  verdict per case. A case whose reply is word for word the base's is the
+  same reply on both sides and keeps that verdict for both; only the
+  changed cases are scored, each beside the base's reply. <rows> may be
+  "-" (none yet).
+
+  bot_gate_mixed.py repeat <label> <rows> <scorings> [--seed N]
+      the 3-of-4 test for rows a scored delta sheet shows lost (the base's
+      row passes, the head's fails): writes <label>-r2..r<scorings>, each
+      with only those rows' cases, base beside head, for two more scorers
+      each, and records them in <label>'s sources, so `tally <label>`
+      gives each row's test. Rule set before scoring: every row lost on
+      the sheet gets it, and a row is lost only when the base passes it in
+      at least 3 of the 4 scorings and the head fails it in at least 3.
+
 Scorers' briefs are the gate's own (two blind Sonnet scorers per case, marks
 by reading only); a reply identical in both runs is scored once.
 """
@@ -137,6 +154,32 @@ def build_delta(base: str, prev: str, prev_mixed: str, head: str, label: str, ro
         _write(f"{label}-r{k}", truths, _pairs(base, head, cases_a, cases_b, set(repeat)), seed + k,
                {"base": base, "head": head, "repeat_of": label})
     print(f"{len(changed)} replies changed from {prev}; rows {rows} on {scorings} sheets")
+
+
+def repeat(label: str, rows: list[str], scorings: int, seed: int) -> None:
+    """The 3-of-4 test's further sheets for `rows` of a scored delta sheet."""
+    folder = bot_gate.paths(label)[1]
+    s = bot_gate.load(folder / "sources.json")
+    cases_a, cases_b, truths = _read_pair(s["base"], s["head"])
+    # Only the changed cases: an unchanged one is the same reply on both
+    # sides and keeps its sealed verdict in every scoring.
+    wanted = {n for n, c in enumerate(cases_b, 1) if c["row"] in rows and n in s["changed"]}
+    s["rows"] = rows
+    s["repeats"] = [f"{label}-r{k}" for k in range(2, scorings + 1)]
+    for k in range(2, scorings + 1):
+        _write(f"{label}-r{k}", truths, _pairs(s["base"], s["head"], cases_a, cases_b, wanted), seed + k,
+               {"base": s["base"], "head": s["head"], "repeat_of": label})
+    (folder / "sources.json").write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8")
+    print(f"rows {rows} on {scorings - 1} more sheets")
+
+
+def _sealed(s: dict) -> dict[int, dict]:
+    """`prev`'s sealed verdict per case: its own gate's, or (a gate scored
+    by a delta sheet) that delta's own scoring."""
+    own = bot_gate.paths(s["prev_mixed"])[1] / "own-verdicts.json"
+    if s["prev"] == s["base"]:
+        return {int(n): v for n, v in bot_gate.load(own).items()}
+    return {int(n): v for n, v in bot_gate.load(bot_gate.paths(s["prev"])[1] / "verdicts.json").items()}
 
 
 def _ok(v: dict) -> bool:
@@ -247,22 +290,33 @@ def tally_delta(label: str) -> dict:
     folder = bot_gate.paths(label)[1]
     s = bot_gate.load(folder / "sources.json")
     base, head, prev = s["base"], s["head"], s["prev"]
-    new, mixed = _verdicts(label), _verdicts(s["prev_mixed"])
-    sealed = {int(n): v for n, v in bot_gate.load(bot_gate.paths(prev)[1] / "verdicts.json").items()}
+    new = _verdicts(label)
+    sealed = _sealed(s)
+    # Main's own last gate as the base: an unchanged reply is the same on
+    # both sides and keeps its sealed verdict for both.
+    mixed = {base: sealed, prev: sealed} if prev == base else _verdicts(s["prev_mixed"])
     redone = set(s["changed"]) | {n for n, v in new[head].items() if v["row"] in s["rows"]}
+    redone &= set(new[head])
     sitting = {base: {}, head: {}}
     for n in sealed:
         fresh = n in redone
         sitting[base][n] = new[base][n] if fresh else mixed[base][n]
         sitting[head][n] = new[head][n] if fresh else mixed[prev][n]
     own = {n: (new[head][n] if n in s["changed"] else sealed[n]) for n in sealed}
+    (folder / "own-verdicts.json").write_text(
+        json.dumps({str(n): v for n, v in sorted(own.items())}, indent=1) + "\n", encoding="utf-8")
     out = {base: _stats(sitting[base]), head: _stats(sitting[head]), "own_scoring": _stats(own)}
     repeats = [new] + [_verdicts(r) for r in s["repeats"]]
     test = {}
     for row in s["rows"]:
         marks = {}
         for version in (base, head):
-            marks[version] = [all(v["verdict"] == "PASS" for v in per[version].values() if v["row"] == row)
+            # A case not on the sheets (unchanged, main as the base) keeps its
+            # sealed verdict in every scoring.
+            kept = all(v["verdict"] == "PASS" for n, v in sealed.items()
+                       if v["row"] == row and n not in redone) if prev == base else True
+            marks[version] = [kept and all(v["verdict"] == "PASS" for v in per.get(version, {}).values()
+                                           if v["row"] == row)
                               for per in repeats]
         lost = sum(marks[base]) >= 3 and marks[head].count(False) >= 3
         test[row] = {"base_passes": sum(marks[base]), "head_passes": sum(marks[head]),
@@ -284,7 +338,11 @@ def main(argv: list[str]) -> None:
         print(build(argv[2], argv[3], argv[4], seed))
     elif len(argv) >= 9 and argv[1] == "delta":
         seed = int(argv[argv.index("--seed") + 1]) if "--seed" in argv else 311
-        build_delta(argv[2], argv[3], argv[4], argv[5], argv[6], argv[7].split(","), int(argv[8]), seed)
+        rows = [] if argv[7] == "-" else argv[7].split(",")
+        build_delta(argv[2], argv[3], argv[4], argv[5], argv[6], rows, int(argv[8]), seed)
+    elif len(argv) >= 5 and argv[1] == "repeat":
+        seed = int(argv[argv.index("--seed") + 1]) if "--seed" in argv else 311
+        repeat(argv[2], argv[3].split(","), int(argv[4]), seed)
     elif len(argv) == 4 and argv[1] == "split":
         split(argv[2], int(argv[3]))
     elif len(argv) == 3 and argv[1] == "tally":
