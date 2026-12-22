@@ -395,6 +395,9 @@ pub struct CheckCx<'a> {
     pub told: Option<u64>,
     /// Bot v3 step 9: code's counts by kind and state, over every record.
     pub in_states: &'a crate::features::bot::count::InStates,
+    /// Bot v3 step 9: whether the claim check runs (off: the other
+    /// checks, for a send-back that carries every fault).
+    pub claims: bool,
 }
 
 /// `text` without a list mark before it ("- ", "* ", "• "): 0.5.11 (the

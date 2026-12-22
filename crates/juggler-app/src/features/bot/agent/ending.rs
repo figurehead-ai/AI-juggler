@@ -436,34 +436,91 @@ impl Run<'_, '_> {
     /// every check names its phrase), so the retry gives the same answer
     /// without it instead of starting over.
     fn told(&self, args: &serde_json::Value, refusal: Refusal) -> String {
-        // Bot v3 step 9: a claim the records don't hold goes back with the
+        // Bot v3 step 9: every claim the records don't hold, each with the
         // record's fact (and code's count to say, given to the redraft).
-        if let Some(wrong) = matches!(
-            refusal,
-            Refusal::Miscount | Refusal::RoomFigure | Refusal::Ungrounded
-        )
-        .then(|| {
+        let claims = if refusal == Refusal::RunOn {
+            Vec::new()
+        } else {
             let sentences: Vec<String> = answer::each_sentence(args)
                 .into_iter()
                 .map(|(text, _)| text)
                 .collect();
             self.with_cx(true, false, |cx| {
-                super::counted::wrong_claim(&sentences, cx)
+                super::counted::wrong_claims(&sentences, cx)
             })
-        })
-        .flatten()
-        .filter(|wrong| wrong.refusal == refusal)
-        {
-            let draft = answer::draft_words(args);
-            let counted = wrong
-                .counted
-                .map(|c| format!(" {}{c}.", super::counted::SAY_AS_COUNTED))
-                .unwrap_or_default();
+        };
+        if claims.is_empty() {
+            return self.told_one(args, refusal);
+        }
+        // One send-back carries every fault: a claim sent back also names
+        // the first fault the other checks find (the claim check off), and
+        // another check's fault also names the claims.
+        let claimed = |r: Refusal| claims.iter().any(|c| c.refusal == r);
+        let first = if claimed(refusal) {
+            self.with_cx_claims(true, false, false, |cx| answer::check(args, cx))
+                .err()
+                .filter(|r| !claimed(*r) && *r != Refusal::RunOn)
+        } else {
+            Some(refusal)
+        };
+        let mut faults: Vec<String> = claims.iter().map(|c| c.note.clone()).collect();
+        if let Some(other) = first {
+            let fault = self.fault(args, other);
+            if claimed(refusal) {
+                faults.push(fault);
+            } else {
+                faults.insert(0, fault);
+            }
+        }
+        let counted: Vec<String> = claims.iter().filter_map(|c| c.counted.clone()).collect();
+        let counted = if counted.is_empty() {
+            String::new()
+        } else {
+            format!(" {}{}.", super::counted::SAY_AS_COUNTED, counted.join("; "))
+        };
+        let draft = answer::draft_words(args);
+        if let [one] = faults.as_slice() {
             return format!(
-                "{} Your draft: \u{201c}{draft}\u{201d} Write the same answer, everything else kept, with only that changed.{counted}",
-                wrong.note
+                "{one} Your draft: \u{201c}{draft}\u{201d} Write the same answer, everything else kept, with only that changed.{counted}"
             );
         }
+        let listed: String = faults
+            .iter()
+            .enumerate()
+            .map(|(at, fault)| format!(" {}. {fault}", at + 1))
+            .collect::<Vec<_>>()
+            .concat();
+        format!(
+            "{} things to change, all in this one redraft.{listed} Your draft: \u{201c}{draft}\u{201d} Write the same answer, everything else kept, with only those changed.{counted}",
+            faults.len()
+        )
+    }
+
+    /// One fault of a send-back carrying several: the check's reason and
+    /// the part to change.
+    fn fault(&self, args: &serde_json::Value, refusal: Refusal) -> String {
+        if refusal == Refusal::ReadBack {
+            let draft = answer::draft_words(args);
+            if let Some(against) = super::read_back::against([draft.as_str()], &self.given_text()) {
+                return against.told();
+            }
+        }
+        let reason = refusal.told();
+        let flagged = self.with_cx(true, false, |cx| {
+            super::partial::failing_part(args, refusal, cx)
+        });
+        match flagged {
+            Some((part, what)) if what != reason => format!(
+                "{reason} The part to change: \u{201c}{part}\u{201d} \u{2014} {}.",
+                what.trim_end_matches('.')
+            ),
+            Some((part, _)) => format!("{reason} The part to change: \u{201c}{part}\u{201d}."),
+            None => reason.to_owned(),
+        }
+    }
+
+    /// A send-back of one fault the claim check didn't find.
+    fn told_one(&self, args: &serde_json::Value, refusal: Refusal) -> String {
         if let Some(against) = (refusal == Refusal::ReadBack)
             .then(|| {
                 let draft = answer::draft_words(args);
@@ -512,6 +569,17 @@ impl Run<'_, '_> {
         &self,
         tone: bool,
         fallback: bool,
+        f: impl FnOnce(&CheckCx<'_>) -> T,
+    ) -> T {
+        self.with_cx_claims(tone, fallback, true, f)
+    }
+
+    /// [`Self::with_cx`], the claim check on or off.
+    fn with_cx_claims<T>(
+        &self,
+        tone: bool,
+        fallback: bool,
+        claims: bool,
         f: impl FnOnce(&CheckCx<'_>) -> T,
     ) -> T {
         let world = self.cx.reads.world().ok();
@@ -600,6 +668,7 @@ impl Run<'_, '_> {
             reports: reports.as_ref(),
             told: self.cx.reads.told_count(),
             in_states: &in_states,
+            claims,
         })
     }
 

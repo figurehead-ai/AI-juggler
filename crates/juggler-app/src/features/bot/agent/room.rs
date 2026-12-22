@@ -44,7 +44,7 @@ pub enum Wrong {
     /// Bot v3 step 9 (the claim check: "Team is at 0% of its five-hour
     /// window" of a window 0% left, 100% used): a share of a window said
     /// neither left nor used, of the Account named, if one is.
-    Bare(Option<String>, u32),
+    Bare(Vec<String>, u32),
     /// It credited this Account with room; this other one has more and
     /// the answer never said so.
     NotMost(String, String),
@@ -570,24 +570,34 @@ pub fn share_said(sentences: &[&str], accounts: &[Row]) -> Option<Wrong> {
             .iter()
             .find(|(n, left)| of_usage && left.is_none() && !rest(*n))
         {
-            return Some(Wrong::Bare(row.map(|r| r.title.clone()), *n));
+            // The Account the sentence is about, else each it names.
+            let named = row.map_or_else(
+                || {
+                    accounts
+                        .iter()
+                        .filter(|r| names(text, &r.title))
+                        .map(|r| r.title.clone())
+                        .collect()
+                },
+                |r| vec![r.title.clone()],
+            );
+            return Some(Wrong::Bare(named, *n));
         }
     }
     None
 }
 
-/// An Account's windows as its record gives them ("29% of its weekly
-/// window left (71% used)"), for a send-back's note.
+/// An Account's windows as its record gives them, each named beside its
+/// share ("\u{201c}Work Max\u{201d}: weekly window: 29% left (71% used); five-hour
+/// window: 62% left (38% used)"), for a send-back's note.
 #[must_use]
 pub fn record_said(title: &str, accounts: &[Row]) -> Option<String> {
     let row = accounts
         .iter()
         .find(|r| r.kind == BotRowKind::Account && r.title == title)?;
+    let share = |used: u32| format!("{}% left ({used}% used)", 100_u32.saturating_sub(used));
     let said: Vec<String> = if row.windows.is_empty() {
-        row.used_percent
-            .map(|u| format!("{}% left ({u}% used)", 100_u32.saturating_sub(u)))
-            .into_iter()
-            .collect()
+        row.used_percent.map(share).into_iter().collect()
     } else {
         row.windows
             .iter()
@@ -597,15 +607,11 @@ pub fn record_said(title: &str, accounts: &[Row]) -> Option<String> {
                 } else {
                     "five-hour"
                 };
-                format!(
-                    "{}% of its {window} window left ({}% used)",
-                    100_u32.saturating_sub(w.used_percent),
-                    w.used_percent
-                )
+                format!("{window} window: {}", share(w.used_percent))
             })
             .collect()
     };
-    (!said.is_empty()).then(|| format!("\u{201c}{title}\u{201d} has {}", said.join(" and ")))
+    (!said.is_empty()).then(|| format!("\u{201c}{title}\u{201d}: {}", said.join("; ")))
 }
 
 /// The credits of room in `sentences`, each held to the ranking: the
@@ -713,11 +719,11 @@ mod tests {
             said(
                 "Account \u{201c}Team\u{201d} is at 0% of its five-hour window, resets in 2 hours."
             ),
-            Some(Wrong::Bare(Some("Team".to_owned()), 0))
+            Some(Wrong::Bare(vec!["Team".to_owned()], 0))
         );
         assert_eq!(
             said("It is at 29% of its weekly window, 38% of its five-hour window."),
-            Some(Wrong::Bare(None, 29))
+            Some(Wrong::Bare(Vec::new(), 29))
         );
         for right in [
             "\u{201c}Work Max\u{201d} is at 29% of its weekly window (71% used).",
@@ -734,7 +740,39 @@ mod tests {
         );
         assert_eq!(
             super::record_said("Work Max", &accounts).as_deref(),
-            Some("\u{201c}Work Max\u{201d} has 29% left (71% used)")
+            Some("\u{201c}Work Max\u{201d}: 29% left (71% used)")
+        );
+        // Each window named beside its share, as the records hold it.
+        let windowed = crate::features::bot::dto::BotRowInfo {
+            windows: vec![
+                crate::features::bot::dto::BotWindow {
+                    window: "five_hour",
+                    used_percent: 100,
+                    resets_at_ms: None,
+                },
+                crate::features::bot::dto::BotWindow {
+                    window: "weekly",
+                    used_percent: 64,
+                    resets_at_ms: None,
+                },
+            ],
+            ..account("Pro", 100)
+        };
+        assert_eq!(
+            super::record_said("Pro", &[windowed]).as_deref(),
+            Some(
+                "\u{201c}Pro\u{201d}: five-hour window: 0% left (100% used); weekly window: 36% left (64% used)"
+            )
+        );
+        // A sentence naming two Accounts: each one's windows go back.
+        assert_eq!(
+            said(
+                "\u{201c}Work Max\u{201d} is at 29% and \u{201c}Team\u{201d} is at 0% of its window."
+            ),
+            Some(Wrong::Bare(
+                vec!["Team".to_owned(), "Work Max".to_owned()],
+                29
+            ))
         );
     }
 

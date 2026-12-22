@@ -104,6 +104,7 @@ impl Turn {
             reports: None,
             told: self.told,
             in_states: &crate::features::bot::count::InStates::default(),
+            claims: true,
         };
         if judge.fallback {
             return super::super::partial::passing(draft, &cx).ok_or(Refusal::Shape);

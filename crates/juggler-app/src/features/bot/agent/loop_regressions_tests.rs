@@ -482,6 +482,7 @@ fn a_stated_act_stands_only_with_its_call_in_the_log() {
                 reports: None,
                 told: None,
                 in_states: &crate::features::bot::count::InStates::default(),
+                claims: true,
             },
         )
     };
@@ -853,12 +854,46 @@ fn a_wrong_count_goes_back_once_with_the_right_fact() {
     assert_eq!(fake.calls.get(), 2, "sent back once: {said}");
     let note = sent(&fake).pop().unwrap();
     assert!(
-        note.contains("but AI Juggler counted 0 tasks finished, over every record")
-            && note.contains("Say it as AI Juggler counted it: 0 tasks finished."),
+        note.contains("but the records hold 0 tasks finished.")
+            && note.contains("Say that count, naming none, or leave the count out.")
+            && note.contains("The count to say: 0 tasks finished.")
+            && !note.contains("AI Juggler counted"),
         "{note}"
     );
     assert_eq!(
         said, "Two tasks are blocked and one is ready; none has finished.",
+        "the redraft as it came"
+    );
+}
+
+/// Bot v3 step 9, try 2 (the gate: a miscount used the one retry, and
+/// another fault in the same draft went unfixed): a draft that fails the
+/// claim check and another check (a number nothing gave) gets both notes
+/// in its one send-back; the redraft is still the model's, shown as it
+/// comes.
+#[test]
+fn a_draft_failing_two_checks_gets_both_notes_in_one_send_back() {
+    use super::super::answer::Refusal;
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let fake = Fake::steps(vec![
+        ScriptStep::Text("Two tasks finished overnight. You have 4321 pools.".to_owned()),
+        ScriptStep::Text("Two tasks are blocked and one is ready.".to_owned()),
+    ]);
+    let turn = asked(&state, "what happened overnight", &fake);
+    let said = words(&turn);
+    assert_eq!(fake.calls.get(), 2, "sent back once: {said}");
+    let note = sent(&fake).pop().unwrap();
+    assert!(
+        note.contains("2 things to change, all in this one redraft. 1. Your answer said")
+            && note.contains("but the records hold 0 tasks finished.")
+            && note.contains(&format!(" 2. {}", Refusal::Ungrounded.told()))
+            && note.contains("4321")
+            && note.contains("with only those changed.")
+            && note.contains("with only those changed. The count to say: 0 tasks finished."),
+        "{note}"
+    );
+    assert_eq!(
+        said, "Two tasks are blocked and one is ready.",
         "the redraft as it came"
     );
 }

@@ -10,7 +10,7 @@ use crate::features::bot::dto::BotRowKind;
 
 /// The lead of a send-back's count to say, code's own words (the answer's
 /// check holds them as given, P4).
-pub(super) const SAY_AS_COUNTED: &str = "Say it as AI Juggler counted it: ";
+pub(super) const SAY_AS_COUNTED: &str = "The count to say: ";
 
 /// A record kind's noun ("tasks", "session").
 pub(super) fn kind_of_noun(word: &str) -> Option<BotRowKind> {
@@ -477,6 +477,8 @@ pub(super) struct Miscount {
     pub said: String,
     /// Code's count, in the draft's words ("2 tasks finished").
     pub counted: String,
+    /// Code's number.
+    pub held: usize,
 }
 
 /// The "waiting" and "needs" words' states (each a few of Home's Needs
@@ -560,6 +562,7 @@ pub(super) fn miscount(
                 counted: format!("{held} {} {state}", noun_of(&noun, held))
                     .trim_end()
                     .to_owned(),
+                held,
             });
         }
         // The rows' exact count reads digits only, as before: "One
@@ -586,6 +589,7 @@ pub(super) fn miscount(
             return Some(Miscount {
                 said: phrase,
                 counted: format!("{held} {}", noun_of(&noun, held)),
+                held,
             });
         }
     }
@@ -605,8 +609,9 @@ pub(super) struct WrongClaim {
 }
 
 /// Bot v3 step 9 (north star: every name and number in the answer comes
-/// from what Bot read): the first claim of `sentences`, the model's whole
-/// draft before any cut, that the records don't hold.
+/// from what Bot read): the claims of `sentences`, the model's whole
+/// draft before any cut, that the records don't hold, one a sentence for
+/// each check, so one send-back carries every fault.
 /// - **A count of a kind in a state** ("Five tasks finished", "one
 ///   session is stuck"), number words too, against code's count of that
 ///   kind in that state over every record ([`miscount`]).
@@ -617,19 +622,32 @@ pub(super) struct WrongClaim {
 ///   ([`super::room::share_said`]).
 ///
 /// Keyed on the records and the step's lines, never the question's words;
-/// code changes no sentence: the claim goes back once with the fact.
-pub(super) fn wrong_claim<S: AsRef<str>>(
+/// code changes no sentence: the claims go back once with the facts.
+pub(super) fn wrong_claims<S: AsRef<str>>(
     sentences: &[S],
     cx: &super::answer::CheckCx<'_>,
-) -> Option<WrongClaim> {
+) -> Vec<WrongClaim> {
     use super::answer::Refusal;
+    let mut out = Vec::new();
     for text in sentences.iter().map(AsRef::as_ref) {
         if let Some(wrong) = miscount(text, &[], cx.given, cx.counts, cx.in_states) {
-            return Some(WrongClaim {
+            // The note gives code's count to say and asks for a list no
+            // longer than it; the count itself reads as a plain count, so
+            // a redraft that repeats it says it naturally.
+            out.push(WrongClaim {
                 refusal: Refusal::Miscount,
                 note: format!(
-                    "Your answer said \u{201c}{}\u{201d}, but AI Juggler counted {}, over every record. Say that count as AI Juggler counted it, or leave it out.",
-                    wrong.said, wrong.counted
+                    "Your answer said \u{201c}{}\u{201d}, but the records hold {}. {}",
+                    wrong.said,
+                    wrong.counted,
+                    if wrong.held == 0 {
+                        "Say that count, naming none, or leave the count out.".to_owned()
+                    } else {
+                        format!(
+                            "Say that count; if you name them, name only those {}, with nothing added past that number, named or not. Or leave the count out.",
+                            wrong.held
+                        )
+                    }
                 ),
                 counted: Some(wrong.counted),
             });
@@ -668,7 +686,7 @@ pub(super) fn wrong_claim<S: AsRef<str>>(
             })
         {
             let (_, end) = said_of_count(&words, at);
-            return Some(WrongClaim {
+            out.push(WrongClaim {
                 refusal: Refusal::Ungrounded,
                 note: format!(
                     "Your answer said \u{201c}{}\u{201d}, but {said} is in what you were given only inside a name, as a share or as a measure, never as a count of {}. Say a count as the line you were given counts that kind, or leave it out.",
@@ -679,35 +697,53 @@ pub(super) fn wrong_claim<S: AsRef<str>>(
             });
         }
     }
-    let texts: Vec<&str> = sentences.iter().map(AsRef::as_ref).collect();
-    let record = |name: &str| {
-        super::room::record_said(name, cx.accounts)
-            .map(|r| format!(": {r}"))
-            .unwrap_or_default()
+    // Each share with its window named beside it, as the records hold it.
+    let windows = |names: &[String]| {
+        names
+            .iter()
+            .filter_map(|name| super::room::record_said(name, cx.accounts))
+            .map(|r| format!(" {r}."))
+            .collect::<Vec<_>>()
+            .concat()
     };
-    let note = match super::room::share_said(&texts, cx.accounts)? {
-        super::room::Wrong::Figure(name, n) => format!(
-            "Your answer gave \u{201c}{name}\u{201d} {n}%, which none of its windows has{}. Say each share left or used as its record does.",
-            record(&name)
-        ),
-        super::room::Wrong::Bare(name, n) => format!(
-            "Your answer said {n}% of a window without saying whether that is left or used{}. Say each share as left or used, as the line you were given does (\u{201c}N% left (M% used)\u{201d}).",
-            name.as_deref().map(record).unwrap_or_default()
-        ),
-        _ => return None,
-    };
-    Some(WrongClaim {
-        refusal: Refusal::RoomFigure,
-        note,
-        counted: None,
-    })
+    for text in sentences.iter().map(AsRef::as_ref) {
+        let note = match super::room::share_said(&[text], cx.accounts) {
+            Some(super::room::Wrong::Figure(name, n)) => format!(
+                "Your answer gave \u{201c}{name}\u{201d} {n}%, which none of its windows has.{} Say each share exactly as one of these, left or used, with its window beside it.",
+                windows(std::slice::from_ref(&name))
+            ),
+            Some(super::room::Wrong::Bare(names, n)) => format!(
+                "Your answer said {n}% of a window without saying whether that is left or used.{} Say each share exactly as one of these, left or used, with its window beside it.",
+                windows(&names)
+            ),
+            _ => continue,
+        };
+        out.push(WrongClaim {
+            refusal: Refusal::RoomFigure,
+            note,
+            counted: None,
+        });
+    }
+    out
 }
 
-/// [`wrong_claim`] as the check's step: its refusal, if any.
+/// The first of [`wrong_claims`].
+pub(super) fn wrong_claim<S: AsRef<str>>(
+    sentences: &[S],
+    cx: &super::answer::CheckCx<'_>,
+) -> Option<WrongClaim> {
+    wrong_claims(sentences, cx).into_iter().next()
+}
+
+/// [`wrong_claim`] as the check's step: its refusal, if any (none with the
+/// claim check off).
 pub(super) fn claims_hold<S: AsRef<str>>(
     sentences: &[S],
     cx: &super::answer::CheckCx<'_>,
 ) -> Result<(), super::answer::Refusal> {
+    if !cx.claims {
+        return Ok(());
+    }
     wrong_claim(sentences, cx).map_or(Ok(()), |wrong| Err(wrong.refusal))
 }
 
@@ -757,6 +793,7 @@ mod tests {
                 .unwrap();
         assert_eq!(five.said, "five tasks finished");
         assert_eq!(five.counted, "2 tasks finished");
+        assert_eq!(five.held, 2);
         assert_eq!(
             wrong("One session is stuck, two tasks failed.").map(|m| m.counted),
             Some("0 sessions stuck".to_owned())
