@@ -39,6 +39,23 @@ afterEach(() => {
   Reflect.deleteProperty(window, "__AIJ_FEED_CALLS__");
 });
 
+// 0.5.11 (main's CI on ae7ed41bc, switch-flow's Esc test): animation
+// frames keep coming on the real clock all file long, as a browser's do.
+// jsdom draws its frames (requestAnimationFrame, its focus fix-up) on a
+// `setInterval` it starts only when one is asked for and stops when none
+// is; it calls the global one, which `vi.useFakeTimers()` replaces. A DOM
+// change under fake timers (the undo toast's countdown) started it on the
+// fake clock, `vi.useRealTimers()` dropped that clock, and jsdom, still
+// holding the dead interval, never started another: no frame came for the
+// rest of the file, so the switch's Esc never gave the keyboard back. A
+// frame always waiting, asked with jsdom's own function kept from before
+// any test, keeps its interval running on the real clock from here on.
+if (hasWindow && typeof window.requestAnimationFrame === "function") {
+  const nextFrame = window.requestAnimationFrame.bind(window);
+  const keepFramesComing = () => void nextFrame(keepFramesComing);
+  keepFramesComing();
+}
+
 // AJ-E2018: the app loads the design preview's data before its first
 // render (main.tsx); a test file gets it before its first test. It loads
 // after the file's own imports, as lib/bridge.ts's fixtures once did, so a
