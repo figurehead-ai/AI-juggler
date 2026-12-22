@@ -409,8 +409,10 @@ fn collector_targeted_tick_overhead_under_budget() {
 /// CI tests 2/4 on ae7ed41bc: a process read between its fork and its
 /// exec kept its parent's name for good (sysinfo on macOS reads a name
 /// once), so the orphan test's `sleep` child showed as `fake-harness`.
-/// Here the root is first seen as `sh`, then execs `sleep`: its row says
-/// `sleep` from the next tick.
+/// Here the root is first read as the shell, then execs `sleep`: its row
+/// says `sleep` from the next tick. The shell is /bin/bash itself: macOS's
+/// /bin/sh execs bash on its own, and a first read after that exec named
+/// it `bash`, never `sh` (2 runs in 14 waited for `sh` in vain).
 // macOS only: the bug and the fix are macOS's; on Linux `sleep` may be a link into a multi-call coreutils binary, whose name depends on how it was started.
 #[cfg(target_os = "macos")]
 #[test]
@@ -424,7 +426,7 @@ fn a_process_that_execs_after_it_was_first_seen_is_shown_by_its_new_name() {
         go.display()
     );
     let spec = LaunchSpec {
-        program: PathBuf::from("/bin/sh"),
+        program: PathBuf::from("/bin/bash"),
         args: vec!["-c".into(), script],
         env: EnvMap::from([("JUGGLER_TEST".to_string(), "1".to_string())]),
         cwd: dir.path().to_path_buf(),
@@ -440,24 +442,30 @@ fn a_process_that_execs_after_it_was_first_seen_is_shown_by_its_new_name() {
             .rows(&session)
             .and_then(|rows| rows.into_iter().next())
     };
-    let mut seen = Vec::new();
+    // The root's first read, under any name but `sleep` (before its exec);
+    // each name and exe the reads gave, once.
+    let mut seen: Vec<(String, Option<String>)> = Vec::new();
+    let mut first = None;
     let deadline = Instant::now() + Duration::from_secs(20);
-    while Instant::now() < deadline {
+    while first.is_none() && Instant::now() < deadline {
         collector.tick(&supervisor, now_ms());
         if let Some(root) = root_of(&collector) {
-            seen.push((root.name.clone(), root.exe.clone()));
-            if root.name == "sh" {
+            let read = (root.name.clone(), root.exe.clone());
+            if seen.last() != Some(&read) {
+                seen.push(read);
+            }
+            if root.name != "sleep" {
+                first = Some(root);
                 break;
             }
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    assert_eq!(
-        seen.last().map(|(name, _)| name.as_str()),
-        Some("sh"),
-        "the root before its exec: {seen:?}"
+    assert!(
+        first.is_some(),
+        "the root before its exec never read; names seen: {seen:?}"
     );
-    let root_pid = root_of(&collector).unwrap().pid;
+    let root_pid = first.unwrap().pid;
     std::fs::write(&go, b"").unwrap();
 
     // The exec itself is the kernel's: wait for the process to run sleep
