@@ -496,9 +496,9 @@ fn current(world: &World) -> Vec<String> {
                     .map(|p| format!(" in project {}", quoted(p)))
                     .unwrap_or_default();
                 let state = row
-                    .state
+                    .need
                     .filter(|_| with_state)
-                    .map(|s| format!(" ({})", waits_words(s)))
+                    .map(|need| format!(" ({})", needs_words(need)))
                     .unwrap_or_default();
                 format!("{}{project}{state}", quoted(name))
             })
@@ -525,7 +525,14 @@ fn current(world: &World) -> Vec<String> {
             named(&running, false)
         ));
     }
-    let waiting = of(&[BotState::AsksYou, BotState::Stuck, BotState::Failed]);
+    // The reviewer on a33fdc8fd: what waits is Home's Needs you, by its
+    // one rule (the row's `need`, `notifications::needs::session_kind`),
+    // never every session whose state once asked or failed.
+    let waiting: Vec<&super::dto::BotRowInfo> = world
+        .sessions
+        .iter()
+        .filter(|r| !r.gone && r.need.is_some())
+        .collect();
     if !waiting.is_empty() {
         let n = waiting.len();
         out.push(format!(
@@ -537,15 +544,17 @@ fn current(world: &World) -> Vec<String> {
     out
 }
 
-/// How a session waits for the user, said to them (one voice: never
-/// "the user").
-const fn waits_words(state: super::dto::BotState) -> &'static str {
-    use super::dto::BotState;
-    match state {
-        BotState::AsksYou => "asks you",
-        BotState::Stuck => "looks stuck",
-        BotState::Failed => "failed",
-        _ => super::written::state_words(state),
+/// What a session needs of the user, by Home's Needs you's kind
+/// (`notifications::needs::session_kind`), said to them (one voice:
+/// never "the user").
+fn needs_words(need: &str) -> &'static str {
+    match need {
+        "asks" => "asks you",
+        "stuck" => "may be stuck",
+        "limit" => "reached its limit",
+        "resume" => "waits to be resumed",
+        "failed" => "failed",
+        _ => "needs you",
     }
 }
 

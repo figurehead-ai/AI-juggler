@@ -603,4 +603,40 @@ mod tests {
             assert_eq!(new_rest, old_rest, "{question}");
         }
     }
+
+    /// 0.5.11 (the reviewer on a33fdc8fd): on an install of 288 sessions,
+    /// the card's "Waiting on you" counts what Home's Needs you counts of
+    /// the sessions (its one rule, `session_kind`), as Bot's own needs line
+    /// for "what needs me?" does, never every session that once asked or
+    /// failed.
+    #[test]
+    fn the_card_waits_on_what_homes_needs_counts() {
+        use crate::features::ai::tools::reads::Reads as _;
+        let fx = super::build("install");
+        let world = crate::features::bot::world::gather(&fx.state).unwrap();
+        let reads = crate::features::bot::tools::app_reads::AppReads::new(&fx.state, world.now_ms);
+        let card = reads.user_card(true);
+        let waiting = card
+            .iter()
+            .find_map(|l| l.strip_prefix("- Waiting on you: "))
+            .map_or(0, |rest| {
+                rest.split_whitespace()
+                    .next()
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .unwrap()
+            });
+        let sources = crate::features::notifications::needs::read_sources(&fx.state, world.now_ms);
+        let (needs, _) = crate::features::notifications::needs::work_out(&sources);
+        let home = needs
+            .iter()
+            .filter(|n| n.key.starts_with("s:") || n.key.starts_with("c:"))
+            .count();
+        let bot = crate::features::bot::tools::count::needing(&reads, true)
+            .iter()
+            .filter(|r| r.kind == crate::features::bot::dto::BotRowKind::Session)
+            .count();
+        assert!(home > 0, "the fixture has sessions that need the user");
+        assert_eq!(waiting, home, "{card:#?}");
+        assert_eq!(bot, home);
+    }
 }

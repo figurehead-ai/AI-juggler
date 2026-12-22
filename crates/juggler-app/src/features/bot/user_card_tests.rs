@@ -81,13 +81,21 @@ fn the_card_says_what_bot_knows_with_nothing_told() {
 fn the_card_says_current_work_first_and_the_feed_last() {
     use crate::features::bot::dto::BotState;
     let mut w = world();
-    let at = |s: &mut BotRowInfo, state: BotState, account: &str| {
+    let at = |s: &mut BotRowInfo, state: BotState, need: Option<&'static str>, account: &str| {
         s.state = Some(state);
+        s.need = need;
         s.app_label = Some(account.to_owned());
     };
-    at(&mut w.sessions[0], BotState::Working, "Work Max");
-    at(&mut w.sessions[1], BotState::AsksYou, "Work Max");
-    at(&mut w.sessions[2], BotState::Idle, "ChatGPT Plus");
+    at(&mut w.sessions[0], BotState::Working, None, "Work Max");
+    at(
+        &mut w.sessions[1],
+        BotState::AsksYou,
+        Some("asks"),
+        "Work Max",
+    );
+    at(&mut w.sessions[2], BotState::Idle, None, "ChatGPT Plus");
+    // A failure long past is in no need of Home's: never waiting.
+    at(&mut w.sessions[3], BotState::Failed, None, "Personal Max");
     let noticed = Noticed {
         items: vec![
             "You opened project \u{201c}shop-api\u{201d} 16 times over 3 weeks".to_owned(),
