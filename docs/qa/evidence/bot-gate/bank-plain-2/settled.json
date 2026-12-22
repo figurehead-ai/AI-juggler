@@ -1,0 +1,26 @@
+{
+ "15": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "54": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "64": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "43": {
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "why": "Opus: Codex's share left (70% of its week) is right; the same reply was settled PASS in plain-1 (case 34) beside main's same weekly figure."
+ }
+}

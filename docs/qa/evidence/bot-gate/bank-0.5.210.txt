@@ -1,0 +1,8 @@
+bot-gate 0.5.210
+commit d5ecf5801aecf108a55802d33c5517461907bebb
+date 2026-12-22T06:18Z
+mac 27.2.1 arm64
+asked: items all · fixtures all
+cases: 253 in docs/qa/evidence/bot-gate/bank-0.5.210-cases.jsonl
+SCORING PENDING: scripts/qa/bot_gate.py blind 0.5.210, two blind runs, then merge 0.5.210
+note: the gate built df1dcff2a's Bot code (try 2); the commits after it until the line above were a file split, a doc link and test dedupe, with no behaviour change.

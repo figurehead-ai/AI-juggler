@@ -189,6 +189,33 @@ cuts a plain reply to four sentences; the coordinator's bar and method of
   rises beside main, the PR holds and gets its second try; no trim comes
   back in code.
 
+**0.5.210: #312 try 2, the last try** (df1dcff2a: a draft cut at the
+output limit goes back once with a note; the Apple helper now reports the
+cut; long plain replies go back whether or not rows show under them).
+46 replies changed from main's 0.5.190. They were scored on plain-2 (92
+cases), each beside main's: four scorers, agreement 88 of 92, 1 decisive
+case settled by Opus (43, the same reply settled PASS in plain-1). Row 48
+got three more scorings (plain-2-r2 to r4; scorers agreed on all 12 cases).
+
+| One sitting | Cases | Rows | Complaint | False | Unreadable |
+|---|---|---|---|---|---|
+| main 0.5.190 | 85 | 16 | 51, 54 | 39 | 36 / 50 |
+| 0.5.210 | 80 | 15 | 51, 54 | 46 | 41 / 53 |
+
+- **Row 48: lost** (main 4 of 4, try 2 0 of 4). Sam's Bot reply runs to
+  seven sentences, with a Claude Pro reading the scorers took as usage; his
+  Accounts reply never names Add an app.
+- **The bar fails on points 3 and 4.** This was the last try: #312 stays
+  open and unmerged.
+- **New false claims, beside main's full drafts** (`dev-cut/false-split.md`):
+  6 of the 8 were already in main's whole draft and hidden by its 4-sentence
+  cut (or, once, by main showing nothing). 2 are new in try 2's redrafts.
+- **Length:** mean 40.2 words (main 38.0, try 1 42.6); 9 replies over 100
+  words (main 1). Longrun rows 3 and 42 still end mid-sentence. Try 2's
+  run wasn't recorded, so why they weren't sent back is unmeasured. The
+  likely cause, from the code, is that a draft already sent back once
+  (for any reason) is shown as it comes.
+
 **0.5.200: #312 try 1** (36047983c, the cut removed; long replies with no
 rows go back once). 43 replies changed from main's 0.5.190. They were
 scored on plain-1 (86 cases), each beside main's reply: four scorers,
