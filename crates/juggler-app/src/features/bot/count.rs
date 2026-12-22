@@ -1192,6 +1192,62 @@ pub fn check(
     Ok(out)
 }
 
+/// Bot v3 step 9 (the claim check): code's own count of the records of
+/// each kind in each state, over every record of the kinds read whole
+/// (every session; the tasks when none is beyond those read), that a
+/// count a draft says of a kind in a state ("Five tasks finished") is
+/// held to.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InStates {
+    /// Each kind's records by state.
+    tallies: Vec<super::dto::BotTally>,
+    /// The kinds read whole: a count of another is never held.
+    whole: Vec<BotRowKind>,
+}
+
+impl InStates {
+    /// The counts of `world`.
+    #[must_use]
+    pub fn of(world: &World) -> Self {
+        let mut rows: Vec<&BotRowInfo> = world.sessions.iter().collect();
+        let mut whole = vec![BotRowKind::Session];
+        if world.tasks_beyond == 0 {
+            rows.extend(&world.tasks);
+            whole.push(BotRowKind::Task);
+        }
+        Self {
+            tallies: tally(&rows),
+            whole,
+        }
+    }
+
+    /// How many records of `kind` there are, in any state or none;
+    /// `None` when the kind wasn't read whole.
+    #[must_use]
+    pub fn total(&self, kind: BotRowKind) -> Option<u32> {
+        self.whole.contains(&kind).then(|| {
+            self.tallies
+                .iter()
+                .filter(|t| t.kind == kind)
+                .map(|t| t.n)
+                .sum()
+        })
+    }
+
+    /// How many records of `kind` are in one of `states`; `None` when
+    /// the kind wasn't read whole.
+    #[must_use]
+    pub fn count(&self, kind: BotRowKind, states: &[BotState]) -> Option<u32> {
+        self.whole.contains(&kind).then(|| {
+            self.tallies
+                .iter()
+                .filter(|t| t.kind == kind && t.state.is_some_and(|s| states.contains(&s)))
+                .map(|t| t.n)
+                .sum()
+        })
+    }
+}
+
 #[cfg(test)]
 #[path = "count_tests.rs"]
 mod tests;
