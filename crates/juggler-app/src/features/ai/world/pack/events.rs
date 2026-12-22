@@ -240,11 +240,13 @@ pub const EVENTS: &[EventKind] = &[
     },
     // What Bot noticed the user do (ADR-0042 §7.2): one event per
     // observation of an act, one Pattern per thing acted on (`about`, its
-    // code: the feed group or the record), its words in `what`.
+    // code: the feed group or the record) and act (`act`, its signal: 0.5.11,
+    // "dismissed “usage” posts" never counted as "acted on" with the
+    // opens), its words in `what`.
     EventKind {
         sentence: "{subject} {what}",
-        fields: &["what", "about"],
-        split_by: &["about"],
+        fields: &["what", "about", "act"],
+        split_by: &["about", "act"],
         importance: 0.4,
         half_life: 90.0,
         sources: &[Source::Module("learning")],

@@ -402,23 +402,33 @@ pub fn label(derived: &Derived, name: &str) -> String {
     words.chars().take(280).collect()
 }
 
+/// Each act's signal and its verb, as said to the user ("dismissed",
+/// "asked about").
+const VERBS: [(&str, &str); 10] = [
+    ("pinned", "pinned"),
+    ("unpinned", "unpinned"),
+    ("opened", "opened"),
+    ("useful", "marked useful"),
+    ("asked", "asked about"),
+    ("more_like", "asked for more like"),
+    ("dismissed", "dismissed"),
+    ("ignored", "left unread"),
+    ("not_useful", "marked not useful"),
+    ("less_like", "asked for less like"),
+];
+
+/// The verb of an act's `signal` ("dismissed"), `None` for one that is no
+/// act said to the user.
+#[must_use]
+pub fn verb(signal: &str) -> Option<&'static str> {
+    VERBS.iter().find(|(s, _)| *s == signal).map(|(_, v)| *v)
+}
+
 /// Why, in plain numbers (§7.4): "You pinned 4 and opened 11 … over 3
 /// weeks".
 #[must_use]
 pub fn why(derived: &Derived) -> String {
-    let verbs = [
-        ("pinned", "pinned"),
-        ("unpinned", "unpinned"),
-        ("opened", "opened"),
-        ("useful", "marked useful"),
-        ("asked", "asked about"),
-        ("more_like", "asked for more like"),
-        ("dismissed", "dismissed"),
-        ("ignored", "left unread"),
-        ("not_useful", "marked not useful"),
-        ("less_like", "asked for less like"),
-    ];
-    let said: Vec<String> = verbs
+    let said: Vec<String> = VERBS
         .iter()
         .filter_map(|(signal, verb)| derived.counts.get(*signal).map(|n| format!("{verb} {n}")))
         .collect();

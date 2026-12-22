@@ -30,8 +30,14 @@
 //!   learned, decay) takes it in the same transaction; the events of a
 //!   thing with no observation and no record left are removed by the next
 //!   pass ([`purge_batch`]).
+//! - **0.5.11: one Pattern per act too** (`act`, the signal): "You
+//!   dismissed “usage” posts in the feed 9 times", never "acted on" with
+//!   the opens and dismissals counted as one. The first pass with this
+//!   split ([`SPLIT`]) removes the Patterns and events written before it
+//!   and reads every kept observation again, so the counts are the acts'
+//!   own.
 //! - Code only, no model; ids and codes in, words composed by code
-//!   ("acted on “release” posts in the feed").
+//!   ("dismissed “release” posts in the feed").
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -79,10 +85,11 @@ fn kind_word(kind: &pack::NodeKind) -> String {
     }
 }
 
-/// What the user acted on, in words: "“release” posts in the feed",
-/// "“release” posts of project “web”", "project “web”". `name` names an
-/// entity id now (`None`: it can't be said, and no event is written).
+/// What the user did, in words: its verb and what it was on ("dismissed
+/// “release” posts in the feed", "opened project “web”"). `name` names
+/// an entity id now (`None`: it can't be said, and no event is written).
 fn what_of(obs: &Observation, name: &dyn Fn(&str, &str) -> Option<String>) -> Option<String> {
+    let verb = super::derive::verb(&obs.signal)?;
     let entity = pack::entity(&obs.subject_kind);
     let named = entity.and_then(|kind| {
         name(kind.name, &obs.subject_id).map(|n| {
@@ -104,7 +111,7 @@ fn what_of(obs: &Observation, name: &dyn Fn(&str, &str) -> Option<String>) -> Op
         // An entity that can't be named, or a bare group code: unsaid.
         _ => return None,
     };
-    Some(format!("acted on {thing}"))
+    Some(format!("{verb} {thing}"))
 }
 
 /// One observation as an `action_observed` candidate; `None` for an act
@@ -144,6 +151,7 @@ pub fn candidate(
             fields: vec![
                 (WHAT.to_owned(), Words::trusted(&what)),
                 (ABOUT.to_owned(), Words::trusted(&about_of(obs))),
+                (ACT.to_owned(), Words::trusted(&obs.signal)),
             ],
         },
         at_ms: obs.at_ms,
@@ -158,6 +166,13 @@ pub fn candidate(
 const WHAT: &str = "what";
 /// The event's split field: the observed subject key.
 const ABOUT: &str = "about";
+/// The event's other split field: the act's signal.
+const ACT: &str = "act";
+/// Which split the Patterns and events were written with (0.5.11: by
+/// thing and act); a store without it is rebuilt by the next pass.
+pub const SPLIT: &str = "learning.events_split";
+/// [`SPLIT`]'s value now.
+const SPLIT_NOW: &str = "about,act";
 
 /// The Pattern an observation's acts count on.
 #[must_use]
@@ -165,8 +180,48 @@ pub fn pattern_of(obs: &Observation) -> Option<String> {
     pack::pattern_key_split(
         ACTION,
         crate::features::ai::world::link::USER_KEY,
-        &[&about_of(obs)],
+        &[&about_of(obs), &obs.signal],
     )
+}
+
+/// 0.5.11: the `action_observed` Patterns and events written before the
+/// split by act, removed, and the reader set back to the first
+/// observation, once ([`SPLIT`]), so the next pass counts each act on
+/// its own Pattern from every kept observation.
+fn resplit(state: &Arc<AppState>, storage: &Storage, now_ms: i64) {
+    if storage.app_settings().get(SPLIT).ok().flatten().as_deref() == Some(SPLIT_NOW) {
+        return;
+    }
+    let reader = storage.world();
+    if reader.installed() {
+        let mut batch = Batch::new();
+        for sort in [pack::Sort::Pattern, pack::Sort::Event] {
+            let Some(kind) = sort.node_kind() else {
+                continue;
+            };
+            let mut after = 0;
+            loop {
+                let page = reader.of_kind(kind, after, PURGE_READ).unwrap_or_default();
+                let Some(last) = page.last().map(|r| r.id) else {
+                    break;
+                };
+                after = last;
+                for row in page
+                    .iter()
+                    .filter(|r| r.props.get("event").and_then(Value::as_str) == Some(ACTION))
+                {
+                    batch.op(Op::Remove {
+                        key: row.key.clone(),
+                    });
+                }
+            }
+        }
+        if !batch.is_empty() {
+            let _ = state.world.write_counted(state, storage, &batch, now_ms);
+        }
+    }
+    let _ = storage.app_settings().set(AFTER, "0");
+    let _ = storage.app_settings().set(SPLIT, SPLIT_NOW);
 }
 
 /// What one pass did.
@@ -184,6 +239,9 @@ pub struct Passed {
 /// module), then the forgotten things' events removed. Nothing is written
 /// while learning is off (what was written is kept until forgotten).
 pub fn pass(state: &Arc<AppState>, storage: &Storage, now_ms: i64) -> Passed {
+    if super::enabled(storage) {
+        resplit(state, storage, now_ms);
+    }
     let mut out = Passed {
         removed: purge(state, storage, now_ms),
         ..Passed::default()

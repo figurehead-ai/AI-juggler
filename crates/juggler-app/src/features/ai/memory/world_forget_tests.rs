@@ -46,8 +46,10 @@ fn every_sort_is_really_deleted() {
     let learned = Candidate {
         what: user_action(vec![
             ("what".to_owned(), said("opened")),
-            // The thing acted on: `action_observed` splits by it.
+            // The thing acted on and the act: `action_observed` splits by
+            // them.
             ("about".to_owned(), Words::trusted(ABOUT)),
+            ("act".to_owned(), Words::trusted("opened")),
         ]),
         at_ms: NOW,
         provenance: Provenance::Module {
@@ -95,7 +97,7 @@ fn every_sort_is_really_deleted() {
         let pattern = crate::features::ai::world::pack::pattern_key_split(
             "action_observed",
             USER_KEY,
-            &[ABOUT],
+            &[ABOUT, "opened"],
         )
         .unwrap();
         out.extend(crate::features::ai::world::memories::write(
