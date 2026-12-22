@@ -40,6 +40,8 @@ mod pool_canvas;
 mod pools;
 mod process_ledger;
 mod projects;
+#[cfg(feature = "read-counts")]
+pub mod read_counts;
 mod relations;
 mod schedules;
 mod settings;

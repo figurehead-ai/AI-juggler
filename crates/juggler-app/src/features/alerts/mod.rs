@@ -198,29 +198,72 @@ fn parsed<T: serde::de::DeserializeOwned + Default>(blob: Option<&String>) -> T 
         .unwrap_or_default()
 }
 
-/// `read` under the storage lock, its hold's length added to `holds`
+/// `read` under the storage lock, what its hold did added to `holds`
 /// (`None`: the lock is poisoned).
 fn held<T>(
     state: &crate::state::AppState,
-    holds: &mut Vec<std::time::Duration>,
+    holds: &mut Vec<Hold>,
     read: impl FnOnce(&juggler_core::storage::Storage) -> T,
 ) -> Option<T> {
     let storage = state.storage.lock().ok()?;
-    let since = std::time::Instant::now();
+    let since = Hold::now();
     let out = read(&storage);
-    holds.push(since.elapsed());
+    holds.push(Hold::now().since(since));
     Some(out)
+}
+
+/// One hold of the storage lock as a test measures it, 0.5.11: the work
+/// done under it in this thread's CPU time (a wall clock also counted the
+/// time a loaded CI runner gave other work, and failed a steady tick at
+/// 60 ms whose holds were the same 15 reads), and what SQLite read under
+/// it, counted with no clock (its statements, rows and engine steps: the
+/// part of a hold spent waiting on the disk grows with them, and CPU time
+/// leaves that wait out). The app keeps no holds (its tick passes a list
+/// it drops), so it reads neither.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default)]
+struct Hold {
+    cpu: std::time::Duration,
+    reads: juggler_core::storage::read_counts::Reads,
+}
+
+#[cfg(test)]
+impl Hold {
+    fn now() -> Self {
+        Self {
+            cpu: cpu_time::ThreadTime::now().as_duration(),
+            reads: juggler_core::storage::read_counts::reads_here(),
+        }
+    }
+
+    fn since(self, before: Self) -> Self {
+        Self {
+            cpu: self.cpu.saturating_sub(before.cpu),
+            reads: self.reads.since(before.reads),
+        }
+    }
+}
+
+#[cfg(not(test))]
+#[derive(Clone, Copy)]
+struct Hold;
+
+#[cfg(not(test))]
+impl Hold {
+    const fn now() -> Self {
+        Self
+    }
+
+    const fn since(self, _before: Self) -> Self {
+        self
+    }
 }
 
 impl AlertReads {
     /// The reads, each Account's in a hold of its own: one Account's
     /// readings and week of usage is a few milliseconds; all of them at
     /// once held every other reader for a second or two (0.5.8, 0.5.10).
-    fn read(
-        state: &crate::state::AppState,
-        now: i64,
-        holds: &mut Vec<std::time::Duration>,
-    ) -> Option<Self> {
+    fn read(state: &crate::state::AppState, now: i64, holds: &mut Vec<Hold>) -> Option<Self> {
         let (accounts, mut reads) = held(state, holds, |storage| {
             let setting = |key| storage.app_settings().get(key).ok().flatten();
             let digest_blob = setting(ALERT_DIGEST_KEY);
@@ -267,7 +310,7 @@ fn step_alerts(
     now: i64,
     local_hour: Option<u32>,
     readings: &mut Vec<runway::Reading>,
-    holds: &mut Vec<std::time::Duration>,
+    holds: &mut Vec<Hold>,
 ) -> Vec<SteppedAlert> {
     let Some(reads) = AlertReads::read(state, now, holds) else {
         return Vec::new();
@@ -320,7 +363,7 @@ fn write_back(
     stepped: Stepped,
     now: i64,
     local_hour: Option<u32>,
-    holds: &mut Vec<std::time::Duration>,
+    holds: &mut Vec<Hold>,
 ) -> Vec<SteppedAlert> {
     held(state, holds, |storage| {
         let setting = |key| storage.app_settings().get(key).ok().flatten();
