@@ -263,20 +263,6 @@ fn scored(
     match meaning.and_then(|m| m.margin(section.key)) {
         Some((margin, clause)) => {
             let by_meaning = MEANING_SCALE.mul_add(margin - MEANS, RANKS).max(0.0);
-            // 0.5.11 (the reviewers' (g): "What have you figured out about
-            // me?" brought Usage readings in by "figured", its label's
-            // "figures"): a section one word of the question matches, no
-            // phrase, while another section is nearer by meaning (its
-            // margin below the rest's), ranks by its meaning alone,
-            // below the one that answers by meaning; the word still says
-            // why when it comes in.
-            if margin < 0.0 && one_word(section.label, question, names, words.as_ref()) {
-                let why = match words {
-                    Some(found) if found.score >= WORDS_SAY => found.why,
-                    _ => Why::Like(clause.to_owned()),
-                };
-                return (by_meaning, Some(why));
-            }
             let why = match words {
                 Some(found) if found.score >= WORDS_SAY => found.why,
                 _ => Why::Like(clause.to_owned()),
@@ -293,28 +279,6 @@ fn scored(
         }
         None => (by_words, words.map(|m| m.why)),
     }
-}
-
-/// Whether `found` rests on one word of `question` alone: no phrase, no
-/// record of the user's named (`names`: a name says what it is about),
-/// and one content word of it in `label`.
-fn one_word(label: &str, question: &str, names: &[String], found: Option<&Match>) -> bool {
-    let Some(found) = found else {
-        return false;
-    };
-    if matches!(&found.why, Why::Word(w) if w.contains(' ')) {
-        return false;
-    }
-    let asked = content_words(question);
-    if asked.iter().any(|w| names.contains(w)) {
-        return false;
-    }
-    let label = content_words(label);
-    asked
-        .iter()
-        .filter(|w| label.iter().any(|l| same_word(w, l)))
-        .count()
-        <= 1
 }
 
 /// Every section the smart context ranks, each against the others
@@ -538,43 +502,5 @@ mod tests {
         for asked in ["what changed most recently?", "anything changed lately?"] {
             assert!(score(asked) >= RANKS, "{asked}: {}", score(asked));
         }
-    }
-
-    /// 0.5.11 (the reviewers' (g)): one word of the question in a
-    /// section's label ("figured", "figures"), another section nearer by
-    /// meaning, ranks it by its meaning alone, below the section that
-    /// answers by meaning; two words, a phrase, the section nearest by
-    /// meaning, or no meaning to rank by, as before.
-    #[test]
-    fn one_word_ranks_below_what_answers_by_meaning() {
-        use super::super::meaning::Meaning;
-        use super::{RANKS, Section, score};
-        let usage = Section {
-            key: "feature_usage_readings",
-            label: "Usage readings: how fresh or old the usage figures are",
-            screens: &[],
-        };
-        let memory = Section {
-            key: "memory",
-            label: "What Bot remembers about you",
-            screens: &[],
-        };
-        let meaning = Meaning::of_margins(&[
-            (
-                "feature_usage_readings",
-                -0.2,
-                "how fresh the usage figures are",
-            ),
-            ("memory", 0.2, "what Bot remembers about you"),
-        ]);
-        let asked = "What have you figured out about me so far?";
-        let by_word = score(&usage, asked, Some(&meaning));
-        let by_meaning = score(&memory, asked, Some(&meaning));
-        assert!(by_word < RANKS, "{by_word}");
-        assert!(by_word < by_meaning, "{by_word} {by_meaning}");
-        // With no meaning to rank by, the word ranks as it did.
-        assert!(score(&usage, asked, None) >= RANKS);
-        // Two words of the question: the words keep it.
-        assert!(score(&usage, "how old are the usage figures?", Some(&meaning)) >= RANKS);
     }
 }
