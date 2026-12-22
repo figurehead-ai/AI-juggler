@@ -281,11 +281,23 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals) -> Memo
     let first_act = learning_since(&storage);
     let anything_told = !(own.is_empty() && told.is_empty());
     let any_row = kinds.iter().any(|(n, _, _)| *n > 0);
-    if !anything_told && noticed == 0 && !any_row {
+    // 0.5.11 (the maintainer's "What do you know about me ?" answered "I
+    // have no memory of what you've done"): "Bot keeps nothing about you"
+    // only when the user has no records either; with Accounts, projects or
+    // sessions, Bot knows those (the `<user>` block says them), and the
+    // line above already counts the memories at 0.
+    let holds_records = totals.iter().any(|(_, n)| *n > 0);
+    if !anything_told && noticed == 0 && !any_row && !holds_records {
         out.push((Source::Bot, nothing_kept_line(learning, first_act)));
     }
     let prefs = crate::features::reports::prefs::read(&storage).unwrap_or_default();
-    told_lines(&told, &prefs, (now, anything_told), out);
+    // What was told comes first; with nothing told, that nothing was and
+    // how to tell Bot something come after what Bot noticed (what Bot
+    // knows first, what it doesn't after; by whether anything was told,
+    // never by the question's words).
+    if anything_told {
+        told_lines(&told, &prefs, (now, anything_told), out);
+    }
     // 0.5.7 (class F, must 1 and 3): how long learning has run.
     out.push((
         Source::Noticed,
@@ -301,6 +313,9 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals) -> Memo
             out.push(kept_said(&l.item, now));
         }
         more_line(*n, listed.len().min(NAMED_MAX), *words, out);
+    }
+    if !anything_told {
+        told_lines(&told, &prefs, (now, anything_told), out);
     }
     let watches = counts.as_ref().map_or(0, |c| c.watches);
     closing_lines(&storage, (noticed > 0 || any_row, watches), totals, out);
@@ -908,18 +923,34 @@ mod tests {
         let (_dir, state) = crate::features::bot::tests::state();
         let totals = [("account", 3), ("session", 2)];
         let said = super::lines(&state, "memory", true, 0, &totals);
-        // Nothing told or noticed: the counts say so, that nothing is kept
-        // yet and why, with how to have Bot keep something, and where all
-        // of it is.
+        // Nothing told or noticed: the counts say so, with how to have Bot
+        // keep something, and where all of it is. 0.5.11: the user has
+        // records (3 Accounts, 2 sessions), so no line says Bot keeps
+        // nothing about them; with none, it does, and why.
         assert!(
             said[0].starts_with("- Bot keeps 0 things you told it and 0 things it noticed"),
             "{said:?}"
         );
+        assert!(
+            !said.iter().any(|l| l.contains("keeps nothing about you")),
+            "{said:?}"
+        );
+        let bare = super::lines(&state, "memory", true, 0, &[]);
         assert_eq!(
-            said.get(1).map(String::as_str),
+            bare.get(1).map(String::as_str),
             Some(
                 "- Bot keeps nothing about you yet: you haven't told it anything, and learning from what you do has just started."
             )
+        );
+        // That nothing was told comes after what Bot noticed.
+        let at = |line: &str| said.iter().position(|l| l == line).unwrap();
+        assert!(
+            at("- You haven't told Bot anything to keep yet.")
+                > said
+                    .iter()
+                    .position(|l| l.starts_with("- Learning from what you do"))
+                    .unwrap(),
+            "{said:?}"
         );
         assert!(said.contains(&super::TRY_SAYING.to_owned()), "{said:?}");
         assert!(said.contains(&super::WHERE_LINE.to_owned()), "{said:?}");

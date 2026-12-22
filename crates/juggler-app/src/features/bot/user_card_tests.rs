@@ -72,7 +72,9 @@ fn the_card_says_what_bot_knows_with_nothing_told() {
 /// 0.5.11 (the gate, must 54 on every fixture: "You have 3 accounts: 2
 /// claude-code and 1 codex"): the card names each Account by its own
 /// name with its tool marked apart, never a tool id read as a name; past
-/// eight, how many more; a hidden name is counted, never said.
+/// eight, how many more, with how many of each tool (0.5.11: which tools
+/// the unnamed ones are on was never said); a hidden name is counted,
+/// never said.
 #[test]
 fn the_card_names_the_accounts_by_name_never_by_tool_id() {
     let said = lines(&Told::default(), &world());
@@ -87,7 +89,7 @@ fn the_card_names_the_accounts_by_name_never_by_tool_id() {
     let said = lines(&Told::default(), &many);
     let accounts = said.iter().find(|l| l.contains("accounts")).unwrap();
     assert!(
-        accounts.starts_with("- You have 10 accounts: \u{201c}Seat 2\u{201d} (Codex), "),
+        accounts.starts_with("- You have 10 accounts (10 Codex): \u{201c}Seat 2\u{201d} (Codex), "),
         "{accounts}"
     );
     assert!(
@@ -95,6 +97,15 @@ fn the_card_names_the_accounts_by_name_never_by_tool_id() {
         "{accounts}"
     );
     assert!(!accounts.contains("Seat 1\u{201d}"), "{accounts}");
+    // Of several tools, the most first.
+    many.accounts[9] = account("Grok", "grok-build");
+    many.accounts[8] = account("Claude", "claude-code");
+    let said = lines(&Told::default(), &many);
+    let accounts = said.iter().find(|l| l.contains("accounts")).unwrap();
+    assert!(
+        accounts.starts_with("- You have 10 accounts (8 Codex, 1 Claude and 1 Grok): "),
+        "{accounts}"
+    );
 }
 
 /// The name comes first, then what was told, one line each, quoted as

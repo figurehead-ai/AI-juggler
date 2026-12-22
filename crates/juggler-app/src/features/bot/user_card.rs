@@ -225,8 +225,38 @@ fn by_name(world: &World) -> Option<String> {
     Some(super::cost::joined(&said))
 }
 
-/// The projects with a session in the last week, most sessions first.
-fn active_projects(world: &World) -> Vec<String> {
+/// 0.5.11 (the maintainer's "What do you know about me ?" on an install
+/// with 12 Accounts: the card named 8 and said "and 4 more", so which
+/// tools the user has was never whole): the Accounts by tool, the most
+/// first, each tool's word with its count ("6 Claude, 3 Codex and 1
+/// Grok"), from the kind's own data (each Account's provider). `None`
+/// when every Account is named (each name says its tool).
+fn by_tool(world: &World) -> Option<String> {
+    let mut tools: Vec<(String, usize)> = Vec::new();
+    for account in &world.accounts {
+        let Some(tool) = account
+            .provider
+            .as_deref()
+            .and_then(super::ready::tool_word)
+        else {
+            continue;
+        };
+        match tools.iter_mut().find(|(t, _)| *t == tool) {
+            Some((_, n)) => *n += 1,
+            None => tools.push((tool, 1)),
+        }
+    }
+    if tools.is_empty() || world.accounts.len() <= ACCOUNTS_NAMED {
+        return None;
+    }
+    tools.sort_by(|a, b| b.1.cmp(&a.1));
+    let said: Vec<String> = tools.iter().map(|(t, n)| format!("{n} {t}")).collect();
+    Some(super::cost::joined(&said))
+}
+
+/// The projects with a session in the last week, the first
+/// [`PROJECTS_MAX`] by most sessions, and how many there are in all.
+fn active(world: &World) -> (Vec<String>, usize) {
     let mut seen: Vec<(String, usize, i64)> = Vec::new();
     for session in &world.sessions {
         let (Some(project), Some(at)) = (session.project.as_ref(), session.at_ms) else {
@@ -244,10 +274,14 @@ fn active_projects(world: &World) -> Vec<String> {
         }
     }
     seen.sort_by(|a, b| b.1.cmp(&a.1).then(b.2.cmp(&a.2)));
-    seen.into_iter()
-        .take(PROJECTS_MAX)
-        .map(|(p, _, _)| quoted(&p))
-        .collect()
+    let all = seen.len();
+    (
+        seen.into_iter()
+            .take(PROJECTS_MAX)
+            .map(|(p, _, _)| quoted(&p))
+            .collect(),
+        all,
+    )
 }
 
 /// A told thing cut to the card's length at a word, its quotation mark
@@ -426,10 +460,20 @@ pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
     if let Some(names) = by_name(world) {
         let n = world.accounts.len();
         let accounts = if n == 1 { "account" } else { "accounts" };
-        out.push(format!("{ACCOUNTS_LEAD}{n} {accounts}: {names}."));
+        let tools = by_tool(world)
+            .map(|tools| format!(" ({tools})"))
+            .unwrap_or_default();
+        out.push(format!("{ACCOUNTS_LEAD}{n} {accounts}{tools}: {names}."));
     }
-    let projects = active_projects(world);
-    if !projects.is_empty() {
+    // 0.5.11: how many projects this week, when the card names only the
+    // busiest.
+    let (projects, all) = active(world);
+    if all > projects.len() {
+        out.push(format!(
+            "{PROJECTS_LEAD}{all} projects, the most in {}.",
+            super::cost::joined(&projects)
+        ));
+    } else if !projects.is_empty() {
         out.push(format!(
             "{PROJECTS_LEAD}{}.",
             super::cost::joined(&projects)
