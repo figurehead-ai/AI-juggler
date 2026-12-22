@@ -417,7 +417,7 @@ fn thread_records(thread: &super::talked::Thread) -> Vec<Value> {
 /// The path a turn's shown answer took: `answer` (the first draft
 /// passed), `send_back` (a redraft after a send-back passed),
 /// `passing_sentences`, `own_draft`, `setup_words`, `last_resort` (the
-/// records found under one lead line), `bare_line` (the line that Bot
+/// records found, or held of the user, under one lead line), `bare_line` (the line that Bot
 /// couldn't answer), or the run's outcome (`failed`, `stopped`, …).
 #[must_use]
 pub(super) fn shown_path(end: &super::agent::RunEnd) -> String {
@@ -435,7 +435,7 @@ pub(super) fn shown_path(end: &super::agent::RunEnd) -> String {
             Some("answer_passing") => "passing_sentences",
             Some("answer_draft") => "own_draft",
             Some("answer_setup") => "setup_words",
-            Some("answer_found") => "last_resort",
+            Some("answer_found" | "answer_known") => "last_resort",
             Some("answer_none") => "bare_line",
             Some(other) => other,
         }

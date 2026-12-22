@@ -14,6 +14,7 @@
 
 use std::sync::Arc;
 
+use super::keyed::Keyed;
 use crate::features::ai::world::pack::Sort;
 use crate::state::AppState;
 
@@ -38,7 +39,7 @@ pub fn lines(
             memory_lines(state, on_device, totals)
                 .lines
                 .into_iter()
-                .map(|(_, line)| line),
+                .map(|(_, line)| line.text),
         );
     }
     if all || topic == "reports" {
@@ -174,8 +175,9 @@ const NAMED_MAX: usize = 8;
 /// item it repeats), so the smart context's walk doesn't say one again.
 #[derive(Clone, Debug, Default)]
 pub struct MemoryRead {
-    /// The lines, in order.
-    pub lines: Vec<(Source, String)>,
+    /// The lines, in order, each with the nodes it names (0.5.11, item 7:
+    /// a habit's, its Pattern's or learned record's key).
+    pub lines: Vec<(Source, Keyed)>,
     /// The node keys the lines cover.
     pub covered: Vec<String>,
 }
@@ -188,31 +190,37 @@ fn told_lines(
     told: &[juggler_core::storage::memory::Record],
     prefs: &crate::features::reports::prefs::ReportPrefs,
     (now, anything): (i64, bool),
-    out: &mut Vec<(Source, String)>,
+    out: &mut Vec<(Source, Keyed)>,
 ) {
+    // 0.5.11 (item 7): each carries its memory's key.
     out.extend(told.iter().map(|record| {
         (
             Source::Told,
-            format!(
-                "- {} ({})",
-                told_said(record, prefs),
-                crate::features::ai::world::resolve::age_words(now, record.created_ms)
+            Keyed::new(
+                format!(
+                    "- {} ({})",
+                    told_said(record, prefs),
+                    crate::features::ai::world::resolve::age_words(now, record.created_ms)
+                ),
+                vec![juggler_core::storage::memory::world::memory_key(
+                    &record.subject_id,
+                )],
             ),
         )
     }));
     if anything {
-        out.push((
+        out.push(tag(
             Source::Bot,
             "- What you tell Bot is kept until you change or forget it.".to_owned(),
         ));
     } else {
         // 0.5.9 (complaints audit, 42): how to have Bot keep something,
         // a line of its own.
-        out.push((
+        out.push(tag(
             Source::Bot,
             "- You haven't told Bot anything to keep yet.".to_owned(),
         ));
-        out.push((Source::Bot, TRY_SAYING.to_owned()));
+        out.push(tag(Source::Bot, TRY_SAYING.to_owned()));
     }
 }
 
@@ -244,7 +252,7 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals) -> Memo
     use super::user_card::{TOLD_READ, told_records};
     let mut read = MemoryRead::default();
     let Ok(storage) = state.storage.lock() else {
-        read.lines.push((
+        read.lines.push(tag(
             Source::Bot,
             "- Bot's memory couldn't be read just now.".to_owned(),
         ));
@@ -267,7 +275,7 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals) -> Memo
     } else {
         0
     };
-    let kept = (
+    let kept = tag(
         Source::Bot,
         kept_line(
             (own.iter().map(|r| r.subject_key.as_str()), told.len()),
@@ -296,7 +304,7 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals) -> Memo
     // counts line says the memories are at 0.
     let holds_records = totals.iter().any(|(_, n)| *n > 0);
     if !anything_told && noticed == 0 && !any_row && !holds_records {
-        out.push((Source::Bot, nothing_kept_line(learning, first_act)));
+        out.push(tag(Source::Bot, nothing_kept_line(learning, first_act)));
     }
     let prefs = crate::features::reports::prefs::read(&storage).unwrap_or_default();
     // What was told comes first; with nothing told, that nothing was and
@@ -307,7 +315,7 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals) -> Memo
         told_lines(&told, &prefs, (now, anything_told), out);
     }
     // 0.5.7 (class F, must 1 and 3): how long learning has run.
-    out.push((
+    out.push(tag(
         Source::Noticed,
         if learning {
             learning_line(first_act, now)
@@ -414,14 +422,14 @@ fn screen_kinds(
 fn noticed_lines(
     storage: &juggler_core::storage::Storage,
     (noticed, on_device, now): (usize, bool, i64),
-    out: &mut Vec<(Source, String)>,
+    out: &mut Vec<(Source, Keyed)>,
 ) {
     use juggler_core::storage::memory::Kind;
     if noticed == 0 {
         return;
     }
     if !on_device {
-        out.push((
+        out.push(tag(
             Source::Bot,
             format!(
                 "- Bot's {noticed} {} noticed from what you do go only to an engine on this computer: they're on What Bot remembers.",
@@ -437,7 +445,12 @@ fn noticed_lines(
     out.extend(records.iter().map(|r| {
         (
             Source::Noticed,
-            format!("- {}.", super::user_card::learned_line(r, now)),
+            Keyed::new(
+                format!("- {}.", super::user_card::learned_line(r, now)),
+                vec![juggler_core::storage::memory::world::memory_key(
+                    &r.subject_id,
+                )],
+            ),
         )
     }));
     more_line(noticed, records.len(), ("thing", "things"), out);
@@ -452,10 +465,10 @@ fn closing_lines(
     storage: &juggler_core::storage::Storage,
     (learned, watches): (bool, u32),
     totals: &Totals,
-    out: &mut Vec<(Source, String)>,
+    out: &mut Vec<(Source, Keyed)>,
 ) {
     if learned {
-        out.push((
+        out.push(tag(
             Source::Bot,
             "- What you tell Bot always wins over what Bot noticed.".to_owned(),
         ));
@@ -463,9 +476,9 @@ fn closing_lines(
     // The final bank, must 1: the pointer follows what was told and
     // noticed. Where it is, as the app names it (Bot's ⋯ menu and the Bot
     // page's tab, "What Bot remembers"; each item's Correct and Forget).
-    out.push((Source::Bot, WHERE_LINE.to_owned()));
+    out.push(tag(Source::Bot, WHERE_LINE.to_owned()));
     if watches > 0 {
-        out.push((
+        out.push(tag(
             Source::Bot,
             format!(
                 "- You have {watches} {}. Watches aren't part of Bot's memory: What Bot remembers links to them, and they're on the Watches page.",
@@ -482,8 +495,8 @@ fn closing_lines(
     } else {
         Vec::new()
     };
-    out.extend(map_line(&held, totals).map(|line| (Source::Map, line)));
-    out.push((
+    out.extend(map_line(&held, totals).map(|line| tag(Source::Map, line)));
+    out.push(tag(
         Source::Bot,
         "- This conversation is kept while it lasts.".to_owned(),
     ));
@@ -493,13 +506,13 @@ fn closing_lines(
 /// acts as theirs, a pattern or Bot's own idea as noticed, a fact or rule
 /// as kept, with who said it when it was the user, and when (a pattern:
 /// when it last happened, as the screen dates its row).
-fn kept_said(item: &super::memory_screen::BotMemoryItemInfo, now: i64) -> (Source, String) {
+fn kept_said(item: &super::memory_screen::BotMemoryItemInfo, now: i64) -> (Source, Keyed) {
     use super::user_card::own_act;
     use crate::features::ai::world::pack;
     let text = item.text.trim().trim_end_matches('.');
     let age = crate::features::ai::world::resolve::age_words(now, item.at_ms);
     if item.sort == pack::REFLECTION {
-        return (
+        return tag(
             Source::Noticed,
             format!("- {text} (Bot's own idea from what keeps happening, {age})."),
         );
@@ -510,14 +523,26 @@ fn kept_said(item: &super::memory_screen::BotMemoryItemInfo, now: i64) -> (Sourc
         } else {
             Source::Noticed
         };
-        return (source, format!("- {text} (last time {age})."));
+        // 0.5.11 (item 7): a habit's line carries its Pattern's key.
+        return (
+            source,
+            Keyed::new(
+                format!("- {text} (last time {age})."),
+                vec![item.key.clone()],
+            ),
+        );
     }
     let who = if item.permanent {
         format!("you told Bot, {age}")
     } else {
         age
     };
-    (Source::Kept, format!("- {text} ({who})."))
+    tag(Source::Kept, format!("- {text} ({who})."))
+}
+
+/// A memory topic's line naming no node (yet), under its source.
+fn tag(source: Source, text: String) -> (Source, Keyed) {
+    (source, Keyed::from(text))
 }
 
 /// "3 more patterns are on What Bot remembers.": what of a kind wasn't
@@ -526,7 +551,7 @@ fn more_line(
     total: usize,
     named: usize,
     (one, many): (&str, &str),
-    out: &mut Vec<(Source, String)>,
+    out: &mut Vec<(Source, Keyed)>,
 ) {
     let more = total.saturating_sub(named);
     if more > 0 {
@@ -535,7 +560,7 @@ fn more_line(
         } else {
             (many, "are")
         };
-        out.push((
+        out.push(tag(
             Source::Bot,
             format!("- {more} more {words} {verb} on What Bot remembers."),
         ));
@@ -805,8 +830,8 @@ pub fn retrieved(
     now_ms: i64,
     totals: &Totals,
     meaning: Option<&super::meaning::Meaning>,
-) -> (Vec<String>, Vec<String>) {
-    let mut out = Vec::new();
+) -> (Vec<Keyed>, Vec<String>) {
+    let mut out: Vec<Keyed> = Vec::new();
     let mut covered = Vec::new();
     let mut topics = topics_meant(question, meaning);
     // 0.5.11 (the gate's 0.5.70 run, must 26, 29 and 73: the memory topic,
@@ -821,7 +846,7 @@ pub fn retrieved(
     // map …" padded the told and noticed lines).
     let keeps = topics.contains(&"privacy");
     for topic in topics {
-        let tagged: Vec<(Source, String)> = if topic == "memory" {
+        let tagged: Vec<(Source, Keyed)> = if topic == "memory" {
             let read = memory_lines(state, on_device, totals);
             covered.extend(read.covered);
             read.lines
@@ -844,19 +869,20 @@ pub fn retrieved(
             asked
                 .into_iter()
                 .chain(lines(state, topic, on_device, now_ms, totals))
-                .map(|line| (Source::Topic, line))
+                .map(|line| tag(Source::Topic, line))
                 .collect()
         };
         for (source, line) in tagged {
             if source == Source::Map && !keeps {
                 continue;
             }
-            let line = line.trim_start_matches("- ").trim();
-            out.push(if source == Source::Topic {
-                format!("{} {line}", topic_lead(topic))
+            let text = line.text.trim_start_matches("- ").trim();
+            let text = if source == Source::Topic {
+                format!("{} {text}", topic_lead(topic))
             } else {
-                format!("{} ({topic}): {line}", source.label())
-            });
+                format!("{} ({topic}): {text}", source.label())
+            };
+            out.push(Keyed::new(text, line.nodes));
         }
     }
     (out, covered)
@@ -925,7 +951,7 @@ mod tests {
             &totals,
             None,
         );
-        let at = |tag: &str| lines.iter().position(|l| l.contains(tag));
+        let at = |tag: &str| lines.iter().position(|l| l.text.contains(tag));
         let (reports, memory) = (at("(reports)"), at("(memory)"));
         assert!(reports.is_some() && memory.is_some(), "{lines:?}");
         assert!(reports < memory, "{lines:?}");
@@ -1066,7 +1092,7 @@ mod tests {
         assert!(
             tagged
                 .iter()
-                .any(|(_, l)| l.starts_with("- Bot keeps 0 things")),
+                .any(|(_, l)| l.text.starts_with("- Bot keeps 0 things")),
             "{tagged:?}"
         );
         tell_one(&state);

@@ -44,6 +44,8 @@ mod gate;
 mod guide_cases;
 mod harness;
 pub(crate) mod install;
+#[cfg(test)]
+mod item7;
 /// What the window sends from a screen (AJ-E3888: the real-model memory
 /// rows ask from their screens too).
 pub(crate) use harness::here_of;

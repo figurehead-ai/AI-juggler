@@ -30,9 +30,30 @@ use crate::features::bot::dto::{BotLang, BotWrittenPart};
 #[path = "refused.rs"]
 mod refused;
 
+#[cfg(test)]
+#[path = "known_tests.rs"]
+mod known_tests;
+
 /// The most records the last resort shows (the rest are a list's "Show
 /// all" on their own screen).
 const FOUND_MAX: usize = 8;
+
+/// 0.5.11 (item 7): the most habits the last resort of a turn about the
+/// user links, before this week's projects: the card's own few strongest.
+const HABITS_MAX: usize = crate::features::bot::user_card::NOTICED_MAX;
+
+/// Where a last resort that found nothing ends ([`Run::resort`]).
+enum Resort {
+    /// Step 1: the records the question's own seeds found.
+    Seeded(Vec<String>),
+    /// Step 1: a guide passage the question's seeds found, with nothing
+    /// to link.
+    Passage,
+    /// Step 2: what the request held of the user.
+    User(Vec<crate::features::ai::tools::Row>),
+    /// Step 3: nothing.
+    Nothing,
+}
 
 /// 0.5.11: a check's verdict, for Bot debug log (only while a turn is
 /// recorded): `pass`, or the refusal's code and its reason.
@@ -143,7 +164,7 @@ impl Run<'_, '_> {
                         checked.parts.iter().map(|p| p.text.as_str()),
                     ) =>
             {
-                Outcome::Answered(self.last_resort())
+                Outcome::Answered(self.last_resort().0)
             }
             other => other,
         }
@@ -209,9 +230,12 @@ impl Run<'_, '_> {
         if let Some(own) = self.own_draft(sink, &drafts, &refused) {
             return Outcome::Answered(own);
         }
-        let none = self.unanswered();
-        self.record_answer(sink, &serde_json::Value::Null, "answer_none", &[]);
-        Outcome::Answered(none)
+        // 0.5.11 (item 7): what the question's own seeds found, else what
+        // the request held of the user, else the one fixed line.
+        let (out, code) = self.resort_end();
+        let refs = self.checked_refs(&out);
+        self.record_answer(sink, &serde_json::Value::Null, code, &refs);
+        Outcome::Answered(out)
     }
 
     /// Code's own words for the setup step taken this turn (only a
@@ -290,15 +314,171 @@ impl Run<'_, '_> {
         None
     }
 
-    /// Bot v3 §3.6: the last resort without a draft. The records found
-    /// under one neutral line; else the line that Bot couldn't answer.
-    pub(super) fn last_resort(&self) -> Checked {
+    /// Bot v3 §3.6: the last resort without a draft, with its answer
+    /// step's outcome. The records found under one neutral line; else
+    /// [`Self::resort_end`].
+    pub(super) fn last_resort(&self) -> (Checked, &'static str) {
         let handles = self.found_handles();
         if handles.is_empty() {
-            self.unanswered()
+            self.resort_end()
         } else {
-            self.with_rows(&handles)
+            (self.with_rows(&handles), "answer_found")
         }
+    }
+
+    /// Bot v3 §3.6 (0.5.11, item 7: "What's your picture of me?" ended on
+    /// the bare line while the request held the user's habits and
+    /// projects): the last resort when the run found nothing, in the
+    /// reviewer's order ([`Self::resort`]), with its answer step's
+    /// outcome. Code never writes the answer (D-200): the rows go under
+    /// the one neutral lead line, or the one fixed line says Bot couldn't
+    /// answer.
+    fn resort_end(&self) -> (Checked, &'static str) {
+        match self.resort() {
+            Resort::Seeded(handles) => (self.with_rows(&handles), "answer_found"),
+            Resort::User(rows) => (self.led(rows), "answer_known"),
+            Resort::Passage | Resort::Nothing => (self.unanswered(), "answer_none"),
+        }
+    }
+
+    /// Which step the last resort ends on when the run found nothing, by
+    /// what the request already holds and the question's meaning, never
+    /// its words. Bot debug log notes it.
+    ///
+    /// 1. What the question's own seeds found: the records the smart
+    ///    context's sections brought in for it (what needs the user, the
+    ///    Accounts' room, …), linked; a guide passage (a how-to) has
+    ///    nothing to link, so the fixed line, never the user's records.
+    /// 2. **A temporary rule** (the reviewer's for try 2; removed in group
+    ///    1, where the last resort lists the request's own top lines with
+    ///    handles in the ranking's order): only when they found nothing,
+    ///    the turn isn't clearly aside ([`super::sense::clearly_aside`])
+    ///    and the user section or Bot's memory topic is on top of every
+    ///    section and feature ([`super::sense::user_or_memory_leads`]):
+    ///    what the request held of the user ([`Self::known_rows`]).
+    /// 3. Otherwise nothing: the fixed line. So with no embeddings, or in
+    ///    another language, the fixed line (an open point).
+    fn resort(&self) -> Resort {
+        use super::sense;
+        use crate::features::bot::tools::guide;
+        let seeded = self.seeded_handles();
+        let (question, lang) = (&self.goal.question, self.goal.lang);
+        let held = self
+            .world
+            .iter()
+            .any(|line| line.starts_with(guide::PASSAGE_LEAD));
+        let clear = held && guide::clear_answer(question, self.meaning.as_ref());
+        // Any passage counts (the reviewer's "a guide passage for a
+        // how-to": "how do I pair another Mac?" ranks the user first, and
+        // its passage isn't the guide's clear answer).
+        let passage = held;
+        let aside =
+            seeded.is_empty() && !passage && sense::clearly_aside(self.model, question, lang);
+        let lead = (seeded.is_empty() && !passage && !aside)
+            .then(|| sense::user_or_memory_leads(self.model, question, lang))
+            .flatten();
+        let resort = if !seeded.is_empty() {
+            Resort::Seeded(seeded)
+        } else if passage {
+            Resort::Passage
+        } else if lead.is_some_and(sense::Lead::user_or_memory_on_top) {
+            let rows = self.known_rows();
+            if rows.is_empty() {
+                Resort::Nothing
+            } else {
+                Resort::User(rows)
+            }
+        } else {
+            Resort::Nothing
+        };
+        crate::features::bot::debug_log::note("last_resort", || {
+            let (step, linked): (u8, Vec<&str>) = match &resort {
+                Resort::Seeded(handles) => (1, handles.iter().map(String::as_str).collect()),
+                Resort::Passage => (1, Vec::new()),
+                Resort::User(rows) => (2, rows.iter().map(|r| r.title.as_str()).collect()),
+                Resort::Nothing => (3, Vec::new()),
+            };
+            serde_json::json!({
+                "step": step,
+                "seeded": !matches!(resort, Resort::User(_) | Resort::Nothing),
+                // The guide's passage the request held, and whether the
+                // guide is the question's clear answer.
+                "passage": held,
+                "passage_place": self.world.iter().find_map(|line| {
+                    line.strip_prefix(guide::PASSAGE_LEAD)?
+                        .split(" (")
+                        .next()
+                        .map(str::trim)
+                }),
+                "guide_clear": clear,
+                "faq": self
+                    .world
+                    .iter()
+                    .any(|line| line.starts_with(guide::faq::FAQ_LEAD)),
+                "clearly_aside": aside,
+                "lead": lead,
+                "linked": linked,
+            })
+        });
+        resort
+    }
+
+    /// The handles the smart context's sections gave the question before
+    /// any read (its `seeded_*` steps: what needs the user, the Accounts'
+    /// room, what shipped, …), in their order, each naming a record.
+    fn seeded_handles(&self) -> Vec<String> {
+        let mut handles: Vec<String> = Vec::new();
+        for step in self.steps.iter().filter(|step| {
+            step.tool.as_deref() == Some("smart_context") && step.line.key.starts_with("seeded_")
+        }) {
+            for handle in &step.refs {
+                let named = self
+                    .refs
+                    .row(handle)
+                    .is_some_and(|row| !row.title.trim().is_empty());
+                if named && !handles.contains(handle) {
+                    handles.push(handle.clone());
+                }
+            }
+        }
+        handles.truncate(FOUND_MAX);
+        handles
+    }
+
+    /// The records the request named of the user, by the node keys their
+    /// lines carry ([`crate::features::bot::keyed`]), each group in the
+    /// request's order (`<user>`, then `<context>`): what they told Bot
+    /// first, then what Bot noticed of them (their habits, each named with
+    /// its count; at most [`HABITS_MAX`]), then the records those lines
+    /// name (this week's projects), [`FOUND_MAX`] in all.
+    fn known_rows(&self) -> Vec<crate::features::ai::tools::Row> {
+        use crate::features::bot::keyed::of_a_record;
+        let mut nodes: Vec<String> = Vec::new();
+        for node in self
+            .you
+            .iter()
+            .chain(&self.known.held)
+            .flat_map(|line| &line.nodes)
+        {
+            if !nodes.contains(node) {
+                nodes.push(node.clone());
+            }
+        }
+        let (records, memories): (Vec<String>, Vec<String>) =
+            nodes.into_iter().partition(|node| of_a_record(node));
+        let (told, mut noticed): (Vec<_>, Vec<_>) = self
+            .cx
+            .reads
+            .node_rows(&memories)
+            .into_iter()
+            .partition(|row| !row.noticed);
+        noticed.truncate(HABITS_MAX);
+        let mut rows = told;
+        rows.extend(noticed);
+        rows.extend(self.cx.reads.node_rows(&records));
+        rows.retain(|row| !row.title.trim().is_empty());
+        rows.truncate(FOUND_MAX);
+        rows
     }
 
     /// The one fixed line when nothing passed and nothing was found: an
@@ -323,6 +503,11 @@ impl Run<'_, '_> {
             .filter(|row| !row.title.trim().is_empty())
             .take(FOUND_MAX)
             .collect();
+        self.led(rows)
+    }
+
+    /// `rows` under the neutral lead line in the turn's language.
+    fn led(&self, rows: Vec<crate::features::ai::tools::Row>) -> Checked {
         Checked {
             parts: vec![BotWrittenPart {
                 text: super::resort::lead(self.goal.lang).to_owned(),

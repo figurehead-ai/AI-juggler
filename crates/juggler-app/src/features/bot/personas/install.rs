@@ -615,7 +615,7 @@ mod tests {
         let fx = super::build("install");
         let world = crate::features::bot::world::gather(&fx.state).unwrap();
         let reads = crate::features::bot::tools::app_reads::AppReads::new(&fx.state, world.now_ms);
-        let card = reads.user_card(true);
+        let card = crate::features::bot::keyed::texts(&reads.user_card(true));
         let waiting = card
             .iter()
             .find_map(|l| l.strip_prefix("- Waiting on you: "))

@@ -1032,6 +1032,33 @@ pub fn node_key(storage: &Storage, key: &str) -> String {
     )
 }
 
+/// One memory the list shows, by its key, as the list shows it (0.5.11,
+/// item 7: Bot's last resort links it, and its link opens it here).
+/// `Ok(None)`: it is gone or isn't a memory the list shows.
+///
+/// # Errors
+///
+/// Storage failures.
+pub fn item(storage: &Storage, key: &str, now_ms: i64) -> AppResult<Option<BotMemoryItemInfo>> {
+    Ok(listed_item(storage, key, now_ms)?.map(|(_, item)| item))
+}
+
+fn listed_item(
+    storage: &Storage,
+    key: &str,
+    now_ms: i64,
+) -> AppResult<Option<(ItemRow, BotMemoryItemInfo)>> {
+    if !storage.world().installed() {
+        return Ok(None);
+    }
+    let screen = storage.memory_screen();
+    let Some(row) = screen.listed(listing()).item(key).map_err(storage_error)? else {
+        return Ok(None);
+    };
+    let (names, links) = names_for(storage, std::slice::from_ref(&row));
+    Ok(row_of(storage, &names, &links, &row, now_ms).map(|item| (row, item)))
+}
+
 /// One memory opened: read only now (the list never reads it).
 /// `Ok(None)`: it is gone (forgotten meanwhile) or isn't a memory.
 ///
@@ -1045,17 +1072,10 @@ pub fn detail(
     map: BotMemoryMapInfo,
     now_ms: i64,
 ) -> AppResult<Option<BotMemoryDetailInfo>> {
-    if !storage.world().installed() {
+    let Some((row, item)) = listed_item(storage, key, now_ms)? else {
         return Ok(None);
-    }
+    };
     let screen = storage.memory_screen();
-    let Some(row) = screen.listed(listing()).item(key).map_err(storage_error)? else {
-        return Ok(None);
-    };
-    let (names, links) = names_for(storage, std::slice::from_ref(&row));
-    let Some(item) = row_of(storage, &names, &links, &row, now_ms) else {
-        return Ok(None);
-    };
     let subject = row
         .record
         .as_ref()

@@ -426,7 +426,9 @@ struct Run<'a, 'm> {
     /// user (its line's records).
     listed: Vec<String>,
     world: Vec<String>,
-    you: Vec<String>,
+    you: Vec<crate::features::bot::keyed::Keyed>,
+    /// 0.5.11 (item 7): what the last resort may link of the user.
+    known: seeded::Known,
     /// Bot v3 §3.1: `<now>`'s facts besides the clock, read once a run.
     now_facts: Vec<String>,
     shown: String,
@@ -554,6 +556,7 @@ pub fn run_from(
         redraft_only: false,
         first_draft: None,
         you: Vec::new(),
+        known: seeded::Known::default(),
         now_facts: Vec::new(),
         called_tools: false,
         model_name: None,
@@ -655,7 +658,7 @@ impl Run<'_, '_> {
                 cx,
                 goal,
                 (self.meaning.as_ref(), about_user, self.row.elastic_room()),
-                &mut self.refs,
+                (&mut self.refs, &mut self.known.held),
             );
             self.give_skipped(sink);
             lines
@@ -672,17 +675,7 @@ impl Run<'_, '_> {
         self.give_abilities(sink);
         self.give_floor(sink);
         self.passage_up(&ready);
-        // 0.5.11 (the control run on Bot's memory rows): with Bot's memory
-        // topic in the context, what was told and noticed is said there
-        // only, every item once; the card keeps who the user is.
-        let memory = |line: &String| {
-            crate::features::bot::about::LABELS
-                .iter()
-                .any(|label| line.starts_with(&format!("{label} (memory):")))
-        };
-        if !self.you.is_empty() && self.world.iter().any(memory) {
-            self.you = crate::features::bot::user_card::without_memory(&self.you);
-        }
+        self.you_beside_memory();
     }
 
     fn go(&mut self, sink: &mut dyn RunSink) -> Outcome {

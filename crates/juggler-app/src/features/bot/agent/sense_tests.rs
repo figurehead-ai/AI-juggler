@@ -709,3 +709,19 @@ fn a_cant_with_where_the_user_does_it_is_kept() {
         );
     }
 }
+
+/// 0.5.11 (item 7): the user section's label is [`USER`]'s anchors,
+/// joined, never a hand-written one.
+#[test]
+fn the_user_section_is_the_user_anchors() {
+    assert_eq!(USER_SECTION.key, "user");
+    let clauses: Vec<&str> = USER_SECTION.label.split("; ").collect();
+    assert_eq!(clauses.len(), USER.lines.len());
+    for (clause, line) in clauses.iter().zip(USER.lines) {
+        assert_eq!(
+            *clause,
+            line.trim_end_matches(['.', '?', '!']).replace(',', ""),
+            "{line}"
+        );
+    }
+}

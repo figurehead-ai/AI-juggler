@@ -99,11 +99,11 @@ fn the_card_says_current_work_first_and_the_feed_last() {
     at(&mut w.sessions[3], BotState::Failed, None, "Personal Max");
     let noticed = Noticed {
         items: vec![
-            "You opened project \u{201c}shop-api\u{201d} 16 times over 3 weeks".to_owned(),
-            "Account \u{201c}Work Max\u{201d} hit its usage limit 3 times over 9 days".to_owned(),
+            "You opened project \u{201c}shop-api\u{201d} 16 times over 3 weeks".into(),
+            "Account \u{201c}Work Max\u{201d} hit its usage limit 3 times over 9 days".into(),
         ],
         feed: vec![
-            "You dismissed \u{201c}usage\u{201d} posts in the feed 9 times over 9 days".to_owned(),
+            "You dismissed \u{201c}usage\u{201d} posts in the feed 9 times over 9 days".into(),
         ],
     };
     let card = block(&Told::default(), &noticed, &w);
@@ -175,6 +175,8 @@ fn the_name_and_what_was_told_lead_the_card() {
             ("\u{201c}I like short answers\u{201d}".to_owned(), NOW - DAY),
             ("\u{201c}I review pull requests in the morning, before standup, and only then start new work on anything else at all\u{201d}".to_owned(), NOW - 2 * DAY),
         ],
+
+        ..Told::default()
     };
     let said = lines(&told, &world());
     assert_eq!(said[0], "- You told Bot your name is Sam.");
@@ -199,9 +201,10 @@ fn what_bot_noticed_is_on_the_card_and_it_shortens_from_the_end() {
         name: Some("Sam".to_owned()),
         lang: None,
         facts: vec![("\u{201c}I like short answers\u{201d}".to_owned(), NOW)],
+        ..Told::default()
     };
     let noticed = Noticed {
-        items: vec!["Account \u{201c}Work\u{201d} hit its limit 4 times since Monday".to_owned()],
+        items: vec!["Account \u{201c}Work\u{201d} hit its limit 4 times since Monday".into()],
         feed: Vec::new(),
     };
     let card = block(&told, &noticed, &world());
@@ -234,12 +237,11 @@ fn the_users_own_acts_are_said_to_them() {
     use super::user_card::{ACTS_LEAD, NOTICED_LEAD};
     let noticed = Noticed {
         items: vec![
-            "You opened project \u{201c}web\u{201d} 18 times over 4 weeks (Bot is sure)".to_owned(),
-            "Account \u{201c}Team\u{201d} hit its limit 9 times over 5 weeks (Bot is sure)"
-                .to_owned(),
+            "You opened project \u{201c}web\u{201d} 18 times over 4 weeks (Bot is sure)".into(),
+            "Account \u{201c}Team\u{201d} hit its limit 9 times over 5 weeks (Bot is sure)".into(),
         ],
         feed: vec![
-            "You opened \u{201c}release\u{201d} posts in the feed 6 times over 6 days".to_owned(),
+            "You opened \u{201c}release\u{201d} posts in the feed 6 times over 6 days".into(),
         ],
     };
     let card = block(&Told::default(), &noticed, &World::default());
@@ -318,8 +320,10 @@ impl Fresh {
     /// The card as Bot's reads give it.
     fn card(&self) -> Vec<String> {
         use crate::features::ai::tools::reads::Reads as _;
-        crate::features::bot::tools::app_reads::AppReads::new(&self.state, self.world.now_ms)
-            .user_card(true)
+        crate::features::bot::keyed::texts(
+            &crate::features::bot::tools::app_reads::AppReads::new(&self.state, self.world.now_ms)
+                .user_card(true),
+        )
     }
 }
 
@@ -446,4 +450,51 @@ fn the_most_used_accounts_are_joined_by_folder_never_by_name() {
         used,
         "- The accounts you used most this week: \u{201c}Work\u{201d} (Claude, 2 sessions) and \u{201c}Work\u{201d} (Codex, 1 session)."
     );
+}
+
+/// 0.5.11 (Bot v3 §3.6, item 7): the card's habit lines carry their
+/// node's key and the projects' line each project's, in its order, from
+/// where the lines are made; the request says the same text as before.
+#[test]
+fn the_cards_habit_and_project_lines_carry_their_nodes() {
+    use super::keyed::{Keyed, texts};
+    use super::user_card::{ACTS_LEAD, block_keyed};
+    let with_id = |id: &str, project: &str, days_ago: i64| BotRowInfo {
+        project_id: Some(format!("proj-{project}")),
+        ..session(id, project, days_ago)
+    };
+    let world = World {
+        sessions: vec![
+            with_id("s1", "shop-api", 0),
+            with_id("s2", "shop-api", 1),
+            with_id("s3", "docs-site", 2),
+        ],
+        ..world()
+    };
+    let noticed = Noticed {
+        items: vec![Keyed::new(
+            "You opened project \u{201c}shop-api\u{201d} 16 times over 3 weeks",
+            vec!["pattern:a".to_owned()],
+        )],
+        feed: Vec::new(),
+    };
+    let card = block_keyed(&Told::default(), &noticed, &world);
+    let habit = card.iter().find(|l| l.text.starts_with(ACTS_LEAD)).unwrap();
+    assert_eq!(habit.nodes, ["pattern:a"]);
+    let projects = card
+        .iter()
+        .find(|l| l.text.contains("projects you worked in"))
+        .unwrap();
+    let want: Vec<String> = ["proj-shop-api", "proj-docs-site"]
+        .iter()
+        .map(|id| crate::features::ai::world::pack::entity_key("project", id).unwrap())
+        .collect();
+    assert_eq!(projects.nodes, want, "in the line's order");
+    assert!(
+        card.iter()
+            .filter(|l| l != &habit && l != &projects)
+            .all(|l| l.nodes.is_empty()),
+        "{card:?}"
+    );
+    assert_eq!(block(&Told::default(), &noticed, &world), texts(&card));
 }

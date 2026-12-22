@@ -524,14 +524,14 @@ impl Reads for AppReads {
         Ok(self
             .smart_context_cited(ask)?
             .into_iter()
-            .map(|(line, _)| line)
+            .map(|(line, _)| line.text)
             .collect())
     }
 
     fn smart_context_cited(
         &self,
         ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
-    ) -> Result<Vec<(String, Vec<BotRowInfo>)>, ToolError> {
+    ) -> Result<Vec<crate::features::ai::tools::reads::CitedLine>, ToolError> {
         use crate::features::ai::world::questions;
         let crate::features::ai::tools::reads::SmartAsk {
             question,
@@ -558,18 +558,20 @@ impl Reads for AppReads {
             &facets,
             &covered,
         )?;
-        let mut out: Vec<(String, Vec<BotRowInfo>)> = context
+        let mut out: Vec<crate::features::ai::tools::reads::CitedLine> = context
             .lines
             .iter()
             .zip(&context.items)
             .enumerate()
             .map(|(at, (line, item))| {
                 let rows = context.rows.get(at).cloned().unwrap_or_default();
-                (format!("{line} (why: {})", item.why), rows)
+                (format!("{line} (why: {})", item.why).into(), rows)
             })
             .collect();
-        let bare = |line: String| (line, Vec::new());
-        out.extend(about.into_iter().map(bare));
+        let bare = |line: String| -> crate::features::ai::tools::reads::CitedLine {
+            (line.into(), Vec::new())
+        };
+        out.extend(about.into_iter().map(|line| (line, Vec::new())));
         // 0.5.9 (AJ-E3872, "passages, not titles"): the guide's best one or
         // two passages for the question, by meaning (words without
         // embeddings), when one reaches the floor; never a page's title
@@ -597,8 +599,8 @@ impl Reads for AppReads {
         crate::features::bot::about_reports::now_facts(&self.state, self.now_ms)
     }
 
-    fn user_card(&self, on_device: bool) -> Vec<String> {
-        use crate::features::bot::user_card::{TOLD_MAX, block, noticed, told};
+    fn user_card(&self, on_device: bool) -> Vec<crate::features::bot::keyed::Keyed> {
+        use crate::features::bot::user_card::{TOLD_MAX, block_keyed, noticed, told};
         let Ok(world) = self.world() else {
             return Vec::new();
         };
@@ -613,7 +615,7 @@ impl Reads for AppReads {
                 )
             })
             .unwrap_or_default();
-        let mut card = block(&told, &noticed, &world);
+        let mut card = block_keyed(&told, &noticed, &world);
         // AJ-E3871 (§4.1): the setup walk's state, a core line on every
         // call.
         let (walk, name_known) = crate::features::bot::setup_commands::read(&self.state);
@@ -625,8 +627,19 @@ impl Reads for AppReads {
             .or_else(|| crate::features::bot::setup::idle_line(walk.as_ref()));
         // 0.5.11 (the reviewers: "What do you know about me?" opened on
         // the setup walk): it goes last, after what Bot knows of the user.
-        card.extend(line);
+        card.extend(line.map(Into::into));
         card
+    }
+
+    fn node_rows(&self, nodes: &[String]) -> Vec<BotRowInfo> {
+        let Ok(world) = self.world() else {
+            return Vec::new();
+        };
+        self.state
+            .storage
+            .lock()
+            .map(|storage| crate::features::bot::keyed::rows(&storage, &world, nodes, self.now_ms))
+            .unwrap_or_default()
     }
 
     fn setup_walk(&self) -> (Option<crate::features::bot::setup::Walk>, bool) {

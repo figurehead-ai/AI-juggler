@@ -77,7 +77,12 @@ impl super::super::Run<'_, '_> {
         {
             return;
         }
-        let Some(line) = self.you.iter().find(|l| l.starts_with(LINE_LEAD)).cloned() else {
+        let Some(line) = self
+            .you
+            .iter()
+            .find(|l| l.text.starts_with(LINE_LEAD))
+            .map(|l| l.text.clone())
+        else {
             return;
         };
         let now = offered(&line);

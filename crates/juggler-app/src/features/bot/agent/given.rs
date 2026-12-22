@@ -163,7 +163,7 @@ mod note_tests {
 /// and given on every step. Bot v3 §3.1: the `<user>` block, never
 /// stripped, only shortened to its `share`.
 #[must_use]
-pub fn you_piece(card: &[String], share: u32) -> Piece {
+pub fn you_piece(card: &[crate::features::bot::keyed::Keyed], share: u32) -> Piece {
     use crate::features::bot::user_card::{CLOSING, HEADING, fitted};
     if card.is_empty() {
         return Piece {
@@ -171,7 +171,7 @@ pub fn you_piece(card: &[String], share: u32) -> Piece {
             ..Piece::default()
         };
     }
-    let mut items = fitted(card, share);
+    let mut items = fitted(&crate::features::bot::keyed::texts(card), share);
     items.push(CLOSING.to_owned());
     Piece {
         section: "you",

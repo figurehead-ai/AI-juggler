@@ -1036,3 +1036,44 @@ fn a_store_made_before_the_split_by_act_moves_onto_it() {
     pass(&state);
     assert_eq!(props(&after("release", "opened")).unwrap()["count"], 3);
 }
+
+/// 0.5.11 (Bot v3 §3.6, item 7): the `<user>` block's habit lines carry
+/// their nodes from where they are made, and each node's linked row
+/// opens on What Bot remembers (its link's key is the list's own item,
+/// where it is corrected or forgotten): what Bot's last resort links of
+/// the user, never a name matched back to a record.
+#[test]
+fn the_cards_habits_carry_their_nodes_and_each_opens_on_bots_memory() {
+    use crate::features::ai::tools::reads::Reads;
+    use crate::features::bot::dto::BotRowKind;
+    let (_dir, state) = world_state();
+    let now = crate::commands::now_millis();
+    rail_opens(&state, "p-canary-web", now);
+    pass(&state);
+    let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, now);
+    let card = reads.user_card(true);
+    let nodes: Vec<String> = card.iter().flat_map(|l| l.nodes.clone()).collect();
+    assert!(!nodes.is_empty(), "{card:?}");
+    let rows = reads.node_rows(&nodes);
+    let habits: Vec<_> = rows
+        .iter()
+        .filter(|r| r.kind == BotRowKind::Memory)
+        .collect();
+    assert_eq!(habits.len(), nodes.len(), "{rows:?}");
+    let storage = state.storage.lock().unwrap();
+    for row in habits {
+        let key = row.memory_key.as_deref().unwrap();
+        assert!(row.noticed, "{row:?}");
+        assert!(row.title.contains('3'), "its count: {}", row.title);
+        assert_eq!(
+            crate::features::bot::memory_screen::node_key(&storage, key),
+            key
+        );
+        assert!(
+            crate::features::bot::memory_screen::item(&storage, key, now)
+                .unwrap()
+                .is_some(),
+            "{key} opens on What Bot remembers"
+        );
+    }
+}

@@ -94,8 +94,16 @@ impl Run<'_, '_> {
             "row_output": self.row.output,
             "protocol": self.protocol,
             "aside": self.aside,
+            // 0.5.11 (item 7): the lines' nodes the last resort may link.
+            "nodes": self
+                .you
+                .iter()
+                .chain(&self.known.held)
+                .filter(|line| !line.nodes.is_empty())
+                .map(|line| json!({ "line": line.text, "nodes": line.nodes }))
+                .collect::<Vec<Value>>(),
             "context": lines,
-            "you": self.you,
+            "you": crate::features::bot::keyed::texts(&self.you),
             "now_facts": self.now_facts,
             "card": self.card,
             "thread": {

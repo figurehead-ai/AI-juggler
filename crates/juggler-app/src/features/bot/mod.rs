@@ -36,6 +36,7 @@ pub mod history;
 pub mod history_cache;
 pub mod job_list;
 pub mod jobs;
+pub mod keyed;
 pub mod ledger;
 pub mod listed_more;
 pub mod lookup;

@@ -28,6 +28,7 @@
 //! told and noticed is said there only, every item once
 //! ([`without_memory`]).
 
+use super::keyed::Keyed;
 use super::world::World;
 
 /// The heading the card is given under (Bot v3 §3.1's `<user>` block).
@@ -102,19 +103,23 @@ pub struct Told {
     /// The newest other things kept, newest first, each with when it
     /// was said (epoch ms).
     pub facts: Vec<(String, i64)>,
+    /// 0.5.11 (item 7): each fact's node key, in `facts`' order (Bot's
+    /// last resort links it).
+    pub keys: Vec<String>,
 }
 
 /// What Bot noticed, for the card: the strongest Patterns and what it
 /// learned from what the user does, each a sentence with its counts and
-/// dates, the feed's habits apart.
+/// dates, the feed's habits apart; each carries its node's key (0.5.11,
+/// item 7: the last resort links it).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Noticed {
     /// The most counted first: the user's habits and their Accounts'
     /// limits, the feed's left out.
-    pub items: Vec<String>,
+    pub items: Vec<Keyed>,
     /// 0.5.11: the user's strong habits in the feed, the most counted
     /// first (said last on the card).
-    pub feed: Vec<String>,
+    pub feed: Vec<Keyed>,
 }
 
 /// The most memories about the user read for the card.
@@ -192,6 +197,10 @@ pub fn told(storage: &juggler_core::storage::Storage, facts_max: usize) -> Told 
         } else if out.facts.len() < facts_max {
             out.facts
                 .push((super::about::told_said(record, &prefs), record.as_of_ms));
+            out.keys
+                .push(juggler_core::storage::memory::world::memory_key(
+                    &record.subject_id,
+                ));
         }
     }
     out
@@ -272,10 +281,16 @@ fn by_tool(world: &World) -> Option<String> {
     Some(super::cost::joined(&said))
 }
 
+/// One project worked in this week: its name, its sessions in the week
+/// and its node's key (none without its id).
+type Active = (String, usize, Option<String>);
+
 /// The projects with a session in the last week, the first
 /// [`PROJECTS_MAX`] by most sessions, and how many there are in all.
-fn active(world: &World) -> (Vec<(String, usize)>, usize) {
-    let mut seen: Vec<(String, usize, i64)> = Vec::new();
+fn active(world: &World) -> (Vec<Active>, usize) {
+    use crate::features::ai::world::pack;
+    let kind = pack::entity_of_row(super::dto::BotRowKind::Project.wire());
+    let mut seen: Vec<(Active, i64)> = Vec::new();
     for session in &world.sessions {
         let (Some(project), Some(at)) = (session.project.as_ref(), session.at_ms) else {
             continue;
@@ -283,20 +298,22 @@ fn active(world: &World) -> (Vec<(String, usize)>, usize) {
         if world.now_ms.saturating_sub(at) > ACTIVE_MS || project.trim().is_empty() {
             continue;
         }
-        match seen.iter_mut().find(|(p, _, _)| p == project) {
-            Some((_, n, newest)) => {
-                *n += 1;
-                *newest = (*newest).max(at);
-            }
-            None => seen.push((project.clone(), 1, at)),
+        if let Some(((_, n, _), newest)) = seen.iter_mut().find(|((p, _, _), _)| p == project) {
+            *n += 1;
+            *newest = (*newest).max(at);
+        } else {
+            let key = kind
+                .zip(session.project_id.as_deref())
+                .and_then(|(kind, id)| pack::entity_key(kind.name, id));
+            seen.push(((project.clone(), 1, key), at));
         }
     }
-    seen.sort_by(|a, b| b.1.cmp(&a.1).then(b.2.cmp(&a.2)));
+    seen.sort_by(|a, b| b.0.1.cmp(&a.0.1).then(b.1.cmp(&a.1)));
     let all = seen.len();
     (
         seen.into_iter()
             .take(PROJECTS_MAX)
-            .map(|(p, n, _)| (p, n))
+            .map(|(project, _)| project)
             .collect(),
         all,
     )
@@ -395,18 +412,20 @@ pub fn noticed(
     let now = world.now_ms;
     // What Bot learned from what the user does goes to an engine on this
     // computer only (ADR-0042 §7.5).
-    let mut learned: Vec<(String, bool)> = Vec::new();
+    let mut learned: Vec<(Keyed, bool)> = Vec::new();
     if on_device
         && crate::features::learning::enabled(storage)
         && let Ok(records) = storage
             .memory()
             .current_of_kind(Kind::Observed, None, OBSERVED_READ)
     {
-        learned.extend(
-            records
-                .iter()
-                .map(|r| (learned_line(r, now), in_feed(&r.subject_key))),
-        );
+        learned.extend(records.iter().map(|r| {
+            let key = juggler_core::storage::memory::world::memory_key(&r.subject_id);
+            (
+                Keyed::new(learned_line(r, now), vec![key]),
+                in_feed(&r.subject_key),
+            )
+        }));
     }
     // 0.5.11 (the reviewers): the most counted Patterns first, then
     // what was learned; the feed's habits apart, said last.
@@ -461,7 +480,10 @@ pub fn noticed(
                 continue;
             }
             if let Some(line) = said(row) {
-                list.push(with_sure(&line, row.confidence));
+                list.push(Keyed::new(
+                    with_sure(&line, row.confidence),
+                    vec![row.key.clone()],
+                ));
             }
         }
     }
@@ -614,29 +636,37 @@ fn used_most(world: &World) -> Option<String> {
 /// say.
 #[must_use]
 pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
-    let mut out = Vec::new();
+    super::keyed::texts(&block_keyed(told, noticed, world))
+}
+
+/// [`block`]'s lines, each with the nodes it names (0.5.11, item 7): a
+/// habit's line its Pattern's or learned record's key, the projects' line
+/// each project's, in its order; the rest none yet.
+#[must_use]
+pub fn block_keyed(told: &Told, noticed: &Noticed, world: &World) -> Vec<Keyed> {
+    let mut out: Vec<Keyed> = Vec::new();
     if let Some(name) = told.name.as_deref().filter(|n| !n.trim().is_empty()) {
-        out.push(format!("{NAME_LEAD}{}.", name.trim()));
+        out.push(format!("{NAME_LEAD}{}.", name.trim()).into());
     }
     if let Some(tag) = told.lang.as_deref().filter(|t| !t.trim().is_empty()) {
-        out.push(format!(
-            "{LANG_LEAD}{}.",
-            super::memory::lang_name(tag.trim())
+        out.push(format!("{LANG_LEAD}{}.", super::memory::lang_name(tag.trim())).into());
+    }
+    for (n, (fact, at)) in told.facts.iter().take(TOLD_MAX).enumerate() {
+        out.push(Keyed::new(
+            format!(
+                "{TOLD_LEAD}{} ({}).",
+                short(fact),
+                crate::features::ai::world::resolve::age_words(world.now_ms, *at)
+            ),
+            told.keys.get(n).cloned().into_iter().collect(),
         ));
     }
-    for (fact, at) in told.facts.iter().take(TOLD_MAX) {
-        out.push(format!(
-            "{TOLD_LEAD}{} ({}).",
-            short(fact),
-            crate::features::ai::world::resolve::age_words(world.now_ms, *at)
-        ));
-    }
-    out.extend(current(world));
+    out.extend(current(world).into_iter().map(Keyed::from));
     let (projects, all) = active(world);
     if !projects.is_empty() {
         let said: Vec<String> = projects
             .iter()
-            .map(|(p, n)| {
+            .map(|(p, n, _)| {
                 format!(
                     "project {} ({n} {})",
                     quoted(p),
@@ -649,9 +679,12 @@ pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
         } else {
             String::new()
         };
-        out.push(format!(
-            "{PROJECTS_LEAD}{}{of_all}.",
-            super::cost::joined(&said)
+        out.push(Keyed::new(
+            format!("{PROJECTS_LEAD}{}{of_all}.", super::cost::joined(&said)),
+            projects
+                .iter()
+                .filter_map(|(_, _, key)| key.clone())
+                .collect(),
         ));
     }
     if !world.accounts.is_empty() {
@@ -664,20 +697,26 @@ pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
             (None, Some(tools)) => format!("{n} {accounts}: {tools}"),
             (None, None) => format!("{n} {accounts}"),
         };
-        out.push(format!("{ACCOUNTS_LEAD}{line}."));
+        out.push(format!("{ACCOUNTS_LEAD}{line}.").into());
         if let Some(used) = used_most(world) {
-            out.push(format!("{USED_LEAD}{used}."));
+            out.push(format!("{USED_LEAD}{used}.").into());
         }
     }
     for item in noticed.items.iter().take(NOTICED_MAX) {
-        out.push(noticed_said(item, NOTICED_LEAD));
+        out.push(Keyed::new(
+            noticed_said(&item.text, NOTICED_LEAD),
+            item.nodes.clone(),
+        ));
     }
     if !out.is_empty() && told.facts.is_empty() && told.name.is_none() && told.lang.is_none() {
-        out.push(NOTHING_TOLD.to_owned());
+        out.push(NOTHING_TOLD.into());
     }
     for habit in noticed.feed.iter().take(FEED_MAX) {
-        let habit = habit.trim().trim_end_matches('.');
-        out.push(format!("{FEED_LEAD}{habit}."));
+        let text = habit.text.trim().trim_end_matches('.');
+        out.push(Keyed::new(
+            format!("{FEED_LEAD}{text}."),
+            habit.nodes.clone(),
+        ));
     }
     out
 }
@@ -732,7 +771,7 @@ pub const IN_CONTEXT: &str =
 /// where the rest is; what was told and noticed is said there only, every
 /// item once.
 #[must_use]
-pub fn without_memory(card: &[String]) -> Vec<String> {
+pub fn without_memory(card: &[Keyed]) -> Vec<Keyed> {
     let memory = [
         TOLD_LEAD,
         NOTICED_LEAD,
@@ -741,12 +780,12 @@ pub fn without_memory(card: &[String]) -> Vec<String> {
         FEED_LEAD,
         NOTHING_TOLD,
     ];
-    let mut out: Vec<String> = Vec::new();
+    let mut out: Vec<Keyed> = Vec::new();
     let mut said = false;
     for line in card {
-        if memory.iter().any(|lead| line.starts_with(lead)) {
+        if memory.iter().any(|lead| line.text.starts_with(lead)) {
             if !said {
-                out.push(IN_CONTEXT.to_owned());
+                out.push(IN_CONTEXT.into());
                 said = true;
             }
             continue;
@@ -754,7 +793,7 @@ pub fn without_memory(card: &[String]) -> Vec<String> {
         out.push(line.clone());
     }
     if !said {
-        out.push(IN_CONTEXT.to_owned());
+        out.push(IN_CONTEXT.into());
     }
     out
 }

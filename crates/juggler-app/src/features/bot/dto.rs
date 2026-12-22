@@ -234,6 +234,11 @@ pub struct BotRowInfo {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub memory_key: Option<String>,
+    /// 0.5.11 (item 7): a memory Bot noticed from what happens (a habit's
+    /// Pattern), not one the user told it.
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub noticed: bool,
     /// 0.5.2 G18: a session that needs the user now, by D-117's one rule
     /// (Home's Needs you, `notifications::needs::session_kind`):
     /// it asks, may be stuck, hit its limit or stopped with an error. Read

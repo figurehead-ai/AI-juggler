@@ -164,12 +164,7 @@ impl super::Run<'_, '_> {
                 super::Outcome::Answered(checked)
             };
         }
-        let out = self.last_resort();
-        let code = if out.rows.is_empty() {
-            "answer_none"
-        } else {
-            "answer_found"
-        };
+        let (out, code) = self.last_resort();
         let refs = self.checked_refs(&out);
         self.record_answer(sink, &serde_json::Value::Null, code, &refs);
         super::Outcome::Answered(out)
