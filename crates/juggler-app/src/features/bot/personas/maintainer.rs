@@ -61,7 +61,11 @@ pub(super) fn accounts_and_apps(
     desktop: usize,
 ) -> std::collections::BTreeMap<&'static str, String> {
     for &(id, tool, label, five, week) in accounts {
-        let measured = tool != "cursor";
+        // 0.5.11: a reading only for a tool whose adapter reports its
+        // limits, as the app gets them (Grok, OpenCode and Cursor report
+        // none: the Usage screen says so, and their numbers above are
+        // never read).
+        let measured = crate::features::quota::reports_limits(tool);
         s.account(&AccountSpec {
             id,
             tool,
