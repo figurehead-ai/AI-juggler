@@ -60,12 +60,26 @@ impl System for Scripted {
     }
 }
 
+/// Short waits, for the tests whose wait runs out.
 fn quick() -> Waits {
     Waits {
         start: Duration::from_millis(200),
         arrive: Duration::from_millis(200),
         resend: Duration::from_millis(40),
         every: Duration::from_millis(10),
+    }
+}
+
+/// For the tests whose profile does take the session: each link is given
+/// 40 ms, as in [`quick`], but the whole wait is the app's own. How many
+/// links go out depends only on when the scripted profile records the
+/// session (it records it as a link arrives), never on the clock; a
+/// 200 ms whole wait ran out on CI's loaded runner (0.5.11: three links,
+/// 80 ms of waits, failed the hand-off once a stall outlasted it).
+fn until_taken() -> Waits {
+    Waits {
+        arrive: Waits::default().arrive,
+        ..quick()
     }
 }
 
@@ -100,7 +114,10 @@ fn a_running_profile_gets_the_session_at_its_own_process_and_is_never_started_ag
         records: Some(profile.join("claude-code-sessions")),
         ..Scripted::default()
     };
-    assert_eq!(hand_off(&state, &id, SESSION, &system, quick()), Ok(42));
+    assert_eq!(
+        hand_off(&state, &id, SESSION, &system, until_taken()),
+        Ok(42)
+    );
     assert_eq!(
         *system.started.lock().unwrap(),
         0,
@@ -127,7 +144,10 @@ fn sheet_names(app: &str) -> &'static str {
 fn a_hand_off_s_link_names_the_profile_s_app() {
     let root = tempfile::tempdir().unwrap();
     let (state, id, system) = starting(root.path(), 1);
-    assert_eq!(hand_off(&state, &id, SESSION, &system, quick()), Ok(77));
+    assert_eq!(
+        hand_off(&state, &id, SESSION, &system, until_taken()),
+        Ok(77)
+    );
     let apps = system.to_apps.lock().unwrap().clone();
     assert_eq!(
         apps,
@@ -150,7 +170,10 @@ fn a_profile_that_isnt_running_is_started_first_then_handed_the_session() {
     for misses in [0, 2] {
         let root = tempfile::tempdir().unwrap();
         let (state, id, system) = starting(root.path(), misses);
-        assert_eq!(hand_off(&state, &id, SESSION, &system, quick()), Ok(77));
+        assert_eq!(
+            hand_off(&state, &id, SESSION, &system, until_taken()),
+            Ok(77)
+        );
         assert_eq!(*system.started.lock().unwrap(), 1);
         let sent = system.sent.lock().unwrap();
         assert_eq!(sent.len(), misses as usize + 1, "until taken: {sent:?}");
