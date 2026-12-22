@@ -363,7 +363,7 @@ pub(super) fn head(
         })
         .collect();
     serde_json::json!({
-        "app_version": env!("CARGO_PKG_VERSION"),
+        "app_version": crate::features::app::dto::version(),
         "prompt_version": super::agent::prompt::AGENT_PROMPT_VERSION,
         "engine": status.engine,
         "engine_version": status.version,

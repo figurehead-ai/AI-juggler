@@ -191,7 +191,15 @@ fn the_debug_log_leaves_every_request_byte_identical() {
         head["prompt_version"],
         super::super::agent::prompt::AGENT_PROMPT_VERSION
     );
-    assert!(head["app_version"].is_string());
+    // The version About shows (the build's stamped one on a Nightly).
+    assert_eq!(
+        head["app_version"].as_str(),
+        Some(
+            crate::features::app::dto::AppInfo::current()
+                .version
+                .as_str()
+        )
+    );
     // Each request is written as the engine got it.
     let sent: Vec<String> = on_lines
         .iter()

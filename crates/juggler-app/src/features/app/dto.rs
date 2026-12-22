@@ -33,12 +33,21 @@ pub struct ReservedKeyInfo {
     pub whose: String,
 }
 
+/// The version this build ships as: the one About shows (the release
+/// build stamps it into the workspace manifest before compiling,
+/// `scripts/release_version.py stamp`, so an installed Nightly says its
+/// own, e.g. 0.5.14). 0.5.11: Bot debug log takes its version from here.
+#[must_use]
+pub const fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
 impl AppInfo {
     /// Builds the info from compile-time crate metadata.
     #[must_use]
     pub fn current() -> Self {
         Self {
-            version: env!("CARGO_PKG_VERSION").to_string(),
+            version: version().to_string(),
             name: crate::edition::current().app_name().to_string(),
             edition: crate::edition::current().as_str().to_string(),
             reserved_keys: juggler_platform::system::reserved_keys()
