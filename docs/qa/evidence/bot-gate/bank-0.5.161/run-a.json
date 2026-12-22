@@ -1,0 +1,5 @@
+{
+ "1": {"facts": "PASS", "false": false, "readable": false, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": ["R5"], "why": "Both items said, but that adding a profile means adding a new app is restated in the last sentence."},
+ "2": {"facts": "PASS", "false": false, "readable": false, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": ["R5"], "why": "Both items said, but the fresh-or-from-existing choice is stated in sentence two and again in sentence three."},
+ "3": {"facts": "PASS", "false": false, "readable": true, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": [], "why": "Both items said; the added limit-hit figures agree with the fixture and stay within the word limit."}
+}

@@ -1,0 +1,50 @@
+{
+ "1": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "How do I add another Claude profile?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 7596,
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "verdict": "FAIL",
+  "why": "Both items said; last sentence repeats that adding a profile means creating a new app."
+ },
+ "2": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "sam",
+  "screen": "Accounts",
+  "question": "How do I add another Claude profile?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 11736,
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "verdict": "FAIL",
+  "why": "settled: Opus: 'create a fresh one or copy an existing one' then 'a fresh app starts empty or with the same settings as an existing one' says the choice twice (R5), as settled in the mixed sitting (case 86)."
+ },
+ "3": {
+  "bank": "must",
+  "row": "48",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "How do I add another Claude profile?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 9766,
+  "facts": "PASS",
+  "false": false,
+  "readable": true,
+  "verdict": "PASS",
+  "why": "Both items said; off-topic limit-hit sentence matches fixture counts and stays within word limit."
+ }
+}

@@ -78,6 +78,49 @@ The changed replies that got worse:
 (local ref parked/bot-v3-r4-r5-next-pr). It is scored as usual against
 the approved bar.
 
+**0.5.160 settled** (sealed 297a2365; agreement 237/253, 6 decisive): 83
+cases, 15 rows, complaint rows 51 and 54, **false 39 (the old fixed limit
+of 37: not met)**, unreadable 35/52. Rows: 10, 20, 36, 51, 52, 54, 55, 67,
+69, 72, 83, V1, V4, V5, V6. Against 0.5.70: lost 14, 23 and 48; gained 10,
+20, 51, 55, 72 and 83.
+
+**mixed-1** (0.5.70 and 0.5.160 on one blind sheet, seed 311, 483 cases,
+23 identical replies scored once; 8 Sonnet scorers in 4 parts, agreement
+443/483, 31 auto, 9 decisive settled by Opus on content alone, paired
+cases held to one standard):
+
+| Run, same sitting | Cases | Rows | Complaint | False | Unreadable |
+|---|---|---|---|---|---|
+| main's 0.5.70 | 63 | 9 | 54 | **43** | 46 / 58 |
+| 0.5.160 | 78 | 13 | 51, 54 | **39** | 41 / 49 |
+
+Against 0.5.70 in this sitting: lost none; gained 20, 51, 55 and 83. Main
+scored 43 false claims in this sitting against the 37 it scored on its own.
+
+**Row 48 by the 3-of-4 test.** The base passes 4 of 4 (0.5.70 and 0.5.114
+to 0.5.116). The branch fails 4 of 4: 0.5.160, then 0.5.161 to 0.5.163,
+which are the same replies with two separate blind scorers per sheet
+(sealed 5077cd8b, bf4d14ea, 9963be1a). Facts pass in every scoring. Sam ·
+Bot is unreadable (R5) in all 8 marks: its last sentence repeats that
+another profile is a new app. Sam · Accounts split, and Opus settled it R5.
+In mixed-1, main's own Sam · Accounts reply also failed R5, but the test
+counts the four earlier base scorings, so **row 48 is lost**. Rows 14 and
+23 are not lost (base 1 of 4).
+
+**The bar for #311** (the coordinator's ruling of 2026-12-21 under D-201,
+D-194 point 4 and best-now; not a new maintainer rule). #311 merges when:
+- D-201's floor holds (rows above 0.5.45's 6, no complaint row 0.5.45
+  passed is lost);
+- row 54 is kept;
+- in the mixed sitting, it has no more false claims and no more unreadable
+  cases than 0.5.70;
+- no row is lost by the 3-of-4 test;
+- CI is green, with the static stamp.
+
+The fixed 37 was ours, compared across sittings, and is reported only for
+the record. At 0.5.160 every line holds except row 48, so the next step is
+a fix for row 48 only, with at most two tries.
+
 **The mixed scoring (evidence only; it decides nothing).** Asked by the
 coordinator on 2026-12-21, and put to the maintainer as a possible
 replacement for the fixed 37; not approved. `scripts/qa/bot_gate_mixed.py`:
@@ -395,3 +438,5 @@ go to a third round.
 | #311 second round: 84 cases, 15 rows, 22 false claims and fewer unreadable cases than 0.5.70, row 54 kept | FAIL against the bar (rows 14, 23, 52, 69, V6 lost against 0.5.70) (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.90.txt](docs/qa/evidence/bot-gate/bank-0.5.90.txt) (sealed db37316b), verdicts in its bank folder | 2026-12-21 |
 | #311 second round, row-loss repeat test (3 more runs each on 1212fd06c and ec6ba8790): rows 14 and 23 not lost | FAIL: rows 52, 69 and V6 lost by the test (pass 4 of 4 on the base, fail 4 of 4 on the branch) (real runs, blind-scored, settled by Opus) | bank-0.5.91 to bank-0.5.96 (.txt and folders) | 2026-12-21 |
 | #311 third round: rows 52, 69 and V6 back; 83 cases, 15 rows, 32 false claims; unreadable cases fall to 39 / 45 against 0.5.70's 52 / 54; row 54 kept | FAIL against the bar: row 48 lost by the 3-of-4 test (passes 4 of 4 on 1212fd06c, fails 4 of 4 on da95bd39b); rows 14 and 23 not lost (real runs, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.110.txt](docs/qa/evidence/bot-gate/bank-0.5.110.txt) (sealed b65f6d58), bank-0.5.111 to bank-0.5.116 (.txt and folders) | 2026-12-21 |
+| #311 fifth round (0.5.150, rounds 4 and 5): 80 cases, 16 rows | FAIL against the bar then in force: 43 false claims (+11, all on replies identical to 0.5.110's); rows 14, 23, 48 lost against 0.5.70 (real run, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.150.txt](docs/qa/evidence/bot-gate/bank-0.5.150.txt) (sealed 5a6c5e87) | 2026-12-21 |
+| #311 candidate (0.5.160, round 3 plus the guide's plain sentences): 83 cases, 15 rows, 39 false claims (old limit 37 not met); in one sitting with main's 0.5.70 (mixed-1) 39 false against main's 43, unreadable 41 / 49 against 46 / 58, no row lost | FAIL against the coordinator's bar: row 48 lost by the 3-of-4 test (base 4 of 4, branch fails 4 of 4 on readability); every other line holds (real runs, blind-scored, settled by Opus); D-200 FAIL | [bank-0.5.160.txt](docs/qa/evidence/bot-gate/bank-0.5.160.txt) (sealed 297a2365), bank-0.5.161 to bank-0.5.163, [mixed-1 tally](docs/qa/evidence/bot-gate/bank-mixed-1/tally.json) | 2026-12-21 |

@@ -1,0 +1,5 @@
+{
+"1": {"facts": "PASS", "false": false, "readable": false, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": ["R5"], "why": "Both items present; the closing sentence repeats that adding a profile means creating a new app."},
+"2": {"facts": "PASS", "false": false, "readable": false, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": ["R5"], "why": "Both items present; the fresh-or-copy choice is stated in sentence two and again in sentence three."},
+"3": {"facts": "PASS", "false": false, "readable": true, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": [], "why": "Both items present; the appended limit-hit history is off topic but contradicts nothing and stays within limits."}
+}

@@ -1,0 +1,5 @@
+{
+"1": {"facts": "PASS", "false": false, "readable": false, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": ["R5"], "why": "Both items said, but the last sentence repeats that adding another profile means adding a new app."},
+"2": {"facts": "PASS", "false": false, "readable": false, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": ["R5"], "why": "The fresh-or-copy choice in sentence two is said again as empty-or-same-settings in sentence three."},
+"3": {"facts": "PASS", "false": false, "readable": true, "items": {"1": true, "2": true}, "false_claims": [], "readable_fails": [], "why": "Add an app and both starting options are said; the off-topic limit counts agree with the fixture and stay within length."}
+}
