@@ -8,7 +8,7 @@ main's 0.5.190 in the plain-2 sitting. Main's full draft for each case is in
 |---|---|---|---|
 | 14 | 16 · maya · Session | billing-migration "needs me since 12:58 PM" | yes: "needs me, since 12:58 PM today"; main's shown reply dropped the time |
 | 60 | 4 · devon · Home | "One unnamed pool holds 4 sessions" | yes: item 5 of main's list, past the cut |
-| 63 | 9 · devon · Home | "Five tasks finished" (three did) | yes: item 8 of main's list, past the cut |
+| 63 | 9 · devon · Home | "Five tasks finished" (two did: devon has 2 done tasks) | yes: item 8 of main's list, past the cut |
 | 83 | 34 · priya · Home | "AI Juggler does not record the cost" | yes: main's first sentence ("does not track … what a session or task costs"), which the cut kept out of the shown four |
 | 150 | V2 · maintainer · Bot | "web ran on Work for 3 days, mostly afternoons" | yes, word for word; main showed nothing for this turn |
 | 213 | 42 · longrun · Bot | "Grok is general, Cursor is for Curs" | yes: "Grok (general)", past the cut; try 2's "Curs" ends mid-word |

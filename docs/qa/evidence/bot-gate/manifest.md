@@ -234,7 +234,7 @@ more scorings (plain-1-r2 to r4).
 - **Cause:** a plain reply that shows rows under it was exempt from the
   long-reply send-back. Devon's "what happened overnight" and Rosa's "What
   needs me" shipped as 120 to 160 words, some cut off. Their extra
-  sentences carried new false claims ("Five tasks finished", three done).
+  sentences carried new false claims ("Five tasks finished": devon has 2 done tasks, rosa 3).
 
 **0.5.190: the row-48 fix measured** (try 1, commit 94d194b65, on the
 committed delta method; Bot code at the head is the same). 21 replies
