@@ -105,22 +105,33 @@ fn orphan_detected_after_grace_and_stopped_gone() {
 
     // Sample the tree while the harness is alive so the collector has
     // pre-exit rows (the snapshot source). Two ticks = real CPU deltas.
+    // The tree it means: the root and its child running `sleep` (a tick
+    // between the child's fork and its exec sees it still as the harness:
+    // CI tests 2/4 on ae7ed41bc).
     let mut collector = LiveStatsCollector::new();
     let mut root_pid = 0_u32;
+    let mut seen: Vec<Vec<(u32, String)>> = Vec::new();
     let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline {
         collector.tick(&supervisor, now_ms());
-        if let Some(rows) = collector.rows(&session)
-            && rows.len() >= 2
-        {
+        if let Some(rows) = collector.rows(&session) {
+            let named: Vec<(u32, String)> =
+                rows.iter().map(|row| (row.pid, row.name.clone())).collect();
+            if seen.last() != Some(&named) {
+                seen.push(named);
+            }
             // Root first, then the spawned sleep child.
-            root_pid = rows[0].pid;
-            assert!(rows.iter().any(|row| row.name.contains("sleep")));
-            break;
+            if rows.len() >= 2 && rows[1..].iter().any(|row| row.name.contains("sleep")) {
+                root_pid = rows[0].pid;
+                break;
+            }
         }
         std::thread::sleep(Duration::from_millis(200));
     }
-    assert!(root_pid != 0, "collector never saw the tree (root + child)");
+    assert!(
+        root_pid != 0,
+        "collector never saw the tree (root + a child running sleep); rows seen, (pid, name), each time they changed: {seen:?}"
+    );
     std::fs::write(&go, b"").unwrap();
 
     // Wait for the non-clean exit (code 7).
@@ -393,4 +404,124 @@ fn collector_targeted_tick_overhead_under_budget() {
     let ring = collector.ring(&sessions[0]);
     assert!(ring.len() <= 150);
     assert!(!ring.is_empty());
+}
+
+/// CI tests 2/4 on ae7ed41bc: a process read between its fork and its
+/// exec kept its parent's name for good (sysinfo on macOS reads a name
+/// once), so the orphan test's `sleep` child showed as `fake-harness`.
+/// Here the root is first read as the shell, then execs `sleep`: its row
+/// says `sleep` from the next tick. The shell is /bin/bash itself: macOS's
+/// /bin/sh execs bash on its own, and a first read after that exec named
+/// it `bash`, never `sh` (2 runs in 14 waited for `sh` in vain).
+// macOS only: the bug and the fix are macOS's; on Linux `sleep` may be a link into a multi-call coreutils binary, whose name depends on how it was started.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_process_that_execs_after_it_was_first_seen_is_shown_by_its_new_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let supervisor = Supervisor::with_journal(dir.path()).unwrap();
+    let session = SessionId::new("exec-fixture");
+    let go = dir.path().join("go");
+    let script = format!(
+        "while [ ! -e '{}' ]; do sleep 0.05; done; exec /bin/sleep 30",
+        go.display()
+    );
+    let spec = LaunchSpec {
+        program: PathBuf::from("/bin/bash"),
+        args: vec!["-c".into(), script],
+        env: EnvMap::from([("JUGGLER_TEST".to_string(), "1".to_string())]),
+        cwd: dir.path().to_path_buf(),
+        needs_pty: false,
+    };
+    supervisor
+        .spawn(&session, &spec, &ledger_test_ctx())
+        .unwrap();
+
+    let mut collector = LiveStatsCollector::new();
+    let root_of = |collector: &LiveStatsCollector| {
+        collector
+            .rows(&session)
+            .and_then(|rows| rows.into_iter().next())
+    };
+    // The root's first read, under any name but `sleep` (before its exec);
+    // each name and exe the reads gave, once.
+    let mut seen: Vec<(String, Option<String>)> = Vec::new();
+    let mut first = None;
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while first.is_none() && Instant::now() < deadline {
+        collector.tick(&supervisor, now_ms());
+        if let Some(root) = root_of(&collector) {
+            let read = (root.name.clone(), root.exe.clone());
+            if seen.last() != Some(&read) {
+                seen.push(read);
+            }
+            if root.name != "sleep" {
+                first = Some(root);
+                break;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(
+        first.is_some(),
+        "the root before its exec never read; names seen: {seen:?}"
+    );
+    let root_pid = first.unwrap().pid;
+    std::fs::write(&go, b"").unwrap();
+
+    // The exec itself is the kernel's: wait for the process to run sleep
+    // (its own fresh read), then for the collector to say so.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while Instant::now() < deadline
+        && !process_alive(root_pid).is_some_and(|(name, _)| name == "sleep")
+    {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    collector.tick(&supervisor, now_ms());
+    let root = root_of(&collector).unwrap();
+    supervisor.stop(&session, Duration::from_secs(1)).ok();
+    assert_eq!(root.pid, root_pid);
+    assert_eq!(
+        root.name, "sleep",
+        "the root after its exec (exe {:?}; before: {seen:?})",
+        root.exe
+    );
+}
+
+/// A program started through a symlink keeps the symlink's name, never its
+/// target's (`claude` is a link to a versioned file: its name would be the
+/// version). sysinfo takes the name and the executable from the same exec
+/// path; a later version that resolved one of them would change what every
+/// row says, so this pins it.
+// macOS only: it pins sysinfo's macOS exec path; on Linux `/bin/sleep` may be a multi-call coreutils binary that won't run as "napper".
+#[cfg(target_os = "macos")]
+#[test]
+fn a_program_started_through_a_symlink_is_shown_by_the_links_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let link = dir.path().join("napper");
+    std::os::unix::fs::symlink("/bin/sleep", &link).unwrap();
+    let supervisor = Supervisor::with_journal(dir.path()).unwrap();
+    let session = SessionId::new("symlink-fixture");
+    let spec = LaunchSpec {
+        program: link.clone(),
+        args: vec!["30".into()],
+        env: EnvMap::from([("JUGGLER_TEST".to_string(), "1".to_string())]),
+        cwd: dir.path().to_path_buf(),
+        needs_pty: false,
+    };
+    supervisor
+        .spawn(&session, &spec, &ledger_test_ctx())
+        .unwrap();
+    let mut collector = LiveStatsCollector::new();
+    let mut root = None;
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while root.is_none() && Instant::now() < deadline {
+        collector.tick(&supervisor, now_ms());
+        root = collector
+            .rows(&session)
+            .and_then(|rows| rows.into_iter().next());
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    supervisor.stop(&session, Duration::from_secs(1)).ok();
+    let root = root.expect("the collector never saw the program");
+    assert_eq!(root.name, "napper", "exe {:?}", root.exe);
 }

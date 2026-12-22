@@ -5,9 +5,10 @@
 //! didn't change no longer diffs the whole world, and the context stays
 //! within its size and time budget with every piece on.
 //!
-//! Debug build, a shared machine: the budgets are several times what it
-//! measures, so a slow neighbour never fails it; the numbers it measured
-//! are printed (`--no-capture`) for the evidence.
+//! The budgets are the work a turn does, counted with no clock: what
+//! SQLite read for it (`read_counts`: statements, rows given back, engine
+//! steps), the same on a loaded machine as on an idle one. Its CPU time is
+//! only printed (`--no-capture`) for the evidence.
 
 #![allow(
     clippy::unwrap_used,
@@ -17,6 +18,8 @@
 )]
 
 use std::time::{Duration, Instant};
+
+use juggler_core::storage::read_counts::{Reads, reads_here};
 
 use super::assemble::{Ask, SHARE_TOKENS, TOP_K, assemble};
 use super::tests::state;
@@ -44,16 +47,51 @@ fn bare_ask<'a>(question: &'a str, world: &'a World, observed: bool) -> Ask<'a> 
 
 const NOW: i64 = 1_795_521_600_000;
 
-/// The most a turn whose records didn't change may spend before its
+// 0.5.11: the budgets were this thread's CPU time (0.5.10: its wall time
+// failed under the shared Mac's load), and that failed too: a first
+// context build read 416 to 664 ms of CPU in loaded full runs (2026-12-19
+// and 12-22) where an idle run reads 8 to 20 ms. They are now the reads a
+// turn makes, as the alerts tick's holds are measured (`hold_tests`).
+//
+// Measured (debug build): a turn whose records didn't change reads 2
+// statements, 2 rows, 0 steps (the whole-world diff it was: 22, 2,081,
+// 62,319); a context build at most 1,440 statements, 2,775 rows and
+// 116,677 steps. The bounds are about twice that.
+
+/// The most a turn whose records didn't change may read before its
 /// context (it was a whole-world diff).
-const UNCHANGED_TURN: Duration = Duration::from_millis(60);
-/// The most one context build may take.
-const CONTEXT: Duration = Duration::from_millis(400);
-// 0.5.10 (the coordinator: no "known flaky" in the full preflight): the
-// per-turn budgets are measured as this thread's CPU time (`cpu_time`,
-// as `sessions::read_model` measures its budget), the work a turn does;
-// wall time failed under the shared Mac's load (~12) while the work
-// stayed well inside them. The first sync's wall time is only printed.
+const UNCHANGED_TURN: Reads = Reads {
+    statements: 4,
+    rows: 4,
+    steps: 100,
+};
+/// The most one context build may read.
+const CONTEXT: Reads = Reads {
+    statements: 3_000,
+    rows: 6_000,
+    steps: 250_000,
+};
+
+/// Whether `read` is within `most`, on every count.
+const fn within(read: Reads, most: Reads) -> bool {
+    read.statements <= most.statements && read.rows <= most.rows && read.steps <= most.steps
+}
+
+/// The larger of each count.
+fn most_of(a: Reads, b: Reads) -> Reads {
+    Reads {
+        statements: a.statements.max(b.statements),
+        rows: a.rows.max(b.rows),
+        steps: a.steps.max(b.steps),
+    }
+}
+
+/// What `step` read on this thread, and the CPU time it took (printed only).
+fn measured<T>(step: impl FnOnce() -> T) -> (T, Reads, Duration) {
+    let (before, cpu) = (reads_here(), cpu_time::ThreadTime::now());
+    let out = step();
+    (out, reads_here().since(before), cpu.elapsed())
+}
 
 const TOOLS: [&str; 7] = [
     "claude-code",
@@ -151,6 +189,8 @@ fn shape() -> World {
 #[test]
 fn the_context_stays_within_its_budget_on_the_maintainers_shape() {
     let (_dir, state) = state();
+    // What SQLite reads counts on this thread.
+    state.storage.lock().unwrap().count_reads().unwrap();
     let world = shape();
     for n in 0..40 {
         crate::features::bot::memory::remember(
@@ -170,16 +210,18 @@ fn the_context_stays_within_its_budget_on_the_maintainers_shape() {
     while super::maintain::sync_entities(&state, &world, &|| false) > 0 {}
     let first = first.elapsed();
     // Before (0.5.9): every turn diffed the whole world against the index.
-    let before = cpu_time::ThreadTime::now();
-    assert_eq!(super::maintain::sync_entities(&state, &world, &|| false), 0);
-    let before = before.elapsed();
+    let (left, before, before_cpu) =
+        measured(|| super::maintain::sync_entities(&state, &world, &|| false));
+    assert_eq!(left, 0);
     // After: a turn whose records didn't change reads their fingerprint
     // (the whole sync above noted it).
-    let after = cpu_time::ThreadTime::now();
-    assert!(!super::maintain::sync_if_changed(&state, &world));
-    let after = after.elapsed();
-    assert!(after < before, "{after:?} vs {before:?}");
-    assert!(after < UNCHANGED_TURN, "{after:?}");
+    let (synced, after, after_cpu) = measured(|| super::maintain::sync_if_changed(&state, &world));
+    assert!(!synced);
+    assert!(
+        after.rows < before.rows && after.steps < before.steps,
+        "{after:?} vs {before:?}"
+    );
+    assert!(within(after, UNCHANGED_TURN), "{after:?}");
     let questions = [
         "how much room is left on Account 3 Max",
         "what is task-42-fix doing",
@@ -190,14 +232,14 @@ fn the_context_stays_within_its_budget_on_the_maintainers_shape() {
         "what needs me now",
         "thx",
     ];
-    let mut slowest = Duration::ZERO;
+    let (mut slowest, mut most) = (Duration::ZERO, Reads::default());
     let mut largest = 0;
     for (n, question) in questions.iter().enumerate() {
         for on_device in [false, true] {
-            let took = cpu_time::ThreadTime::now();
-            let context = assemble(&state, &bare_ask(question, &world, on_device));
-            let took = took.elapsed();
+            let (context, read, took) =
+                measured(|| assemble(&state, &bare_ask(question, &world, on_device)));
             slowest = slowest.max(took);
+            most = most_of(most, read);
             let size = crate::features::ai::run::estimate(&context.text);
             largest = largest.max(size);
             assert!(!context.warming);
@@ -208,14 +250,14 @@ fn the_context_stays_within_its_budget_on_the_maintainers_shape() {
             );
             // Its share, and at most two short questions beside it.
             assert!(size <= SHARE_TOKENS + 80, "{question}: {size} tokens");
-            assert!(took < CONTEXT, "{question}: {took:?}");
+            assert!(within(read, CONTEXT), "{question}: {read:?}");
             if n < 6 {
                 assert!(!context.lines.is_empty(), "{question} found nothing");
             }
         }
     }
     println!(
-        "budget (maintainer's shape, debug build): first sync {first:?}; per turn before {before:?}, after {after:?}; context slowest {slowest:?}, largest {largest} tokens (share {SHARE_TOKENS})"
+        "budget (maintainer's shape, debug build): first sync {first:?}; per turn before {before:?} ({before_cpu:?} CPU), after {after:?} ({after_cpu:?} CPU); context most read {most:?}, slowest {slowest:?} CPU, largest {largest} tokens (share {SHARE_TOKENS})"
     );
 }
 
@@ -233,6 +275,8 @@ fn the_context_stays_within_its_budget_on_the_maintainers_shape() {
 #[test]
 fn a_turn_with_bot_memory_stays_within_its_budget() {
     let (_dir, state) = state();
+    // What SQLite reads counts on this thread.
+    state.storage.lock().unwrap().count_reads().unwrap();
     let world = shape();
     while super::maintain::sync_entities(&state, &world, &|| false) > 0 {}
     for (n, account) in world.accounts.iter().enumerate() {
@@ -265,19 +309,25 @@ fn a_turn_with_bot_memory_stays_within_its_budget() {
         "thx",
     ];
     let (mut sync, mut slowest, mut largest) = (Duration::ZERO, Duration::ZERO, 0);
+    let (mut sync_most, mut most) = (Reads::default(), Reads::default());
     for (n, question) in questions.iter().enumerate() {
         for on_device in [false, true] {
-            let took = cpu_time::ThreadTime::now();
-            assert!(!super::maintain::sync_if_changed(&state, &world));
-            let synced = took.elapsed();
-            let context = assemble(&state, &bare_ask(question, &world, on_device));
-            let built = took.elapsed() - synced;
-            sync = sync.max(synced);
-            slowest = slowest.max(built);
+            let (changed, synced, sync_cpu) =
+                measured(|| super::maintain::sync_if_changed(&state, &world));
+            assert!(!changed);
+            let (context, built, built_cpu) =
+                measured(|| assemble(&state, &bare_ask(question, &world, on_device)));
+            sync = sync.max(sync_cpu);
+            slowest = slowest.max(built_cpu);
+            sync_most = most_of(sync_most, synced);
+            most = most_of(most, built);
             let size = crate::features::ai::run::estimate(&context.text);
             largest = largest.max(size);
-            assert!(synced < UNCHANGED_TURN, "{question}: sync {synced:?}");
-            assert!(built < CONTEXT, "{question}: context {built:?}");
+            assert!(
+                within(synced, UNCHANGED_TURN),
+                "{question}: sync read {synced:?}"
+            );
+            assert!(within(built, CONTEXT), "{question}: context read {built:?}");
             assert!(size <= SHARE_TOKENS + 80, "{question}: {size} tokens");
             assert!(context.lines.len() <= TOP_K, "{question}");
             // The memory questions carry their memory (the gate would be
@@ -301,7 +351,7 @@ fn a_turn_with_bot_memory_stays_within_its_budget() {
         }
     }
     println!(
-        "budget with Bot memory (maintainer's shape, debug build): {} events, unchanged turn's sync slowest {sync:?}, context slowest {slowest:?}, largest {largest} tokens (share {SHARE_TOKENS})",
+        "budget with Bot memory (maintainer's shape, debug build): {} events, unchanged turn's sync most read {sync_most:?}, slowest {sync:?} CPU; context most read {most:?}, slowest {slowest:?} CPU, largest {largest} tokens (share {SHARE_TOKENS})",
         pass.events
     );
 }

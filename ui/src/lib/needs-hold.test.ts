@@ -32,6 +32,21 @@ describe("Home's posts and the needs above them", () => {
     expect(result.current).toEqual({ held: false, placed: true });
   });
 
+  it("in the design preview, a spec that stops the hold's clock gets its needs within the hold, however late", () => {
+    Reflect.set(window, "__AIJ_FEED_HOLD_CLOCK__", "stopped");
+    try {
+      const { result, rerender } = renderHook(({ known }) => useNeedsHold(known), { initialProps: { known: false } });
+      act(() => {
+        vi.advanceTimersByTime(FEED_HOLD_MS * 10);
+      });
+      expect(result.current).toEqual({ held: true, placed: false });
+      rerender({ known: true });
+      expect(result.current).toEqual({ held: false, placed: true });
+    } finally {
+      Reflect.deleteProperty(window, "__AIJ_FEED_HOLD_CLOCK__");
+    }
+  });
+
   it("a slow needs read: the posts show after the hold; the needs wait for a press to end", () => {
     const { result, rerender } = renderHook(({ known }) => useNeedsHold(known), { initialProps: { known: false } });
     act(() => {

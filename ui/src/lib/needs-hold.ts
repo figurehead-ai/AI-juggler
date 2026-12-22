@@ -14,6 +14,7 @@
  *   on a resting pointer). Until then Needs you now keeps its skeleton.
  */
 import { useEffect, useState } from "react";
+import { hasLiveBackend } from "./bridge";
 
 /** The longest the feed holds its posts for the needs. */
 export const FEED_HOLD_MS = 300;
@@ -21,6 +22,16 @@ export const FEED_HOLD_MS = 300;
 export const HOVER_WAIT_MS = 1500;
 /** What a late swap would move: the parts under Needs you now. */
 const BELOW = "[data-testid=home-feed]:hover, [data-testid=home-parked]:hover";
+
+/** Whether the hold's time runs out: always with a live backend. In the
+ * design preview a spec may stop its clock (`__AIJ_FEED_HOLD_CLOCK__:
+ * "stopped"`), so that the needs come within the hold however slow the
+ * runner (Home's layout-shift specs: on a loaded CI runner the needs came
+ * after 300 ms, and the posts shown meanwhile moved, as designed for a
+ * slow read). */
+function holdRunsOut(): boolean {
+  return hasLiveBackend() || Reflect.get(window, "__AIJ_FEED_HOLD_CLOCK__") !== "stopped";
+}
 
 /** Whether a press is under way (pointer down, not up yet). */
 let pressed = false;
@@ -43,7 +54,7 @@ export function useNeedsHold(known: boolean): { held: boolean; placed: boolean }
   const [calm, setCalm] = useState(false);
   useEffect(listen, []);
   useEffect(() => {
-    if (known || early) return undefined;
+    if (known || early || !holdRunsOut()) return undefined;
     const timer = setTimeout(() => setEarly(true), FEED_HOLD_MS);
     return () => clearTimeout(timer);
   }, [known, early]);

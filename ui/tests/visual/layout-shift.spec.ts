@@ -251,11 +251,16 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
-/** Home on the story's data, `asking` the sessions that ask you, `late`
- * the needs read's seam (`__AIJ_NEEDS_LATE__`, none: at once); records
- * the first post's top each frame it changes, from its first frame, and
- * whether Needs you now's skeleton was still there in that first frame. */
-async function storyWithNeeds(page: Page, asking: string[], late: { ms: number; fail?: boolean } | null): Promise<void> {
+/** Home on the story's data, `asking` the sessions that ask you. `late`:
+ * the needs read answers only when the spec says (`answerNeeds`), after
+ * the hold has let the posts show; none: the needs come within the hold,
+ * its clock stopped (`__AIJ_FEED_HOLD_CLOCK__`), whatever the runner's
+ * speed (CI a11y 6/6 on afb4ef53f: on a loaded runner the needs came after
+ * the 300 ms hold, the posts shown meanwhile moved up as the empty Needs
+ * you now went, as designed for a slow read). Records the first post's
+ * top each frame it changes, from its first frame, and whether Needs you
+ * now's skeleton was still there in that first frame. */
+async function storyWithNeeds(page: Page, asking: string[], late: { fail?: boolean } | null): Promise<void> {
   const story = storyHome(STORY_T0);
   const conversations = (story.fixture as unknown as { conversations: Array<{ id: string; state: string | null }> }).conversations.map((one) => ({
     ...one,
@@ -271,7 +276,8 @@ async function storyWithNeeds(page: Page, asking: string[], late: { ms: number; 
       w.__AIJ_PLACES__ = st.places;
       w.__AIJ_MESSAGES__ = st.messages;
       w.__AIJ_NOTICES__ = st.notices;
-      if (seam) w.__AIJ_NEEDS_LATE__ = seam;
+      if (seam) w.__AIJ_NEEDS_LATE__ = { ...seam };
+      else w.__AIJ_FEED_HOLD_CLOCK__ = "stopped";
       localStorage.setItem("aij.onboarding.dismissed", "1");
       sessionStorage.setItem("aij.ready.skipped", "1");
       const real = Date.now;
@@ -295,6 +301,14 @@ async function storyWithNeeds(page: Page, asking: string[], late: { ms: number; 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
+}
+
+/** The late needs read answers now (`__AIJ_NEEDS_LATE__`). */
+function answerNeeds(page: Page): Promise<void> {
+  return page.evaluate(() => {
+    Reflect.set(Reflect.get(window, "__AIJ_NEEDS_LATE__") as object, "answered", true);
+    window.dispatchEvent(new Event("aij-needs-answer"));
+  });
 }
 
 function postSeen(page: Page): Promise<{ tops: number[]; skeletonWithFirstPost: boolean | null }> {
@@ -327,7 +341,7 @@ for (const asking of [[], ["m-1"], ["m-1", "m-2", "m-6"]]) {
  * me opens its menu, and the post moved only once the pointer left. A
  * failed read (its loading over, nothing in it) waits the same way for a
  * pointer resting on the posts. */
-for (const late of [{ ms: 1500 }, { ms: 1500, fail: true }]) {
+for (const late of [{}, { fail: true }]) {
   const name = late.fail ? "a failed needs read" : "a slow needs read";
   test(`Home's posts show before ${name}, and never move under the pointer when it comes`, async ({ page }) => {
     await storyWithNeeds(page, ["m-1"], late);
@@ -337,9 +351,11 @@ for (const late of [{ ms: 1500 }, { ms: 1500, fail: true }]) {
     const remind = post.getByTestId("feed-remind");
     await remind.hover();
     if (!late.fail) await page.mouse.down();
-    // The needs read answers (the seam's time; Home's heading, its words
-    // drawn with the needs, says nothing until they take their place).
-    await page.waitForTimeout(late.ms + 300);
+    // The needs read answers (Home's heading, its words drawn with the
+    // needs, says nothing until they take their place); a few of the
+    // hold's checks pass (one each 50 ms).
+    await answerNeeds(page);
+    await page.waitForTimeout(300);
     await expect(page.getByTestId("placeholder-need"), "Needs you now waits for the pointer").toHaveCount(1);
     expect((await postSeen(page)).tops, "the post under the pointer never moved").toHaveLength(1);
     if (!late.fail) {

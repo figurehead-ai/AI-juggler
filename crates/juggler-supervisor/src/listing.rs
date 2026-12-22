@@ -364,10 +364,7 @@ pub(crate) fn read(
         let name = table
             .process(sysinfo::Pid::from_u32(process.pid))
             .filter(|held| held.start_time() == process.start_secs)
-            .map_or_else(
-                || process.name.clone(),
-                |held| held.name().to_string_lossy().into_owned(),
-            );
+            .map_or_else(|| process.name.clone(), crate::rows::process_name);
         state
             .cpu
             .note_reading(process.pid, process.start_secs, task.cpu_ns, at);

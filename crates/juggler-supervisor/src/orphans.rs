@@ -192,12 +192,7 @@ pub fn process_alive(pid: u32) -> Option<(String, u64)> {
     system
         .process(sysinfo::Pid::from_u32(pid))
         .filter(|process| !zombie(process))
-        .map(|process| {
-            (
-                process.name().to_string_lossy().into_owned(),
-                process.memory(),
-            )
-        })
+        .map(|process| (crate::rows::process_name(process), process.memory()))
 }
 
 /// Is this process a zombie/dead entry (not killable, not consuming)?
