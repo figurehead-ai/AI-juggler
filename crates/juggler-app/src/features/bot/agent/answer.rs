@@ -175,8 +175,9 @@ pub enum Refusal {
     /// 0.5.10 (run 11): it pushed a setup walk the user paused or skipped.
     WalkPushed,
     /// 0.5.11 (the maintainer: a ~130-word paragraph of facts joined by
-    /// "; "): an answer that cites no record runs on ([`runs_on`]). Sent
-    /// back once to be reshaped; the redraft ships as it is.
+    /// "; "): an answer that cites no record runs on ([`runs_on`]): too
+    /// many words or sentences, or facts strung with "; ". Sent back once
+    /// to be reshaped; the redraft ships as it is, whole.
     RunOn,
 }
 
@@ -225,7 +226,7 @@ impl Refusal {
                 "Your answer wasn't in the answer's shape: one to three sentences, each with its handles."
             }
             Self::RunOn => {
-                "Your answer was hard to read: a long sentence, or facts strung together with \u{201c};\u{201d}. Write the same facts again: the answer to the question first, in one short sentence, then at most three short sentences, one fact each."
+                "Your answer was hard to read: too long, a long sentence, or facts strung together with \u{201c};\u{201d}. Write the same facts again: the answer to the question first, in one short sentence, then at most three short sentences, one fact each."
             }
             Self::UnknownRef => {
                 "Your answer cited a handle no tool gave in this conversation. Cite only handles from the results."
@@ -600,8 +601,6 @@ fn quotes_the_unseen<'t>(sentences: impl Iterator<Item = &'t str>, cx: &CheckCx<
         .any(|q| !known.iter().any(|text| text.contains(q.as_str())))
 }
 
-/// The reply's sentences with their cites (a plain reply split and held
-/// to what was given) and the records it named.
 /// A draft's sentences with their cites, and the records it named.
 type Drafted = (Vec<(String, Vec<String>)>, Vec<String>);
 
@@ -620,8 +619,10 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
             .map(|s| unmarked(&s).to_owned())
             .filter(|s| !s.is_empty())
             .collect();
-        super::counted::keep_a_total(&mut split, super::given::PLAIN_MAX);
-        split.truncate(super::given::PLAIN_MAX);
+        // 0.5.11 (D-200, the coordinator's ruling): every sentence the
+        // model wrote stays, in its order; a reply that runs long goes
+        // back once with a note (`run_on`), and what comes back is shown
+        // whole.
         let text = split.join(" ");
         if super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some() {
             return Err(Refusal::Ungrounded);
