@@ -59,9 +59,7 @@ pub fn run_on<'a>(sentences: impl IntoIterator<Item = &'a str>) -> Option<String
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
-
-    use super::*;
+    use super::{Checked, run_on, runs_on};
     use crate::features::bot::dto::{BotRowKind, BotState, BotWrittenPart};
 
     fn checked(texts: &[&str], with_rows: bool) -> Checked {

@@ -775,12 +775,24 @@ fn a_reply_stopped_at_the_limit_goes_back_once_and_the_redraft_shows() {
     assert!(!words(&turn).contains("can come at"), "{}", words(&turn));
 
     // Cut again: sent back once only, and the redraft is shown as it is.
+    sent_back_once_then_shown(&state, question, cut, ScriptStep::Cut);
+}
+
+/// `question` drafted twice as `draft` (each step made by `step`, after a
+/// reports read): it goes back once only, and the redraft is shown as the
+/// model wrote it.
+fn sent_back_once_then_shown(
+    state: &Arc<AppState>,
+    question: &str,
+    draft: &str,
+    step: fn(String) -> ScriptStep,
+) {
     let fake = Fake::steps(vec![
         ScriptStep::call("about_bot", serde_json::json!({"topic": "reports"})),
-        ScriptStep::Cut(cut.to_owned()),
-        ScriptStep::Cut(cut.to_owned()),
+        step(draft.to_owned()),
+        step(draft.to_owned()),
     ]);
-    let turn = asked(&state, question, &fake);
+    let turn = asked(state, question, &fake);
     assert_eq!(fake.calls.get(), 3, "sent back once only: {turn:?}");
     assert!(words(&turn).contains("9:00 AM"), "{}", words(&turn));
 }
@@ -832,14 +844,7 @@ fn a_run_on_answer_is_sent_back_once_to_be_reshaped() {
     );
 
     // A redraft that still runs on is shown as the model wrote it.
-    let fake = Fake::steps(vec![
-        ScriptStep::call("about_bot", serde_json::json!({"topic": "reports"})),
-        ScriptStep::Text(run_on.to_owned()),
-        ScriptStep::Text(run_on.to_owned()),
-    ]);
-    let turn = asked(&state, question, &fake);
-    assert_eq!(fake.calls.get(), 3, "sent back once only: {turn:?}");
-    assert!(words(&turn).contains("9:00 AM"), "{}", words(&turn));
+    sent_back_once_then_shown(&state, question, run_on, ScriptStep::Text);
 }
 
 /// 0.5.11: a feature node reaches the model as its head and one short
