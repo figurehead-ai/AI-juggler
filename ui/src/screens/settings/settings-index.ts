@@ -63,6 +63,7 @@ export const SETTINGS_INDEX: readonly IndexEntry[] = [
   { pane: "advanced", anchor: "diagnostics", title: "Diagnostics", words: "diagnostics export zip logs report a bug problem" },
   { pane: "advanced", anchor: "scheduled", title: "Scheduled work", words: "scheduled schedule timer hourly backup tidy maintenance reminders what runs when" },
   { pane: "advanced", anchor: "debug-mode", title: "Debug mode", words: "debug log switches launches steps clear the log" },
+  { pane: "advanced", anchor: "bot-debug-log", title: "Bot debug log", words: "bot debug log request prompt context model given turns clear finder" },
   { pane: "advanced", anchor: "account", title: "Figurehead & Cloud", words: "figurehead account cloud backup sign in link device" },
   { pane: "advanced", anchor: "uninstall", title: "Before you uninstall", words: "uninstall remove delete prepare" },
   // Keyboard: one section per area, found by its shortcuts' names too.

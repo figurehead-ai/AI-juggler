@@ -154,8 +154,9 @@ describe("AJ-E2110 — Settings panes", () => {
     const pane = await findByTestId("settings-pane-advanced");
     const sections = pane.querySelectorAll("section[data-settings-section]");
     // ADR-0023: Local cache, after the Data sections; AJ-E2912: Debug
-    // mode, after Diagnostics; AJ-E2027: Scheduled work, before it.
-    expect(sections.length).toBe(9);
+    // mode, after Diagnostics; AJ-E2027: Scheduled work, before it;
+    // 0.5.11: Bot debug log, after Debug mode.
+    expect(sections.length).toBe(10);
     for (const section of sections) {
       expect(section.querySelector("h3")?.textContent).toBeTruthy();
       expect(section.lastElementChild?.tagName).toBe("P");
