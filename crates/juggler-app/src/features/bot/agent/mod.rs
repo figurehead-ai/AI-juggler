@@ -43,6 +43,7 @@ pub(crate) mod resort;
 mod room;
 pub mod run_on;
 mod seeded;
+use seeded::ranked_text;
 pub mod sense;
 mod skipped;
 mod subs;
@@ -607,17 +608,6 @@ pub fn run_from(
     }
 }
 
-/// 0.5.11 (no keyword routing): what the smart context's meaning ranks
-/// against: the question, and on a follow-up the last exchange before it
-/// (its question and what Bot said), so a follow-up is ranked by what the
-/// conversation is about, never kept to a subject by its words.
-fn ranked_text(goal: &Goal) -> String {
-    match goal.thread.recent.last() {
-        Some((asked, said)) => format!("{}\n{asked}\n{said}", goal.question),
-        None => goal.question.clone(),
-    }
-}
-
 /// What a step's calls came to.
 enum Next {
     /// Go on to another step.
@@ -809,10 +799,7 @@ impl Run<'_, '_> {
 
     fn record(&mut self, sink: &mut dyn RunSink, mut step: StepRecord) {
         step.seq = self.next_seq();
-        crate::features::bot::debug_log::note(
-            "step",
-            || serde_json::json!({ "run": self.cx.kind, "step": &step }),
-        );
+        self.noted_step(&step);
         sink.step(&step);
         self.steps.push(step);
     }
@@ -954,9 +941,7 @@ impl Run<'_, '_> {
             },
         ];
         let assembled = context::assemble(self.row, &pieces)?;
-        crate::features::bot::debug_log::note("sections", || {
-            self.debug_sections(&assembled, &pieces, self.note_sent.borrow().as_deref())
-        });
+        self.noted_sections(&assembled, &pieces);
         let results = ["last_result", "earlier_results"];
         self.crowded.set(
             assembled
@@ -1009,10 +994,7 @@ impl Run<'_, '_> {
         let generated = match generated {
             Ok(generated) => generated,
             Err(failure) => {
-                crate::features::bot::debug_log::note(
-                    "engine_failed",
-                    || serde_json::json!({ "failure": failure.code(), "ms": elapsed_ms(started) }),
-                );
+                debugged::failed(failure.code(), elapsed_ms(started));
                 if self.cx.stop.stopped() {
                     return Err(self.stopped(sink));
                 }
@@ -1052,9 +1034,7 @@ impl Run<'_, '_> {
             .saturating_add(tokens_in)
             .saturating_add(tokens_out);
         self.used.ms = self.used.ms.saturating_add(generated.ms);
-        crate::features::bot::debug_log::note("draft", || {
-            self.debug_draft(&generated, (tokens_in, tokens_out))
-        });
+        self.noted_draft(&generated, (tokens_in, tokens_out));
         let parsed = protocol::parse_for(&generated.draft, offered, &self.shown);
         // A native engine's answer retyped as JSON is its plain reply.
         let parsed = if self.protocol == ToolProtocol::Native {
@@ -1429,9 +1409,7 @@ impl Run<'_, '_> {
             self.cx.now_ms,
             offset,
         );
-        crate::features::bot::debug_log::note("tool_result", || {
-            debugged::tool(call, ms, &out, &handles, &block)
-        });
+        debugged::noted_tool(call, ms, &out, &handles, &block);
         self.last.extend(block);
         let summary = prompt::summary(
             &out.line,

@@ -1086,6 +1086,17 @@ pub(super) fn smart_context(
         .collect()
 }
 
+/// 0.5.11 (no keyword routing): what the smart context's meaning ranks
+/// against: the question, and on a follow-up the last exchange before it
+/// (its question and what Bot said), so a follow-up is ranked by what the
+/// conversation is about, never kept to a subject by its words.
+pub(super) fn ranked_text(goal: &super::Goal) -> String {
+    match goal.thread.recent.last() {
+        Some((asked, said)) => format!("{}\n{asked}\n{said}", goal.question),
+        None => goal.question.clone(),
+    }
+}
+
 #[cfg(test)]
 mod cited_tests {
     /// A handle follows each record's quoted name, its own first; its own

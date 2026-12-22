@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::Run;
 use crate::features::ai::context::Assembled;
+use crate::features::bot::debug_log::note;
 
 /// A context line's reason, as the smart context wrote it (`… (why: …)`).
 fn why_of(line: &str) -> Option<&str> {
@@ -26,6 +27,31 @@ fn why_of(line: &str) -> Option<&str> {
 }
 
 impl Run<'_, '_> {
+    /// A step's record, while a turn is recorded.
+    pub(super) fn noted_step(&self, step: &super::StepRecord) {
+        note("step", || json!({ "run": self.cx.kind, "step": step }));
+    }
+
+    /// A step's request as assembled, while a turn is recorded.
+    pub(super) fn noted_sections(
+        &self,
+        assembled: &Assembled,
+        pieces: &[crate::features::ai::context::Piece],
+    ) {
+        note("sections", || {
+            self.debug_sections(assembled, pieces, self.note_sent.borrow().as_deref())
+        });
+    }
+
+    /// A step's draft, while a turn is recorded.
+    pub(super) fn noted_draft(
+        &self,
+        generated: &crate::features::ai::run::Generated,
+        tokens: (u32, u32),
+    ) {
+        note("draft", || self.debug_draft(generated, tokens));
+    }
+
     /// The smart context as gathered: each line with why it came in, the
     /// user block, `<now>`'s facts, the capability card, the thread, and
     /// the handles given before any step. Only what the run already holds
@@ -171,6 +197,22 @@ fn left_out(assembled: &Assembled, pieces: &[crate::features::ai::context::Piece
 }
 
 /// A tool's result as the next step reads it.
+/// The engine failed a step, while a turn is recorded.
+pub(super) fn failed(code: &str, ms: u64) {
+    note("engine_failed", || json!({ "failure": code, "ms": ms }));
+}
+
+/// A tool's result, while a turn is recorded.
+pub(super) fn noted_tool(
+    call: &crate::features::ai::engine::ToolCallDraft,
+    ms: u64,
+    out: &crate::features::ai::tools::ToolOutput,
+    handles: &[String],
+    block: &[String],
+) {
+    note("tool_result", || tool(call, ms, out, handles, block));
+}
+
 pub(super) fn tool(
     call: &crate::features::ai::engine::ToolCallDraft,
     ms: u64,
