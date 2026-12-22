@@ -308,3 +308,58 @@ fn export_carries_the_debug_log_while_it_has_lines() {
             .all(|file| !file.name.starts_with("logs/debug"))
     );
 }
+
+/// 0.5.11: Bot debug log never leaves this Mac. With the log switched on
+/// and a turn in it, neither Export diagnostics (its preview and its zip)
+/// nor Report a bug carries the file or any of its words.
+#[test]
+fn bot_debug_log_is_never_in_diagnostics_or_a_bug_report() {
+    let _serial = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (dir, state) = seeded();
+    const MARK: &str = "BOTDEBUGMARK-what-the-model-was-given";
+    crate::features::bot::debug_log::set(&state.storage.lock().unwrap(), true).unwrap();
+    {
+        let _turn = crate::features::bot::debug_log::begin(
+            &state.data_dir,
+            true,
+            || serde_json::json!({ "question": MARK }),
+        )
+        .expect("on: the turn is recorded");
+        crate::features::bot::debug_log::note(
+            "request",
+            || serde_json::json!({ "prompt": format!("{MARK} prompt") }),
+        );
+    }
+    let log =
+        std::fs::read_to_string(crate::features::bot::debug_log::path(&state.data_dir)).unwrap();
+    assert!(log.contains(MARK), "the log holds the turn: {log}");
+
+    let preview = preview_impl(&state).unwrap();
+    for file in &preview.files {
+        assert!(!file.name.contains("bot-debug"), "{}", file.name);
+        assert!(!file.text.contains(MARK), "{} carries the log", file.name);
+    }
+    let dest = dir.path().join("diagnostics.zip");
+    export_impl(&preview.id, &dest).unwrap();
+    for (name, data) in zip::read(&std::fs::read(&dest).unwrap()) {
+        assert!(!name.contains("bot-debug"), "{name}");
+        assert!(
+            !String::from_utf8_lossy(&data).contains(MARK),
+            "{name} carries the log"
+        );
+    }
+
+    let report = report::preview(
+        &state,
+        &report::BugContextArgs {
+            from: "help".to_owned(),
+            ..report::BugContextArgs::default()
+        },
+    )
+    .unwrap();
+    for part in &report.parts {
+        assert!(!part.text.contains(MARK), "{} carries the log", part.key);
+    }
+}
