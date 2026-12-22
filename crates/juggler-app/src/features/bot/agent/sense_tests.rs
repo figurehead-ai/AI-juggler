@@ -94,7 +94,7 @@ fn a_claim_that_nothing_was_spent_is_read_by_words_then_meaning() {
 /// The draft is embedded once per check. 0.5.9 (the coordinator's
 /// ruling): the sentences are never cut for what they mean; one that
 /// means "I can't reach that" goes back once from the check (class E,
-/// `answer::denies_a_read`), one that means "I can't do that" stays.
+/// `disclaims::denies_a_read`), one that means "I can't do that" stays.
 #[test]
 fn a_refusal_by_meaning_stays_and_the_draft_is_embedded_once() {
     let embedded = Rc::new(Cell::new(0));

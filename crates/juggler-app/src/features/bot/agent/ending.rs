@@ -436,6 +436,34 @@ impl Run<'_, '_> {
     /// every check names its phrase), so the retry gives the same answer
     /// without it instead of starting over.
     fn told(&self, args: &serde_json::Value, refusal: Refusal) -> String {
+        // Bot v3 step 9: a claim the records don't hold goes back with the
+        // record's fact (and code's count to say, given to the redraft).
+        if let Some(wrong) = matches!(
+            refusal,
+            Refusal::Miscount | Refusal::RoomFigure | Refusal::Ungrounded
+        )
+        .then(|| {
+            let sentences: Vec<String> = answer::each_sentence(args)
+                .into_iter()
+                .map(|(text, _)| text)
+                .collect();
+            self.with_cx(true, false, |cx| {
+                super::counted::wrong_claim(&sentences, cx)
+            })
+        })
+        .flatten()
+        .filter(|wrong| wrong.refusal == refusal)
+        {
+            let draft = answer::draft_words(args);
+            let counted = wrong
+                .counted
+                .map(|c| format!(" {}{c}.", super::counted::SAY_AS_COUNTED))
+                .unwrap_or_default();
+            return format!(
+                "{} Your draft: \u{201c}{draft}\u{201d} Write the same answer, everything else kept, with only that changed.{counted}",
+                wrong.note
+            );
+        }
         if let Some(against) = (refusal == Refusal::ReadBack)
             .then(|| {
                 let draft = answer::draft_words(args);
@@ -512,6 +540,10 @@ impl Run<'_, '_> {
             })
             .unwrap_or_default();
         let env = self.environment();
+        let in_states = world
+            .as_ref()
+            .map(|w| crate::features::bot::count::InStates::of(w))
+            .unwrap_or_default();
         let reports = self.cx.reads.report_schedule();
         let log = self.tool_log();
         f(&CheckCx {
@@ -567,6 +599,7 @@ impl Run<'_, '_> {
             },
             reports: reports.as_ref(),
             told: self.cx.reads.told_count(),
+            in_states: &in_states,
         })
     }
 

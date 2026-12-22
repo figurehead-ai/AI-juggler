@@ -780,6 +780,77 @@ pub fn ungrounded(
         .map(|name| Ungrounded::Name(name.clone()))
 }
 
+/// Bot v3 step 9 (backing by kind): the numbers in `text` that can back a
+/// count of records. A number glued to letters is part of a name or a
+/// handle ("Apple M5", "[r8]", "Mac17,15"), and one before "%" or a
+/// measure is a share or an amount ("71%", "96 GB", "3 hours"): neither
+/// counts records, so neither backs "5 pools". Clock times and dates are
+/// left out as [`ungrounded`] leaves them.
+#[must_use]
+pub fn count_backers(text: &str) -> Vec<u64> {
+    const MEASURES: [&str; 22] = [
+        "%", "percent", "prozent", "gb", "mb", "kb", "tb", "minute", "minutes", "min", "hour",
+        "hours", "h", "day", "days", "week", "weeks", "month", "months", "year", "years", "ms",
+    ];
+    let text = without_times_and_dates(text);
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+    let mut kept = String::with_capacity(text.len());
+    for (at, token) in tokens.iter().enumerate() {
+        let chars: Vec<char> = token.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            if !chars[i].is_ascii_digit() {
+                i += 1;
+                continue;
+            }
+            let start = i;
+            while i < chars.len()
+                && (chars[i].is_ascii_digit()
+                    || (matches!(chars[i], ',' | '.')
+                        && chars.get(i + 1).is_some_and(char::is_ascii_digit)))
+            {
+                i += 1;
+            }
+            let glued = (start > 0 && chars[start - 1].is_alphabetic())
+                || chars.get(i).is_some_and(|c| c.is_alphabetic() || *c == '%');
+            let unit = chars.get(i) == Some(&'-')
+                || tokens.get(at + 1).is_some_and(|next| {
+                    let next = next
+                        .trim_matches(|c: char| !c.is_alphanumeric() && c != '%')
+                        .to_lowercase();
+                    MEASURES.contains(&next.as_str())
+                });
+            if !glued && !unit {
+                kept.push(' ');
+                kept.extend(&chars[start..i]);
+            }
+        }
+        // A number word stands for its number ("five pools"), never a
+        // measure's ("five-hour").
+        let word = token
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase();
+        if crate::features::bot::check::number_word(&word).is_some()
+            && !token.contains('-')
+            && !tokens.get(at + 1).is_some_and(|next| {
+                MEASURES.contains(
+                    &next
+                        .trim_matches(|c: char| !c.is_alphanumeric())
+                        .to_lowercase()
+                        .as_str(),
+                )
+            })
+        {
+            kept.push(' ');
+            kept.push_str(&word);
+        }
+    }
+    crate::features::bot::check::numbers_in(&kept)
+        .into_iter()
+        .chain(words_numbers(&kept))
+        .collect()
+}
+
 /// The month names a date says (English and German), lower case.
 const MONTHS: [&str; 25] = [
     "january",
@@ -927,6 +998,23 @@ pub(super) fn masked_args(args: &serde_json::Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Bot v3 step 9 (backing by kind): a number inside a name or a
+    /// handle, a share and a measure back no count; a count does.
+    #[test]
+    fn only_a_count_backs_a_count() {
+        let backers = count_backers(
+            "This Mac: model Mac17,15, Apple M5 Ultra chip, 96 GB of memory. \u{201c}Work Max\u{201d} [r8], 29% left of its five-hour window (71% used), started 3 hours ago. pools 5 (1 made by the user), holds 11 sessions; Finished in the last day (4, newest first).",
+        );
+        for none in [17, 15, 1715, 5_000, 8, 29, 71, 96, 3] {
+            assert!(!backers.contains(&none), "{none}: {backers:?}");
+        }
+        for count in [5, 1, 11, 4] {
+            assert!(backers.contains(&count), "{count}: {backers:?}");
+        }
+        assert!(!count_backers("Apple M5").contains(&5));
+        assert!(count_backers("two pools").contains(&2));
+    }
 
     /// 0.5.10 (runs 7 and 8, "How many pools are there?"): a bracketed
     /// count in the context's style is said in parentheses, so the plain

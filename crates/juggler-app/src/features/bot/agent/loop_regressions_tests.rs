@@ -481,6 +481,7 @@ fn a_stated_act_stands_only_with_its_call_in_the_log() {
                 grounds: super::super::counted::Grounds::default(),
                 reports: None,
                 told: None,
+                in_states: &crate::features::bot::count::InStates::default(),
             },
         )
     };
@@ -825,5 +826,39 @@ fn a_feature_node_is_one_fact_a_line() {
             .iter()
             .any(|f| f.contains("nothing changes until you press Save")),
         "{facts:#?}"
+    );
+}
+
+/// Bot v3 step 9 (the gate: "Five tasks finished in the last day" of
+/// three, hidden past main's cut): a count of a kind in a state that
+/// code's own count of that kind in that state doesn't hold goes back
+/// once, the note naming the right fact (code's count, given to the
+/// redraft), and the redraft is shown as it comes, no sentence of it
+/// written by code.
+#[test]
+fn a_wrong_count_goes_back_once_with_the_right_fact() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(
+            "Two tasks are blocked and one is ready. Two tasks finished overnight.".to_owned(),
+        ),
+        ScriptStep::Text("Two tasks are blocked and one is ready; none has finished.".to_owned()),
+    ]);
+    let turn = asked(&state, "what happened overnight", &fake);
+    let said = words(&turn);
+    assert!(
+        matches!(turn.outcome, BotOutcome::Answered | BotOutcome::General),
+        "{said} {turn:?}"
+    );
+    assert_eq!(fake.calls.get(), 2, "sent back once: {said}");
+    let note = sent(&fake).pop().unwrap();
+    assert!(
+        note.contains("but AI Juggler counted 0 tasks finished, over every record")
+            && note.contains("Say it as AI Juggler counted it: 0 tasks finished."),
+        "{note}"
+    );
+    assert_eq!(
+        said, "Two tasks are blocked and one is ready; none has finished.",
+        "the redraft as it came"
     );
 }
