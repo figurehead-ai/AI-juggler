@@ -91,7 +91,7 @@ pub enum Refusal {
     /// 0.5.10 (run 11): it pushed a setup walk the user paused or skipped.
     WalkPushed,
     /// 0.5.11 (the maintainer: a ~130-word paragraph of facts joined by
-    /// "; "): an answer that cites no record runs on ([`runs_on`]): too
+    /// "; "): an answer that cites no record runs on ([`runs_on`](crate::features::bot::agent::run_on::runs_on)): too
     /// many words or sentences, or facts strung with "; ". Sent back once
     /// to be reshaped; the redraft ships as it is, whole.
     RunOn,
