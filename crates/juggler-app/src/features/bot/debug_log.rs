@@ -253,9 +253,8 @@ fn ms_between(from: Instant, to: Instant) -> u64 {
 /// The system's clock, never the app's (a test's pinned clock moves on
 /// every reading: reading it here would change the turn).
 fn wall_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+    let since = std::time::UNIX_EPOCH.elapsed().unwrap_or_default();
+    i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
 }
 
 /// Every string in `value` with its keys and passwords replaced.

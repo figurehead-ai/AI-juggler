@@ -202,7 +202,7 @@ pub(super) fn failed(code: &str, ms: u64) {
     note("engine_failed", || json!({ "failure": code, "ms": ms }));
 }
 
-/// A tool's result, while a turn is recorded.
+/// A tool's result as the next step reads it, while a turn is recorded.
 pub(super) fn noted_tool(
     call: &crate::features::ai::engine::ToolCallDraft,
     ms: u64,
@@ -210,26 +210,18 @@ pub(super) fn noted_tool(
     handles: &[String],
     block: &[String],
 ) {
-    note("tool_result", || tool(call, ms, out, handles, block));
-}
-
-pub(super) fn tool(
-    call: &crate::features::ai::engine::ToolCallDraft,
-    ms: u64,
-    out: &crate::features::ai::tools::ToolOutput,
-    handles: &[String],
-    block: &[String],
-) -> Value {
-    json!({
-        "tool": call.name,
-        "args": super::masked_args(&call.arguments),
-        "ms": ms,
-        "total": out.total,
-        "handles": handles,
-        "facts": out.facts,
-        "untrusted": out.untrusted,
-        "result": block,
-    })
+    note("tool_result", || {
+        json!({
+            "tool": call.name,
+            "args": super::masked_args(&call.arguments),
+            "ms": ms,
+            "total": out.total,
+            "handles": handles,
+            "facts": out.facts,
+            "untrusted": out.untrusted,
+            "result": block,
+        })
+    });
 }
 
 #[cfg(test)]

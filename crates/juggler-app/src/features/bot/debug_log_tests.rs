@@ -150,23 +150,28 @@ fn requests_with_log(on: bool) -> (Vec<String>, Vec<Value>) {
     (requests, lines(&path(&fx.state.data_dir)))
 }
 
-/// 0.5.11: **the log changes no answer.** The same persona turn, log off
-/// and on: every request the engine got is the same, byte for byte; off
-/// writes nothing, on writes the turn from its head to its final line.
-#[test]
-fn the_debug_log_leaves_every_request_byte_identical() {
-    let (off, off_lines) = requests_with_log(false);
-    let (on, on_lines) = requests_with_log(true);
-    assert!(
-        off.len() >= 2,
-        "the turn read, then answered: {}",
-        off.len()
-    );
+/// The log off and on sent the engine the same requests, byte for byte
+/// (at least a read and an answer), and off wrote nothing: on's requests
+/// and lines.
+fn same_requests(
+    (off, off_lines): (Vec<String>, Vec<Value>),
+    (on, on_lines): (Vec<String>, Vec<Value>),
+) -> (Vec<String>, Vec<Value>) {
+    assert!(off.len() >= 2, "a read, then an answer: {}", off.len());
     assert_eq!(off.len(), on.len(), "the same number of requests");
     for (i, (a, b)) in off.iter().zip(&on).enumerate() {
         assert!(a == b, "request {i} differs with the log on");
     }
     assert!(off_lines.is_empty(), "off: no file");
+    (on, on_lines)
+}
+
+/// 0.5.11: **the log changes no answer.** The same persona turn, log off
+/// and on: every request the engine got is the same, byte for byte; off
+/// writes nothing, on writes the turn from its head to its final line.
+#[test]
+fn the_debug_log_leaves_every_request_byte_identical() {
+    let (on, on_lines) = same_requests(requests_with_log(false), requests_with_log(true));
 
     let kinds: Vec<&str> = on_lines
         .iter()
@@ -277,14 +282,10 @@ fn a_conversation_with_records_left_out_is_byte_identical_with_the_log() {
         "What is going on with my projects and accounts this week?",
         "and which account hit its limit?",
     ];
-    let (off, off_lines) = conversation_with_log(false, &questions);
-    let (on, on_lines) = conversation_with_log(true, &questions);
-    assert!(off.len() >= 2, "{}", off.len());
-    assert_eq!(off.len(), on.len(), "the same number of requests");
-    for (i, (a, b)) in off.iter().zip(&on).enumerate() {
-        assert!(a == b, "request {i} differs with the log on");
-    }
-    assert!(off_lines.is_empty(), "off: no file");
+    let (_, on_lines) = same_requests(
+        conversation_with_log(false, &questions),
+        conversation_with_log(true, &questions),
+    );
     let left: usize = on_lines
         .iter()
         .filter(|l| l["kind"] == "left_out")
