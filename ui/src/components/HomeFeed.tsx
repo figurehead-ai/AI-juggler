@@ -49,29 +49,12 @@ function homeFilter(tab: string, state: string | null): string | null {
 /** The stream as data: its live region's ref is drawn apart (AJ-E3707 R4). */
 type FeedData = Omit<FeedStream, "live">;
 import type { FeedFiltersInfo, FeedItemInfo } from "../lib/ipc/feed";
-import { Bone } from "./skeleton";
+import { FeedHold, FeedSkeleton } from "./HomeFeedSkeleton";
 
 /** Cards a stacked Home shows before Show more. */
 const STACKED_CARDS = 12;
 
 const GHOST = "btn-ghost self-start rounded-md px-3 py-1 text-meta font-medium outline-none focus-visible:ring-1 focus-visible:ring-accent/60";
-
-/** The feed's rows while its first page is read. */
-function Skeleton(): JSX.Element {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-1" data-testid="feed-skeleton">
-      {Array.from({ length: 6 }, (_, at) => (
-        <div key={at} className="flex gap-3 px-3 py-2.5">
-          <Bone className="size-5 shrink-0 rounded-md" />
-          <span className="flex flex-1 flex-col gap-1.5">
-            <Bone className="h-3 w-40 rounded" />
-            <Bone className="h-3.5 w-4/5 rounded" />
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /** Whether the feed has nothing to show, read and unfiltered (0.5.1 F56,
  * D-127): its filters would have nothing to filter, so they hide, and
@@ -90,7 +73,7 @@ function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredA
   // loading after 3 s; the error keeps its own words (what was loaded).
   const { state, slow } = usePagedState(list, "the activity feed");
   const retry = <button type="button" onClick={list.refresh} className="btn-ghost rounded-md px-2 py-0.5 font-medium outline-none focus-visible:ring-1 focus-visible:ring-accent/60">Retry</button>;
-  if (state === "loading") return <LoadingState state={state} slow={slow} what="the activity feed" skeleton={<Skeleton />} empty={null} onRetry={list.refresh}>{null}</LoadingState>;
+  if (state === "loading") return <LoadingState state={state} slow={slow} what="the activity feed" skeleton={<FeedSkeleton />} empty={null} onRetry={list.refresh}>{null}</LoadingState>;
   if (list.error !== null) {
     return (
       <output className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-meta text-ink-2" data-testid="feed-error">
@@ -241,8 +224,10 @@ function layOut(sections: readonly Section[], budget: number, unfolded: Readonly
   return { rows, hidden: Math.max(0, total - pos), left };
 }
 
-export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onReviewAll, onNewSession, onOpenApp, scroller, quiet, running = null, needsShown }: {
+export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onReviewAll, onNewSession, onOpenApp, scroller, quiet, running = null, needsShown, held }: {
   stacked: boolean;
+  /** 0.5.11: its posts wait (`FeedHold`): what is above has no final size. */
+  held?: boolean;
   /** A session's name as every list names it (when Home holds it). */
   nameOf: (item: FeedItemInfo) => string | null;
   now: number;
@@ -352,46 +337,48 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   // Each article's place in the feed, in the order drawn (W3C feed pattern).
   const places = feedPlaces(plan.rows, Boolean(away), awayAt, sections.length, plan.left, unfolded);
   return (
-    <section aria-labelledby="activity-h" className="flex min-w-0 flex-col gap-3" data-testid="home-feed">
-      <h2 id="activity-h" className="sr-only">Activity</h2>
-      {!empty && <HomeFeedFilters filters={filters} onChange={setFilters} facets={facets} seen={seen} counts={counts} toReview={toReview} onReviewAll={onReviewAll} reports={reports} reportsListed={stream.list.items.length > 0} />}
-      {stream.waiting > 0 && (
-        // 0.5.2 G63 (RW1 F-RW2-9): in a scrolled feed the pill sat on a
-        // post's header line, the words running out on both sides of it.
-        // It rides a band of the page's own colour, fading below, so the
-        // post slides under it (Bot's conversation head, the same way).
-        // 0.5.2 G70 (RW1 S15): in the app's web view a sliver of the post
-        // showed above the band's top edge while it stuck; the band's
-        // colour reaches 12 px above it (clipped by the column itself).
-        <div className="pointer-events-none sticky top-0 z-10 -mb-6 flex justify-center bg-linear-to-b from-reading from-60% to-transparent pb-6 pt-1 before:absolute before:inset-x-0 before:-top-3 before:h-3 before:bg-reading before:content-['']" data-testid="feed-new-band">
-          <button type="button" onClick={stream.showNew} className="pointer-events-auto rounded-full bg-surface-3 px-3 py-1 text-meta font-medium text-ink shadow-card outline-none hover:bg-selected focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-new-pill">
-            ↑ {stream.waiting} new {stream.waiting === 1 ? "update" : "updates"}
-          </button>
-        </div>
-      )}
-      <States stream={stream} quiet={quiet} onNewSession={onNewSession} onOpenApp={onOpenApp} includeMine={empty && !filters.include_mine ? () => setFilters({ ...filters, include_mine: true }) : null}
-        filteredAs={filtered(filters) ? [tab !== "all" ? TABS.find((one) => one.value === tab)?.label : null, state ? STATES.find((one) => one.value === state)?.label : null].filter(Boolean).join(" · ") || "this filter" : null}
-        onShowAll={() => setFilters(reports.chosen ? { ...filters, category: null, state: null } : { include_mine: filters.include_mine })} reports={reports.chosen}
-        needsAbove={needsListedAbove(tab, state, needsShown)} />
-      {/* AJ-E3705 Part B: Last messages off, said once, not per post. */}
-      <HomeFeedReadNote needed={stream.shown.some((one) => one.kind === "worked")} />
-      {(cards.length > 0 || away) && (
-        <HomeFeedList plan={plan} places={places} away={away} awayAt={awayAt} sections={sections.length} now={now} list={stream.list} auto={!stacked && stream.list.error === null} fresh={stream.fresh} read={read} horizon={horizon}
-          cardActions={cardActions} digestActions={digestActions} open={open} onLeaned={onLeaned} onSettled={onSettled} unfolded={unfolded} onUnfold={(key) => setUnfolded((was) => new Set([...was, key]))} />
-      )}
-      <Tail stream={stream} stacked={stacked} more={more} hidden={plan.hidden} onMore={() => setMoreFor(filters)} />
-      {cards.length > 0 && !stacked && (
-        <div className="flex flex-col items-center gap-1 pb-2 text-label text-faint" data-testid="feed-foot">
-          {stream.list.hasMore && <p>Older posts load as you scroll</p>}
-          <p className="self-start">
-            <kbd className="rounded bg-surface-3 px-1.5 text-ink-2">j</kbd> <kbd className="rounded bg-surface-3 px-1.5 text-ink-2">k</kbd> move between posts ·{" "}
-            <kbd className="rounded bg-surface-3 px-1.5 text-ink-2">l</kbd> more like this · <kbd className="rounded bg-surface-3 px-1.5 text-ink-2">m</kbd> less like this
-          </p>
-        </div>
-      )}
-      {/* AJ-E3707 R4: one polite announcement a batch, written by the stream. */}
-      <div ref={live} aria-live="polite" className="sr-only" data-testid="feed-announce" />
-    </section>
+    <FeedHold held={held === true}>
+      <section aria-labelledby="activity-h" className="flex min-w-0 flex-col gap-3" data-testid="home-feed">
+        <h2 id="activity-h" className="sr-only">Activity</h2>
+        {!empty && <HomeFeedFilters filters={filters} onChange={setFilters} facets={facets} seen={seen} counts={counts} toReview={toReview} onReviewAll={onReviewAll} reports={reports} reportsListed={stream.list.items.length > 0} />}
+        {stream.waiting > 0 && (
+          // 0.5.2 G63 (RW1 F-RW2-9): in a scrolled feed the pill sat on a
+          // post's header line, the words running out on both sides of it.
+          // It rides a band of the page's own colour, fading below, so the
+          // post slides under it (Bot's conversation head, the same way).
+          // 0.5.2 G70 (RW1 S15): in the app's web view a sliver of the post
+          // showed above the band's top edge while it stuck; the band's
+          // colour reaches 12 px above it (clipped by the column itself).
+          <div className="pointer-events-none sticky top-0 z-10 -mb-6 flex justify-center bg-linear-to-b from-reading from-60% to-transparent pb-6 pt-1 before:absolute before:inset-x-0 before:-top-3 before:h-3 before:bg-reading before:content-['']" data-testid="feed-new-band">
+            <button type="button" onClick={stream.showNew} className="pointer-events-auto rounded-full bg-surface-3 px-3 py-1 text-meta font-medium text-ink shadow-card outline-none hover:bg-selected focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-new-pill">
+              ↑ {stream.waiting} new {stream.waiting === 1 ? "update" : "updates"}
+            </button>
+          </div>
+        )}
+        <States stream={stream} quiet={quiet} onNewSession={onNewSession} onOpenApp={onOpenApp} includeMine={empty && !filters.include_mine ? () => setFilters({ ...filters, include_mine: true }) : null}
+          filteredAs={filtered(filters) ? [tab !== "all" ? TABS.find((one) => one.value === tab)?.label : null, state ? STATES.find((one) => one.value === state)?.label : null].filter(Boolean).join(" · ") || "this filter" : null}
+          onShowAll={() => setFilters(reports.chosen ? { ...filters, category: null, state: null } : { include_mine: filters.include_mine })} reports={reports.chosen}
+          needsAbove={needsListedAbove(tab, state, needsShown)} />
+        {/* AJ-E3705 Part B: Last messages off, said once, not per post. */}
+        <HomeFeedReadNote needed={stream.shown.some((one) => one.kind === "worked")} />
+        {(cards.length > 0 || away) && (
+          <HomeFeedList plan={plan} places={places} away={away} awayAt={awayAt} sections={sections.length} now={now} list={stream.list} auto={!stacked && stream.list.error === null} fresh={stream.fresh} read={read} horizon={horizon}
+            cardActions={cardActions} digestActions={digestActions} open={open} onLeaned={onLeaned} onSettled={onSettled} unfolded={unfolded} onUnfold={(key) => setUnfolded((was) => new Set([...was, key]))} />
+        )}
+        <Tail stream={stream} stacked={stacked} more={more} hidden={plan.hidden} onMore={() => setMoreFor(filters)} />
+        {cards.length > 0 && !stacked && (
+          <div className="flex flex-col items-center gap-1 pb-2 text-label text-faint" data-testid="feed-foot">
+            {stream.list.hasMore && <p>Older posts load as you scroll</p>}
+            <p className="self-start">
+              <kbd className="rounded bg-surface-3 px-1.5 text-ink-2">j</kbd> <kbd className="rounded bg-surface-3 px-1.5 text-ink-2">k</kbd> move between posts ·{" "}
+              <kbd className="rounded bg-surface-3 px-1.5 text-ink-2">l</kbd> more like this · <kbd className="rounded bg-surface-3 px-1.5 text-ink-2">m</kbd> less like this
+            </p>
+          </div>
+        )}
+        {/* AJ-E3707 R4: one polite announcement a batch, written by the stream. */}
+        <div ref={live} aria-live="polite" className="sr-only" data-testid="feed-announce" />
+      </section>
+    </FeedHold>
   );
 }
 

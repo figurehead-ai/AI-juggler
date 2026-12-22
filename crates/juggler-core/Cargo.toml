@@ -38,6 +38,10 @@ test-writers = []
 # thread (the Bot gate's fixtures). Only a dev-dependency turns it on; never
 # a build.
 pinned-clock = []
+# 0.5.11: `Storage::count_reads`, what SQLite read under a test, counted
+# with no clock (the alerts tick's holds). Only a dev-dependency turns it
+# on; never a build.
+read-counts = ["rusqlite/trace"]
 
 [dev-dependencies]
 proptest = { workspace = true }

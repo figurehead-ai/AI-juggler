@@ -16,6 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { allStatuses, goTo, openRailSession, railViewAs } from "./fixtures";
 import { knownPlacesPreview, placesConversations } from "../../src/preview/places";
+import { STORY_T0, storyHome } from "./fixtures/home-feed";
 
 const T0 = 1_728_800_000_000;
 /** About zero: a shift a person could notice is ~0.05 and more. */
@@ -247,5 +248,108 @@ for (const theme of ["dark", "light"] as const) {
       });
       expect(line, `at ${width} px: one line, the summary whole`).toEqual({ lines: 1, cut: false, inside: true });
     }
+  });
+}
+
+/** Home on the story's data, `asking` the sessions that ask you, `late`
+ * the needs read's seam (`__AIJ_NEEDS_LATE__`, none: at once); records
+ * the first post's top each frame it changes, from its first frame, and
+ * whether Needs you now's skeleton was still there in that first frame. */
+async function storyWithNeeds(page: Page, asking: string[], late: { ms: number; fail?: boolean } | null): Promise<void> {
+  const story = storyHome(STORY_T0);
+  const conversations = (story.fixture as unknown as { conversations: Array<{ id: string; state: string | null }> }).conversations.map((one) => ({
+    ...one,
+    state: asking.includes(one.id) ? "asks_you" : one.state === "asks_you" ? "working" : one.state,
+  }));
+  await page.addInitScript(
+    ({ story: st, conversations: rows, now, late: seam }) => {
+      const w = window as unknown as Record<string, unknown>;
+      w.__AIJ_FIXTURE__ = { ...st.fixture, conversations: rows };
+      w.__AIJ_FEED__ = st.feed;
+      w.__AIJ_SUMMARY__ = st.summary;
+      w.__AIJ_QUOTA_DISPLAY__ = st.quota;
+      w.__AIJ_PLACES__ = st.places;
+      w.__AIJ_MESSAGES__ = st.messages;
+      w.__AIJ_NOTICES__ = st.notices;
+      if (seam) w.__AIJ_NEEDS_LATE__ = seam;
+      localStorage.setItem("aij.onboarding.dismissed", "1");
+      sessionStorage.setItem("aij.ready.skipped", "1");
+      const real = Date.now;
+      const start = real();
+      Date.now = () => now + (real() - start);
+      const seen = { tops: [] as number[], skeletonWithFirstPost: null as boolean | null };
+      w.__AIJ_POST__ = seen;
+      const look = () => {
+        const post = document.querySelector("[data-testid=feed-card]");
+        if (post) {
+          const top = Math.round(post.getBoundingClientRect().top);
+          if (seen.tops[seen.tops.length - 1] !== top) seen.tops.push(top);
+          if (seen.skeletonWithFirstPost === null) seen.skeletonWithFirstPost = document.querySelector("[data-testid=placeholder-need]") !== null;
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    },
+    { story, conversations, now: STORY_T0, late },
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+}
+
+function postSeen(page: Page): Promise<{ tops: number[]; skeletonWithFirstPost: boolean | null }> {
+  return page.evaluate(() => (window as unknown as { __AIJ_POST__: { tops: number[]; skeletonWithFirstPost: boolean | null } }).__AIJ_POST__);
+}
+
+/** 0.5.11 (CI a11y 6/6 on PR #312: "Remind me" opened no menu). On a first
+ * run, with no shape of Needs you now kept, Home's posts are drawn only
+ * once that place above them has its final size, whatever arrives: no
+ * need, one, or several. The first post's top, read every frame from the
+ * frame it appears in, never changes; before, it moved up 31 px as the
+ * one-need skeleton gave way, and a press on a post's button released over
+ * another element (the browser sends no click then). */
+for (const asking of [[], ["m-1"], ["m-1", "m-2", "m-6"]]) {
+  test(`Home's first post never moves as the needs arrive — ${asking.length} needs`, async ({ page }) => {
+    await storyWithNeeds(page, asking, null);
+    await expect(page.getByTestId("feed-card").first()).toBeVisible();
+    await expect(page.getByTestId("placeholder-need")).toHaveCount(0);
+    await page.locator("html:not([data-loading-parts])").waitFor({ state: "attached" });
+    await expect(page.getByTestId("home-need-session")).toHaveCount(asking.length);
+    // A few more frames: anything still to come has come.
+    await page.waitForTimeout(500);
+    expect((await postSeen(page)).tops, "the first post's top, each time it changed").toHaveLength(1);
+  });
+}
+
+/** 0.5.11: a slow needs read never holds the posts already read (they
+ * show while Needs you now still has its skeleton), and needs that come
+ * while a press is under way wait for its release: the press on Remind
+ * me opens its menu, and the post moved only once the pointer left. A
+ * failed read (its loading over, nothing in it) waits the same way for a
+ * pointer resting on the posts. */
+for (const late of [{ ms: 1500 }, { ms: 1500, fail: true }]) {
+  const name = late.fail ? "a failed needs read" : "a slow needs read";
+  test(`Home's posts show before ${name}, and never move under the pointer when it comes`, async ({ page }) => {
+    await storyWithNeeds(page, ["m-1"], late);
+    const post = page.getByTestId("feed-card").first();
+    await expect(post).toBeVisible();
+    expect((await postSeen(page)).skeletonWithFirstPost, "the posts came before the needs").toBe(true);
+    const remind = post.getByTestId("feed-remind");
+    await remind.hover();
+    if (!late.fail) await page.mouse.down();
+    // The needs read answers (the seam's time; Home's heading, its words
+    // drawn with the needs, says nothing until they take their place).
+    await page.waitForTimeout(late.ms + 300);
+    await expect(page.getByTestId("placeholder-need"), "Needs you now waits for the pointer").toHaveCount(1);
+    expect((await postSeen(page)).tops, "the post under the pointer never moved").toHaveLength(1);
+    if (!late.fail) {
+      await page.mouse.up();
+      await expect(page.getByTestId("feed-remind-choice").first(), "the press made its click").toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+    // The pointer leaves the posts: the needs take their place.
+    await page.mouse.move(640, 5);
+    await expect(page.getByTestId("placeholder-need")).toHaveCount(0);
+    await expect(page.getByTestId("home-need-session")).toHaveCount(late.fail ? 0 : 1);
   });
 }

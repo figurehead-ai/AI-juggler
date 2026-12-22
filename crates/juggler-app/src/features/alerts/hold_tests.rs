@@ -1,10 +1,11 @@
 //! AJ-E827: the alerts tick on the maintainer's shape (13 Accounts: seven
 //! Claude, Codex, Grok, Kimi Code, Muse, OpenCode and Z Code, with three
-//! months of readings and usage): the storage lock is held under 50 ms a
-//! tick, and the tick's results are the ones the one-hold tick gave on the
-//! same data: `hold_golden.txt` is that tick's output, written by 0.5.9's
-//! code (one hold of about 400 ms a tick here) before the split, and kept
-//! unchanged since.
+//! months of readings and usage): the storage lock is held under 50 ms at
+//! once (the work done under it, in CPU time), each hold reads within its
+//! bounds (counted, no clock), and the tick's results are the ones the
+//! one-hold tick gave on the same data: `hold_golden.txt` is that tick's
+//! output, written by 0.5.9's code (one hold of about 400 ms a tick here)
+//! before the split, and kept unchanged since.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -14,7 +15,7 @@ use juggler_core::model::{Account, AccountId, Confidence, HarnessId, TokenCounts
 use juggler_core::quota::{QuotaSample, UsageDetail, UsageEvent, UsageSource, WindowKind};
 
 use super::{
-    ALERT_DIGEST_KEY, ALERT_FSMS_KEY, AlertReads, runway, step_alerts, step_all, write_back,
+    ALERT_DIGEST_KEY, ALERT_FSMS_KEY, AlertReads, Hold, runway, step_alerts, step_all, write_back,
 };
 use crate::features::quota::alert_words::SteppedAlert;
 use crate::state::AppState;
@@ -218,7 +219,9 @@ fn results(
 
 /// Two ticks (the second steps from what the first stored), at noon:
 /// their results, and each tick's holds of the storage lock.
-fn two_ticks(state: &Arc<AppState>) -> (String, Vec<Vec<Duration>>) {
+fn two_ticks(state: &Arc<AppState>) -> (String, Vec<Vec<Hold>>) {
+    // What SQLite reads under each hold counts on this thread.
+    state.storage.lock().unwrap().count_reads().unwrap();
     let mut out = String::new();
     let mut held = Vec::new();
     for at in [NOW, NOW + 2 * MINUTE] {
@@ -233,16 +236,26 @@ fn two_ticks(state: &Arc<AppState>) -> (String, Vec<Vec<Duration>>) {
 
 const GOLDEN: &str = include_str!("hold_golden.txt");
 
+/// The most one hold may read: statements, rows given back and SQLite's
+/// engine steps (`read_counts::Reads`).
+const HOLD_STATEMENTS: u64 = 30;
+const HOLD_ROWS: u64 = 20_000;
+const HOLD_STEPS: u64 = 1_200_000;
+
 #[test]
 fn the_tick_on_the_maintainers_shape_holds_the_lock_briefly_and_gives_the_same_results() {
     let (_dir, state) = shaped(SPAN);
     let (got, held) = two_ticks(&state);
     for holds in &held {
+        let most = |of: fn(&Hold) -> u64| holds.iter().map(of).max().unwrap_or_default();
         eprintln!(
-            "[perf] AJ-E827 a tick on the shape: {} holds of the storage lock, the longest {:?}, {:?} in all",
+            "[perf] AJ-E827 a tick on the shape: {} holds of the storage lock, the longest {:?} of CPU, {:?} in all; the most read in one: {} statements, {} rows, {} steps",
             holds.len(),
-            holds.iter().max().copied().unwrap_or_default(),
-            holds.iter().sum::<Duration>()
+            holds.iter().map(|hold| hold.cpu).max().unwrap_or_default(),
+            holds.iter().map(|hold| hold.cpu).sum::<Duration>(),
+            most(|hold| hold.reads.statements),
+            most(|hold| hold.reads.rows),
+            most(|hold| hold.reads.steps),
         );
     }
     assert_eq!(got, GOLDEN, "the tick's results changed on the shape");
@@ -256,18 +269,36 @@ fn the_tick_on_the_maintainers_shape_holds_the_lock_briefly_and_gives_the_same_r
         // One for the machines, the digest and the Accounts, one per
         // Account, and one to write back.
         assert_eq!(holds.len(), 1 + 13 + 1, "tick {tick}'s holds");
+        // 0.5.11: what each hold read, counted with no clock, on either
+        // tick (a hold that reads more waits longer on the disk too, which
+        // its CPU time leaves out). Measured: at most 15 statements, 10,373
+        // rows and 602,790 engine steps in one hold (one Account's three
+        // months); the bounds are about twice that, far under all 13
+        // Accounts' reads in one hold.
+        for hold in holds {
+            let reads = hold.reads;
+            assert!(
+                reads.statements <= HOLD_STATEMENTS
+                    && reads.rows <= HOLD_ROWS
+                    && reads.steps <= HOLD_STEPS,
+                "tick {tick}: one hold of the storage lock read {reads:?}"
+            );
+        }
         // 0.5.10 (CI's macOS runner: tick 0's longest hold 190 ms, 1.4 s in
         // all; tick 1's, the same 15 holds, 31 ms and 288 ms): the first
         // tick on a freshly written database pays its cold reads. The
         // steady tick, as the app runs one every few seconds, is held to
-        // the bound; the first gives the same holds and results.
+        // the bound; the first gives the same holds and results. 0.5.11: a
+        // hold is the work done under it, in the thread's CPU time (on a
+        // loaded runner the wall clock read tick 1's longest as 60 ms).
         if tick == 0 {
             continue;
         }
         for hold in holds {
             assert!(
-                *hold < Duration::from_millis(50),
-                "tick {tick} held the storage lock {hold:?} at once"
+                hold.cpu < Duration::from_millis(50),
+                "tick {tick} held the storage lock {:?} at once",
+                hold.cpu
             );
         }
     }
