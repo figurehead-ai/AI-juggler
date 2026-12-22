@@ -35,7 +35,7 @@ mod called;
 #[path = "held.rs"]
 mod held;
 #[path = "kept.rs"]
-mod kept;
+pub(super) mod kept;
 #[path = "routed.rs"]
 mod routed;
 #[cfg(test)]
@@ -172,6 +172,9 @@ pub enum Refusal {
     /// empty memory): it said the user asked or told Bot to keep
     /// something, and Bot's memory holds nothing they told it.
     NothingTold,
+    /// 0.5.11 (the reviewers: "I've worked on 24 projects this week"): it
+    /// said the user's own acts as Bot's.
+    UsersActs,
     /// 0.5.10 (run 11): it pushed a setup walk the user paused or skipped.
     WalkPushed,
     /// 0.5.11 (the maintainer: a ~130-word paragraph of facts joined by
@@ -196,6 +199,7 @@ impl Refusal {
             Self::Hedge => "hedge",
             Self::Unasked => "unasked",
             Self::NothingTold => "nothing_told",
+            Self::UsersActs => "users_acts",
             Self::WalkPushed => "walk_pushed",
             Self::RunOn => "run_on",
             Self::NotCalled => "not_called",
@@ -302,7 +306,10 @@ impl Refusal {
                 "The user paused setting AI Juggler up: never bring it up or ask its next step. Answer what they asked, in a sentence or two."
             }
             Self::NothingTold => {
-                "Your answer said the user asked or told you to keep something, but your memory holds nothing they told you. Say they haven't told you anything to remember yet, and that saying \u{201c}remember \u{2026}\u{201d} keeps something."
+                "Your answer said the user told, mentioned or asked you to keep something, but your memory holds nothing they told you (0 things told). Say they haven't told you anything yet, and that saying \u{201c}remember \u{2026}\u{201d} keeps something; what you noticed you may say as noticed."
+            }
+            Self::UsersActs => {
+                "Your answer said the user's own acts as yours (\u{201c}I've \u{2026}\u{201d}): the user did them, and you noticed them. Say them as the user's (\u{201c}You \u{2026}\u{201d}), everything else kept."
             }
         }
     }
@@ -745,11 +752,25 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // 0.5.10 (run 9, 227: "You asked to remember something" with nothing
     // told): a claim that the user asked or told Bot to keep something,
     // held to Bot's memory as code read it.
+    // 0.5.11 (the reviewers): "you told me" or "you mentioned" over an
+    // empty memory, in a thread with nothing said before it.
     if cx.told == Some(0)
         && !cx.memory_drafted
-        && args.sentences.iter().any(|s| kept::claims_told(&s.text))
+        && args.sentences.iter().any(|s| {
+            kept::claims_told(&s.text) || (!cx.follow_up && kept::claims_said_to_bot(&s.text))
+        })
     {
         return Err(Refusal::NothingTold);
+    }
+    // 0.5.11 (the reviewers: "I've acted on “web” 16 times", "I've worked
+    // on 24 projects"): the user's acts, as the step was given them, said
+    // as Bot's own, with no tool of this turn acting.
+    if args
+        .sentences
+        .iter()
+        .any(|s| kept::users_act_as_own(&s.text, cx.given, cx.acted).is_some())
+    {
+        return Err(Refusal::UsersActs);
     }
     let (mut sentences, named) = drafted(&args, cx)?;
     if !cx.asked.is_empty() {

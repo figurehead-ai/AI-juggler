@@ -62,9 +62,90 @@ pub(super) fn claims_told(text: &str) -> bool {
         })
 }
 
+/// 0.5.11 (the reviewers' q1 to q5: "You mentioned you work on “web”"
+/// over an empty memory): whether `text` says the user told or mentioned
+/// something to Bot, in a clause with no negation and no question in it:
+/// "you" (or "you've"), at most two helping words, then "told me" or
+/// "mentioned". Held to Bot's memory as code read it, as
+/// [`claims_told`] is.
+#[must_use]
+pub(super) fn claims_said_to_bot(text: &str) -> bool {
+    clauses(text).any(|said| {
+        said.iter().enumerate().any(|(at, w)| {
+            matches!(w.as_str(), "you" | "you've" | "you'd")
+                && said
+                    .iter()
+                    .skip(at + 1)
+                    .take(3)
+                    .position(|v| matches!(v.as_str(), "told" | "mentioned"))
+                    .is_some_and(|by| {
+                        let verb = &said[at + 1 + by];
+                        verb == "mentioned"
+                            || said
+                                .get(at + 2 + by)
+                                .is_some_and(|o| matches!(o.as_str(), "me" | "bot"))
+                    })
+        })
+    })
+}
+
+/// 0.5.11 (the reviewers' q3 and q5: "I've acted on “web” 16 times",
+/// "I've worked on 24 projects this week" of the user's own acts): the
+/// first act in `text` said as Bot's own ("I", "I've" or "I have", at
+/// most two helping words, then a verb) that `given` says is the
+/// user's: "you {verb}" in what the step was given. A turn whose own
+/// tool acted is never read so (`acted`). The verb, when there is one.
+#[must_use]
+pub(in crate::features::bot::agent) fn users_act_as_own(
+    text: &str,
+    given: &str,
+    acted: bool,
+) -> Option<String> {
+    if acted {
+        return None;
+    }
+    let given = words(given);
+    let users = |verb: &str| {
+        given
+            .windows(2)
+            .any(|p| matches!(p[0].as_str(), "you" | "you've") && p[1] == verb)
+            || given
+                .windows(3)
+                .any(|p| p[0] == "you" && p[1] == "have" && p[2] == verb)
+    };
+    clauses(text).find_map(|said| {
+        said.iter().enumerate().find_map(|(at, w)| {
+            let rest: &[String] = match w.as_str() {
+                "i" | "i've" | "i'd" => &said[at + 1..],
+                _ => return None,
+            };
+            rest.iter()
+                .take(3)
+                .find(|v| v.len() > 3 && v.ends_with("ed") && users(v))
+                .cloned()
+        })
+    })
+}
+
+/// The clauses of `text` with no negation and no question in them, each
+/// as its words (quotes left out).
+fn clauses(text: &str) -> impl Iterator<Item = Vec<String>> {
+    let (_, own) = crate::features::bot::check::split_quotes(text);
+    own.split([',', ';', ':', '.', '\u{2014}'])
+        .flat_map(|c| c.split(" but "))
+        .map(words)
+        .filter(|said| {
+            !said
+                .iter()
+                .any(|w| w.ends_with("n't") || LEFT.contains(&w.as_str()))
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::claims_told;
+    use super::{claims_said_to_bot, claims_told, users_act_as_own};
 
     /// Run 9's words, and the claim said otherwise, are claims; a denial,
     /// an offer and the question said back are not.
@@ -87,5 +168,54 @@ mod tests {
         ] {
             assert!(!claims_told(not), "{not}");
         }
+    }
+
+    /// 0.5.11 (the reviewers): "you told me" and "you mentioned" are
+    /// claims of something told; a denial and the question said back are
+    /// not.
+    #[test]
+    fn a_claim_that_the_user_told_bot_something() {
+        for claim in [
+            "You mentioned you work on \u{201c}web\u{201d} most.",
+            "You told me you review PRs in the morning.",
+            "As you've mentioned, billing is your main project.",
+        ] {
+            assert!(claims_said_to_bot(claim), "{claim}");
+        }
+        for not in [
+            "You haven't told me anything yet.",
+            "You told Grok to stop.",
+            "Nothing you mentioned is kept.",
+        ] {
+            assert!(!claims_said_to_bot(not), "{not}");
+        }
+    }
+
+    /// 0.5.11 (the reviewers): the user's acts said as Bot's own are read
+    /// against what the step was given; Bot's own noticing is not.
+    #[test]
+    fn the_users_acts_said_as_bots_own() {
+        let given = "This week you worked in 24 projects. You dismissed \u{201c}usage\u{201d} posts 9 times.";
+        assert_eq!(
+            users_act_as_own("I've worked on 24 projects this week.", given, false).as_deref(),
+            Some("worked")
+        );
+        assert_eq!(
+            users_act_as_own("I have also dismissed usage posts 9 times.", given, false).as_deref(),
+            Some("dismissed")
+        );
+        assert_eq!(
+            users_act_as_own("I've noticed you dismiss usage posts.", given, false),
+            None
+        );
+        assert_eq!(
+            users_act_as_own("You worked on 24 projects.", given, false),
+            None
+        );
+        assert_eq!(
+            users_act_as_own("I've dismissed it.", given, true),
+            None,
+            "a tool acted"
+        );
     }
 }

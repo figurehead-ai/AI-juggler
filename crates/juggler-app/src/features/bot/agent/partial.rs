@@ -34,6 +34,38 @@ pub fn failing_part(
                     },
                 ),
             },
+            // 0.5.11 (the reviewers): each of the four faults names its fact.
+            (Refusal::RoomFigure, _) => match super::room::wrong_cited(
+                cx.question,
+                &[(text.as_str(), Vec::new())],
+                cx.accounts,
+            ) {
+                Some(super::room::Wrong::Figure(title, n)) => {
+                    super::room::figures_held(&title, cx.accounts).map_or_else(
+                        || own.told().to_owned(),
+                        |held| format!("{n}% is neither what is used nor what is left: {held}."),
+                    )
+                }
+                _ => own.told().to_owned(),
+            },
+            (Refusal::NothingTold, _) => {
+                "your memory holds 0 things the user told you".to_owned()
+            }
+            (Refusal::UsersActs, _) => super::answer::kept::users_act_as_own(&text, cx.given, cx.acted)
+                .map_or_else(
+                    || own.told().to_owned(),
+                    |verb| {
+                        format!(
+                            "the user {verb}, as you were given it (\u{201c}you {verb} \u{2026}\u{201d}); say \u{201c}You {verb}\u{201d}"
+                        )
+                    },
+                ),
+            (Refusal::Unread | Refusal::Opens, _) => {
+                super::disclaims::denial_in(&text).map_or_else(
+                    || own.told().to_owned(),
+                    |denied| format!("\u{201c}{denied}\u{201d} denies what you can do: {}", own.told()),
+                )
+            }
             (_, Some(super::given::Ungrounded::Number(n))) => {
                 format!("{n} is in nothing you were given or read.")
             }

@@ -253,6 +253,41 @@ fn held(row: &Row) -> Vec<(u32, u32)> {
         .collect()
 }
 
+/// 0.5.11 (the reviewers' q4: "“Team” … 9% used" of an Account 91 %
+/// used): what Account `title`'s record holds, used and left, each
+/// window by its name, for a send-back that names the fact
+/// ("“Team”: five-hour window 91% used, 9% left; weekly window 84% used,
+/// 16% left").
+pub(super) fn figures_held(title: &str, accounts: &[Row]) -> Option<String> {
+    let row = accounts
+        .iter()
+        .find(|r| r.kind == BotRowKind::Account && r.title == title)?;
+    let window = |name: &str| match name {
+        "five_hour" => "five-hour window",
+        "weekly" => "weekly window",
+        _ => "window",
+    };
+    let said: Vec<String> = if row.windows.is_empty() {
+        row.used_percent
+            .map(|u| format!("{u}% used, {}% left", 100_u32.saturating_sub(u)))
+            .into_iter()
+            .collect()
+    } else {
+        row.windows
+            .iter()
+            .map(|w| {
+                format!(
+                    "{} {}% used, {}% left",
+                    window(w.window),
+                    w.used_percent,
+                    100_u32.saturating_sub(w.used_percent)
+                )
+            })
+            .collect()
+    };
+    (!said.is_empty()).then(|| format!("\u{201c}{title}\u{201d}: {}", said.join("; ")))
+}
+
 /// The share of an Account's fullest window used.
 fn fullest(row: &Row) -> Option<u32> {
     row.windows
