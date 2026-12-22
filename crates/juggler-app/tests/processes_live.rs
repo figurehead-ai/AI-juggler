@@ -104,12 +104,24 @@ fn seeded_state(dir: &Path) -> Arc<AppState> {
     state
 }
 
+std::thread_local! {
+    /// Each tick this test ran: when, how long, what it heard (said when a
+    /// wait gives up; CI on main once: "never: the child in the graph"
+    /// after 40 s, and nothing more).
+    static TICKS: std::cell::RefCell<(Option<Instant>, Vec<String>)> =
+        const { std::cell::RefCell::new((None, Vec::new())) };
+}
+
 /// The 2 s tick as the app runs it: the collector's, then the graph's;
 /// the forwarder's part for orphans and exits. Returns whether the graph
 /// said it changed.
 fn tick(state: &Arc<AppState>) -> bool {
+    let at = Instant::now();
     juggler_app::features::processes::tick::processes_tick(state);
+    let collected = at.elapsed();
+    let mut heard = Vec::new();
     while let Some(event) = state.supervisor.try_recv() {
+        heard.push(format!("{event:?}"));
         match event {
             juggler_supervisor::LifecycleEvent::HelperOrphaned { session, pid } => {
                 processes::helper_orphaned(state, &session, pid);
@@ -122,7 +134,51 @@ fn tick(state: &Arc<AppState>) -> bool {
             juggler_supervisor::LifecycleEvent::Started { .. } => {}
         }
     }
-    processes::tick(state).is_some()
+    let changed = processes::tick(state).is_some();
+    TICKS.with(|ticks| {
+        let mut ticks = ticks.borrow_mut();
+        let start = *ticks.0.get_or_insert(at);
+        let line = format!(
+            "  +{} ms: collector {} ms, all {} ms, graph changed {changed}, heard {heard:?}",
+            at.duration_since(start).as_millis(),
+            collected.as_millis(),
+            at.elapsed().as_millis(),
+        );
+        ticks.1.push(line);
+    });
+    changed
+}
+
+/// What the test saw, for a wait that gives up: each tick, the graph and
+/// the table the supervisor read.
+fn seen(state: &Arc<AppState>, own: &common::own_table::OwnTable) -> String {
+    let ticks = TICKS.with(|ticks| ticks.borrow().1.join("\n"));
+    let graph = state.processes.graph();
+    let mut nodes = Vec::new();
+    for app in &graph.apps {
+        nodes.push(format!(
+            "  app {} (ours {}, pid {:?})",
+            app.name, app.ours, app.pid
+        ));
+        for session in &app.sessions {
+            nodes.push(format!(
+                "    session {} (alive {}, state {}, root {:?})",
+                session.session_id, session.alive, session.state, session.root_pid
+            ));
+            for node in &session.processes {
+                nodes.push(format!(
+                    "      {} (parent {:?}) {} {:?}",
+                    node.pid, node.parent_pid, node.name, node.state
+                ));
+            }
+        }
+    }
+    format!(
+        "ticks ({}):\n{ticks}\ngraph:\n{}\n{}",
+        TICKS.with(|ticks| ticks.borrow().1.len()),
+        nodes.join("\n"),
+        own.last_read()
+    )
 }
 
 fn child_state(state: &Arc<AppState>, pid: u32) -> Option<ProcState> {
@@ -137,7 +193,7 @@ fn child_state(state: &Arc<AppState>, pid: u32) -> Option<ProcState> {
         .map(|node| node.state)
 }
 
-fn wait_for(what: &str, secs: u64, mut done: impl FnMut() -> bool) {
+fn wait_for(what: &str, secs: u64, mut done: impl FnMut() -> bool, seen: impl Fn() -> String) {
     let deadline = Instant::now() + Duration::from_secs(secs);
     while Instant::now() < deadline {
         if done() {
@@ -145,7 +201,7 @@ fn wait_for(what: &str, secs: u64, mut done: impl FnMut() -> bool) {
         }
         std::thread::sleep(Duration::from_millis(250));
     }
-    panic!("never: {what}");
+    panic!("never: {what}\n{}", seen());
 }
 
 #[test]
@@ -157,6 +213,9 @@ fn a_session_and_what_it_leaves_behind_on_the_one_model() {
     // AJ-E820: the test's own process table, never this Mac's: its counts
     // are exact whatever else runs beside it.
     let own = common::own_table::OwnTable::install(&state);
+    // A child handed to launchd before it was kept leaves the table: say so.
+    own.note_outside("sleep");
+    own.note_outside("fake-harness");
     state.supervisor.set_orphan_grace("fake-harness", 1);
     let session = SessionId::new("sess-e24");
     let ctx = juggler_supervisor::tree::SpawnContext {
@@ -202,22 +261,27 @@ fn a_session_and_what_it_leaves_behind_on_the_one_model() {
     // 1. The session and its subprocess, AI Juggler's, under AI Juggler.
     let mut reap = Reap(0);
     let mut changed = false;
-    wait_for("the child in the graph", 40, || {
-        changed |= tick(&state);
-        let graph = state.processes.graph();
-        let found = graph
-            .apps
-            .iter()
-            .filter(|app| app.ours)
-            .flat_map(|app| app.sessions.iter())
-            .flat_map(|s| s.processes.iter())
-            .find(|node| node.name.contains("sleep"));
-        if let Some(node) = found {
-            reap = Reap(node.pid);
-            return true;
-        }
-        false
-    });
+    wait_for(
+        "the child in the graph",
+        40,
+        || {
+            changed |= tick(&state);
+            let graph = state.processes.graph();
+            let found = graph
+                .apps
+                .iter()
+                .filter(|app| app.ours)
+                .flat_map(|app| app.sessions.iter())
+                .flat_map(|s| s.processes.iter())
+                .find(|node| node.name.contains("sleep"));
+            if let Some(node) = found {
+                reap = Reap(node.pid);
+                return true;
+            }
+            false
+        },
+        || seen(&state, &own),
+    );
     assert!(changed, "the graph said it changed");
     let child = reap.0;
     // Kept once launchd has it (its session ended).
@@ -255,10 +319,15 @@ fn a_session_and_what_it_leaves_behind_on_the_one_model() {
         Some(ProcState::Working | ProcState::Idle)
     ));
     // 2. The session ends; its child lives on: Left behind, told once.
-    wait_for("the child left behind", 40, || {
-        tick(&state);
-        child_state(&state, child) == Some(ProcState::LeftBehind)
-    });
+    wait_for(
+        "the child left behind",
+        40,
+        || {
+            tick(&state);
+            child_state(&state, child) == Some(ProcState::LeftBehind)
+        },
+        || seen(&state, &own),
+    );
     common::own_table::assert_own_read(&state);
     let graph = state.processes.graph();
     assert_eq!(
@@ -318,22 +387,27 @@ fn a_session_and_what_it_leaves_behind_on_the_one_model() {
     .unwrap();
     assert!(outcome.all_succeeded, "{outcome:?}");
     reap.0 = 0;
-    wait_for("the child in Ended", 30, || {
-        tick(&state);
-        let ended = pc::page_impl(
-            &state,
-            &ProcessQueryInput {
-                view: "ended".into(),
-                ..ProcessQueryInput::default()
-            },
-            &PageRequest::first(50),
-        )
-        .unwrap();
-        ended
-            .items
-            .iter()
-            .any(|row| row.process.as_ref().is_some_and(|p| p.pid == child))
-    });
+    wait_for(
+        "the child in Ended",
+        30,
+        || {
+            tick(&state);
+            let ended = pc::page_impl(
+                &state,
+                &ProcessQueryInput {
+                    view: "ended".into(),
+                    ..ProcessQueryInput::default()
+                },
+                &PageRequest::first(50),
+            )
+            .unwrap();
+            ended
+                .items
+                .iter()
+                .any(|row| row.process.as_ref().is_some_and(|p| p.pid == child))
+        },
+        || seen(&state, &own),
+    );
     // 5. The history names it, for this session.
     let history = pc::history_impl(
         &state,

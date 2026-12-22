@@ -25,6 +25,12 @@ pub struct OwnTable {
     seeded: Arc<Mutex<Vec<(u32, ProcessFacts)>>>,
     /// Kept processes' memory, as the test sets it, bytes.
     resident: Arc<Mutex<HashMap<u32, u64>>>,
+    /// Names whose processes outside the table, handed to launchd, the
+    /// last read also notes (a child its session's end handed over before
+    /// the test kept it).
+    outside: Arc<Mutex<Vec<String>>>,
+    /// The last table made, in words, for a test that gives up.
+    last: Arc<Mutex<String>>,
 }
 
 impl OwnTable {
@@ -54,6 +60,18 @@ impl OwnTable {
     pub fn resident(&self, pid: u32, bytes: u64) {
         self.keep(pid);
         self.resident.lock().unwrap().insert(pid, bytes);
+    }
+
+    /// Processes named with `name` outside the table and handed to launchd
+    /// (or whose parent is gone) are noted too.
+    pub fn note_outside(&self, name: &str) {
+        self.outside.lock().unwrap().push(name.to_owned());
+    }
+
+    /// The last table made, and the processes noted outside it: what the
+    /// supervisor read, for a test that gives up to say.
+    pub fn last_read(&self) -> String {
+        self.last.lock().unwrap().clone()
     }
 
     fn make(&self, real: &ProcessTable) -> ProcessTable {
@@ -106,7 +124,46 @@ impl OwnTable {
             }
             table.facts.insert(pid, facts);
         }
+        *self.last.lock().unwrap() = self.describe(real, &table);
         table
+    }
+
+    fn describe(&self, real: &ProcessTable, table: &ProcessTable) -> String {
+        let row = |pid: &u32, facts: &ProcessFacts| {
+            format!(
+                "  {pid} (parent {:?}) {} exe {:?} started {}{}",
+                facts.ppid,
+                facts.name,
+                facts.exe,
+                facts.start_time,
+                if facts.zombie { " zombie" } else { "" }
+            )
+        };
+        let mut rows: Vec<_> = table.facts.iter().collect();
+        rows.sort_by_key(|(pid, _)| **pid);
+        let mut out = vec![format!("table read ({} rows):", rows.len())];
+        out.extend(rows.iter().map(|(pid, facts)| row(pid, facts)));
+        let outside = self.outside.lock().unwrap().clone();
+        let mut noted: Vec<_> = real
+            .facts
+            .iter()
+            .filter(|(pid, facts)| {
+                !table.facts.contains_key(pid)
+                    && facts
+                        .ppid
+                        .is_none_or(|parent| parent == 1 || !real.facts.contains_key(&parent))
+                    && outside
+                        .iter()
+                        .any(|name| facts.name.contains(name.as_str()))
+            })
+            .collect();
+        noted.sort_by_key(|(pid, _)| **pid);
+        out.push(format!(
+            "outside it, named {outside:?}, handed to launchd ({}):",
+            noted.len()
+        ));
+        out.extend(noted.iter().map(|(pid, facts)| row(pid, facts)));
+        out.join("\n")
     }
 }
 
