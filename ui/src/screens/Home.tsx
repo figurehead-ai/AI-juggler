@@ -47,6 +47,7 @@ import { isSnoozed } from "../lib/railview";
 import { useShownConversations } from "../lib/shown-apps";
 import { useSeen } from "../lib/seen";
 import { homeNeedsOf, listedOnly, notSnoozed, useBackendNeeds, useRailSnoozes, useSnoozedSubjects } from "../lib/needs-you";
+import { useNeedsHold } from "../lib/needs-hold";
 import { capTitle, useCapNeeds } from "../components/BudgetNeeds";
 import { useMessageNeeds } from "../lib/ipc/messages";
 import { useTaskNeeds } from "../lib/ipc/tasks";
@@ -158,6 +159,8 @@ export function HomeScreen({
   // AJ-E2502, D-49: Needs you is the backend's (the bell shows the same
   // count); caps, messages and tasks keep their own rows and controls.
   const needsNow = useBackendNeeds();
+  // 0.5.11: the posts and Needs you now, so neither moves the other under the pointer.
+  const needsHold = useNeedsHold(needsNow.known);
   const [snooze] = useRailSnoozes();
   // AJ-E3104: the bell's count leaves snoozed ones out; so do these.
   const snoozedNow = useSnoozedSubjects(now);
@@ -344,8 +347,7 @@ export function HomeScreen({
     <HomeFeed
       stacked={false}
       now={now}
-      // 0.5.11: its posts wait for Needs you now's final size above them.
-      held={!needsNow.known}
+      held={needsHold.held}
       // Filled only once the needs are read and none waits (D-118: else the
       // first pinned need holds the one fill; an unread list counts as one).
       quiet={needsNow.known && allNeeds.length + capNeeds.caps.length + messageNeeds.length + taskNeeds.length === 0}
@@ -371,7 +373,7 @@ export function HomeScreen({
   // AJ-E2018: the cards themselves are a registry (screens/home-cards).
   const cards: HomeCardContext = {
     sessions, conversations, accounts, projects, subscriptions, now, items, allNeeds, capNeeds, messageNeeds, taskNeeds,
-    parked, quota, quotaKnown, ledgerDegraded, needsKnown: needsNow.known, feed, busy, actionKeysAria: actionKeys.aria,
+    parked, quota, quotaKnown, ledgerDegraded, needsKnown: needsHold.placed, feed, busy, actionKeysAria: actionKeys.aria,
     signingIn, signInError, act, startSignIn, onOpenSession, onNewSession, onLimit, onChanged, onOpenThisMac, onOpenCleanup,
   };
 
@@ -382,7 +384,7 @@ export function HomeScreen({
       <header className="flex shrink-0 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           {/* D-117: the title in ink; the pinned zone's count carries the colour. */}
-          <HomeHeadline words={headline} checking={needCount === 0 && !needsNow.known}>
+          <HomeHeadline words={headline} checking={needCount === 0 && !needsHold.placed}>
             {parts.length > 0 && <span className="sr-only" data-testid="home-heading-parts">: {parts.join(", ")}</span>}
           </HomeHeadline>
           {counts.length > 0 && (

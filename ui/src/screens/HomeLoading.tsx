@@ -17,7 +17,7 @@ import { LoadingState } from "../components/LoadingState";
 import { Bar, Line } from "../components/Placeholder";
 import { useLoadDeadline } from "../lib/loading";
 import { COLUMNS, useHomeLayout } from "../lib/home-layout";
-import { Bone, TextBone } from "../components/skeleton";
+import { Bone } from "../components/skeleton";
 
 /** A section's head (HomeSection's `min-h-7` row, its label's width).
  * `toggle`: the side column's first head, its toggle's icon first (the
@@ -173,7 +173,13 @@ export function HomeHeadline({ words, checking, children }: { words: string; che
       {checking ? (
         <>
           <span className="sr-only">{words}</span>
-          <TextBone size="title" width="w-56" />
+          {/* 0.5.11: inline, with a text's baseline (a zero-width space
+              drawn before it), so the counts beside it sit where they will
+              beside the words (a block bone set them 2.8 px lower, and
+              Home's posts moved up when the words came). */}
+          <span aria-hidden="true" className="inline-flex h-[1lh] w-56 items-center align-baseline before:content-['\200b']">
+            <Bar className="h-5 w-full" />
+          </span>
         </>
       ) : (
         words

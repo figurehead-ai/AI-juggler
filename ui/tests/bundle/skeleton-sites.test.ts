@@ -44,6 +44,7 @@ const BY_DESIGN: Record<string, string> = {
   "components/RailFolded.tsx": "the folded rail's icons while the sessions' first read loads (the shell's read has the deadline, as the rail's)",
   "pages/session/ConversationImage.tsx": "a picture's box at its own size while the picture is read; a failed read says so with Try again",
   "components/Placeholder.tsx": "the row placeholders themselves",
+  "components/HomeFeedSkeleton.tsx": "the feed's row skeleton itself (HomeFeed draws it through LoadingState while its first page is read) and, at most FEED_HOLD_MS, while Needs you now above it settles (FeedHold, 0.5.11)",
   "components/ScreenBoundary.tsx": "AreaSkeleton, drawn only as a lazy part's Suspense fallback (AJ-E1549)",
   "shell/screens.tsx": "the Privacy redirect's one frame (AJ-E1549)",
   "screens/projects/ProjectRow.tsx": "ProjectRowSkeleton, the row skeleton itself (drawn by ProjectsScreen through LoadingState)",

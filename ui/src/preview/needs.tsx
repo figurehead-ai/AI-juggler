@@ -247,6 +247,16 @@ export function previewNeedsOf({
   return out;
 }
 
+/** 0.5.11 seam: `__AIJ_NEEDS_LATE__` ({ ms, fail }) answers the needs
+ * read `ms` late, or with `fail` as a failed read leaves it (its loading
+ * over, no need in it): Home's specs for a slow and a failed needs read. */
+function needsLate(): { ms: number; fail: boolean } | null {
+  const late: unknown = Reflect.get(window, "__AIJ_NEEDS_LATE__");
+  if (typeof late !== "object" || late === null) return null;
+  const ms: unknown = Reflect.get(late, "ms");
+  return { ms: typeof ms === "number" ? ms : 0, fail: Reflect.get(late, "fail") === true };
+}
+
 /** Snoozes are the stand-in's, by subject, as they are the backend's. */
 export default function PreviewNeeds({
   ready,
@@ -299,8 +309,15 @@ export default function PreviewNeeds({
   // read answered first.
   const capsKnown = capNeeds.known;
   useEffect(() => {
-    if (!ready || !loaded || !capsKnown) return;
-    applySummary(standInNeeds(JSON.parse(body) as StandInNeed[]));
+    if (!ready || !loaded || !capsKnown) return undefined;
+    const needs = JSON.parse(body) as StandInNeed[];
+    const late = needsLate();
+    if (late === null) {
+      applySummary(standInNeeds(needs));
+      return undefined;
+    }
+    const timer = setTimeout(() => applySummary(standInNeeds(late.fail ? [] : needs)), late.ms);
+    return () => clearTimeout(timer);
   }, [ready, loaded, capsKnown, body]);
   return null;
 }
