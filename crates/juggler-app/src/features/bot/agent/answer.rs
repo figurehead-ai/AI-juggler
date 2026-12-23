@@ -928,7 +928,11 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // usage" and ran to 95 words): room credited wrong goes back to the
     // model with the reason, like every other claim; code writes no
     // sentence of the answer (Bot v3 §3.6).
-    let wrong = super::room::wrong_cited(cx.question, &said, cx.accounts);
+    let wrong = if cx.tiers {
+        None
+    } else {
+        super::room::wrong_cited(cx.question, &said, cx.accounts)
+    };
     drop(said);
     match wrong {
         Some(super::room::Wrong::Full(..)) => return Err(Refusal::Room),
