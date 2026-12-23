@@ -294,28 +294,61 @@ pub fn wait_held<'a>(
         .filter(|l| l.section == Section::Part("now".to_owned()))
         .flat_map(|l| given_figures(l, lang))
         .find_map(|g| clock_minute(&g.value))?;
-    #[allow(clippy::cast_possible_truncation)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        reason = "minutes of a wait: far inside f64's exact range"
+    )]
     let wait = (n * per as f64).round() as i64;
+    // The reviewer's code review: "about an hour" is never five minutes.
     let tol = match (per >= 60, rough) {
-        (true, true) => (wait / 8).max(60),
+        (true, true) => (wait / 8).max(30),
         (true, false) => 30,
         (false, true) => 10,
         (false, false) => 5,
     };
     lines.into_iter().find(|l| {
-        !matches!(l.section, Section::Said | Section::BotSaid)
-            && given_figures(l, lang).iter().any(|c| {
-                let Some(at) = clock_minute(&c.value) else {
+        if matches!(l.section, Section::Said | Section::BotSaid) {
+            return false;
+        }
+        let low = l.text.to_lowercase();
+        given_figures(l, lang).iter().any(|c| {
+            // A wait the line says itself ("resets in 2 days"): held
+            // within its own unit.
+            if let Some(per_c) = c
+                .all_after
+                .first()
+                .and_then(|u| g.waits.iter().find(|(w, _)| w == u))
+                .map(|(_, m)| *m)
+            {
+                let Ok(v) = c.value.parse::<f64>() else {
                     return false;
                 };
-                let day = if c.frames.iter().any(|fr| fr == "tomorrow") {
-                    1
-                } else {
-                    0
-                };
-                let real = day * 24 * 60 + at - now;
-                (wait - real).abs() <= tol
-            })
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_precision_loss,
+                    reason = "minutes of a wait: far inside f64's exact range"
+                )]
+                let line_wait = (v * per_c as f64).round() as i64;
+                return (wait - line_wait).abs() <= per_c.max(tol);
+            }
+            let Some(at) = clock_minute(&c.value) else {
+                return false;
+            };
+            // Only a reset today, tomorrow or on no day holds a wait:
+            // never yesterday's, nor one on a weekday or a date.
+            if c.frames.iter().any(|fr| fr != "today" && fr != "tomorrow") {
+                return false;
+            }
+            let lead = low.find(&c.text.to_lowercase()).map_or("", |i| &low[..i]);
+            let lead_words: Vec<String> = text::words(lead).into_iter().rev().take(4).collect();
+            if lead_words.iter().any(|w| g.day_names.contains(&w.as_str())) {
+                return false;
+            }
+            let day = i64::from(c.frames.iter().any(|fr| fr == "tomorrow"));
+            let real = day * 24 * 60 + at - now;
+            (wait - real).abs() <= tol
+        })
     })
 }
 

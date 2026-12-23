@@ -1050,3 +1050,57 @@ Question: \u{201c}wann wird work zur\u{fc}ckgesetzt\u{201d}";
         tomorrow.hard
     );
 }
+
+/// The reviewer's code review on `wait_held`: only a reset today,
+/// tomorrow or on no day holds a wait; a wait in days is read; "about an
+/// hour" is no five minutes.
+#[test]
+fn a_wait_is_held_only_by_a_reset_it_can_be() {
+    let prompt = |line: &str| {
+        format!(
+            "<now>
+Now: Tuesday, 24 November 2026, 7:00 AM
+</now>
+<context>
+- {line}
+</context>
+Question: \u{201c}when does work reset\u{201d}"
+        )
+    };
+    let hard = |line: &str, text: &str| {
+        let p = prompt(line);
+        !judge(&Draft {
+            prompt: &p,
+            text,
+            cited: &[],
+            question: "when does work reset",
+            lang: BotLang::En,
+            ran: BTreeSet::new(),
+            earlier: &[],
+            reread: &unchanged,
+        })
+        .hard
+        .is_empty()
+    };
+    let w = "\u{201c}work\u{201d}";
+    assert!(!hard(
+        &format!("{w} has room, and it resets today at 8:00 PM. [r2]"),
+        &format!("{w} resets in about 13 hours.")
+    ));
+    assert!(hard(
+        &format!("{w} has room, and it resets on Saturday at 8:00 PM. [r2]"),
+        &format!("{w} resets in about 13 hours.")
+    ));
+    assert!(hard(
+        &format!("{w} has room, and it resets yesterday at 8:00 PM. [r2]"),
+        &format!("{w} resets in about 13 hours.")
+    ));
+    assert!(!hard(
+        &format!("{w} is out of usage: 0% of its weekly window left, resets in 2 days. [r2]"),
+        &format!("{w} resets in 3 days.")
+    ));
+    assert!(hard(
+        &format!("{w} has room, and it resets today at 7:05 AM. [r2]"),
+        &format!("{w} resets in about 1 hour.")
+    ));
+}

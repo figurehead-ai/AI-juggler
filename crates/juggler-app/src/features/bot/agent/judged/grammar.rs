@@ -179,6 +179,8 @@ pub struct Grammar {
     pub frame_beaten_by: &'static [(&'static str, &'static str)],
     /// A wait's units, each in minutes ("in 13 hours", "in 40 minutes").
     pub waits: &'static [(&'static str, i64)],
+    /// The days of the week, lower case: a clock after one is on that day.
+    pub day_names: &'static [&'static str],
     /// The words that lead a wait ("in").
     pub wait_lead: &'static [&'static str],
     /// The words saying a wait is rough ("about").
@@ -659,7 +661,23 @@ pub static EN: Grammar = Grammar {
     ],
     frame_as_written: &[],
     frame_beaten_by: &[],
-    waits: &[("minute", 1), ("minutes", 1), ("hour", 60), ("hours", 60)],
+    waits: &[
+        ("minute", 1),
+        ("minutes", 1),
+        ("hour", 60),
+        ("hours", 60),
+        ("day", 1440),
+        ("days", 1440),
+    ],
+    day_names: &[
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    ],
     wait_lead: &["in"],
     rough: &[
         "about",
@@ -856,6 +874,18 @@ pub static DE: Grammar = Grammar {
         ("minuten", 1),
         ("stunde", 60),
         ("stunden", 60),
+        ("tag", 1440),
+        ("tage", 1440),
+        ("tagen", 1440),
+    ],
+    day_names: &[
+        "montag",
+        "dienstag",
+        "mittwoch",
+        "donnerstag",
+        "freitag",
+        "samstag",
+        "sonntag",
     ],
     wait_lead: &["in"],
     rough: &["etwa", "ungefähr", "circa", "rund", "knapp", "fast"],
