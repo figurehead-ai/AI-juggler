@@ -282,6 +282,17 @@ fn the_digest_has_no_clock_of_its_own_its_due_time_is_the_schedulers() {
 /// D-175 tests: a state whose sessions are all in the user's own apps
 /// (as the maintainer works), no quiet hours, and one observation's maker.
 fn own_apps(dir: &std::path::Path) -> (Arc<AppState>, impl Fn(&str, Observed) -> Observation) {
+    own_apps_seen(dir, None)
+}
+
+/// [`own_apps`] with a report seen `seen_ago` ms before its clock, kept
+/// before anything goes on the bus: its live look wakes the watches'
+/// thread, whose first hearing resumes the window on its own, so a report
+/// seen after that is one the resume never read.
+fn own_apps_seen(
+    dir: &std::path::Path,
+    seen_ago: Option<i64>,
+) -> (Arc<AppState>, impl Fn(&str, Observed) -> Observation) {
     use crate::features::conversations::scan::State;
     let state = crate::test_support::bare_state(dir.join("data"));
     state
@@ -294,6 +305,9 @@ fn own_apps(dir: &std::path::Path) -> (Arc<AppState>, impl Fn(&str, Observed) ->
     let docs = dir.join("docs");
     std::fs::create_dir_all(&docs).unwrap();
     let now = crate::commands::now_millis();
+    if let Some(ago) = seen_ago {
+        seen_report(&state, now - ago);
+    }
     for (id, title) in [
         ("c-docs", "Update the summary cell in the report notebook"),
         ("c-api", "Add a retry helper to the API client"),
@@ -637,15 +651,16 @@ fn a_time_of_day_after_a_restart_with_nothing_heard_takes_its_report() {
 fn the_report_after_a_restart_tells_each_session_as_it_stands_now() {
     use crate::features::conversations::scan::State;
     let dir = tempfile::tempdir().unwrap();
-    let (state, _) = own_apps(dir.path());
-    let now = crate::commands::now_millis();
     // 0.5.10 (failed about once in three runs in parallel, never alone):
-    // the live look below goes on the bus, and the watches' thread hears
-    // it and resumes the window on its own clock, maybe before this test's
-    // `started_at`. So the store is as a restart finds it before anything
-    // is heard (in the app it always is), and the report is taken when it
-    // is due, whichever resume came first.
-    seen_report(&state, now - 10 * 3_600_000);
+    // `own_apps`' own live look goes on the bus and starts the watches'
+    // thread, whose first hearing resumes the window. When that came
+    // before the seen report was kept, it resumed with none: no catch-up,
+    // no session marked, and the looks' events still queued, so nothing
+    // was due. The store is now as a restart finds it before anything is
+    // heard (in the app it always is), and the report is taken when it is
+    // due, whichever resume came first.
+    let (state, _) = own_apps_seen(dir.path(), Some(10 * 3_600_000));
+    let now = crate::commands::now_millis();
     crate::test_support::live_look(
         &state,
         &[
@@ -654,6 +669,27 @@ fn the_report_after_a_restart_tells_each_session_as_it_stands_now() {
         ],
     );
     started_at(&state, now);
+    // The look above is heard on the watches' thread: when that thread
+    // resumed first, where c-docs stands now reaches the window only when
+    // it hears the look, so the report is taken once it has (a bounded
+    // wait on the bus, as the app's tick would find it).
+    let docs = crate::features::sessions::seen::source_key("acc-1", "c-docs");
+    let asks = Observed::StateEntered {
+        state: SessionState::AsksYou,
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::time::Instant::now() < deadline
+        && !state
+            .digests
+            .shared
+            .lock()
+            .unwrap()
+            .window
+            .get(&docs)
+            .is_some_and(|events| events.iter().any(|(_, e)| *e == asks))
+    {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
     let day = super::super::clock::day_start(now, &crate::features::schedule::zone::local());
     let (due, events) = {
         let mut inner = state.digests.shared.lock().unwrap();
@@ -674,12 +710,8 @@ fn the_report_after_a_restart_tells_each_session_as_it_stands_now() {
             .collect();
         (due, events)
     };
-    let docs = crate::features::sessions::seen::source_key("acc-1", "c-docs");
     assert!(
-        events[&docs].iter().any(|(_, event)| *event
-            == Observed::StateEntered {
-                state: SessionState::AsksYou
-            }),
+        events[&docs].iter().any(|(_, event)| *event == asks),
         "where it stands now is kept for the window"
     );
     let writers = Writers::for_tests();
