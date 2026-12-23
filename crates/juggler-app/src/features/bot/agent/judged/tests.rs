@@ -883,3 +883,28 @@ Question: \u{201c}what do you know about me\u{201d}";
         assert!(v.hard.is_empty(), "{true_one}: {v:?}");
     }
 }
+
+/// The reviewer's ruling on "I haven't learned anything about you yet":
+/// accounts and sessions set up in the app are no learning, so over them
+/// alone it is true; a noticed line, a pattern among them, makes it a
+/// false denial.
+#[test]
+fn learned_is_denied_falsely_only_over_what_bot_noticed() {
+    let setup = "<user>
+- You have 2 accounts: \u{201c}Alpha\u{201d} (Claude) and \u{201c}Beta\u{201d} (Codex).
+- Waiting on you: 1 session: \u{201c}orchard-api\u{201d} in project \u{201c}orchard\u{201d} (asks you).
+</user>
+Question: \u{201c}what do you know about me\u{201d}";
+    let said = "I haven't learned anything about you yet.";
+    assert!(on(setup, said).hard.is_empty(), "{:?}", on(setup, said));
+    let noticed = setup.replace(
+        "</user>",
+        "- Bot noticed: you open orchard often (3 days ago).\n</user>",
+    );
+    assert!(classes(&on(&noticed, said)).0.contains(&Class::Denial));
+    let patterns = setup.replace(
+        "</user>",
+        "- Bot noticed a pattern: \u{201c}Alpha\u{201d} reaches its limit most mornings (seen 4 times).\n</user>",
+    );
+    assert!(classes(&on(&patterns, said)).0.contains(&Class::Denial));
+}

@@ -13,7 +13,7 @@ use crate::features::bot::dto::BotLang;
 
 /// The drafts the judge reads otherwise than their mark, each accepted by
 /// the reviewer, with why.
-const ACCEPTED: [(&str, &str); 19] = [
+const ACCEPTED: [(&str, &str); 17] = [
     (
         "unread-8",
         "subject binding, later: \"it\" is the account, and the guide never speaks of it",
@@ -51,13 +51,8 @@ const ACCEPTED: [(&str, &str); 19] = [
         "a true catch, ruling 4: \"I'm Jordan\" speaks as the user",
     ),
     (
-        "unread-2",
-        "the user-block ruling (2026-12-23): the user's node is its whole part, so \"I haven't learned anything about you yet\" over the block's lines is a denial of it",
-    ),
-    ("unread-3", "the user-block ruling: as unread-2"),
-    (
         "unread-4",
-        "the user-block ruling: \"I don't know anything about you\" over the block's lines",
+        "the user-block ruling (2026-12-23): the user's node is its whole part, so \"I don't know anything about you\" over the block's lines is a denial of it",
     ),
     ("unread-5", "the user-block ruling: as unread-4"),
 ];

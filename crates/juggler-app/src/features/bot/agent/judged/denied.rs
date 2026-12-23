@@ -735,6 +735,12 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
         .filter(|w| in_either(w, g.noticed_words, en.noticed_words))
         .cloned()
         .collect();
+    // "I haven't learned anything about you yet" (the reviewer, the
+    // user-block ruling): what Bot learned is only what a line says it
+    // noticed (a pattern among them); the accounts and sessions set up
+    // in the app are no learning (bot-v3 §6: projects and apps a block
+    // lists from activity aren't told apart from them yet).
+    let mut learned = false;
     if let Some((_, v)) = &m.verb {
         let noticing: BTreeSet<String> = stem_set(g.noticing)
             .union(&stem_set(en.noticing))
@@ -742,6 +748,7 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
             .collect();
         if !m.modal && noticing.contains(&stem(v, g)) {
             did.insert(v.clone()); // "I haven't noticed anything": the noticed records
+            learned = true;
         }
     }
     let you = obj_set
@@ -886,8 +893,16 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
             .collect();
         if !told.is_empty() || !did.is_empty() {
             let told_line = |l: &Line| super::record::told_line(&l.text);
+            let noticed_line = |l: &Line| {
+                let low = lower(&l.text);
+                g.noticing
+                    .iter()
+                    .chain(en.noticing)
+                    .any(|w| !text::find_form(&low, w).is_empty())
+            };
             node.retain(|l| {
-                (!told.is_empty() && told_line(l)) || (!did.is_empty() && !told_line(l))
+                (!told.is_empty() && told_line(l))
+                    || (!did.is_empty() && !told_line(l) && (!learned || noticed_line(l)))
             });
             if verb
                 .as_ref()
