@@ -733,16 +733,35 @@ fn linked(
 }
 
 /// The answer's check (§2.6): checks `args`, the `answer` call's
-/// arguments.
+/// arguments, then the old checks a complaint test covers, kept in front
+/// of the tiers as refusals ([`super::in_front`]; last, so a check of its
+/// own says why first).
 ///
 /// # Errors
 ///
 /// The first [`Refusal`].
+pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
+    let checked = checked(args, cx)?;
+    if cx.judge.tone {
+        let texts: Vec<String> = checked
+            .parts
+            .iter()
+            .flat_map(|p| super::given::sentences(&p.text))
+            .collect();
+        let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+        if let Some(refusal) = super::in_front::refused(&texts, cx.sense.lang()) {
+            return Err(refusal);
+        }
+    }
+    Ok(checked)
+}
+
+/// [`check`]'s own checks, in order.
 #[expect(
     clippy::too_many_lines,
     reason = "the answer's checks in order, each refusing on its own"
 )]
-pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
+fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
     let raw = args;
     let args: AnswerArgs = serde_json::from_value(args.clone()).map_err(|_| Refusal::Shape)?;
     // 0.5.9 (the coordinator's ruling, rows 65 and 30): the provable
@@ -1374,19 +1393,9 @@ pub(super) fn tidied_with(
     sentences: Vec<(String, Vec<String>)>,
     _refs: &RefTable,
     _plain: bool,
-    judge: Judge,
-    sense: &super::sense::Sense<'_>,
+    _judge: Judge,
+    _sense: &super::sense::Sense<'_>,
 ) -> Result<Vec<(String, Vec<String>)>, Refusal> {
-    // Bot v3 §3.6, the reviewer's closing rule: the old checks a
-    // complaint test covers stay in front of the tiers, as refusals
-    // (D-200: never an edit); with the tone checks off the words stand.
-    if judge.tone {
-        let texts: Vec<String> = sentences.iter().map(|(t, _)| without_fields(t)).collect();
-        let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
-        if let Some(refusal) = super::in_front::refused(&texts, sense.lang()) {
-            return Err(refusal);
-        }
-    }
     let mut kept = Vec::new();
     let mut said: Vec<String> = Vec::new();
     for (written, cites) in sentences {
@@ -1469,6 +1478,11 @@ mod tests {
             .chain(&v.notes)
             .map(|f| f.class.name())
             .collect()
+    }
+
+    /// The refusal of the old checks kept in front of the tiers.
+    fn front(texts: &[&str]) -> Option<Refusal> {
+        super::super::in_front::refused(texts, crate::features::bot::dto::BotLang::En)
     }
 
     /// Every one of `texts` the tiers find no fault in.
@@ -1719,10 +1733,7 @@ mod tests {
             .map(|(text, _)| text)
             .collect();
         assert_eq!(shown, [draft]);
-        assert_eq!(
-            tidied(said(&[draft]), &refs, true, TODAY),
-            Err(Refusal::Hedge)
-        );
+        assert_eq!(front(&[draft]), Some(Refusal::Hedge));
     }
 
     /// A record's pasted fields and the protocol's words are taken out;
@@ -1919,12 +1930,13 @@ mod tests {
             // D-200: the step stays as written; the tiers send it back, or
             // the old check in front of them refuses the draft where no
             // tier reads it (the reviewer's closing rule).
-            match tidied(said(&[step, "You have 2 sessions."]), &refs, true, TODAY) {
-                Err(refused) => assert_eq!(refused, Refusal::Hedge, "{step}"),
-                Ok(kept) => {
-                    assert_eq!(kept, said(&[step, "You have 2 sessions."]), "{step}");
-                    steps.push(step);
-                }
+            assert_eq!(
+                tidied(said(&[step, "You have 2 sessions."]), &refs, true, TODAY).unwrap(),
+                said(&[step, "You have 2 sessions."]),
+                "{step}"
+            );
+            if front(&[step, "You have 2 sessions."]).is_none() {
+                steps.push(step);
             }
         }
         assert_eq!(untiered(&steps, "what needs me"), Vec::<&str>::new());
@@ -1935,13 +1947,8 @@ mod tests {
             fallback: false,
         };
         assert_eq!(
-            tidied(
-                said(&["I've read the live usage for the accounts: you have 2 sessions."]),
-                &refs,
-                true,
-                TODAY
-            ),
-            Err(Refusal::Hedge)
+            front(&["I've read the live usage for the accounts: you have 2 sessions."]),
+            Some(Refusal::Hedge)
         );
         assert_eq!(
             tidied(
@@ -1973,11 +1980,7 @@ mod tests {
                 tidied(said(&[kept]), &refs, true, untoned).unwrap(),
                 said(&[kept])
             );
-            assert_eq!(
-                tidied(said(&[kept]), &refs, true, TODAY),
-                Err(Refusal::Hedge),
-                "{kept}"
-            );
+            assert_eq!(front(&[kept]), Some(Refusal::Hedge), "{kept}");
         }
         assert_eq!(
             untiered(
@@ -2339,10 +2342,7 @@ mod tests {
         // reviewer's closing rule), a refusal and never an edit.
         let reset = "Fernleaf Pro has 0% left and resets at 7:04 AM today.";
         let untold = "I can't tell you when it will be back.";
-        assert_eq!(
-            tidied(said(&[reset, untold]), &refs, true, TODAY),
-            Err(Refusal::Hedge)
-        );
+        assert_eq!(front(&[reset, untold]), Some(Refusal::Hedge));
         assert_eq!(
             untiered(
                 &["The question \u{201c}is it stuck?\u{201d} refers to the session's state."],
