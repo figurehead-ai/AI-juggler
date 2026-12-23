@@ -52,7 +52,12 @@ pub fn failing_part(
                 _ => own.told().to_owned(),
             },
             (Refusal::UsageState, _) => {
-                super::usage_said::against_record(&[text.as_str()], cx.accounts, cx.lang)
+                super::usage_said::against_record(
+                    &[text.as_str()],
+                    cx.accounts,
+                    cx.env.clock.now_ms,
+                    cx.lang,
+                )
                     .map_or_else(|| own.told().to_owned(), |c| format!("{}.", c.truth))
             }
             (Refusal::NothingTold, _) => {

@@ -30,19 +30,60 @@ pub struct Contradicted {
 /// The first sentence of `sentences` whose claim about an Account's state
 /// its record contradicts.
 #[must_use]
-pub fn against_record(sentences: &[&str], accounts: &[Row], lang: BotLang) -> Option<Contradicted> {
+pub fn against_record(
+    sentences: &[&str],
+    accounts: &[Row],
+    now_ms: i64,
+    lang: BotLang,
+) -> Option<Contradicted> {
     let accounts: Vec<&Row> = accounts
         .iter()
         .filter(|r| r.kind == BotRowKind::Account && !r.name_hidden && !r.windows.is_empty())
         .collect();
-    sentences.iter().find_map(|text| one(text, &accounts, lang))
+    sentences
+        .iter()
+        .find_map(|text| one(text, &accounts, now_ms, lang))
 }
 
-fn one(text: &str, accounts: &[&Row], lang: BotLang) -> Option<Contradicted> {
-    let lower = format!(
+/// `text` lowered as padded words, a hyphen a space ("five-hour").
+fn padded(text: &str) -> String {
+    format!(
         " {} ",
         crate::features::bot::check::words(&text.replace('-', " ")).join(" ")
-    );
+    )
+}
+
+/// The clauses of `text` that state something now (the reviewer's code
+/// review, point 2): split at ",", ";", ":" and dashes, a clause with a
+/// condition or the future ("if", "will", "wenn", "wird") left out.
+fn stated_now(text: &str) -> Vec<String> {
+    const NOT_NOW: &[&str] = &[
+        " if ",
+        " when ",
+        " once ",
+        " unless ",
+        " whether ",
+        " will ",
+        " would ",
+        " could ",
+        " might ",
+        " wenn ",
+        " falls ",
+        " sobald ",
+        " wird ",
+        " würde ",
+        " werden ",
+    ];
+    text.replace("'ll ", " will ")
+        .split([',', ';', ':', '\u{2014}', '\u{2013}'])
+        .map(padded)
+        .filter(|c| !NOT_NOW.iter().any(|w| c.contains(w)))
+        .collect()
+}
+
+fn one(text: &str, accounts: &[&Row], now_ms: i64, lang: BotLang) -> Option<Contradicted> {
+    let lower = padded(text);
+    let clauses = stated_now(text);
     let named: Vec<&&Row> = accounts.iter().filter(|r| names(text, &r.title)).collect();
     let [row] = named.as_slice() else {
         if named.len() > 1 && speaks_of_usage(&lower) {
@@ -58,10 +99,21 @@ fn one(text: &str, accounts: &[&Row], lang: BotLang) -> Option<Contradicted> {
         Named::One(kind) => row.windows.iter().filter(|w| w.window == kind).collect(),
         Named::None => row.windows.iter().collect(),
     };
+    // Point 3: a window whose reset has passed is unknown now; a claim
+    // about one is left alone.
+    if windows
+        .iter()
+        .any(|w| w.resets_at_ms.is_some_and(|at| at <= now_ms))
+    {
+        if speaks_of_usage(&lower) {
+            log_untied(text, "a window's reset has passed");
+        }
+        return None;
+    }
     let limiting = windows.iter().max_by_key(|w| w.used_percent)?;
     let used_up = limiting.used_percent >= 100;
     let name = &row.title;
-    if says_out(&lower) && !used_up {
+    if clauses.iter().any(|c| says_out(c)) && !used_up {
         let left = 100 - limiting.used_percent.min(100);
         return Some(Contradicted {
             title: name.clone(),
@@ -77,7 +129,7 @@ fn one(text: &str, accounts: &[&Row], lang: BotLang) -> Option<Contradicted> {
             },
         });
     }
-    if says_left(&lower) && used_up {
+    if clauses.iter().any(|c| says_left(c)) && used_up {
         return Some(Contradicted {
             title: name.clone(),
             truth: match lang {
@@ -114,7 +166,7 @@ fn names(text: &str, title: &str) -> bool {
         })
 }
 
-/// The one window kind `text` names ("five_hour", "weekly"), if it names
+/// The one window kind `text` names (`five_hour`, `weekly`), if it names
 /// exactly one.
 #[must_use]
 pub fn window_of(text: &str) -> Option<&'static str> {
@@ -174,8 +226,9 @@ fn speaks_of_usage(lower: &str) -> bool {
     says_out(lower) || says_left(lower)
 }
 
-/// "is out of usage", "has run out", "hit its limit" (never "almost out",
-/// "near its limit", "not out").
+/// A state now: "is out of usage", "is at its limit", "is used up"
+/// (never "almost out", "not out", nor the past: "ran out", "hit its
+/// limit", the reviewer's point 1).
 fn says_out(lower: &str) -> bool {
     let near = [
         " almost ",
@@ -190,17 +243,13 @@ fn says_out(lower: &str) -> bool {
     !near
         && !negated(lower)
         && [
-            " out of usage ",
-            " out of room ",
             " is out ",
-            " ran out ",
-            " run out ",
-            " used up ",
-            " at its limit ",
-            " hit its limit ",
-            " reached its limit ",
-            " aufgebraucht ",
-            " am limit ",
+            " are out ",
+            " is at its limit ",
+            " is used up ",
+            " ist aufgebraucht ",
+            " sind aufgebraucht ",
+            " ist am limit ",
         ]
         .iter()
         .any(|p| lower.contains(p))
@@ -220,7 +269,9 @@ fn says_left(lower: &str) -> bool {
             " can still use ",
             " can still be used ",
             " noch frei ",
-            " hat noch ",
+            " hat noch platz ",
+            " hat noch nutzung ",
+            " hat noch kontingent ",
         ]
         .iter()
         .any(|p| lower.contains(p))

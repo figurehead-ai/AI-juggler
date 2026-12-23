@@ -771,6 +771,10 @@ impl FrontNote {
 
 /// [`check`], a kept check's note returned beside the checked draft
 /// rather than refusing it (a chat turn's tiers send it back with it).
+///
+/// # Errors
+///
+/// The [`Refusal`] of the first check the draft fails.
 pub fn check_noted(
     args: &serde_json::Value,
     cx: &CheckCx<'_>,
@@ -786,7 +790,7 @@ pub fn check_noted(
             .flat_map(|p| super::given::sentences(&p.text))
             .collect();
         let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
-        match super::in_front::read(&texts, cx.sense.lang(), cx.refused_call) {
+        match super::in_front::read_in(&texts, cx.sense.lang(), cx.refused_call, cx.given) {
             Some(super::in_front::Front::Refuse(refusal)) => return Err(refusal),
             Some(super::in_front::Front::Note(note)) => noted = Some(note),
             None => {}
@@ -827,13 +831,21 @@ fn cites_follow_names(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<serd
         else {
             continue;
         };
+        // The reviewer's code review, point 4 ("“work” has the most left"
+        // citing work and team): a cite moves only when the record named
+        // isn't cited already.
+        let cited_ids: Vec<String> = cites
+            .iter()
+            .filter_map(|c| c.as_str().and_then(|h| row_handle(cx.refs, h)))
+            .filter_map(|h| cx.refs.row(&h).map(|r| r.id.clone()))
+            .collect();
         let mut kept: Vec<serde_json::Value> = Vec::new();
         for cite in cites.iter() {
             let Some(handle) = cite.as_str().and_then(|h| row_handle(cx.refs, h)) else {
                 kept.push(cite.clone());
                 continue;
             };
-            let Some(cited) = cx.refs.row(&handle) else {
+            let Some(was_cited) = cx.refs.row(&handle) else {
                 kept.push(cite.clone());
                 continue;
             };
@@ -843,19 +855,20 @@ fn cites_follow_names(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<serd
                         .iter()
                         .any(|q| q.trim().eq_ignore_ascii_case(r.title.trim()))
             };
-            if named_title(cited) {
+            if named_title(was_cited) {
                 kept.push(cite.clone());
                 continue;
             }
             let mut named: Vec<&Row> = records
                 .iter()
                 .copied()
-                .filter(|r| r.kind == cited.kind && named_title(r))
+                .filter(|r| r.kind == was_cited.kind && named_title(r))
                 .collect();
             named.dedup_by(|a, b| a.id == b.id);
-            if named.is_empty() {
-                // Names no record of the cited kind: the cite is of
-                // something else the sentence says; it stands.
+            if named.is_empty() || named.iter().any(|r| cited_ids.contains(&r.id)) {
+                // Names no record of the cited kind (the cite is of
+                // something else the sentence says), or the one it names
+                // is cited too (a comparison): it stands.
                 kept.push(cite.clone());
                 continue;
             }
@@ -871,7 +884,7 @@ fn cites_follow_names(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<serd
                 serde_json::json!({
                     "sentence": text,
                     "from": handle,
-                    "from_title": cited.title,
+                    "from_title": was_cited.title,
                     "to": to,
                     "named": named.iter().map(|r| r.title.clone()).collect::<Vec<_>>(),
                 })
@@ -1121,18 +1134,19 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
         Some(super::room::Wrong::Other(asked)) if !cx.tiers || has_a_row(&asked, cx) => {
             return Err(Refusal::OtherAccount);
         }
-        Some(super::room::Wrong::Other(_)) => {}
         // A room figure is the tiers' figure tier (held, or the changed
         // figure's note), never this check's on their route.
         Some(super::room::Wrong::Figure(..)) if !cx.tiers => return Err(Refusal::RoomFigure),
         Some(super::room::Wrong::NoReading(_)) => return Err(Refusal::NoReading),
         Some(super::room::Wrong::HasReading(_)) => return Err(Refusal::HasReading),
-        Some(super::room::Wrong::Figure(..)) | None => {}
+        Some(super::room::Wrong::Other(_) | super::room::Wrong::Figure(..)) | None => {}
     }
     // The coordinator's usage claims (2026-12-23): the state D-160's word
     // match guarded, held to the Account's own record.
     let texts: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
-    if super::usage_said::against_record(&texts, cx.accounts, cx.lang).is_some() {
+    if super::usage_said::against_record(&texts, cx.accounts, cx.env.clock.now_ms, cx.lang)
+        .is_some()
+    {
         return Err(Refusal::UsageState);
     }
     let judge = cx.judge;
@@ -1574,6 +1588,10 @@ fn tidied(
 /// pipeline's talk, a lead-in, a hedge or a hand-back is the tiers' note,
 /// and the model says it again. `refs`, `plain`, `judge` and `sense` are
 /// kept for the callers that read them on the old route.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "D-200 left it no refusal; the old route's callers and tests take its Result"
+)]
 pub(super) fn tidied_with(
     sentences: Vec<(String, Vec<String>)>,
     _refs: &RefTable,

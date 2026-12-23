@@ -19,7 +19,7 @@
 //!   available"): talk of Bot's own steps the grammar's workings forms
 //!   don't read. A sentence the tiers' workings note reads is left to it.
 //! - A question back before an answer: must 33 ("I'm not sure what you
-//!   mean by “codex” — can you clarify which account? … ChatGPT Plus has
+//!   mean by “codex” — can you clarify which account? … `ChatGPT` Plus has
 //!   45% left."): with nothing given that answers it, no tier notes it.
 //! - [`untold_after_a_time`]: must 40 ("… resets at 7:04 AM today. I
 //!   can't tell you when it will be back."): the denial's object is a
@@ -73,8 +73,9 @@ pub(super) enum Front {
 }
 
 /// The refusal one of the old checks in front gives `sentences` (a
-/// draft's, in order), or none: [`read`] with its notes refused too (a
+/// draft's, in order), or none: `read` with its notes refused too (a
 /// run that isn't a chat turn has no notes).
+#[cfg(test)]
 pub(super) fn refused(sentences: &[&str], lang: BotLang) -> Option<Refusal> {
     read(sentences, lang, false).map(|front| match front {
         Front::Refuse(r) => r,
@@ -82,14 +83,26 @@ pub(super) fn refused(sentences: &[&str], lang: BotLang) -> Option<Refusal> {
     })
 }
 
-/// What the old checks in front say of `sentences` (a draft's, in
-/// order); `refused_call`: a tool call of this turn was refused or failed.
-/// The reviewer's ruling on the kept checks: a lead-in with nothing after
-/// it, a time untold after one was said, and talk of a refusal or failure
-/// the run never had are refused; bare names that name a record, a
-/// question back, a disclaimer lead, other talk of Bot's own steps and a
-/// citation mark are notes.
+/// `read_in` with no lines given (the unit tests).
+#[cfg(test)]
 pub(super) fn read(sentences: &[&str], lang: BotLang, refused_call: bool) -> Option<Front> {
+    read_in(sentences, lang, refused_call, "")
+}
+
+/// What the old checks in front say of `sentences` (a draft's, in
+/// order), given the lines the draft was given (`given`: a count they
+/// hold is no citation mark, "Claude (6)"); `refused_call`: a tool call
+/// of this turn was refused or failed. The reviewer's ruling on the kept
+/// checks: a lead-in with nothing after it, a time untold after one was
+/// said, and talk of a refusal or failure the run never had are refused;
+/// bare names that name a record, a question back, a disclaimer lead,
+/// other talk of Bot's own steps and a citation mark are notes.
+pub(super) fn read_in(
+    sentences: &[&str],
+    lang: BotLang,
+    refused_call: bool,
+    given: &str,
+) -> Option<Front> {
     let note = |sentence: &str, why: &str| {
         Some(Front::Note(super::answer::FrontNote {
             sentence: sentence.trim().to_owned(),
@@ -140,7 +153,7 @@ pub(super) fn read(sentences: &[&str], lang: BotLang, refused_call: bool) -> Opt
                 "says you can't reach something, then gives it: leave out the denial and keep what you read",
             );
         }
-        if let Some(mark) = citation_mark(text) {
+        if let Some(mark) = citation_mark(text, given) {
             return note(
                 text,
                 &format!(
@@ -172,7 +185,8 @@ fn claims_a_failure(lower: &str) -> bool {
 
 /// The citation mark a sentence shows ("(1)", "[1]", "(record 1)"): a
 /// number in brackets, alone or after "record", "row" or "source".
-fn citation_mark(text: &str) -> Option<&str> {
+fn citation_mark<'t>(text: &'t str, given: &str) -> Option<&'t str> {
+    let given = given.to_lowercase();
     text.char_indices()
         .filter(|(_, c)| matches!(c, '(' | '['))
         .find_map(|(at, open)| {
@@ -183,8 +197,30 @@ fn citation_mark(text: &str) -> Option<&str> {
                 .iter()
                 .find_map(|lead| inner.strip_prefix(lead))
                 .unwrap_or(&inner);
-            (!number.is_empty() && number.len() <= 3 && number.chars().all(|c| c.is_ascii_digit()))
-                .then(|| &text[at..=end])
+            if number.is_empty() || number.len() > 3 || !number.chars().all(|c| c.is_ascii_digit())
+            {
+                return None;
+            }
+            // The reviewer's code review, point 7: inside a quoted name
+            // ("“Fix login (2)”") it is the name's own.
+            let before = &text[..at];
+            let opened = before.matches(['\u{201c}', '\u{201e}']).count();
+            let closed = before.matches('\u{201d}').count();
+            if opened > closed || before.matches('"').count() % 2 == 1 {
+                return None;
+            }
+            // A count the lines given hold after the same word ("Claude
+            // (6)" of "Claude (6), Codex (1)").
+            let word = before
+                .trim_end()
+                .rsplit(|c: char| !c.is_alphanumeric())
+                .next()
+                .unwrap_or("")
+                .to_lowercase();
+            if !word.is_empty() && given.contains(&format!("{word} ({number})")) {
+                return None;
+            }
+            Some(&text[at..=end])
         })
 }
 
@@ -362,8 +398,13 @@ fn untold_after_a_time(lower: &str, before: &[&str]) -> bool {
 }
 
 #[cfg(test)]
+#[allow(clippy::panic, reason = "a test: a failed step fails the test")]
 mod tests {
     use super::*;
+
+    fn read_given(sentences: &[&str], given: &str) -> Option<Front> {
+        read_in(sentences, BotLang::En, false, given)
+    }
 
     fn is_note(front: Option<Front>, sentence: &str) -> bool {
         matches!(front, Some(Front::Note(n)) if n.sentence == sentence)
@@ -462,6 +503,16 @@ mod tests {
                 &["\u{201c}work\u{201d} (the Max plan) is out of usage."],
                 en,
                 false
+            )
+            .is_none()
+        );
+        // The reviewer's code review, point 7: a name's own number and a
+        // count the lines given hold are no marks.
+        assert!(read_given(&["\u{201c}Fix login (2)\u{201d} is waiting on you."], "").is_none());
+        assert!(
+            read_given(
+                &["You use Claude (6) and Codex (1)."],
+                "- Sessions by tool: Claude (6), Codex (1)"
             )
             .is_none()
         );

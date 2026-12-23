@@ -3,6 +3,8 @@
 //! its own record, never against `account_usage`'s wording. Invented
 //! names; the fixture's Accounts with their windows set per case.
 
+#![allow(clippy::panic, reason = "a test: a failed step fails the test")]
+
 use std::sync::Arc;
 
 use super::budget::RunKind;
@@ -82,8 +84,14 @@ const Q: &str = "is \u{201c}work\u{201d} out of usage?";
 
 /// Ships as written, sent back never.
 fn ships(fx: &Fixture, question: &str, draft: &str) {
-    let (steps, shown, _) = told(fx, question, draft);
-    assert_eq!(steps, ["answer"], "{draft}");
+    let (steps, shown, back) = told(fx, question, draft);
+    // The send-back's note ends it (before the draft and the context).
+    let note = back
+        .char_indices()
+        .rev()
+        .nth(900)
+        .map_or(back.as_str(), |(at, _)| &back[at..]);
+    assert_eq!(steps, ["answer"], "{draft}: {note}");
     assert_eq!(shown, draft);
 }
 
@@ -287,4 +295,103 @@ fn a_sentence_naming_one_account_while_citing_another_is_checked_and_linked_by_i
             .collect::<Vec<_>>(),
         ["team"]
     );
+}
+
+/// The reviewer's code review (2026-12-23), point 1: the past is no state
+/// now. Complaint row 78's own answer ("last hit its limit on Monday")
+/// ships while the Account has room.
+#[test]
+fn a_limit_hit_in_the_past_is_no_state_now() {
+    // Each is read by the tiers too (an unheld clock or count is hard
+    // there); here only that the state check leaves it alone.
+    for draft in [
+        "\u{201c}work\u{201d} last hit its limit on Monday at 3:10 PM.",
+        "\u{201c}work\u{201d} ran out twice this week.",
+        "\u{201c}work\u{201d} reached its limit 4 times.",
+    ] {
+        let (steps, _, _) = told(
+            &work(60, 90, None),
+            "how often does \u{201c}work\u{201d} run out?",
+            draft,
+        );
+        assert!(
+            !steps.iter().any(|s| s == "usage_state"),
+            "{draft}: {steps:?}"
+        );
+    }
+}
+
+/// Point 2: a condition or the future is no state now; German "hat noch"
+/// speaks of usage only with its noun.
+#[test]
+fn a_condition_or_the_future_is_no_state_now() {
+    for used in [10, 100] {
+        ships(
+            &work(used, 90, None),
+            Q,
+            "If \u{201c}work\u{201d} is out, wait until it resets.",
+        );
+        ships(
+            &work(used, 90, None),
+            Q,
+            "\u{201c}work\u{201d} will have usage left once it resets.",
+        );
+    }
+    let (steps, _, _) = told(
+        &work(100, 90, None),
+        "hat \u{201e}work\u{201c} noch Sitzungen?",
+        "\u{201e}work\u{201c} hat noch zwei Sitzungen.",
+    );
+    assert!(!steps.iter().any(|s| s == "usage_state"), "{steps:?}");
+}
+
+/// Point 3: a window whose reset has passed is unknown: neither "out" nor
+/// "usage left" is held to its old share.
+#[test]
+fn a_window_whose_reset_has_passed_is_unknown() {
+    for draft in [
+        "\u{201c}work\u{201d} has usage left.",
+        "\u{201c}work\u{201d} is out of usage.",
+    ] {
+        let (steps, _, _) = told(&work(100, -10, None), Q, draft);
+        assert!(
+            !steps.iter().any(|s| s == "usage_state"),
+            "{draft}: {steps:?}"
+        );
+    }
+}
+
+/// Point 4: a comparison cites both Accounts; a citation moves only when
+/// the record named isn't cited already.
+#[test]
+fn a_comparison_keeps_both_citations() {
+    let fx = work(10, 90, None);
+    let fake = Fake::stepping(Box::new(move |request| {
+        let (w, t) = (
+            handle_in(&request.prompt, "work"),
+            handle_in(&request.prompt, "team"),
+        );
+        ScriptStep::answer(
+            &[(
+                "\u{201c}work\u{201d} has the most left.",
+                &[w.as_str(), t.as_str()],
+            )],
+            true,
+        )
+        .draft()
+        .map(|d| d.text)
+    }));
+    let end = ask_in(
+        &fx,
+        &goal("which has the most left?"),
+        &fake,
+        RunKind::Turn,
+        true,
+    );
+    let Outcome::Answered(checked) = &end.outcome else {
+        panic!("{:?} {:#?}", end.outcome, end.steps);
+    };
+    let mut titles: Vec<&str> = checked.rows.iter().map(|r| r.title.as_str()).collect();
+    titles.sort_unstable();
+    assert_eq!(titles, ["team", "work"]);
 }
