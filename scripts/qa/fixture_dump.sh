@@ -24,4 +24,6 @@ if ! AIJ_FIXTURE_DUMP="$out" scripts/heavy.sh cargo test --offline --locked -p j
   grep -m1 -A8 -E 'panicked|^error' "$log" >&2 || tail -20 "$log" >&2
   exit 1
 fi
-grep '^fixture-data ' "$log"
+# The test harness prints "test <name> ... " with no line break before
+# the first line the test prints, so each line is matched where it is.
+grep -oE 'fixture-data [a-z_]+ sha256 [0-9a-f]{64}' "$log"
