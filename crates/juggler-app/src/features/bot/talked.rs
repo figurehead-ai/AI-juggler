@@ -14,7 +14,7 @@
 //!   it is asked to be answered again. An older or repeated turn gives its
 //!   question and the records it talked about, never Bot's old words. By
 //!   time and by the questions themselves, never by what the words say.
-//!   The same rule ([`joins`]) decides which exchange joins what the
+//!   The same rule (`joins`) decides which exchange joins what the
 //!   smart context searches by meaning, and which records talked about
 //!   seed it: an older sitting's are named in the conversation part only.
 //! - **Talked about**: the records the last answers cited or named,
@@ -163,7 +163,7 @@ pub struct Thread {
     /// The last exchanges, oldest first: the question and what Bot said.
     pub recent: Vec<(String, String)>,
     /// 0.5.11: for each of [`Self::recent`], whether it is of the
-    /// current sitting and asks something else ([`joins`]): only such an
+    /// current sitting and asks something else (`joins`): only such an
     /// exchange joins what the smart context searches by meaning.
     pub current: Vec<bool>,
     /// 0.5.11 (Bot debug log): for each of [`Self::recent`], why Bot's
@@ -198,7 +198,7 @@ fn joins(at: usize, sitting: usize, turn: &Turn, asked: &Asked) -> bool {
 
 /// The thread of `turns` (the topic's kept turns, newest first) against
 /// the records now, for the question `asked`: Bot's words and the
-/// records talked about of the current sitting only ([`joins`]), never
+/// records talked about of the current sitting only (`joins`), never
 /// those answering the same question before.
 #[must_use]
 pub fn thread(turns: &[Turn], world: Option<&World>, asked: &Asked) -> Thread {

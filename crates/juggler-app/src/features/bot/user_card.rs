@@ -75,7 +75,7 @@ pub const TOLD_MAX: usize = 3;
 /// The most things Bot noticed the card names (the most counted first).
 pub const NOTICED_MAX: usize = 5;
 /// 0.5.11: the most habits in the feed the card names (strong ones only,
-/// [`FEED_STRONG`]).
+/// `FEED_STRONG`).
 pub const FEED_MAX: usize = 2;
 /// 0.5.11: a habit in the feed is strong from this many acts.
 const FEED_STRONG: i64 = 5;

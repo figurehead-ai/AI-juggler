@@ -33,7 +33,7 @@
 //! - **0.5.11: one Pattern per act too** (`act`, the signal): "You
 //!   dismissed “usage” posts in the feed 9 times", never "acted on" with
 //!   the opens and dismissals counted as one. The first pass with this
-//!   split moves the store onto it ([`resplit_with`]).
+//!   split moves the store onto it (`resplit_with`).
 //! - Code only, no model; ids and codes in, words composed by code
 //!   ("dismissed “release” posts in the feed").
 
