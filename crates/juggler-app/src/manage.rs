@@ -101,14 +101,7 @@ pub struct AccountAuditInfo {
 /// Statuses a session can still run or resume from: removing its
 /// account would strand it.
 fn is_open(status: SessionStatus) -> bool {
-    matches!(
-        status,
-        SessionStatus::Starting
-            | SessionStatus::Running
-            | SessionStatus::WaitingUser
-            | SessionStatus::Stuck
-            | SessionStatus::QuotaBlocked
-    )
+    crate::features::sessions::open_now::stored_open(status)
 }
 
 /// A session's name on screen: its branch, else its folder (the rail's
@@ -299,6 +292,43 @@ pub fn account_rename_impl(
     account_info(state, account_id)
 }
 
+/// 0.5.11: refused while anything is open on `account`, in any App
+/// (`sessions::open_now`), naming each; refused too when that couldn't be
+/// checked, so nothing goes on a guess.
+fn refuse_if_open_on(state: &Arc<AppState>, account: &Account, mac: &Mac<'_>) -> AppResult<()> {
+    use crate::features::sessions::open_now;
+    let scope = open_now::Scope::Account(account.id.as_str());
+    let now = crate::commands::now_millis();
+    let open = open_now::read_on(state, now, scope, mac.os, mac.home).map_err(|why| {
+        AppError::Refused(format!(
+            "Couldn't check whether anything is open on “{}” ({}), so it stays. \
+             Try again in a moment",
+            account.label,
+            why.words()
+        ))
+    })?;
+    let items = open.on_account(account.id.as_str());
+    if items.is_empty() {
+        return Ok(());
+    }
+    Err(AppError::Refused(format!(
+        "“{}” is still in use: {}. Close or finish {} first, then remove the account",
+        account.label,
+        open_now::listed(&items),
+        if items.len() == 1 { "it" } else { "them" },
+    )))
+}
+
+/// 0.5.11: the Mac a guard looks at (`sessions::open_now`): its
+/// processes and its user's home. This Mac's in the app; a scripted one in
+/// a test.
+pub struct Mac<'a> {
+    /// Its processes.
+    pub os: &'a dyn crate::features::conversations::scan::Os,
+    /// Its user's home.
+    pub home: &'a Path,
+}
+
 /// Before an account used where it is goes: the user's own status line
 /// back, by the same rules as turning measuring off (exactly as it was,
 /// or only AI Juggler's value taken out). If it can't be, the account
@@ -324,69 +354,72 @@ fn status_line_back(state: &Arc<AppState>, account: &Account) -> AppResult<()> {
         })
 }
 
-/// Removes (forgets) an account. Refused while it has open sessions,
-/// naming them. An account used where it is never has its folder
-/// touched; a copy's folder stays, or goes to the Trash through `trash`
-/// when `folder` says so — only a folder inside AI Juggler's own data.
+/// Removes (forgets) an account. Refused while anything is open on it,
+/// naming what: a chat open or paused at its usage limit in any App, or
+/// an App running on its folder (`sessions::open_now`); refused too when
+/// that couldn't be checked. An account used where it is never has its
+/// folder touched; a copy's folder stays, or goes to the Trash through
+/// `trash` when `folder` says so — only a folder inside AI Juggler's own
+/// data, and only after a second check right before the move.
 ///
 /// # Errors
 ///
-/// [`AppError::Refused`] for open sessions, a removed account, or a
-/// Trash choice that doesn't apply; [`AppError::Io`] when the Trash
-/// refused (then nothing was removed); storage errors.
+/// [`AppError::Refused`] for anything open (or not checked), a removed
+/// account, or a Trash choice that doesn't apply; [`AppError::Io`] when
+/// the Trash refused (then nothing was removed); storage errors.
 pub fn account_remove_impl(
     state: &Arc<AppState>,
     account_id: &str,
     folder: CopyFolder,
     trash: &dyn Fn(&Path) -> std::io::Result<()>,
 ) -> AppResult<AccountRemovedInfo> {
+    on_this_mac(state, |mac| {
+        account_remove_on(state, account_id, folder, trash, mac, &|| {})
+    })
+}
+
+/// `look` run on this Mac: its processes (a test's made-up Mac when one
+/// is set) and its user's home.
+fn on_this_mac<T>(state: &Arc<AppState>, look: impl FnOnce(&Mac<'_>) -> T) -> T {
+    let this_mac = crate::features::sessions::open_now::ThisMac::of(state);
+    let home = this_mac.home();
+    look(&Mac {
+        os: &this_mac,
+        home: &home,
+    })
+}
+
+/// [`account_remove_impl`] looking at `mac`, calling `before_move`
+/// between the first check and the second, right before a move to the
+/// Trash (a test opens a chat there).
+///
+/// # Errors
+///
+/// As [`account_remove_impl`].
+pub fn account_remove_on(
+    state: &Arc<AppState>,
+    account_id: &str,
+    folder: CopyFolder,
+    trash: &dyn Fn(&Path) -> std::io::Result<()>,
+    mac: &Mac<'_>,
+    before_move: &dyn Fn(),
+) -> AppResult<AccountRemovedInfo> {
+    let account = active_account(&*lock_storage_arc(state)?, account_id)?;
+    refuse_if_open_on(state, &account, mac)?;
+    // AJ-E1530: the user's own status line goes back first.
+    if account.in_place && folder == CopyFolder::Keep {
+        status_line_back(state, &account)?;
+    }
     let storage = lock_storage_arc(state)?;
     let account = active_account(&storage, account_id)?;
-    let recipes: Vec<_> = storage
-        .profiles()
-        .list_by_account(&account.id)?
-        .into_iter()
-        .map(|recipe| recipe.id)
-        .collect();
-    let mut open: Vec<String> = storage
-        .sessions()
-        .list(None)?
-        .into_iter()
-        .filter(|record| recipes.contains(&record.profile) && is_open(record.status))
-        .map(|record| session_place(&record.cwd))
-        .collect();
-    let count = open.len();
-    open.sort();
-    open.dedup();
-    if count > 0 {
-        let names = open.join(", ");
-        return Err(AppError::Refused(format!(
-            "“{}” has {} open: {names}. Stop {} first, then remove the account",
-            account.label,
-            if count == 1 {
-                "a session".to_owned()
-            } else {
-                format!("{count} sessions")
-            },
-            if count == 1 { "it" } else { "them" },
-        )));
-    }
-    // AJ-E1530: the user's own status line goes back first.
-    let storage = if account.in_place && folder == CopyFolder::Keep {
-        drop(storage);
-        status_line_back(state, &account)?;
-        lock_storage_arc(state)?
-    } else {
-        storage
-    };
-    let outcome = if account.in_place {
+    let (outcome, to_trash) = if account.in_place {
         if folder == CopyFolder::Trash {
             return Err(AppError::Refused(format!(
                 "“{}” uses your own folder — AI Juggler never moves it",
                 account.label
             )));
         }
-        "untouched"
+        ("untouched", None)
     } else if folder == CopyFolder::Trash {
         let ours = state.accounts_dir();
         let ours = ours.canonicalize().unwrap_or(ours);
@@ -400,14 +433,21 @@ pub fn account_remove_impl(
                 account.label
             )));
         }
-        if dir.exists() {
-            // Before anything is forgotten: if the Trash refuses, nothing
-            // changed.
-            trash(&dir).map_err(|error| AppError::io("move the copy to the Trash", &error))?;
-        }
-        "trashed"
+        ("trashed", dir.exists().then_some(dir))
     } else {
-        "kept"
+        ("kept", None)
+    };
+    let storage = if let Some(dir) = to_trash {
+        // The check again, right before the move: a chat opened since the
+        // first one keeps the folder. Before anything is forgotten: if the
+        // Trash refuses, nothing changed.
+        drop(storage);
+        before_move();
+        refuse_if_open_on(state, &account, mac)?;
+        trash(&dir).map_err(|error| AppError::io("move the copy to the Trash", &error))?;
+        lock_storage_arc(state)?
+    } else {
+        storage
     };
     storage.accounts().mark_removed(&account.id)?;
     storage.projects().clear_default_account(&account.id)?;
@@ -871,44 +911,66 @@ pub fn project_set_pinned_impl(
 /// Forgets a project — hidden from the rail and New session until it is
 /// used again (a session started there, or work there in any
 /// App) — or brings it back. Nothing on disk changes; its sessions
-/// stay in History. Refused while a session there is open, naming it.
+/// stay in History. Refused while a chat there is open or paused at its
+/// usage limit, in any App (`sessions::open_now`), naming each, and when
+/// that couldn't be checked.
 ///
 /// # Errors
 ///
-/// [`AppError::Refused`] for open sessions; [`AppError::NotFound`];
+/// [`AppError::Refused`] for open chats (or not checked); [`AppError::NotFound`];
 /// storage errors.
 pub fn project_forget_impl(
     state: &Arc<AppState>,
     project_id: &str,
     forgotten: bool,
 ) -> AppResult<()> {
-    let storage = lock_storage_arc(state)?;
-    let project = known_project(&storage, project_id)?;
+    on_this_mac(state, |mac| {
+        project_forget_on(state, project_id, forgotten, mac)
+    })
+}
+
+/// [`project_forget_impl`] looking at `mac`.
+///
+/// # Errors
+///
+/// As [`project_forget_impl`].
+pub fn project_forget_on(
+    state: &Arc<AppState>,
+    project_id: &str,
+    forgotten: bool,
+    mac: &Mac<'_>,
+) -> AppResult<()> {
+    use crate::features::sessions::open_now;
     if forgotten {
-        let mut open: Vec<String> = storage
-            .sessions()
-            .list(None)?
-            .into_iter()
-            .filter(|record| record.project.as_ref() == Some(&project.id) && is_open(record.status))
-            .map(|record| session_place(&record.cwd))
-            .collect();
-        let count = open.len();
-        open.sort();
-        open.dedup();
-        if count > 0 {
-            return Err(AppError::Refused(format!(
-                "{} has {} open: {}. Stop {} first, then forget the project",
+        let project = known_project(&*lock_storage_arc(state)?, project_id)?;
+        let scope = open_now::Scope::Project {
+            id: project.id.as_str(),
+            root: &project.root,
+        };
+        let now = crate::commands::now_millis();
+        let couldnt = |why: open_now::Unchecked| {
+            AppError::Refused(format!(
+                "Couldn't check whether a chat is open in {} ({}), so it stays. \
+                 Try again in a moment",
                 project.name,
-                if count == 1 {
-                    "a session".to_owned()
-                } else {
-                    format!("{count} sessions")
-                },
-                open.join(", "),
-                if count == 1 { "it" } else { "them" },
+                why.words()
+            ))
+        };
+        let open = open_now::read_on(state, now, scope, mac.os, mac.home).map_err(couldnt)?;
+        let items = open
+            .in_project(project.id.as_str(), &project.root)
+            .map_err(couldnt)?;
+        if !items.is_empty() {
+            return Err(AppError::Refused(format!(
+                "{} is still in use: {}. Close or finish {} first, then forget the project",
+                project.name,
+                open_now::listed(&items),
+                if items.len() == 1 { "it" } else { "them" },
             )));
         }
     }
+    let storage = lock_storage_arc(state)?;
+    let project = known_project(&storage, project_id)?;
     storage.projects().set_forgotten(&project.id, forgotten)?;
     Ok(())
 }

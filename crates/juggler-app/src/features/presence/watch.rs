@@ -44,22 +44,62 @@ pub(crate) fn saw(
     running: std::collections::BTreeSet<String>,
     now: i64,
 ) -> bool {
-    let Ok((moved, gone, last_ms)) = state.places.presence.lock().map(|mut last| {
-        let gone: Vec<String> = last.0.difference(&running).cloned().collect();
-        let moved = last.0 != running;
-        let last_ms = last.1;
-        *last = (running, now);
-        (moved, gone, last_ms)
-    }) else {
-        return false;
-    };
+    saw_checked(state, running, now).unwrap_or(false)
+}
+
+/// [`saw`], or why what it saw couldn't be kept.
+///
+/// # Errors
+///
+/// [`crate::error::AppError::StatePoisoned`] when the last look's lock is
+/// poisoned.
+fn saw_checked(
+    state: &Arc<AppState>,
+    running: std::collections::BTreeSet<String>,
+    now: i64,
+) -> crate::error::AppResult<bool> {
+    let (moved, gone, last_ms) = state
+        .places
+        .presence
+        .lock()
+        .map(|mut last| {
+            let gone: Vec<String> = last.0.difference(&running).cloned().collect();
+            let moved = last.0 != running;
+            let last_ms = last.1;
+            *last = (running, now);
+            (moved, gone, last_ms)
+        })
+        .map_err(|_| crate::error::AppError::StatePoisoned)?;
     if !gone.is_empty() {
         let _ = crate::features::places::with_book(state, |book| book.note_stopped(&gone, last_ms));
     }
     if moved {
         crate::features::places::changed(state);
     }
-    moved
+    Ok(moved)
+}
+
+/// 0.5.11: a look at the desktop Apps running now in `table` (`home` the
+/// user's), kept as [`reconcile`]'s is: what a guard reads
+/// (`sessions::open_now`), never the last look's.
+///
+/// # Errors
+///
+/// [`crate::error::AppError::StatePoisoned`] when the last look's lock is
+/// poisoned (then nothing is known of what runs).
+pub fn look_now(
+    state: &Arc<AppState>,
+    table: &procs::Table,
+    home: &std::path::Path,
+    now: i64,
+) -> crate::error::AppResult<std::collections::BTreeSet<String>> {
+    let hosts = HostRegistry::of(&state.registry);
+    let running: std::collections::BTreeSet<String> =
+        crate::features::presence::running(table, &hosts, home)
+            .into_keys()
+            .collect();
+    saw_checked(state, running.clone(), now)?;
+    Ok(running)
 }
 
 /// ADR-0032: the desktop Apps running at the last reconcile (at most

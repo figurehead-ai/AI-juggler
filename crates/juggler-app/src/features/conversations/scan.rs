@@ -63,6 +63,12 @@ pub trait Os {
     fn some(&self, pids: &[u32]) -> Table;
     /// The files a process holds open, when they can be listed.
     fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>>;
+    /// 0.5.11: whether a table it gave was no look at what runs (the real
+    /// Mac's, without this app in it: the listing failed). A scripted
+    /// table is what it says.
+    fn blind(&self) -> bool {
+        false
+    }
 }
 
 /// The real OS: sysinfo for processes (no environments), `lsof` for a
@@ -326,6 +332,9 @@ pub struct Scanner {
     /// next minute's full read (the go sitting's rerun: its page said
     /// Start for a minute after it was up).
     full_until: Option<Instant>,
+    /// 0.5.11: the next tick looks at everything afresh (a guard's look,
+    /// `sessions::open_now`): the whole table, every folder listed.
+    fresh: bool,
     alive_at: Option<Instant>,
     held_at: Option<Instant>,
     pid_files: HashMap<PathBuf, Cached<LiveSession>>,
@@ -438,6 +447,22 @@ impl Scanner {
         }
     }
 
+    /// 0.5.11: the next tick reads the whole process table and lists
+    /// every session folder and app record, whatever their cadence says
+    /// (a guard must not take an older look for "nothing open").
+    pub fn look_fresh(&mut self) {
+        self.fresh = true;
+        for changed in [
+            self.events.as_ref().map(|events| &events.changed),
+            self.app_events.as_ref().map(|events| &events.changed),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            changed.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
     /// 0.3.3: the desktop apps the last full scan found, once (the places
     /// remember them); `None` between full scans.
     pub fn take_apps(&mut self) -> Option<Vec<RunningApp>> {
@@ -526,8 +551,9 @@ impl Scanner {
                 )
             })
             .clone();
-        let full =
-            due(self.full_at, FULL_EVERY, now) || self.full_until.is_some_and(|until| now < until);
+        let full = std::mem::take(&mut self.fresh)
+            || due(self.full_at, FULL_EVERY, now)
+            || self.full_until.is_some_and(|until| now < until);
         if full {
             self.table = os.table();
             self.full_at = Some(now);

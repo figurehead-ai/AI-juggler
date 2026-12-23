@@ -715,6 +715,20 @@ impl ConversationIndex {
             .unwrap_or_default()
     }
 
+    /// [`Self::live_model`], or why it couldn't be read: a check that
+    /// must not take "nothing seen" for "nothing open"
+    /// (`sessions::open_now`).
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::StatePoisoned`] when its lock is poisoned.
+    pub fn live_model_checked(&self) -> AppResult<scan::LiveModel> {
+        self.model
+            .lock()
+            .map(|model| model.clone())
+            .map_err(|_| AppError::StatePoisoned)
+    }
+
     /// F-rc3g-4: processes AI Juggler saw end hold nothing open any more:
     /// each place they held goes from what is open now, at once (the live
     /// refresher's next look is up to 15 s away; meanwhile an ended
@@ -1140,6 +1154,28 @@ pub fn look_for_started(state: &Arc<AppState>) {
 pub fn live_tick(state: &Arc<AppState>) -> AppResult<bool> {
     let home = juggler_platform::user::home().unwrap_or_default();
     live_tick_on(state, &scan::RealOs, &home)
+}
+
+/// 0.5.11: a look at what is open now made now, over `os`'s processes
+/// (`home` the user's): the whole process table and every session folder
+/// and app record, whatever the live thread's cadence says (a guard,
+/// `sessions::open_now`, never reads an older look).
+///
+/// # Errors
+///
+/// A poisoned lock.
+pub fn live_look_now(
+    state: &Arc<AppState>,
+    os: &dyn scan::Os,
+    home: &std::path::Path,
+) -> AppResult<()> {
+    state
+        .conversations
+        .scanner
+        .lock()
+        .map_err(|_| AppError::StatePoisoned)?
+        .look_fresh();
+    live_tick_on(state, os, home).map(|_| ())
 }
 
 /// [`live_tick`] over `os`'s processes, with `home` the user's home (the

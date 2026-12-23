@@ -431,9 +431,6 @@
  "crates/juggler-app/src/machine_tools.rs": {
   "jscpd:lines": 35
  },
- "crates/juggler-app/src/manage.rs": {
-  "jscpd:lines": 14
- },
  "crates/juggler-app/src/preview.rs": {
   "jscpd:lines": 33
  },

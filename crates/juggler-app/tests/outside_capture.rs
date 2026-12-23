@@ -28,7 +28,18 @@ fn app_state(dir: &Path) -> Arc<AppState> {
     registry.register(Arc::new(
         ClaudeCodeAdapter::with_bin("/bin/true").with_overlays_root(data.join("overlays")),
     ));
-    Arc::new(AppState::init_with_registry(data, registry).unwrap())
+    let state = Arc::new(AppState::init_with_registry(data, registry).unwrap());
+    // 0.5.11: the removal guard looks at what runs: a Mac with nothing
+    // running, never this one's.
+    let _ = state
+        .places
+        .made_up
+        .set(juggler_app::features::places::MadeUpMac {
+            table: Default::default(),
+            home: dir.to_path_buf(),
+            installs: Some(Vec::new()),
+        });
+    state
 }
 
 /// A setup with `settings` (or none), brought in where it is.

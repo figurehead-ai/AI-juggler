@@ -52,7 +52,20 @@ fn within_budget<T>(what: &str, action: impl FnOnce() -> T) -> T {
 }
 
 fn app_state(dir: &Path) -> Arc<AppState> {
-    Arc::new(AppState::init_with_registry(dir.join("app-data"), AdapterRegistry::new()).unwrap())
+    let state = Arc::new(
+        AppState::init_with_registry(dir.join("app-data"), AdapterRegistry::new()).unwrap(),
+    );
+    // 0.5.11: the removal guard looks at what runs: a Mac with nothing
+    // running, never this one's.
+    let _ = state
+        .places
+        .made_up
+        .set(juggler_app::features::places::MadeUpMac {
+            table: Default::default(),
+            home: dir.to_path_buf(),
+            installs: Some(Vec::new()),
+        });
+    state
 }
 
 /// An account with one launch setting. `in_place` accounts point at
@@ -431,7 +444,9 @@ fn an_account_with_open_sessions_is_not_removed_and_they_are_named() {
     );
     assert_eq!(
         words,
-        "“Busy” has 2 sessions open: api, web. Stop them first, then remove the account"
+        "“Busy” is still in use: “api” in claude-code CLI · Busy; \
+         “web” in claude-code CLI · Busy (paused at its usage limit). \
+         Close or finish them first, then remove the account"
     );
     assert_eq!(labels(&state), ["Busy"]);
     assert!(audit_actions(&state, "acc-busy").is_empty());

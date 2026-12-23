@@ -793,11 +793,48 @@ pub fn quota_display_from(
     // its reason, never an empty ring.
     let provider = account.harness.as_str();
     let mut unavailable_reason = None;
+    // 0.5.11: what is known of each window: a stored reading of it, or a
+    // limit the user set on it.
+    let set = |cap: QuotaCap| cap.tokens.is_some() || cap.credits.is_some();
+    let five_known = !samples_five_hour.is_empty() || set(cap(WindowKind::FiveHour));
+    let weekly_known =
+        !samples_weekly.is_empty() || set(cap(WindowKind::Weekly { anchor_ms: anchor }));
+    let known = five_known
+        || weekly_known
+        || !model_week_rows.is_empty()
+        || !inputs.sourced_monthly.is_empty();
+    let no_adapter = adapter_capabilities(provider).is_none();
+    let no_source = || "No verified quota source for this tool yet".to_owned();
     let (five_hour, five_hour_reason, weekly, weekly_reason) = match provider {
-        "gemini" | "antigravity" => {
-            unavailable_reason = Some("No verified quota source for this tool yet".to_owned());
+        // 0.5.11 (the gate's key reader on longrun's Cursor): a tool with no
+        // adapter here (Gemini, Antigravity, Cursor) and nothing known of
+        // its limits has nothing that reads them, so its windows are never
+        // "not measured yet", as if a reading were coming: the reason says
+        // there is no source.
+        _ if no_adapter && !known => {
+            unavailable_reason = Some(no_source());
             (None, None, None, None)
         }
+        // What is known of one (a reading stored, a limit the user set)
+        // shows as before; a window with nothing known gives that reason.
+        _ if no_adapter => (
+            five_known.then(|| {
+                window_display(
+                    &evaluation.five_hour,
+                    cap(WindowKind::FiveHour),
+                    &runway_five_hour,
+                )
+            }),
+            (!five_known).then(no_source),
+            weekly_known.then(|| {
+                window_display(
+                    &evaluation.weekly,
+                    cap(WindowKind::Weekly { anchor_ms: anchor }),
+                    &runway_weekly,
+                )
+            }),
+            (!weekly_known).then(no_source),
+        ),
         // A registered tool whose adapter declares no limits feed: the same
         // capability Home and the provider list read, so every surface
         // says the same thing (QA: Usage said "100% left" for a tool Home
@@ -1069,6 +1106,139 @@ fn reported_windows(
         })
     };
     (reported(five_hour), reported(weekly))
+}
+
+#[cfg(test)]
+mod no_adapter_tests {
+    /// 0.5.11: an Account on a tool with no adapter here (Cursor, Gemini)
+    /// shows no window waiting for a reading ("Limits not measured yet"),
+    /// only the reason it has none; a registered tool's Account still
+    /// shows its windows.
+    #[test]
+    fn a_tool_with_no_adapter_shows_no_window_and_says_why() {
+        let storage = juggler_core::storage::Storage::open_in_memory().unwrap();
+        let dir = std::env::temp_dir();
+        for (tool, windows) in [("cursor", false), ("gemini", false), ("claude-code", true)] {
+            let account =
+                crate::test_support::account(&format!("a-{tool}"), tool, tool, dir.join(tool));
+            storage.accounts().insert(&account).unwrap();
+            let shown = super::quota_display_inner(&storage, &account, 1_800_000_000_000);
+            assert_eq!(shown.five_hour.is_some(), windows, "{tool}");
+            assert_eq!(shown.weekly.is_some(), windows, "{tool}");
+            assert_eq!(
+                shown.unavailable_reason.as_deref(),
+                (!windows).then_some("No verified quota source for this tool yet"),
+                "{tool}"
+            );
+        }
+    }
+
+    const NOW: i64 = 1_800_000_000_000;
+    const NO_SOURCE: &str = "No verified quota source for this tool yet";
+
+    /// An Account on `tool` (no adapter here) in a fresh store.
+    fn on(tool: &str) -> (juggler_core::storage::Storage, juggler_core::model::Account) {
+        let storage = juggler_core::storage::Storage::open_in_memory().unwrap();
+        let account = crate::test_support::account(
+            &format!("a-{tool}"),
+            tool,
+            tool,
+            std::env::temp_dir().join(tool),
+        );
+        storage.accounts().insert(&account).unwrap();
+        (storage, account)
+    }
+
+    fn sample(storage: &juggler_core::storage::Storage, kind: juggler_core::quota::WindowKind) {
+        storage
+            .usage()
+            .insert_samples(&[(
+                "a-cursor".to_owned(),
+                kind,
+                juggler_core::quota::QuotaSample {
+                    ts: NOW - 2_000,
+                    used_pct: 30.0,
+                    resets_at: Some(NOW + 3_600_000),
+                    confidence: juggler_core::model::Confidence::Measured,
+                    held_until: None,
+                },
+            )])
+            .unwrap();
+    }
+
+    /// 0.5.11: a tool with no adapter whose window has a stored reading
+    /// shows it, and its other window, with nothing known, gives the
+    /// reason there is no source, never "not measured yet".
+    #[test]
+    fn a_tool_with_no_adapter_shows_a_stored_reading_and_says_why_of_the_other_window() {
+        let (storage, account) = on("cursor");
+        sample(&storage, juggler_core::quota::WindowKind::FiveHour);
+        let shown = super::quota_display_inner(&storage, &account, NOW);
+        assert_eq!(shown.unavailable_reason, None);
+        let five = shown.five_hour.expect("the stored reading");
+        assert_eq!(five.percentage, Some(30.0));
+        assert_eq!(shown.five_hour_omitted_reason, None);
+        assert!(shown.weekly.is_none());
+        assert_eq!(shown.weekly_omitted_reason.as_deref(), Some(NO_SOURCE));
+    }
+
+    /// 0.5.11: a limit the user set on a tool with no adapter, with use
+    /// against it and no reading, keeps its window and its headroom.
+    #[test]
+    fn a_tool_with_no_adapter_keeps_a_limit_the_user_set() {
+        let (storage, account) = on("cursor");
+        storage
+            .app_settings()
+            .set(
+                &juggler_core::storage::cap_settings_key(
+                    "a-cursor",
+                    juggler_core::quota::WindowKind::FiveHour,
+                ),
+                "tokens=10000",
+            )
+            .unwrap();
+        storage
+            .usage()
+            .insert_events(&[juggler_core::quota::UsageEvent {
+                account: "a-cursor".into(),
+                session: None,
+                ts: NOW - 1_000,
+                model: None,
+                tokens: juggler_core::model::TokenCounts {
+                    output: 2_000,
+                    ..Default::default()
+                },
+                credits: None,
+                usd_est: None,
+                confidence: juggler_core::model::Confidence::Measured,
+                detail: juggler_core::quota::UsageDetail::default(),
+                msg_uuid: None,
+                source: juggler_core::quota::UsageSource::Transcript,
+            }])
+            .unwrap();
+        let shown = super::quota_display_inner(&storage, &account, NOW);
+        assert_eq!(shown.unavailable_reason, None);
+        let five = shown.five_hour.expect("the limit the user set");
+        assert_eq!(five.headroom_tokens, Some(8_000.0));
+        assert_eq!(shown.weekly_omitted_reason.as_deref(), Some(NO_SOURCE));
+    }
+
+    /// 0.5.11: with both windows read, a tool with no adapter shows both.
+    #[test]
+    fn a_tool_with_no_adapter_shows_both_windows_read() {
+        let (storage, account) = on("cursor");
+        sample(&storage, juggler_core::quota::WindowKind::FiveHour);
+        sample(
+            &storage,
+            juggler_core::quota::WindowKind::Weekly { anchor_ms: None },
+        );
+        let shown = super::quota_display_inner(&storage, &account, NOW);
+        assert_eq!(shown.unavailable_reason, None);
+        assert!(shown.five_hour.is_some());
+        assert!(shown.weekly.is_some());
+        assert_eq!(shown.five_hour_omitted_reason, None);
+        assert_eq!(shown.weekly_omitted_reason, None);
+    }
 }
 
 #[cfg(test)]

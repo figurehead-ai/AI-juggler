@@ -71,7 +71,18 @@ fn app_state(data: &Path, stub: &Path) -> Arc<AppState> {
     registry.register(Arc::new(
         ClaudeCodeAdapter::with_bin(stub).with_overlays_root(data.join("overlays")),
     ));
-    Arc::new(AppState::init_with_registry(data.to_path_buf(), registry).unwrap())
+    let state = Arc::new(AppState::init_with_registry(data.to_path_buf(), registry).unwrap());
+    // 0.5.11: the removal guard looks at what runs: a Mac with nothing
+    // running, never this one's.
+    let _ = state
+        .places
+        .made_up
+        .set(juggler_app::features::places::MadeUpMac {
+            table: Default::default(),
+            home: data.to_path_buf(),
+            installs: Some(Vec::new()),
+        });
+    state
 }
 
 /// A signed-in account with one launch setting.
@@ -265,9 +276,13 @@ fn a_forgotten_project_is_hidden_until_it_is_used_again() {
 
     // An open session keeps it, named.
     let words = refusal(manage::project_forget_impl(&state, busy.as_str(), true).unwrap_err());
-    check_eq!(
-        words,
-        "busy has a session open: busy. Stop it first, then forget the project"
+    assert!(
+        words.starts_with("busy is still in use: “busy” in "),
+        "{words}"
+    );
+    assert!(
+        words.ends_with(". Close or finish it first, then forget the project"),
+        "{words}"
     );
     check_eq!(project(&state, &busy).forgotten, None);
 
