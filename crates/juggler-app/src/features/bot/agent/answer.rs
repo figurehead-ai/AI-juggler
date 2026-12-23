@@ -1143,7 +1143,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
                 return Err(Refusal::Check("general"));
             }
             let own = environment::without_read_times(&part.text, cx.read);
-            if environment::states_a_fact(&own)
+            if !cx.tiers
+                && environment::states_a_fact(&own)
                 && !environment::quotes_read(&part.text, cx.read)
                 && environment::check(&own, cx.env, cx.question, &Also::default()).is_err()
             {
