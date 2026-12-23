@@ -581,9 +581,47 @@ fn feature_field(r: &Read, rec: &[Line], lang: BotLang) -> Option<Denial> {
         })
 }
 
+/// `text` with the user kind's third-person names ("the user") said as
+/// "you", or `None` when it has none.
+fn as_you(text: &str, lang: BotLang) -> Option<String> {
+    let user = kinds::kind("user")?;
+    let you = grammar::of(lang).you.first().copied().unwrap_or("you");
+    let mut out = text.to_owned();
+    let mut any = false;
+    for alias in user
+        .aliases
+        .iter()
+        .filter(|(c, _)| *c == code(lang) || *c == "en")
+        .flat_map(|(_, ws)| ws.iter())
+    {
+        while let Some(&at) = text::find_form(&lower(&out), alias).first() {
+            let end = at + alias.len();
+            if !out
+                .get(at..end)
+                .is_some_and(|w| w.to_lowercase() == **alias)
+            {
+                break; // a lowered letter of another length before it
+            }
+            out.replace_range(at..end, you);
+            any = true;
+        }
+    }
+    any.then_some(out)
+}
+
 /// The denial a sentence makes, hard first.
 #[must_use]
 pub fn denial(r: &Read, rec: &[Line], lang: BotLang) -> Option<Denial> {
+    // "what the user is working on": the user kind's third-person names
+    // read as its you, the word its node is said with.
+    let said_as_you;
+    let r = match as_you(&r.text, lang) {
+        Some(text) => {
+            said_as_you = Read { text, ..r.clone() };
+            &said_as_you
+        }
+        None => r,
+    };
     if let Some(d) = feature_field(r, rec, lang) {
         return Some(d);
     }
@@ -637,7 +675,10 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
     let fw = |w: &str| text::function(w, g);
     let filler = |w: &str| g.filler.contains(&w) || en.filler.contains(&w);
     // "you've", "you'd": the user as a subject, never a thing named.
-    let contraction = |w: &str| w.starts_with("you'");
+    // "they've" of the user said in the third person: a pronoun's
+    // contraction names nothing either.
+    let contraction =
+        |w: &str| w.starts_with("you'") || w.split_once('\'').is_some_and(|(head, _)| fw(head));
     let obj_low_early = lower(obj);
     let of_user_early = text::has_form_in(&obj_low_early, g, |g| g.of_you)
         || words(&obj_low_early)

@@ -45,6 +45,20 @@ pub const KINDS: &[NodeKind] = &[
             ("en", &["memory", "picture", "information", "data"]),
             ("de", &["erinnerung", "bild", "informationen", "daten"]),
         ],
+        // The user as Bot's prompt names them ("what the user is working
+        // on"): the you of a denial.
+        aliases: &[
+            ("en", &["the user"]),
+            (
+                "de",
+                &[
+                    "der nutzer",
+                    "die nutzerin",
+                    "der benutzer",
+                    "die benutzerin",
+                ],
+            ),
+        ],
         ..NodeKind::entity("user", "me", "").words("You", "you", "You")
     },
     NodeKind {

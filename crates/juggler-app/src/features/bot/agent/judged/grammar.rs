@@ -402,7 +402,9 @@ pub static EN: Grammar = Grammar {
     of_you: &["of you", "about you", "on you", "for you"],
     you: &["you", "you've", "you'd"],
     told_words: &["told", "said", "say", "tell", "mentioned", "shared"],
-    noticed_words: &["done", "did", "do", "acted", "acts", "opened", "used"],
+    noticed_words: &[
+        "done", "did", "do", "acted", "acts", "opened", "used", "working", "worked",
+    ],
     noticing: &["noticed", "notice", "learned", "learnt", "learn"],
     past: &["was", "were", "last", "ago", "yesterday", "came", "posted"],
     function: &[
@@ -683,7 +685,7 @@ pub static DE: Grammar = Grammar {
     of_you: &["über dich", "von dir", "über sie", "von ihnen"],
     you: &["du", "sie"],
     told_words: &["gesagt", "erzählt", "erwähnt"],
-    noticed_words: &["getan", "gemacht", "geöffnet"],
+    noticed_words: &["getan", "gemacht", "geöffnet", "gearbeitet", "arbeitest"],
     noticing: &["bemerkt", "gelernt"],
     past: &["war", "waren", "letzte", "letzten", "gestern", "vor"],
     function: &[

@@ -338,6 +338,10 @@ pub struct NodeKind {
     /// this phrase name a held record?" of the kind, never of a list of
     /// its own (bot-v3 §3.6).
     pub whole: &'static [(&'static str, &'static [&'static str])],
+    /// The phrases that name one node of it in the third person, per
+    /// language code ("the user" is the user's node, said as Bot's prompt
+    /// says it), so a check reads them as the kind's own word.
+    pub aliases: &'static [(&'static str, &'static [&'static str])],
     /// The acts that change a node of it, per language code, each as
     /// [`ActForms`] ("stop", "stopped", "stopping"): AI Juggler's acts on
     /// it, which Bot only drafts. Bot saying one done or under way with no
@@ -388,6 +392,7 @@ impl NodeKind {
             row: None,
             name_head: false,
             whole: &[],
+            aliases: &[],
             acts: &[],
             nouns: &[],
         }

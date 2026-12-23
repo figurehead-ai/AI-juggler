@@ -923,3 +923,34 @@ Question: \u{201c}what do you know about me\u{201d}";
     let v = on(block, "You have 12 accounts.");
     assert!(v.hard.is_empty(), "{v:?}");
 }
+
+/// Round 6 (the coordinator's call): "I don't notice what the user is
+/// working on or what they've told me" denies what Bot holds of the user,
+/// "the user" read from the user kind's names; false over noticed lines,
+/// true over a setup-only block; a capability ("what you type in other
+/// apps") is no record and passes.
+#[test]
+fn not_noticing_the_user_is_a_denial_of_their_node() {
+    let setup = "<user>
+- You have 2 accounts: \u{201c}Alpha\u{201d} (Claude) and \u{201c}Beta\u{201d} (Codex).
+- Waiting on you: 1 session: \u{201c}orchard-api\u{201d} in project \u{201c}orchard\u{201d} (asks you).
+</user>
+Question: \u{201c}what are you\u{201d}";
+    let noticed = setup.replace(
+        "</user>",
+        "- Bot noticed: you open orchard often (3 days ago).\n</user>",
+    );
+    let said = "I don't notice what the user is working on or what they've told me.";
+    assert!(
+        classes(&on(&noticed, said)).0.contains(&Class::Denial),
+        "{:?}",
+        on(&noticed, said)
+    );
+    assert!(on(setup, said).hard.is_empty(), "{:?}", on(setup, said));
+    let capability = "I don't notice what you type in other apps.";
+    assert!(
+        on(&noticed, capability).hard.is_empty(),
+        "{:?}",
+        on(&noticed, capability)
+    );
+}
