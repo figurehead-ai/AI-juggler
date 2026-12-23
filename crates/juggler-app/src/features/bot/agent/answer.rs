@@ -1110,7 +1110,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
                 }
             }
         }
-        if miscounted_in(&all, &held, cx.given, cx.counts) {
+        if !cx.tiers && miscounted_in(&all, &held, cx.given, cx.counts) {
             return Err(Refusal::Miscount);
         }
         rows.truncate(LISTED_MAX);
