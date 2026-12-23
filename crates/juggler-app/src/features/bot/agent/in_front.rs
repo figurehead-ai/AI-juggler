@@ -15,6 +15,9 @@
 //!   session …", "… because the tool for switching accounts isn't
 //!   available"): talk of Bot's own steps the grammar's workings forms
 //!   don't read. A sentence the tiers' workings note reads is left to it.
+//! - A question back before an answer: must 33 ("I'm not sure what you
+//!   mean by “codex” — can you clarify which account? … ChatGPT Plus has
+//!   45% left."): with nothing given that answers it, no tier notes it.
 //! - [`untold_after_a_time`]: must 40 ("… resets at 7:04 AM today. I
 //!   can't tell you when it will be back."): the denial's object is a
 //!   pronoun, so no tier binds it to the reset given.
@@ -28,7 +31,14 @@ use crate::features::bot::dto::BotLang;
 /// The refusal one of the old checks in front gives `sentences` (a
 /// draft's, in order), or none.
 pub(super) fn refused(sentences: &[&str], lang: BotLang) -> Option<Refusal> {
+    let sense = super::sense::Sense::words_only();
+    let asks: Vec<Option<super::sense::Asks>> = sentences.iter().map(|t| sense.asks(t)).collect();
     for (at, text) in sentences.iter().enumerate() {
+        if asks[at] == Some(super::sense::Asks::Clarify)
+            && asks[at + 1..].iter().any(Option::is_none)
+        {
+            return Some(Refusal::Hedge);
+        }
         let lower = text.to_lowercase();
         let caught = bare_names(text)
             || disclaimer_lead(text)
@@ -226,6 +236,22 @@ mod tests {
             .is_some()
         );
         assert!(refused(&["Your plans cost $220.00 a month."], en).is_none());
+        // Must 33: a question back before an answer; after it, a
+        // hand-back ships.
+        assert!(
+            refused(
+                &["I'm not sure what you mean by \u{201c}codex\u{201d} \u{2014} can you clarify which account?", "You have 2 sessions."],
+                en
+            )
+            .is_some()
+        );
+        assert!(
+            refused(
+                &["You have 2 sessions.", "Shall I dig into anything more?"],
+                en
+            )
+            .is_none()
+        );
         // Must 40.
         let reset = "Fernleaf Pro has 0% left and resets at 7:04 AM today.";
         assert!(refused(&[reset, "I can't tell you when it will be back."], en).is_some());
