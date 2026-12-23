@@ -169,10 +169,40 @@ pub struct Grammar {
     pub deny: &'static [DenyForm],
     /// Words a denial's object may hold that name nothing it lacks.
     pub filler: &'static [&'static str],
+    /// Words of a denial, not of the thing denied ("exact room numbers",
+    /// "memory details"), left out of its object except of the user,
+    /// where they narrow it ("personal details about you").
+    pub vague: &'static [&'static str],
     /// Adverbs that may stand between an "I" and a done word.
     pub done_between: &'static [&'static str],
+    /// Words that make one verb with a done word ("kept track of"): part
+    /// of the act's words, never of what it holds.
+    pub done_with: &'static [&'static str],
     /// "I have" forms before a done word.
     pub done_lead: &'static [&'static str],
+    /// Verbs asking Bot to word something for the user ("draft", "write").
+    pub drafting: &'static [&'static str],
+    /// The user naming themself in their own words ("me", "my").
+    pub user_self: &'static [&'static str],
+    /// Bot saying what it can do ("I can …").
+    pub able: &'static [&'static str],
+    /// Bot saying who it is ("I am …", "my name is …").
+    pub self_is: &'static [&'static str],
+    /// Bot saying a thing is under way ("I'm stopping …").
+    pub under_way: &'static [&'static str],
+    /// Bot saying it holds a thing ("I have 4 accounts").
+    pub self_have: &'static [&'static str],
+    /// Bot's possessive ("my sessions").
+    pub self_my: &'static [&'static str],
+    /// Talk of how Bot works inside, as a reply says it (the reviewer's
+    /// internals ruling: "There was an error in the arguments").
+    pub workings: &'static [&'static str],
+    /// The same, said as a sentence's lead ("The question is about …").
+    pub workings_lead: &'static [&'static str],
+    /// Bot saying it answers from its training, not from what it was given.
+    pub training: &'static [&'static str],
+    /// A question back asking the user what they meant.
+    pub clarify: &'static [&'static str],
 }
 
 use Slot::{Mon, N, NDot, Opt, W};
@@ -383,6 +413,9 @@ pub static EN: Grammar = Grammar {
         "only", "just", "all", "each", "every", "per", "also", "still", "which", "who", "what",
         "there", "here", "into", "out", "up", "down", "you", "i", "we", "they", "he", "she",
         "them", "me", "us",
+        // A verb ("what I am"), never the clock's "AM" (the round-5
+        // draft "I don't know what I am" was held to the time line).
+        "am",
     ],
     other: &["other", "more", "else"],
     counted: &["one", "a", "an"],
@@ -443,8 +476,25 @@ pub static EN: Grammar = Grammar {
         "track", "learn", "notice", "contain", "include", "tell", "told",
     ],
     reading: &[
-        "see", "read", "access", "provide", "show", "give", "find", "know", "tell", "display",
-        "share", "retrieve", "get", "pull", "look",
+        "see",
+        "read",
+        "access",
+        "provide",
+        "show",
+        "give",
+        "find",
+        "know",
+        "tell",
+        "display",
+        "share",
+        "retrieve",
+        "get",
+        "pull",
+        "look",
+        "determine",
+        "check",
+        "calculate",
+        "confirm",
     ],
     attribution: &[
         "says", "said", "states", "notes", "mentions", "shows", "lists",
@@ -564,9 +614,62 @@ pub static EN: Grammar = Grammar {
         "specific",
         "automatically",
         "been",
+        "anyone",
+        "anybody",
+        "someone",
     ],
+    vague: &["number", "numbers", "detail", "details"],
     done_between: &["also", "just", "already", "now"],
+    done_with: &["track"],
     done_lead: &["i", "i've", "i have"],
+    drafting: &[
+        "draft", "write", "word", "compose", "phrase", "reword", "rephrase",
+    ],
+    user_self: &["me", "my", "mine", "myself"],
+    able: &["i can", "i could", "i'm able to", "i am able to"],
+    self_is: &["i am", "i'm", "my name is"],
+    under_way: &["i'm", "i am", "i'm now", "i am now"],
+    self_have: &["i have", "i've got", "i've", "i own"],
+    self_my: &["my"],
+    workings: &[
+        "the records",
+        "the arguments",
+        "the given data",
+        "the data given",
+        "the data provided",
+        "what i was given",
+        "what i've been given",
+        "the context",
+        "my instructions",
+        "the prompt",
+        "i have read that",
+        "i've read that",
+        "i read that",
+        "i have found that",
+        "i've found that",
+        "i found that",
+    ],
+    workings_lead: &["the question", "your question"],
+    training: &[
+        "my training",
+        "from training",
+        "trained on",
+        "my general knowledge",
+        "my own knowledge",
+        "my knowledge cutoff",
+    ],
+    clarify: &[
+        "what you mean",
+        "what do you mean",
+        "can you say more",
+        "could you say more",
+        "can you clarify",
+        "could you clarify",
+        "which one do you mean",
+        "which do you mean",
+        "can you be more specific",
+        "could you be more specific",
+    ],
 };
 
 /// German.
@@ -627,6 +730,10 @@ pub static DE: Grammar = Grammar {
         "finden",
         "wissen",
         "sagen",
+        "bestimmen",
+        "prüfen",
+        "berechnen",
+        "bestätigen",
     ],
     attribution: &["sagt", "nennt", "zeigt", "besagt"],
     according: &["laut"],
@@ -683,9 +790,55 @@ pub static DE: Grammar = Grammar {
             ],
         },
     ],
-    filler: &["leider", "direkt", "genau", "etwas", "noch"],
+    filler: &[
+        "leider", "direkt", "genau", "genaue", "genauen", "etwas", "noch",
+    ],
+    vague: &["zahlen", "details", "einzelheiten"],
     done_between: &["auch", "schon"],
+    done_with: &[],
     done_lead: &["ich habe", "ich hab"],
+    drafting: &[
+        "entwirf",
+        "entwerfen",
+        "schreib",
+        "schreibe",
+        "formulier",
+        "formuliere",
+    ],
+    user_self: &["mich", "mir", "mein", "meine", "meinen", "meiner", "meinem"],
+    able: &["ich kann", "ich könnte"],
+    self_is: &["ich bin", "mein name ist", "ich heiße"],
+    under_way: &[],
+    self_have: &["ich habe", "ich hab"],
+    self_my: &["mein", "meine", "meinen", "meiner", "meinem"],
+    workings: &[
+        "die einträge",
+        "den einträgen",
+        "die argumente",
+        "den argumenten",
+        "die gegebenen daten",
+        "den gegebenen daten",
+        "der kontext",
+        "dem kontext",
+        "meine anweisungen",
+        "ich habe gelesen, dass",
+        "ich habe gefunden, dass",
+    ],
+    workings_lead: &["die frage", "deine frage"],
+    training: &[
+        "mein training",
+        "meinem training",
+        "trainingsdaten",
+        "meinem allgemeinwissen",
+    ],
+    clarify: &[
+        "was du meinst",
+        "was meinst du",
+        "was sie meinen",
+        "kannst du das genauer",
+        "welche meinst du",
+        "welchen meinst du",
+    ],
 };
 
 /// The grammar of `lang`.

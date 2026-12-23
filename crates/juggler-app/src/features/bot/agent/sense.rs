@@ -637,6 +637,13 @@ pub struct Sense<'a> {
     kept: Option<&'a Kept>,
 }
 
+impl Sense<'_> {
+    /// The language the words are judged in.
+    pub(super) const fn lang(&self) -> BotLang {
+        self.lang
+    }
+}
+
 impl Sense<'static> {
     /// No engine: the words judge alone.
     #[must_use]

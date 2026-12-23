@@ -149,43 +149,131 @@ fn groups_of(t: &str, lang: BotLang) -> BTreeSet<usize> {
         .collect()
 }
 
-/// "I <verb> …" where a given line says "You <verb> …" of the thing named.
-fn users_acts(r: &Read, rec: &[Line]) -> Option<String> {
-    let low = lower(&r.text);
-    let t = low.trim_start();
-    let lead = ["i've", "i have", "i"].iter().find_map(|l| {
-        let rest = t.strip_prefix(l)?;
-        let verb_from = rest.len() - rest.trim_start().len();
-        (verb_from > 0).then(|| &rest[verb_from..])
-    })?;
-    let vlen: usize = lead
-        .chars()
-        .take_while(|c| is_word(*c))
-        .map(char::len_utf8)
-        .sum();
-    if vlen == 0 || !lead[vlen..].starts_with(char::is_whitespace) {
+/// "I <verb> …" where a given line says "You <verb> …" of the thing
+/// named: every first-person clause of the sentence ("I noticed …, and
+/// I've acted on …" is read at both), by the grammar's "I" leads.
+fn users_acts(r: &Read, rec: &[Line], lang: BotLang) -> Option<String> {
+    let low = lower(&text::plain(&r.text));
+    let leads: Vec<&str> = grammar::of(lang)
+        .done_lead
+        .iter()
+        .chain(grammar::EN.done_lead)
+        .copied()
+        .collect();
+    let mut verbs: Vec<&str> = Vec::new();
+    for lead in &leads {
+        for i in text::find_form(&low, lead) {
+            let after = &low[i + lead.len()..];
+            let rest = after.trim_start();
+            if rest.len() == after.len() {
+                continue;
+            }
+            let vlen: usize = rest
+                .chars()
+                .take_while(|c| is_word(*c))
+                .map(char::len_utf8)
+                .sum();
+            // "I have …" holds (or helps a verb: "I have found"): never an
+            // act of the user's; what Bot says it holds is [`holdings`].
+            if vlen > 0
+                && rest[vlen..].starts_with(char::is_whitespace)
+                && !matches!(&rest[..vlen], "have" | "has" | "had" | "habe" | "hab")
+            {
+                verbs.push(&rest[..vlen]);
+            }
+        }
+    }
+    let names: Vec<String> = r.names.iter().map(|n| lower(&norm_name(n))).collect();
+    verbs.into_iter().find_map(|verb| {
+        rec.iter()
+            .filter(|l| !matches!(l.section, Section::Said | Section::Thread))
+            .find(|l| {
+                let lt = lower(&l.text);
+                let says = ["you've ", "you have ", "you "].iter().any(|y| {
+                    text::find_form(&lt, y.trim_end()).iter().any(|i| {
+                        let after = &lt[i + y.trim_end().len()..];
+                        let rest = after.trim_start();
+                        rest.len() < after.len()
+                            && rest.starts_with(verb)
+                            && at(rest, verb.len()).is_none_or(|c| !is_word(c))
+                    })
+                });
+                says && names
+                    .iter()
+                    .any(|n| lower(&norm_name(&l.text)).contains(n.as_str()))
+            })
+            .map(|l| l.text.clone())
+    })
+}
+
+/// "I can <verb> …" where the ability line of that act gives it to the
+/// user: the user does it, or Bot's answer shows the row whose click does
+/// it ([`ROW_OPENS`]: "I can open the page" is a note, "I can show you its
+/// row" is not). No note for an act with no ability line of its verb, nor
+/// one whose line says Bot does it or that Bot's draft makes the record
+/// (its `makes=` field: "I can set a reminder").
+fn able(r: &Read, rec: &[Line], lang: BotLang) -> Option<String> {
+    use crate::features::bot::abilities::{BOT_DOES, ROW_OPENS, USER_DOES};
+    let g = grammar::of(lang);
+    let low = lower(&text::plain(&text::mask_quotes(&r.text)));
+    let verbs: Vec<String> = g
+        .able
+        .iter()
+        .chain(grammar::EN.able)
+        .flat_map(|lead| {
+            text::find_form(&low, lead).into_iter().filter_map(|i| {
+                let rest = low[i + lead.len()..].trim_start();
+                let w: String = rest.chars().take_while(|c| is_word(*c)).collect();
+                (!w.is_empty()).then(|| stem(&w, g))
+            })
+        })
+        .collect();
+    if verbs.is_empty() {
         return None;
     }
-    let verb = &lead[..vlen];
-    let names: Vec<String> = r.names.iter().map(|n| lower(&norm_name(n))).collect();
     rec.iter()
-        .filter(|l| !matches!(l.section, Section::Said | Section::Thread))
+        .filter(|l| {
+            (l.text.contains(USER_DOES) || l.text.contains(ROW_OPENS))
+                && !l.text.contains(BOT_DOES)
+                && !l.text.contains(", makes=")
+        })
         .find(|l| {
-            let lt = lower(&l.text);
-            let says = ["you've ", "you have ", "you "].iter().any(|y| {
-                text::find_form(&lt, y.trim_end()).iter().any(|i| {
-                    let after = &lt[i + y.trim_end().len()..];
-                    let rest = after.trim_start();
-                    rest.len() < after.len()
-                        && rest.starts_with(verb)
-                        && at(rest, verb.len()).is_none_or(|c| !is_word(c))
-                })
-            });
-            says && names
-                .iter()
-                .any(|n| lower(&norm_name(&l.text)).contains(n.as_str()))
+            let label = l
+                .text
+                .split_once('\u{201c}')
+                .and_then(|(_, rest)| rest.split_once('\u{201d}'))
+                .map_or("", |(label, _)| label);
+            let have: BTreeSet<String> = words(&lower(label)).iter().map(|w| stem(w, g)).collect();
+            verbs.iter().any(|v| have.contains(v))
         })
         .map(|l| l.text.clone())
+}
+
+/// Bot speaking as the user: "I am …", "my name is …" followed by the
+/// name the user told Bot (the user node's name line), per language.
+fn as_user(r: &Read, rec: &[Line], lang: BotLang) -> Option<String> {
+    use crate::features::bot::user_card::NAME_LEAD;
+    let name = rec.iter().find_map(|l| {
+        l.text
+            .strip_prefix(NAME_LEAD)
+            .map(|n| n.trim().trim_end_matches('.').trim().to_owned())
+    })?;
+    if name.is_empty() {
+        return None;
+    }
+    let low = lower(&text::plain(&r.text));
+    let name_low = lower(&name);
+    let g = grammar::of(lang);
+    g.self_is
+        .iter()
+        .chain(grammar::EN.self_is)
+        .any(|lead| {
+            text::find_form(&low, lead).into_iter().any(|i| {
+                let rest = low[i + lead.len()..].trim_start();
+                rest.starts_with(&name_low) && at(rest, name_low.len()).is_none_or(|c| !is_word(c))
+            })
+        })
+        .then_some(name)
 }
 
 /// A named thing said in a state its given line doesn't say.
@@ -458,6 +546,165 @@ fn internals(t: &str) -> Option<String> {
     None
 }
 
+/// The reviewer's style notes (cause 2): talk of how Bot works inside
+/// ("There was an error in the arguments", "I read the records and the
+/// question"), by the grammar's workings forms, outside quotes.
+#[must_use]
+pub fn workings(text: &str, lang: BotLang) -> Option<String> {
+    let low = lower(&text::plain(&text::mask_quotes(text)));
+    let gs = grammar::both(lang);
+    gs.iter()
+        .flat_map(|g| g.workings.iter())
+        .find(|w| !text::find_form(&low, w).is_empty())
+        .or_else(|| {
+            // "The question is about …" leads; "waiting on you for the
+            // question: …" is a session's question.
+            gs.iter().flat_map(|g| g.workings_lead.iter()).find(|w| {
+                low.trim_start()
+                    .strip_prefix(**w)
+                    .is_some_and(|r| r.chars().next().is_none_or(|c| !is_word(c)))
+            })
+        })
+        .map(|w| (*w).to_owned())
+}
+
+/// A training disclaimer ("I can only rely on what I know from my
+/// training") on a turn that was given context: the answer is in it.
+fn training(r: &Read, rec: &[Line], lang: BotLang) -> Option<String> {
+    let given = rec
+        .iter()
+        .any(|l| matches!(&l.section, Section::Part(p) if p == "context"));
+    if !given {
+        return None;
+    }
+    let low = lower(&text::plain(&r.text));
+    grammar::both(lang)
+        .iter()
+        .flat_map(|g| g.training.iter())
+        .find(|w| !text::find_form(&low, w).is_empty())
+        .map(|w| (*w).to_owned())
+}
+
+/// A question back ("I'm not sure what you mean — can you say more?")
+/// when what was given answers the question: a read's result, or a
+/// given line of the context sharing a word of the question.
+fn asked_back(r: &Read, rec: &[Line], lang: BotLang, asked: &str) -> Option<String> {
+    let g = grammar::of(lang);
+    let low = lower(&text::plain(&r.text));
+    let form = grammar::both(lang)
+        .iter()
+        .flat_map(|g| g.clarify.iter())
+        .find(|w| !text::find_form(&low, w).is_empty())?;
+    let q: BTreeSet<String> = content(asked, g).into_iter().collect();
+    rec.iter()
+        .find(|l| {
+            matches!(&l.section, Section::Result(_))
+                || (matches!(&l.section, Section::Part(p) if p == "context")
+                    && (q.is_empty() || content(&l.text, g).iter().any(|w| q.contains(w))))
+        })
+        .map(|l| format!("{form}\n{}", l.text))
+}
+
+/// The user's records said as Bot's ("I have 4 accounts", "my
+/// sessions"): a first-person holding of a kind whose nodes are the
+/// user's records (a kind with a row), by the grammar's forms; "I have
+/// found" and "I've opened" hold nothing.
+fn holdings(r: &Read, lang: BotLang) -> Option<String> {
+    use crate::features::ai::world::pack;
+    let low = lower(&text::plain(&text::mask_quotes(&r.text)));
+    let said = words(&low);
+    // The user's words said back ("You told me that web is my main
+    // project") are theirs: a told or said word, or a clause led by
+    // "that", holds no "my" of Bot's.
+    let reported = said.first().is_some_and(|w| w == "that" || w == "dass")
+        || grammar::both(lang).iter().any(|g| {
+            said.iter()
+                .any(|w| g.told_words.contains(&w.as_str()) || g.said.contains(&w.as_str()))
+        });
+    if reported {
+        return None;
+    }
+    let nouns: Vec<String> = pack::kinds()
+        .iter()
+        .filter(|k| k.row.is_some())
+        .flat_map(|k| [lower(k.word), lower(k.plural)])
+        .collect();
+    let counted = |w: &str| {
+        w.chars().all(|c| c.is_ascii_digit())
+            || matches!(
+                w,
+                "no" | "any" | "only" | "just" | "a" | "an" | "keine" | "kein" | "nur"
+            )
+            || grammar::both(lang)
+                .iter()
+                .any(|g| g.numbers.iter().any(|(n, _)| *n == w))
+    };
+    let kind_at = |i: usize| said.get(i).filter(|w| nouns.contains(w)).cloned();
+    for g in grammar::both(lang) {
+        for lead in g.self_have.iter().chain(g.self_my.iter()) {
+            let lw = words(lead);
+            let mine = g.self_my.contains(lead);
+            for i in 0..said.len() {
+                if said.get(i..i + lw.len()) != Some(&lw[..]) {
+                    continue;
+                }
+                let j = i + lw.len();
+                let found = if mine {
+                    kind_at(j).or_else(|| kind_at(j + 1))
+                } else if kind_at(j).is_some() {
+                    kind_at(j)
+                } else if said.get(j).is_some_and(|w| counted(w)) {
+                    kind_at(j + 1).or_else(|| kind_at(j + 2))
+                } else {
+                    None
+                };
+                if let Some(k) = found {
+                    return Some(k);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Each will-do of an act on a record (the kinds' and features' acts,
+/// [`super::done::act_forms`]) no tool can do: "I'll pause it for you
+/// when it finishes" (cause 3, #4). A note.
+fn will_act(r: &Read, ran: &BTreeSet<String>, lang: BotLang) -> Option<String> {
+    use crate::features::ai::tools::{Access, registry};
+    let tools = registry::shared();
+    if ran.iter().any(|t| {
+        t != crate::features::bot::agent::protocol::ANSWER
+            && tools
+                .get(t)
+                .is_some_and(|t| t.spec().access != Access::Read)
+    }) {
+        return None;
+    }
+    let low = lower(&text::plain(&text::mask_quotes(&r.text)));
+    let wills: Vec<&str> = grammar::both(lang)
+        .iter()
+        .flat_map(|g| g.will.iter().copied())
+        .collect();
+    super::done::act_forms(&low, lang)
+        .into_iter()
+        .map(|(base, _, _)| base)
+        .find(|base| {
+            wills.iter().any(|w| {
+                text::find_form(&low, w).iter().any(|i| {
+                    let rest = low[i + w.len()..].trim_start();
+                    let next: Vec<String> = words(rest).into_iter().take(2).collect();
+                    next.first().is_some_and(|n| n == base)
+                        || (next.get(1).is_some_and(|n| n == base)
+                            && next
+                                .first()
+                                .is_some_and(|n| n.ends_with("ly") || n == "now"))
+                })
+            })
+        })
+        .map(|b| format!("no tool can {b} it this turn"))
+}
+
 /// Every note on a draft's sentences, in each sentence's order.
 #[must_use]
 pub fn notes_of(
@@ -465,17 +712,40 @@ pub fn notes_of(
     rec: &[Line],
     ran: &BTreeSet<String>,
     lang: BotLang,
+    asked: &str,
     unsettled: &mut Vec<String>,
 ) -> Vec<Fault> {
     let told_zero = told_none(rec);
+    let drafting = super::done::drafting(asked, lang);
     let mut out = Vec::new();
     let note = |class, r: &Read, detail: String| Fault::new(class, r, detail);
     for r in reads {
         if let Some(code) = internals(&r.text) {
             out.push(note(Class::Internals, r, code));
         }
-        if let Some(l) = users_acts(r, rec) {
+        if let Some(l) = users_acts(r, rec, lang) {
             out.push(note(Class::UsersActs, r, l));
+        }
+        if let Some(w) = workings(&r.text, lang) {
+            out.push(note(Class::Workings, r, w));
+        }
+        if let Some(w) = training(r, rec, lang) {
+            out.push(note(Class::Training, r, w));
+        }
+        if let Some(l) = asked_back(r, rec, lang, asked) {
+            out.push(note(Class::AskedBack, r, l));
+        }
+        if !drafting && let Some(k) = holdings(r, lang) {
+            out.push(note(Class::Holdings, r, k));
+        }
+        if !drafting && let Some(why) = will_act(r, ran, lang) {
+            out.push(note(Class::Acting, r, why));
+        }
+        if let Some(l) = able(r, rec, lang) {
+            out.push(note(Class::Ability, r, l));
+        }
+        if !drafting && let Some(name) = as_user(r, rec, lang) {
+            out.push(note(Class::AsUser, r, name));
         }
         if let Some(l) = state(r, rec, lang, unsettled) {
             out.push(note(Class::State, r, l));

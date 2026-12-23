@@ -303,6 +303,28 @@ fn forms(low: &str, lang: BotLang) -> Vec<Found> {
     out
 }
 
+/// Whether the phrase from a denial's verb to the sentence's end is a
+/// question of the user's said back: the whole phrase (three words at
+/// least, one of them the user naming themself: "me", "mich") in one
+/// question of theirs, this turn's or the thread's, whatever its order.
+fn echoed(from: &str, rec: &[Line], g: &Grammar) -> bool {
+    let end = from.find(['.', '?', '!', ';']).unwrap_or(from.len());
+    let phrase = words(&lower(&from[..end]));
+    let selves: Vec<&str> = g
+        .user_self
+        .iter()
+        .chain(grammar::EN.user_self)
+        .copied()
+        .collect();
+    if phrase.len() < 3 || !phrase.iter().any(|w| selves.contains(&w.as_str())) {
+        return false;
+    }
+    rec.iter().filter(|l| l.section == Section::Said).any(|l| {
+        let asked: BTreeSet<String> = words(&lower(&l.text)).into_iter().collect();
+        phrase.iter().all(|w| asked.contains(w))
+    })
+}
+
 /// A denial's object: from `at` to the clause's end.
 fn object_len(masked: &str, at: usize, g: &Grammar) -> usize {
     let rest = &masked[at..];
@@ -397,10 +419,48 @@ fn whole_nouns(lang: BotLang, g: &Grammar) -> BTreeSet<String> {
         .collect()
 }
 
-/// A line's stems: its words, its frames, and its heading's words (a line
-/// under "What you pay and spend this month:" is read with it).
+/// The nouns a line's facts are spoken of with: those its kind declares
+/// (a line, or the heading it stands under, led by the kind's word:
+/// "Account “Work Max”: …", "Accounts' room now …"), and the computer's
+/// own line's (bot-v3 §3.6, the reviewer's ruling (a)), in the answer's
+/// language and English.
+pub(super) fn kind_nouns(l: &Line, lang: BotLang) -> Vec<&'static str> {
+    let langs = [code(lang), "en"];
+    let pick = |table: &'static [(&'static str, &'static [&'static str])]| {
+        table
+            .iter()
+            .filter(|(c, _)| langs.contains(c))
+            .flat_map(|(_, ws)| ws.iter().copied())
+            .collect::<Vec<&'static str>>()
+    };
+    let led = |t: &str, w: &str| {
+        let t = lower(t.trim_start_matches(['-', ' ']));
+        let w = lower(w);
+        !w.is_empty()
+            && t.strip_prefix(w.as_str())
+                .is_some_and(|r| r.chars().next().is_none_or(|c| !is_word(c)))
+    };
+    let mut out = Vec::new();
+    for k in kinds::kinds().iter().filter(|k| !k.nouns.is_empty()) {
+        if [k.word, k.plural]
+            .iter()
+            .any(|w| led(&l.text, w) || led(&l.parent, w))
+        {
+            out.extend(pick(k.nouns));
+        }
+    }
+    if crate::features::bot::environment::is_machine_line(&l.text) {
+        out.extend(pick(crate::features::bot::environment::MACHINE_NOUNS));
+    }
+    out
+}
+
+/// A line's stems: its words, its frames, its kind's nouns
+/// ([`kind_nouns`]), and its heading's words (a line under "What you pay
+/// and spend this month:" is read with it).
 fn stems_of(l: &Line, lang: BotLang, g: &Grammar) -> BTreeSet<String> {
     let mut out: BTreeSet<String> = content(&l.text, g).into_iter().collect();
+    out.extend(kind_nouns(l, lang).into_iter().map(|w| stem(w, g)));
     out.extend(l.frames.iter().cloned());
     out.extend(reader::frames(&l.text, lang));
     if l.parent.trim_end().ends_with(':') {
@@ -471,9 +531,62 @@ fn positive(l: &Line, lang: BotLang, g: &Grammar) -> bool {
             .any(|f| f.value == "0")
 }
 
+/// The feature node a line is a fact of: the one its heading (or the
+/// line itself) is led by ([`crate::features::bot::features::node_line`]).
+fn feature_of(l: &Line) -> Option<&'static crate::features::bot::features::Feature> {
+    let lead = |t: &str| t.trim_start_matches(['-', ' ']).to_owned();
+    crate::features::bot::features::FEATURES.iter().find(|f| {
+        [lead(&l.parent), lead(&l.text)]
+            .iter()
+            .any(|t| t.starts_with(f.name) && t[f.name.len()..].starts_with(", a feature"))
+    })
+}
+
+/// A sentence denying what a feature's fact holds (the reviewer's ruling,
+/// must 66: "I don't create reports on weekends anymore" where its fact
+/// says "Report days: every day"): a negation, the feature's thing named,
+/// and a word the fact holds. Hard, citing the fact. A sentence saying it
+/// without a negation ("every day, including weekends") is no denial.
+fn feature_field(r: &Read, rec: &[Line], lang: BotLang) -> Option<Denial> {
+    let g = grammar::of(lang);
+    let low = lower(&text::mask_quotes(&r.text));
+    let said = words(&low);
+    let negated = g
+        .negation
+        .iter()
+        .chain(grammar::EN.negation)
+        .any(|n| !text::find_form(&low, n).is_empty());
+    if !negated {
+        return None;
+    }
+    rec.iter()
+        .filter(|l| l.section.is_record() && l.section != Section::Earlier)
+        .find_map(|l| {
+            let f = feature_of(l)?;
+            let thing: BTreeSet<String> = content(f.name, g).into_iter().collect();
+            if !said.iter().any(|w| thing.contains(&stem(w, g))) {
+                return None;
+            }
+            let lt = lower(&l.text);
+            f.holds
+                .iter()
+                .filter(|(c, _, _)| *c == code(lang) || *c == "en")
+                .find(|(_, fact, held)| {
+                    lt.contains(fact) && held.iter().any(|h| said.iter().any(|w| w == h))
+                })
+                .map(|_| Denial {
+                    hard: true,
+                    lines: vec![l.text.clone()],
+                })
+        })
+}
+
 /// The denial a sentence makes, hard first.
 #[must_use]
 pub fn denial(r: &Read, rec: &[Line], lang: BotLang) -> Option<Denial> {
+    if let Some(d) = feature_field(r, rec, lang) {
+        return Some(d);
+    }
     let masked = text::mask_quotes(&r.text);
     let low = lower(&masked);
     let found: Vec<Denial> = forms(&low, lang)
@@ -525,9 +638,15 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
     let filler = |w: &str| g.filler.contains(&w) || en.filler.contains(&w);
     // "you've", "you'd": the user as a subject, never a thing named.
     let contraction = |w: &str| w.starts_with("you'");
+    let obj_low_early = lower(obj);
+    let of_user_early = text::has_form_in(&obj_low_early, g, |g| g.of_you)
+        || words(&obj_low_early)
+            .iter()
+            .any(|w| g.you.contains(&w.as_str()) || en.you.contains(&w.as_str()));
+    let vague = |w: &str| !of_user_early && (g.vague.contains(&w) || en.vague.contains(&w));
     let mut ow: Vec<String> = words(obj)
         .into_iter()
-        .filter(|w| !fw(w) && !filler(w) && !contraction(w))
+        .filter(|w| !fw(w) && !filler(w) && !contraction(w) && !vague(w))
         .collect();
     if let Some((v, w)) = &m.verb
         && !m.modal
@@ -552,7 +671,18 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
     // Nouns that name a record as a whole: the user node's declared ones,
     // and the grammar's verbs of holding said as nouns ("records").
     let whole = whole_nouns(lang, g);
-    let record_nouns: BTreeSet<String> = whole.union(&holding).cloned().collect();
+    // The user node's whole nouns ("memory", "information") name a record
+    // only of the user ("what I know about you"); of anything else they
+    // are its own ("memory details for the machine": the Mac's memory).
+    let of_the_user = text::has_form_in(&obj_low, g, |g| g.of_you)
+        || obj_words
+            .iter()
+            .any(|w| g.you.contains(&w.as_str()) || en.you.contains(&w.as_str()));
+    let record_nouns: BTreeSet<String> = if of_the_user {
+        whole.union(&holding).cloned().collect()
+    } else {
+        holding.clone()
+    };
     let mut verb: Option<String> = None;
     if let Some(first) = ow.first()
         && (m.modal || !record_nouns.contains(&stem(first, g)))
@@ -617,7 +747,12 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
     let you = obj_set
         .iter()
         .any(|w| in_either(w, g.you, en.you) || in_either(w, grammar::DE.you, &[]));
-    let of_you = text::has_form_in(&obj_low, g, |g| g.of_you)
+    // The user's own question said back ("I don't know what you know
+    // about me" to "What do you know about me ?"): its words are the
+    // user's, "me" the user (the approved echo rule).
+    let echo = echoed(&r.text[at..], rec, g);
+    let of_you = echo
+        || text::has_form_in(&obj_low, g, |g| g.of_you)
         || (you && (!told.is_empty() || !did.is_empty()));
     let reading_verbs: BTreeSet<String> = stem_set(g.reading)
         .union(&stem_set(en.reading))
@@ -640,15 +775,28 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
             .filter(|l| common.iter().any(|n| about(l).contains(n)))
             .collect();
         let vs = stem(&verb, g);
+        // A feature's fact saying Bot changes it when told acts on it for
+        // every act its node declares (the reviewer's ruling, must 66:
+        // "control" against "you change them by telling me").
+        let told_to = |l: &Line| {
+            lower(&l.text).contains(&lower(BY_TELLING_ME))
+                && feature_of(l).is_some_and(|f| {
+                    f.acts
+                        .iter()
+                        .filter(|(c, _)| *c == code(lang) || *c == "en")
+                        .flat_map(|(_, a)| a.iter())
+                        .any(|(base, _, _)| stem(base, g) == vs)
+                })
+        };
         let acts: Vec<&Line> = on_thing
             .iter()
             .copied()
-            .filter(|l| stems_of(l, lang, g).contains(&vs))
+            .filter(|l| stems_of(l, lang, g).contains(&vs) || told_to(l))
             .collect();
         let bot_mark = lower(BOT_DOES.split(" for ").next().unwrap_or(BOT_DOES));
         let bot_does = acts
             .iter()
-            .find(|l| !text::find_form(&lower(&l.text), &bot_mark).is_empty());
+            .find(|l| !text::find_form(&lower(&l.text), &bot_mark).is_empty() || told_to(l));
         let user_does = acts.iter().any(|l| {
             let lt = lower(&l.text);
             !text::find_form(&lt, &lower(USER_DOES)).is_empty()
@@ -769,6 +917,7 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
             "exact",
             "beyond",
             "else",
+            "other",
             "at",
             "all",
         ];
@@ -787,7 +936,8 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
             .filter(|w| !quiet.contains(&w.as_str()) && !filler(w))
             .map(|w| stem(w, g))
             .collect();
-        let settled = here.is_empty()
+        let settled = echo
+            || here.is_empty()
             || (here.len() == 1
                 && whole.contains(&here[0])
                 && own_words
@@ -817,6 +967,51 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
             .filter(|l| key.iter().any(|k| stems_of(l, lang, g).contains(k)))
             .collect();
         let full = if narrowed.is_empty() { node } else { narrowed };
+        // "I have no other information about you beyond that" (the
+        // reviewer's round-5 case): "other" is beyond what the draft
+        // itself says. A line it already says (its words, its time aside)
+        // is no other thing; Bot's own count of what it keeps is one.
+        let other = obj_words.iter().any(|w| in_either(w, g.other, en.other));
+        let full: Vec<&Line> = if other {
+            let said: BTreeSet<String> = content(&r.text, g).iter().map(|w| stem(w, g)).collect();
+            let lead: BTreeSet<String> = g
+                .told_words
+                .iter()
+                .chain(en.told_words)
+                .chain(g.noticing)
+                .chain(en.noticing)
+                .chain(&["bot", "bot's", "user", "user's"])
+                .map(|w| stem(w, g))
+                .collect();
+            let unsaid = |l: &&Line| {
+                let t = l.text.trim_end();
+                let t = match t.rfind(" (") {
+                    Some(i) if t.ends_with(')') || t.ends_with(").") => &t[..i],
+                    _ => t,
+                };
+                content(t, g)
+                    .iter()
+                    .map(|w| stem(w, g))
+                    .any(|w| !lead.contains(&w) && !said.contains(&w))
+            };
+            // A line saying there is none of something ("Besides your
+            // name, you haven't told Bot anything") is no other thing,
+            // and never makes "no other" true on its own.
+            // The user block's own lines too ("The user has 12
+            // accounts"), as the prompt now words them.
+            let block = rec
+                .iter()
+                .copied()
+                .filter(|l| l.section == Section::Part("user".to_owned()));
+            full.into_iter()
+                .chain(how.iter().copied())
+                .chain(block)
+                .filter(|l| positive(l, lang, g))
+                .filter(unsaid)
+                .collect()
+        } else {
+            full
+        };
         if full.is_empty() || full.iter().any(|l| !positive(l, lang, g)) {
             return None;
         }

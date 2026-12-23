@@ -59,9 +59,9 @@ pub use lookup::{
     times_words, valence,
 };
 pub use types::{
-    ASKED, AliasKind, Bucket, Cardinality, EventKind, Family, Field, FormKind, KEEP, LinkKind,
-    NodeKind, Object, Predicate, QualityDim, REFLECTION, REFLECTION_WORD, RecordKind, Role, Said,
-    Scale, Sort, Source, Walk,
+    ASKED, ActForms, AliasKind, Bucket, Cardinality, EventKind, Family, Field, FormKind, KEEP,
+    LinkKind, NodeKind, Object, Predicate, QualityDim, REFLECTION, REFLECTION_WORD, RecordKind,
+    Role, Said, Scale, Sort, Source, Walk,
 };
 pub use ui::{
     MemoryRegistryInfo, RegistryEventInfo, RegistryKindInfo, RegistryNameInfo, RegistrySortInfo,

@@ -68,7 +68,7 @@ fn run_11_a_branch_with_its_clauses_punctuation_stands() {
 #[test]
 fn run_11_a_result_after_a_read_stands() {
     let listing = "- Every one of your processes (read by code, complete: 0): none; no other processes\n- Every one of your paired computers (read by code, complete: 0): none; no other paired computers";
-    for (question, draft, said) in [
+    for (question, draft, _cut_before_d200) in [
         (
             "how many processes are running",
             "I have read that there are no processes running.",
@@ -87,13 +87,15 @@ fn run_11_a_result_after_a_read_stands() {
     ] {
         let turn = Turn::new(question, listing, &[]);
         let kept = turn.plain(draft).unwrap();
-        assert_eq!(words(&kept), said, "{draft}");
+        // D-200: code never edits the answer; the right result stands as
+        // the model wrote it (on a chat turn the tiers note its talk of
+        // the read).
+        assert_eq!(words(&kept), draft, "{draft}");
     }
+    // D-200: talk of the read alone is no longer cut to nothing here; on
+    // a chat turn the tiers send it back (workings, judged::tests).
     let turn = Turn::new("how many processes are running", listing, &[]);
-    assert_eq!(
-        turn.plain("I read the records.").err(),
-        Some(Refusal::Hedge)
-    );
+    assert_eq!(turn.plain("I read the records.").err(), None);
 }
 
 /// "List my projects." answered with the listing stands. 0.5.11 (no

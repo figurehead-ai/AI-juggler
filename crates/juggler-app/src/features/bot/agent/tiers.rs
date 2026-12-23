@@ -12,6 +12,10 @@
 //! redraft is sent back with one note holding everything open at that
 //! point: hard faults first, then notes, then the run-on (a cap-cut step
 //! is told to say it shorter, [`super::SAY_IT_SHORTER`]).
+//! A turn whose only open notes are style ones
+//! ([`super::judged::Class::is_style`]: talk of how Bot works, a training
+//! disclaimer, a question back, the user's records said as Bot's, the
+//! run-on) gets one redraft of the two (the reviewer's cause-2 ruling).
 //!
 //! **Which draft ships.** A draft with nothing open ships at once. With
 //! the budget used, the drafts with no hard fault are the candidates: the
@@ -264,9 +268,17 @@ impl Run<'_, '_> {
                 run_on,
             });
         }
+        // The reviewer's cause-2 ruling: a redraft costs the user ~10 s, so
+        // a turn whose only open notes are style ones gets one, not two.
+        let style_only = !hard && verdict.notes.iter().all(|n| n.class.is_style());
+        let budget_left = if style_only {
+            self.redrafts_left.saturating_sub(REDRAFTS - 1)
+        } else {
+            self.redrafts_left
+        };
         let route = if !open {
             Route::Pass
-        } else if may_redraft && self.redrafts_left > 0 {
+        } else if may_redraft && budget_left > 0 {
             Route::Redraft
         } else {
             Route::Settle

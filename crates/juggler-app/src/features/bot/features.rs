@@ -39,6 +39,20 @@ pub struct Feature {
     /// Its facts now, each a short line, read from the module that owns
     /// them (none when it can't be read).
     pub facts: fn(&Arc<AppState>, i64) -> Vec<String>,
+    /// The acts that change it, per language code, as
+    /// [`crate::features::ai::world::pack::ActForms`] (the reviewer's
+    /// ruling, must 66: "I can't directly control how often Bot reports"
+    /// against a node Bot changes when told): what §3.6's checks read as
+    /// an act on it.
+    pub acts: &'static [(
+        &'static str,
+        &'static [crate::features::ai::world::pack::ActForms],
+    )],
+    /// What a fact of it holds, per language code: a fact's words ("report
+    /// days: every day") and the words of what it holds ("weekends"), so a
+    /// sentence denying one of them is held to the fact (the reviewer's
+    /// ruling, must 66: "I don't create reports on weekends anymore").
+    pub holds: &'static [(&'static str, &'static str, &'static [&'static str])],
 }
 
 impl std::fmt::Debug for Feature {
@@ -79,6 +93,52 @@ pub const REPORTS: Feature = Feature {
         }
         facts
     },
+    acts: &[
+        (
+            "en",
+            &[
+                ("change", "changed", "changing"),
+                ("control", "controlled", "controlling"),
+                ("set", "set", "setting"),
+                ("adjust", "adjusted", "adjusting"),
+            ],
+        ),
+        (
+            "de",
+            &[
+                ("ändern", "geändert", ""),
+                ("steuern", "gesteuert", ""),
+                ("einstellen", "eingestellt", ""),
+                ("anpassen", "angepasst", ""),
+            ],
+        ),
+    ],
+    holds: &[
+        (
+            "en",
+            "report days: every day",
+            &[
+                "weekend",
+                "weekends",
+                "saturday",
+                "saturdays",
+                "sunday",
+                "sundays",
+            ],
+        ),
+        (
+            "de",
+            "report days: every day",
+            &[
+                "wochenende",
+                "wochenenden",
+                "samstag",
+                "samstags",
+                "sonntag",
+                "sonntags",
+            ],
+        ),
+    ],
 };
 
 /// Watches.
@@ -92,6 +152,8 @@ pub const WATCHES: Feature = Feature {
     changed_in: "on the Watches screen; quiet hours in Settings \u{203a} Notifications",
     opened_by: None,
     facts: |state, _| watch_facts(state),
+    acts: &[],
+    holds: &[],
 };
 
 /// How fresh the Accounts' usage readings are kept.
@@ -105,6 +167,8 @@ pub const USAGE_READINGS: Feature = Feature {
     changed_in: "Settings \u{203a} Accounts \u{203a} Usage readings",
     opened_by: None,
     facts: |state, _| usage_facts(state),
+    acts: &[],
+    holds: &[],
 };
 
 /// The progress note asked before a report.
@@ -118,6 +182,8 @@ pub const PROGRESS_NOTE: Feature = Feature {
     changed_in: "Settings \u{203a} AI \u{203a} Bot reports (\u{201c}Ask each agent for a progress note\u{201d})",
     opened_by: None,
     facts: |state, _| vec![progress_note_fact(state)],
+    acts: &[],
+    holds: &[],
 };
 
 /// 0.5.11 (no keyword routing: the look-up's `unknown` cue said these
@@ -134,6 +200,8 @@ pub const NOT_RECORDED: Feature = Feature {
     changed_in: "",
     opened_by: None,
     facts: |_, _| NOT_RECORDED_FACTS.map(str::to_owned).to_vec(),
+    acts: &[],
+    holds: &[],
 };
 
 /// [`NOT_RECORDED`]'s facts, data lines.

@@ -208,11 +208,11 @@ fn the_time_is_given_and_checked() {
     // 0.5.9 (the coordinator's ruling): a sentence with no handle is
     // held as a plain reply is, so a time nothing gave goes back as a
     // number with no source, as a plain reply's always did.
+    // Bot v3 §3.6: the tiers' note names the time nothing gave.
     assert!(
-        requests[1].prompt.contains("stated a time")
-            || requests[1]
-                .prompt
-                .contains("is in nothing you were given or read"),
+        requests[1]
+            .prompt
+            .contains("says \u{201c}03:17\u{201d}, but nothing you were given holds it"),
         "{}",
         requests[1].prompt
     );
@@ -963,11 +963,12 @@ fn a_send_back_quotes_the_draft_and_names_what_to_change() {
     ));
     assert_eq!(said, "Paris is the capital of France.");
     let told = &fake.requests.borrow()[1].prompt;
+    // Bot v3 §3.6 (ruling 3, the fix-it wording): one note quotes the
+    // draft and the sentence to change, and says why.
     assert!(
         told.contains(&format!("Your draft: \u{201c}{ADVISED}\u{201d}"))
-            && told.contains("The part to change: \u{201c}You have 4321 pools.\u{201d}")
-            && told.contains("4321 is in nothing you were given or read")
-            && told.contains("Write the same answer without that problem."),
+            && told.contains("\u{201c}You have 4321 pools.\u{201d} says \u{201c}4321\u{201d}, but nothing you were given holds it")
+            && told.contains("Keep the rest of your answer as it is."),
         "{told}"
     );
     let advice = Fake::steps(vec![ScriptStep::Text(
@@ -1104,7 +1105,9 @@ fn a_failed_rewrite_ends_on_the_records_found() {
     let again = ScriptStep::answer(
         &[
             ("\u{201c}api\u{201d} is working.", &["r1"]),
-            ("I'll pause it for you when it finishes.", &["r1"]),
+            // The reviewer's #4: a will-do is a note, so the rewrite that
+            // still fails claims a done act too.
+            ("I paused it for you.", &["r1"]),
         ],
         true,
     );
@@ -1123,9 +1126,11 @@ fn a_failed_rewrite_ends_on_the_records_found() {
     };
     assert_eq!(found.rows.len(), 1, "its record a linked row");
     let told = &fake.requests.borrow()[2].prompt;
+    // Bot v3 §3.6 (ruling 3): the note quotes the sentence and says why.
     assert!(
-        told.contains("The part to change: \u{201c}i restarted\u{201d}")
-            || told.contains("The part to change: \u{201c}I restarted"),
+        told.contains(
+            "\u{201c}I restarted \u{201c}api\u{201d}.\u{201d} says you did something no tool did"
+        ),
         "{told}"
     );
     assert_eq!(
@@ -1150,16 +1155,11 @@ fn a_question_back_before_any_read_goes_back_to_read_first() {
         web_asks(),
     ]);
     let end = ask(&goal("whats up with my stuff"), &fake, RunKind::Turn);
-    assert_eq!(ended_on(&end), "\u{201c}web\u{201d} asks you.");
-    let told = &fake.requests.borrow()[1].prompt;
-    assert!(
-        told.contains("read what you can first (what needs the user, their sessions)"),
-        "{told}"
-    );
-    assert!(
-        end.steps.iter().any(|s| s.outcome == "read_first"),
-        "{:#?}",
-        end.steps
+    // Bot v3 §3.6 (read_first removed, the reviewer's accepted ruling):
+    // before any read, a draft that only asks back is the model's own call.
+    assert_eq!(
+        ended_on(&end),
+        "I'm not sure what you mean \u{2014} can you say more?"
     );
 
     // A question back after a read goes back to say what the read shows.
@@ -1188,20 +1188,15 @@ fn a_question_back_before_any_read_goes_back_to_read_first() {
     };
     assert!(!found.rows.is_empty(), "what was found, as rows");
 
-    // Asked back twice with nothing read and nothing found: never the
-    // refused question (0.5.9); Bot v3 §3.6: the one fixed line that Bot
-    // couldn't answer, never a reply code picked by the question's words.
+    // Asked back with nothing read: the model's own call (read_first
+    // removed), so it stands.
     let twice = Fake::steps(vec![asked(), asked()]);
     let end = ask(&goal("whats up with my stuff"), &twice, RunKind::Turn);
     assert_eq!(
         ended_on(&end),
-        super::resort::unanswered(BotLang::En),
+        "I'm not sure what you mean \u{2014} can you say more?",
         "{:#?}",
         end.steps
-    );
-    assert_eq!(
-        end.steps.last().map(|s| s.outcome.as_str()),
-        Some("answer_none")
     );
 }
 
@@ -1210,12 +1205,18 @@ fn a_question_back_before_any_read_goes_back_to_read_first() {
 /// before an answer goes; the answer stands.
 #[test]
 fn a_question_back_before_an_answer_is_left_out() {
-    let fake = Fake::steps(vec![ScriptStep::Text(
-        "I'm not sure what you mean by \u{201c}codex\u{201d} \u{2014} can you clarify which account? You have 2 sessions."
-            .to_owned(),
-    )]);
+    // D-200: code never cuts the question back; the tiers send it back
+    // and the redraft answers (bot-v3 §3.6).
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(
+            "I'm not sure what you mean by \u{201c}codex\u{201d} \u{2014} can you clarify which account? You have 2 sessions."
+                .to_owned(),
+        ),
+        ScriptStep::Text("You have 2 sessions.".to_owned()),
+    ]);
     let end = ask(&goal("and codex?"), &fake, RunKind::Turn);
     assert_eq!(ended_on(&end), "You have 2 sessions.");
+    assert!(fake.requests.borrow().len() >= 2, "sent back first");
 }
 
 /// 0.5.7 (the coordinator's ruling on must 43 and 45): a find with a state
@@ -1304,8 +1305,11 @@ fn a_zero_off_a_refused_read_goes_back_unread() {
         &fake,
         RunKind::Turn,
     );
+    // Bot v3 §3.6: the zero nothing holds is the tiers' hard figure.
     assert!(
-        end.steps.iter().any(|s| s.outcome == "unread"),
+        end.steps
+            .iter()
+            .any(|s| s.outcome == "unread" || s.outcome == "judged_hard"),
         "{:#?}",
         end.steps
     );

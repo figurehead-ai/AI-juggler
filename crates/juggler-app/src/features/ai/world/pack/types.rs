@@ -338,7 +338,21 @@ pub struct NodeKind {
     /// this phrase name a held record?" of the kind, never of a list of
     /// its own (bot-v3 §3.6).
     pub whole: &'static [(&'static str, &'static [&'static str])],
+    /// The acts that change a node of it, per language code, each as
+    /// [`ActForms`] ("stop", "stopped", "stopping"): AI Juggler's acts on
+    /// it, which Bot only drafts. Bot saying one done or under way with no
+    /// act tool run this turn claims an act no tool did (bot-v3 §3.6's
+    /// hard tier); saying it will do one is a note.
+    pub acts: &'static [(&'static str, &'static [ActForms])],
+    /// The nouns its lines' facts are spoken of with, per language code
+    /// (an Account's "% left" line answers "room" and "usage"): a line of
+    /// the kind is read with them (bot-v3 §3.6, the reviewer's ruling).
+    pub nouns: &'static [(&'static str, &'static [&'static str])],
 }
+
+/// An act's forms: its base ("stop"), said done ("stopped"), and under
+/// way ("stopping"; empty in a language with no such form).
+pub type ActForms = (&'static str, &'static str, &'static str);
 
 impl NodeKind {
     /// A kind of `sort` named `name`: the defaults gyrus gives a kind
@@ -374,6 +388,8 @@ impl NodeKind {
             row: None,
             name_head: false,
             whole: &[],
+            acts: &[],
+            nouns: &[],
         }
     }
 

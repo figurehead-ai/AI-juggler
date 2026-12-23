@@ -215,9 +215,11 @@ fn a_question_back_is_read_by_meaning_and_a_hand_back_is_left_out() {
             ..TODAY
         },
     ] {
+        // D-200, and the reviewer's ruling: "Shall I dig into anything
+        // more?" after a real answer ships as written.
         assert_eq!(
             tidied(&[answer, NEXT_DRAFT], judge, &sense).unwrap(),
-            said(&[answer]),
+            said(&[answer, NEXT_DRAFT]),
             "{judge:?}"
         );
     }

@@ -48,7 +48,7 @@ const LEAD: &[&str] = &[
 
 /// Whether `text` is a lead-in over bare names and nothing else: "Here's
 /// what I found: “Grok”." (run 13) says no fact about them.
-fn bare_names(text: &str) -> bool {
+pub(super) fn bare_names(text: &str) -> bool {
     let segments = quote_segments(text);
     // 0.5.11 (the gate's 0.5.73 run, must 29: Bot quoting its own last
     // report, "“Team is near its weekly limit.”", was dropped as a bare

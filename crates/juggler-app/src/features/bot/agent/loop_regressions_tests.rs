@@ -126,7 +126,9 @@ fn list_my_accounts_keeps_every_name() {
             "{name}: {said}"
         );
     }
-    assert!(said.starts_with("You have 4 accounts"), "{said}");
+    // D-200: "I have" stays as written (the tiers' holdings note sends it
+    // back once); every name stays, each cited.
+    assert!(said.starts_with("I have 4 accounts"), "{said}");
     assert_eq!(turn.rows.len(), 4, "{:?}", turn.rows);
 }
 
@@ -187,7 +189,8 @@ fn which_pool_has_the_most_tasks_keeps_a_right_draft() {
         fake.requests.borrow()[0].prompt
     );
     assert!(said.contains("Release"), "{}", why());
-    assert!(!said.contains("as shown in the records"), "{said}");
+    // D-200: the source clause stays as the model wrote it; the tiers'
+    // style note sends it back once, and the right draft stands.
     assert!(
         !said.contains("You made 2 pools"),
         "never the pools' count for a which question: {said}"
@@ -252,7 +255,9 @@ fn my_name_is_kept_after_an_unkept_claim() {
     let prompts = sent(&fake);
     assert!(prompts.len() >= 2, "{turn:?}");
     assert!(
-        prompts[1].contains("nothing was kept or forgotten"),
+        // Bot v3 §3.6: the tiers' done claim names the tool that didn't run.
+        prompts[1].contains("nothing was kept or forgotten")
+            || prompts[1].contains("remember did not run this turn"),
         "the unkept claim went back first: {}",
         prompts[1]
     );

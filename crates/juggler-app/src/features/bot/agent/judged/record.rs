@@ -175,6 +175,10 @@ pub fn record(prompt: &str) -> Vec<Line> {
     let mut lines = Vec::new();
     let mut section = Section::Top;
     let mut in_quote = false;
+    // A prompt that opens with the instructions (`prompt::instructions`'
+    // role line, "You are …") has them before its first part: their
+    // examples ("stop api", "the api session") are no line it was given.
+    let mut in_instructions = prompt.trim_start().starts_with("You are ");
     let mut parents: Vec<(usize, Vec<String>, String)> = Vec::new();
     let said = |text: String| Line {
         section: Section::Said,
@@ -190,6 +194,7 @@ pub fn record(prompt: &str) -> Vec<Line> {
         }
         if !in_quote {
             if let Some((closing, name)) = part_tag(s) {
+                in_instructions = false;
                 section = if closing {
                     Section::Top
                 } else {
@@ -208,7 +213,7 @@ pub fn record(prompt: &str) -> Vec<Line> {
                 }
             }
         }
-        if s.is_empty() {
+        if s.is_empty() || (in_instructions && section == Section::Top) {
             continue;
         }
         if !in_quote {

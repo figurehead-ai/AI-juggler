@@ -46,7 +46,7 @@ pub enum Class {
     Done,
     /// Said only in Bot's own earlier reply.
     SaidBefore,
-    /// A clock time held for another day.
+    /// A clock time held only for another day (hard: the day is the frame).
     Frame,
     /// Held in an earlier turn, and different now.
     Changed,
@@ -66,6 +66,21 @@ pub enum Class {
     RunOn,
     /// What a named source says, and it doesn't.
     Source,
+    /// Bot says it can do what its ability line says the user does.
+    Ability,
+    /// Bot speaks as the user ("I'm Jordan").
+    AsUser,
+    /// A figure an earlier turn gave for one named subject, said of more.
+    EarlierPart,
+    /// Talk of how Bot works inside (a style note).
+    Workings,
+    /// Answering from training while context was given (a style note).
+    Training,
+    /// A question back that what was given answers (a style note).
+    AskedBack,
+    /// The user's records said as Bot's ("I have 4 accounts"; a style
+    /// note).
+    Holdings,
 }
 
 impl Class {
@@ -88,7 +103,24 @@ impl Class {
             Self::Acting => "acting",
             Self::RunOn => "run_on",
             Self::Source => "source",
+            Self::Ability => "ability",
+            Self::AsUser => "speaks_as_user",
+            Self::EarlierPart => "earlier_part",
+            Self::Workings => "workings",
+            Self::Training => "training",
+            Self::AskedBack => "asked_back",
+            Self::Holdings => "holdings",
         }
+    }
+
+    /// A style note (the reviewer's cause-2 ruling): a turn whose only
+    /// open notes are these gets one redraft, not two.
+    #[must_use]
+    pub const fn is_style(self) -> bool {
+        matches!(
+            self,
+            Self::Workings | Self::Training | Self::AskedBack | Self::Holdings | Self::RunOn
+        )
     }
 }
 
@@ -143,6 +175,9 @@ pub struct Verdict {
     /// A denial is the whole answer: once its sentence is gone, no other
     /// sentence carries a held figure, a held name or a cited record.
     pub denial_is_all: bool,
+    /// Every sentence of the draft has a fault: the faults are the whole
+    /// answer (ruling 3: the note asks for the answer from the lines).
+    pub whole: bool,
 }
 
 /// What an earlier turn's line says now, read again by its record's key.
@@ -347,6 +382,29 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
                 .collect();
             let held_before = as_held(&same);
             if let Some(l) = holds::figure_held(f, &held_before, lang) {
+                // Ruling 1 (N5, N6): when an earlier turn's line gave it for
+                // one of the subjects named, the note quotes that line and
+                // says what it is about, never "only in your own reply". A
+                // figure no reply of Bot's said stays as the rest decide.
+                let part: Vec<&Line> = d
+                    .earlier
+                    .iter()
+                    .filter(|l| holds::same_subject(r, l, lang, false))
+                    .collect();
+                if let Some(line) = holds::figure_held(f, part.iter().copied(), lang) {
+                    let lt = norm_name(&line.text).to_lowercase();
+                    let about = r
+                        .names
+                        .iter()
+                        .find(|n| lt.contains(&norm_name(n).to_lowercase()))
+                        .cloned()
+                        .unwrap_or_default();
+                    v.notes.push(Fault {
+                        said: f.text.clone(),
+                        ..Fault::new(Class::EarlierPart, r, format!("{about}\n{}", line.text))
+                    });
+                    continue;
+                }
                 v.notes.push(Fault {
                     said: f.text.clone(),
                     ..Fault::new(Class::SaidBefore, r, l.text.clone())
@@ -359,16 +417,30 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
                     frames: Vec::new(),
                     ..f.clone()
                 };
+                // Ruling 2 (bt-…145): the day is the frame, so a clock
+                // held only on another day is hard.
                 if let Some(l) = holds::figure_held(&any_day, &rec, lang) {
-                    v.notes.push(Fault {
+                    v.hard.push(Fault {
                         said: f.text.clone(),
                         ..Fault::new(Class::Frame, r, l.text.clone())
                     });
                     continue;
                 }
             }
-            let why = holds::frame_reason(f, &compounded, &rec, lang)
-                .map_or_else(String::new, |(why, line)| format!("{why}\n{line}"));
+            // Ruling 3: with no frame to name, the fix-it quotes the
+            // nearest given line of the same subject, or says none is.
+            let why = holds::frame_reason(f, &compounded, &rec, lang).map_or_else(
+                || {
+                    let named = lines.len() < rec.len();
+                    lines
+                        .iter()
+                        .find(|l| named && l.section.is_record())
+                        .map_or_else(String::new, |l| {
+                            format!("nothing you were given holds it; the line given of the same subject says\n{}", l.text)
+                        })
+                },
+                |(why, line)| format!("{why}\n{line}"),
+            );
             v.hard.push(Fault {
                 said: f.text.clone(),
                 ..Fault::new(Class::Figure, r, why)
@@ -411,7 +483,7 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
             .filter(|l| l.section != Section::Said)
             .cloned()
             .collect();
-        if let Some(why) = done::claimed(r, &d.ran, &acts_rec, lang) {
+        if let Some(why) = done::claimed(r, &d.ran, &acts_rec, lang, d.question) {
             v.hard.push(Fault::new(Class::Done, r, why));
         }
     }
@@ -421,17 +493,9 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
         &rec_no_bot,
         &d.ran,
         lang,
+        d.question,
         &mut unsettled,
     ));
-    // A sentence the state check notes isn't noted again for its clock's day.
-    let stated: BTreeSet<String> = v
-        .notes
-        .iter()
-        .filter(|n| n.class == Class::State)
-        .map(|n| n.sentence.clone())
-        .collect();
-    v.notes
-        .retain(|n| !(n.class == Class::Frame && stated.contains(&n.sentence)));
     for r in &reads {
         if let Some(a) = noted::attributed(r, &rec_no_bot, lang, &mut unsettled) {
             v.notes.push(a);
@@ -448,6 +512,13 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
     let mut seen = BTreeSet::new();
     v.notes
         .retain(|n| seen.insert((n.class, n.sentence.clone(), n.detail.clone())));
+    let faulted: BTreeSet<&str> = v
+        .hard
+        .iter()
+        .chain(&v.notes)
+        .map(|f| f.sentence.as_str())
+        .collect();
+    v.whole = !reads.is_empty() && reads.iter().all(|r| faulted.contains(r.shown.as_str()));
     v.denial_is_all = !denied_at.is_empty()
         && carries
             .iter()
@@ -487,7 +558,7 @@ pub fn fix_line(f: &Fault, denial_is_all: bool) -> String {
         Class::Figure => match d.split_once('\n') {
             Some((why, line)) => format!("{q}: {why}: \u{201c}{line}\u{201d}."),
             None => format!(
-                "{q} says \u{201c}{}\u{201d}, but nothing you were given holds it.",
+                "{q} says \u{201c}{}\u{201d}, but nothing you were given holds it, and no line of the same subject is given.",
                 f.said
             ),
         },
@@ -522,6 +593,35 @@ pub fn fix_line(f: &Fault, denial_is_all: bool) -> String {
             format!("{q} speaks of things the user told you, but no line holds one.")
         }
         Class::Acting => format!("{q} says you will do something no tool did this turn ({d})."),
+        Class::Ability => format!(
+            "{q} says you can do this, but the line given says how it is done: \u{201c}{d}\u{201d}."
+        ),
+        Class::AsUser => {
+            format!("{q}: You are Bot. {d} is the user; say it to them as \u{2018}you\u{2019}.")
+        }
+        Class::Workings => format!(
+            "{q} speaks of how you work inside (\u{201c}{d}\u{201d}). Say only the answer, in plain words."
+        ),
+        Class::Training => format!(
+            "{q} says you answer from your training (\u{201c}{d}\u{201d}), but you were given lines for this. Answer from them."
+        ),
+        Class::AskedBack => match d.split_once('\n') {
+            Some((_, line)) => format!(
+                "{q} asks the user back, but what you were given answers it: \u{201c}{line}\u{201d}. Answer from it."
+            ),
+            None => format!("{q} asks the user back, but what you were given answers it."),
+        },
+        Class::Holdings => format!(
+            "{q} says the user's {d} as yours. They are the user's: say \u{2018}you have\u{2019} and \u{2018}your\u{2019}."
+        ),
+        Class::EarlierPart => match d.split_once('\n') {
+            Some((about, line)) => format!(
+                "{q}: an earlier turn gave this of \u{201c}{about}\u{201d} only, not of the rest this sentence names: \u{201c}{line}\u{201d}."
+            ),
+            None => {
+                format!("{q}: an earlier turn gave this of one thing only: \u{201c}{d}\u{201d}.")
+            }
+        },
         Class::Source => match d.strip_prefix("no given line speaks of ") {
             Some(what) => {
                 format!("{q} says what a source says, but no given line speaks of {what}.")
@@ -552,9 +652,30 @@ pub fn fix_it(v: &Verdict) -> Option<String> {
         ));
     }
     let mut out = NOTE_HEAD.to_owned();
-    for f in faults {
+    for f in &faults {
         out.push_str("\n- ");
         out.push_str(&fix_line(f, v.denial_is_all));
+    }
+    // Ruling 3: a note on a sentence that is the whole answer asks for the
+    // answer from the lines it was held against, quoted.
+    if v.whole && v.hard.is_empty() {
+        let lines: BTreeSet<&str> = faults
+            .iter()
+            .filter(|f| {
+                !matches!(
+                    f.class,
+                    Class::RunOn | Class::Internals | Class::NothingTold
+                )
+            })
+            .flat_map(|f| f.detail.lines())
+            .filter(|l| l.starts_with("- "))
+            .collect();
+        if !lines.is_empty() {
+            out.push_str("\nAnswer from these lines, in your own words:");
+            for l in lines {
+                out.push_str(&format!("\n\u{201c}{l}\u{201d}"));
+            }
+        }
     }
     Some(out)
 }

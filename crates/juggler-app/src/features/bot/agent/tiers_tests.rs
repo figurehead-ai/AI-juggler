@@ -157,3 +157,35 @@ fn a_room_figure_that_changed_since_gets_the_note() {
         requests[1].prompt
     );
 }
+
+/// §3.6, the reviewer's round-4 case: one note-level sentence never costs
+/// the whole answer. Every redraft says it again word for word; the rest
+/// holds, so the latest draft with no hard fault ships, never "I couldn't
+/// answer that". A style note's one redraft and a note's two alike.
+#[test]
+fn a_note_said_again_in_every_redraft_never_costs_the_answer() {
+    for noted in [
+        "There was an error in the arguments.",
+        "I'll remember that you check team often.",
+    ] {
+        let draft = format!("\u{201c}team\u{201d} has 58% left of its 5-hour window. {noted}");
+        let followed = super::Goal {
+            thread: Thread {
+                given: vec![team_given(42)],
+                ..Thread::default()
+            },
+            ..goal("and how much is left on team?")
+        };
+        let fake = Fake::steps(vec![says(&draft), says(&draft), says(&draft)]);
+        let end = ask(&followed, &fake, RunKind::Turn);
+        let steps = answer_steps(&end);
+        assert_eq!(steps[0], "judged_note", "{noted}: {:#?}", end.steps);
+        assert!(!steps.contains(&"judged_hard"), "{noted}: {steps:?}");
+        assert_eq!(
+            steps.last(),
+            Some(&"answer_kept_draft"),
+            "{noted}: {steps:?}"
+        );
+        assert_eq!(shown(&end), draft, "{noted}");
+    }
+}

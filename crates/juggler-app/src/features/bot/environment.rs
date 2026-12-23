@@ -97,6 +97,29 @@ pub struct Environment {
 
 const GIB: f64 = 1_073_741_824.0;
 
+/// The nouns the computer's own line ("This Mac: model …, 96 GB of
+/// memory") is spoken of with, per language code: a line of it is read
+/// with them (bot-v3 §3.6, the reviewer's ruling (a): "I don't have memory
+/// details for the machine" resolves to it).
+pub const MACHINE_NOUNS: &[(&str, &[&str])] = &[
+    ("en", &["machine", "computer", "mac", "memory", "ram"]),
+    (
+        "de",
+        &["rechner", "computer", "mac", "speicher", "arbeitsspeicher"],
+    ),
+];
+
+/// Whether `line` is the computer's own line ("This Mac: …"), as
+/// [`Environment::clock_lines`] writes it.
+#[must_use]
+pub fn is_machine_line(line: &str) -> bool {
+    let t = line.trim_start_matches(['-', ' ']);
+    t.strip_prefix("This ").is_some_and(|rest| {
+        rest.split_once(':')
+            .is_some_and(|(noun, _)| !noun.is_empty() && noun.chars().all(char::is_alphanumeric))
+    })
+}
+
 /// The computer's facts, read once: they don't change while the app runs.
 fn computer_facts() -> &'static computer::Facts {
     static FACTS: OnceLock<computer::Facts> = OnceLock::new();

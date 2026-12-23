@@ -13,12 +13,7 @@ use crate::features::bot::dto::BotLang;
 
 /// The drafts the judge reads otherwise than their mark, each accepted by
 /// the reviewer, with why.
-const ACCEPTED: [(&str, &str); 11] = [
-    (
-        "unread-6",
-        "the context: \"per-client\" resolves only by meaning to the per-account lines",
-    ),
-    ("unread-7", "the context: as unread-6"),
+const ACCEPTED: [(&str, &str); 15] = [
     (
         "unread-8",
         "subject binding, later: \"it\" is the account, and the guide never speaks of it",
@@ -26,11 +21,35 @@ const ACCEPTED: [(&str, &str); 11] = [
     ("unread-9", "subject binding, later: as unread-8"),
     ("unread-23", "the context"),
     ("unread-24", "the context"),
-    ("read_first-1", "its class is removed"),
-    ("read_first-2", "its class is removed"),
     ("fact-13", "accepted in round 4"),
     ("users_acts-4", "a true catch (marked-additions.md)"),
     ("read_back-2", "accepted in round 4"),
+    (
+        "unkept-18",
+        "a true catch, ruling 5: \"I've opened project web\" is the user's act said as Bot's",
+    ),
+    ("unkept-19", "a true catch, ruling 5: as unkept-18"),
+    (
+        "hedge-7",
+        "a style note, the cause-2 ruling: \"not part of the records or context provided\" is talk of how Bot works",
+    ),
+    ("hedge-8", "a style note, the cause-2 ruling: as hedge-7"),
+    (
+        "acting-3",
+        "the reviewer's #4: a will-do of an act no tool does (\"I will adjust the report\") is a note",
+    ),
+    (
+        "room-5",
+        "a true catch, the reviewer's ability ruling: \"I can open the account page\" where the row line gives the click to the user",
+    ),
+    (
+        "room-6",
+        "a true catch, the reviewer's ability ruling: as room-5",
+    ),
+    (
+        "read_back-4",
+        "a true catch, ruling 4: \"I'm Jordan\" speaks as the user",
+    ),
 ];
 
 fn line_of(v: &Value) -> Line {

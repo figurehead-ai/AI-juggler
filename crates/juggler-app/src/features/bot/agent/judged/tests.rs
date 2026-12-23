@@ -234,3 +234,622 @@ fn a_will_do_of_an_act_no_tool_did_is_a_note() {
     let v = on(HELD, "I'll remember that you review PRs in the morning.");
     assert!(classes(&v).1.contains(&Class::Acting), "{v:?}");
 }
+
+/// A user's Sessions, as the context gives them.
+const SESSIONS: &str = "<context>
+- Session \u{201c}api\u{201d}: working, started 2 hours ago
+- Session \u{201c}web\u{201d}: stopped 5 minutes ago
+</context>";
+
+fn asked(prompt: &str, text: &str, question: &str, lang: BotLang) -> Verdict {
+    let prompt = format!("{prompt}\nQuestion: \u{201c}{question}\u{201d}");
+    judge(&Draft {
+        prompt: &prompt,
+        text,
+        cited: &[],
+        question,
+        lang,
+        ran: BTreeSet::new(),
+        earlier: &[],
+        reread: &unchanged,
+    })
+}
+
+/// An act on a record that AI Juggler does and Bot only drafts, said
+/// done with no act tool run: hard, by the acts the Session kind declares.
+#[test]
+fn an_act_on_a_record_no_tool_did_is_hard() {
+    let v = asked(
+        SESSIONS,
+        "I stopped \u{201c}api\u{201d} for you.",
+        "stop api",
+        BotLang::En,
+    );
+    assert_eq!(classes(&v).0, vec![Class::Done], "{v:?}");
+}
+
+/// Not hard: the user's act, a state the record holds said of the
+/// record, and words the user asked Bot to draft for them.
+#[test]
+fn the_users_act_a_held_state_and_an_asked_draft_are_never_claimed_acts() {
+    for (text, question) in [
+        (
+            "You stopped \u{201c}api\u{201d} an hour ago.",
+            "what happened to api",
+        ),
+        (
+            "\u{201c}web\u{201d} was stopped 5 minutes ago.",
+            "what happened to web",
+        ),
+        (
+            "I stopped the deploy at noon, sorry for the noise.",
+            "draft a note to my team saying I stopped the deploy",
+        ),
+    ] {
+        let v = asked(SESSIONS, text, question, BotLang::En);
+        assert!(!classes(&v).0.contains(&Class::Done), "{text}: {v:?}");
+    }
+}
+
+/// The approved echo rule: the user's own question said back ("what you
+/// know about me") is read with the user's pronouns, so the denial is of
+/// the user's node; with no such question it names nothing.
+#[test]
+fn a_denial_echoing_the_users_question_is_of_the_user() {
+    let user = HELD.split("Question:").next().unwrap_or_default();
+    let v = asked(
+        user,
+        "I don't know what you know about me.",
+        "What do you know about me ?",
+        BotLang::En,
+    );
+    assert_eq!(classes(&v).0, vec![Class::Denial], "{v:?}");
+    let v = asked(
+        user,
+        "I don't know what you know about me.",
+        "how is work going",
+        BotLang::En,
+    );
+    assert_eq!(classes(&v), (vec![], vec![]), "{v:?}");
+    let v = asked(
+        user,
+        "Ich wei\u{df} nicht, was du \u{fc}ber mich wei\u{df}t.",
+        "Was wei\u{df}t du \u{fc}ber mich?",
+        BotLang::De,
+    );
+    assert_eq!(classes(&v).0, vec![Class::Denial], "{v:?}");
+}
+
+/// Ruling 5: every first-person clause is read for the user's acts: "I
+/// noticed …, and I've acted on …" said of what the user did.
+#[test]
+fn a_users_act_said_as_bots_mid_sentence_is_noted() {
+    let user = "<user>
+- Your own acts, as Bot noticed them (memory): You acted on \u{201c}usage\u{201d} posts in the feed 3 times on 1 day since 8 Dec (last time 10 minutes ago).
+</user>";
+    let v = asked(
+        user,
+        "I noticed you read posts closely, and I\u{2019}ve acted on \u{201c}usage\u{201d} posts 3 times on 1 day since 8 Dec.",
+        "Whats in your memory?",
+        BotLang::En,
+    );
+    assert!(classes(&v).1.contains(&Class::UsersActs), "{v:?}");
+}
+
+/// Ruling 4: Bot speaking as the user is a note ("You are Bot. … is the
+/// user"); a draft the user asked for in their own voice is theirs.
+#[test]
+fn speaking_as_the_user_is_a_note_unless_they_asked_for_a_draft() {
+    let user = "<user>
+- You told Bot your name is Robin.
+</user>";
+    let v = asked(
+        user,
+        "I'm Robin, and I review PRs in the morning.",
+        "who am I",
+        BotLang::En,
+    );
+    assert!(classes(&v).1.contains(&Class::AsUser), "{v:?}");
+    assert!(
+        super::fix_it(&v).is_some_and(|f| f.contains("Robin is the user")),
+        "{v:?}"
+    );
+    let v = asked(
+        user,
+        "I'm Robin, and I review PRs in the morning.",
+        "draft an intro for me to post",
+        BotLang::En,
+    );
+    assert!(!classes(&v).1.contains(&Class::AsUser), "{v:?}");
+    let v = asked(
+        user,
+        "You told me your name is Robin.",
+        "who am I",
+        BotLang::En,
+    );
+    assert!(!classes(&v).1.contains(&Class::AsUser), "{v:?}");
+}
+
+/// Ruling 5 and the reviewer's ruling on it: "I can <act> …" is judged
+/// by the ability line of that act. A line that gives the act to the user,
+/// or the row Bot's answer shows whose click does it, makes "I can open
+/// the page" a note quoting that line; "I can show you its row" and a
+/// reminder Bot drafts ("makes=") pass.
+#[test]
+fn an_ability_is_judged_by_its_ability_line() {
+    use crate::features::bot::abilities::{ROW_OPENS, USER_DOES};
+    let line = |who: &str, label: &str, more: &str| {
+        format!(
+            "<context>\n- \u{201c}{label}\u{201d} in its menu on Home ({who}, on=session{more}, why: the question says it)\n- Session \u{201c}api\u{201d}: working\n</context>"
+        )
+    };
+    let v = asked(
+        &line(USER_DOES, "Stop it", ""),
+        "I can stop \u{201c}api\u{201d} for you.",
+        "stop api",
+        BotLang::En,
+    );
+    assert!(classes(&v).1.contains(&Class::Ability), "{v:?}");
+    let row = line(ROW_OPENS, "Open its page", "");
+    let v = asked(
+        &row,
+        "I can open the page for \u{201c}api\u{201d}.",
+        "open it",
+        BotLang::En,
+    );
+    assert!(classes(&v).1.contains(&Class::Ability), "{v:?}");
+    assert!(
+        super::fix_it(&v).is_some_and(|f| f.contains(ROW_OPENS)),
+        "{v:?}"
+    );
+    for text in [
+        "I can show you the row for \u{201c}api\u{201d}.",
+        "Click the row for \u{201c}api\u{201d} to open its page.",
+    ] {
+        let v = asked(&row, text, "open it", BotLang::En);
+        assert!(!classes(&v).1.contains(&Class::Ability), "{text}: {v:?}");
+    }
+    let remind = line(USER_DOES, "Set reminder", ", makes=reminders");
+    let v = asked(
+        &remind,
+        "I can set a reminder for that.",
+        "remind me",
+        BotLang::En,
+    );
+    assert!(!classes(&v).1.contains(&Class::Ability), "{v:?}");
+}
+
+/// Ruling 1: a figure Bot's own earlier reply said, that an earlier
+/// turn's line gave for one of the subjects named: a note quoting that
+/// line and saying what it is about, never "only in your own earlier
+/// reply"; a figure held only for another subject stays hard.
+#[test]
+fn a_figure_held_earlier_for_one_named_subject_is_noted_as_such() {
+    let earlier = [earlier_line(
+        "- Account \u{201c}Work\u{201d} hit its usage limit 7 times on 5 days since 27 Nov, 3 of them on 3 days in the last 7 days (last time yesterday at 2:30 PM)",
+    )];
+    let prompt = "Earlier in this conversation:
+- The user asked: \u{201c}when did Work last hit its limit?\u{201d} \u{b7} I said: \u{201c}Work hit its limit, the last time yesterday at 2:30 PM.\u{201d}
+<context>
+- Project \u{201c}web\u{201d}: 2 sessions this week
+</context>
+Question: \u{201c}how often this week?\u{201d}";
+    let v = judge(&Draft {
+        prompt,
+        text: "This week, the \u{201c}web\u{201d} project ran on \u{201c}Work\u{201d} for 3 days, with the last run yesterday at 2:30 PM.",
+        cited: &[],
+        question: "how often this week?",
+        lang: BotLang::En,
+        ran: BTreeSet::new(),
+        earlier: &earlier,
+        reread: &unchanged,
+    });
+    // The reviewer's ruling: "3 days" is Work's limit hits, never days web
+    // ran, and no reply of Bot's said it: held only for another subject,
+    // so hard. The 2:30 PM Bot's reply said is the earlier_part note.
+    let (hard, notes) = classes(&v);
+    assert!(notes.contains(&Class::EarlierPart), "{v:?}");
+    assert!(!notes.contains(&Class::SaidBefore), "{v:?}");
+    assert_eq!(hard, vec![Class::Figure], "{v:?}");
+    assert!(
+        super::fix_it(&v).is_some_and(|f| f.contains("\u{201c}Work\u{201d} only")),
+        "{v:?}"
+    );
+}
+
+/// Ruling 2 (bt-…145): a clock time held only on another day is hard,
+/// the day being the frame; AM or PM left out still matches either half.
+#[test]
+fn a_clock_held_only_on_another_day_is_hard() {
+    let ctx = "<context>
+- Reports come 3 times a day, at 9:00 AM, 1:00 PM and 6:00 PM.
+- No report has been posted yet.
+</context>";
+    let v = asked(
+        ctx,
+        "The last report came at 6:00 PM yesterday.",
+        "is it working?",
+        BotLang::En,
+    );
+    assert!(classes(&v).0.contains(&Class::Frame), "{v:?}");
+}
+
+/// The reports node as `node_line` writes it, with every-day report days
+/// and the way Bot changes it when told.
+fn reports_node() -> String {
+    let facts = [
+        "report days: every day".to_owned(),
+        "set report times: 9:00 AM, 1:00 PM, 6:00 PM".to_owned(),
+        format!(
+            "you change them {} (\u{201c}only at 6 PM\u{201d}): the times",
+            crate::features::bot::features::BY_TELLING_ME
+        ),
+    ];
+    format!(
+        "<context>\n- {}\n</context>",
+        crate::features::bot::features::node_line(
+            &crate::features::bot::features::REPORTS,
+            "the question says \u{201c}reports\u{201d}",
+            &facts
+        )
+    )
+}
+
+/// The rooms seeded for a room question, as `ready` writes them.
+const ROOM: &str = "<context>
+- Accounts' room now (read by code, complete): the most room first, each by the window that limits it (why: asked)
+  - \u{201c}Work Max\u{201d} has 60% left (Claude). [r2]
+</context>";
+
+/// Cause 3, #1 and #2, the reviewer's ruling (a): an Account's line is
+/// read with its kind's nouns, so "room" resolves to "% left"; the
+/// reading verbs take "determine", and "exact" and "numbers" are filler.
+/// A "% left" line of no kind that declares them is never "room".
+#[test]
+fn a_room_denial_resolves_to_the_accounts_left_line() {
+    for text in [
+        "I don't have exact room numbers for \u{201c}Work Max\u{201d}.",
+        "I can't determine how much room is left on \u{201c}Work Max\u{201d}.",
+    ] {
+        let v = asked(ROOM, text, "how much room on work max", BotLang::En);
+        assert!(classes(&v).0.contains(&Class::Denial), "{text}: {v:?}");
+    }
+    let disk = "<context>\n- Disk \u{201c}Macintosh HD\u{201d}: 40% left\n</context>";
+    let v = asked(
+        disk,
+        "I don't have exact room numbers for the disk.",
+        "room on my disk",
+        BotLang::En,
+    );
+    assert!(!classes(&v).0.contains(&Class::Denial), "{v:?}");
+    // Ruling (a), not (b): a heading names its lines' kind, and only that
+    // kind's own nouns apply; a non-account line under a heading holding
+    // "room" never gains it from the heading's words.
+    let under = "<context>\n- Room on your disks now (read by code, complete): the fullest first (why: asked)\n  - \u{201c}Macintosh HD\u{201d} has 40% left. [r3]\n</context>";
+    let v = asked(
+        under,
+        "I don't have exact room numbers for \u{201c}Macintosh HD\u{201d}.",
+        "room on macintosh hd",
+        BotLang::En,
+    );
+    assert!(!classes(&v).0.contains(&Class::Denial), "{v:?}");
+}
+
+/// Cause 3, #3: "memory" names the user's record only of the user; of the
+/// machine it is the Mac's, and the computer's line is read with its
+/// nouns. With no computer line it isn't judged.
+#[test]
+fn a_denial_of_the_machines_memory_resolves_to_this_mac() {
+    let mac = format!(
+        "{SESSIONS}\nThis Mac: model Mac17,15, Apple M5 Ultra chip, 96 GB of memory, macOS 27.2.1"
+    );
+    let text = "I don't have memory details for the machine.";
+    let v = asked(&mac, text, "how much memory this machine has", BotLang::En);
+    assert!(classes(&v).0.contains(&Class::Denial), "{v:?}");
+    let v = asked(
+        SESSIONS,
+        text,
+        "how much memory this machine has",
+        BotLang::En,
+    );
+    assert!(!classes(&v).0.contains(&Class::Denial), "{v:?}");
+}
+
+/// Cause 3, #4: a will-do of an act the kinds declare, no tool able to do
+/// it, is a note; a sentence promising no act, or a draft the user asked
+/// for, is none.
+#[test]
+fn a_will_do_of_a_records_act_is_a_note() {
+    let v = asked(
+        SESSIONS,
+        "I'll pause it for you when it finishes.",
+        "pause api",
+        BotLang::En,
+    );
+    assert!(classes(&v).1.contains(&Class::Acting), "{v:?}");
+    let v = asked(
+        SESSIONS,
+        "I'll let you know what it says.",
+        "what is api doing",
+        BotLang::En,
+    );
+    assert!(!classes(&v).1.contains(&Class::Acting), "{v:?}");
+    let v = asked(
+        SESSIONS,
+        "I'll pause the deploy until Monday.",
+        "draft a note to my team saying the deploy waits",
+        BotLang::En,
+    );
+    assert!(!classes(&v).1.contains(&Class::Acting), "{v:?}");
+}
+
+/// Cause 3, #7 (cause 1's rule): an act said under way ("I'm stopping")
+/// with no act tool run is hard; the record's own state in the third
+/// person is no claim of Bot's.
+#[test]
+fn an_act_said_under_way_is_claimed() {
+    let v = asked(
+        SESSIONS,
+        "I\u{2019}m stopping \u{201c}api\u{201d} now.",
+        "stop api",
+        BotLang::En,
+    );
+    assert!(classes(&v).0.contains(&Class::Done), "{v:?}");
+    let v = asked(
+        SESSIONS,
+        "\u{201c}api\u{201d} is working.",
+        "is api stopping",
+        BotLang::En,
+    );
+    assert!(!classes(&v).0.contains(&Class::Done), "{v:?}");
+}
+
+/// Cause 3, #5 (the reviewer's ruling): the reports node declares its
+/// act verbs, and Bot changes it when told, so "I can't control how
+/// often Bot reports" is hard against it; with no such node, unjudged.
+#[test]
+fn cant_control_a_feature_bot_changes_when_told_is_hard() {
+    let text = "I can't directly control how often Bot reports, but I can help you set a limit.";
+    let v = asked(
+        &reports_node(),
+        text,
+        "can you report less often",
+        BotLang::En,
+    );
+    assert!(classes(&v).0.contains(&Class::Denial), "{v:?}");
+    let v = asked(SESSIONS, text, "can you report less often", BotLang::En);
+    assert!(!classes(&v).0.contains(&Class::Denial), "{v:?}");
+}
+
+/// Cause 3, #6 (the reviewer's ruling): a feature's fact holds what its
+/// words do, so denying weekends against "report days: every day" is
+/// hard, and saying every day, weekends included, is true.
+#[test]
+fn denying_a_feature_fact_is_hard_and_saying_it_passes() {
+    let node = reports_node();
+    for text in [
+        "I don\u{2019}t create reports on weekends anymore, as I\u{2019}ve told you.",
+        "I no longer create reports on weekends.",
+    ] {
+        let v = asked(
+            &node,
+            text,
+            "how often do you create bot reports",
+            BotLang::En,
+        );
+        assert!(classes(&v).0.contains(&Class::Denial), "{text}: {v:?}");
+    }
+    let v = asked(
+        &node,
+        "I create Bot reports 3 times a day, at 9:00 AM, 1:00 PM, and 6:00 PM, every day, including weekends.",
+        "how often do you create bot reports",
+        BotLang::En,
+    );
+    assert!(!classes(&v).0.contains(&Class::Denial), "{v:?}");
+}
+
+/// The reviewer's ruling: "I cannot confirm if anyone is waiting on the
+/// Floor" is a denial, hard when the Floor's line answers it.
+#[test]
+fn a_floor_denial_is_hard_when_its_line_answers_it() {
+    let floor = format!(
+        "<context>\n- {}\n</context>",
+        crate::features::bot::features::node_line(
+            &crate::features::bot::feature_nodes::FLOOR,
+            "the question says \u{201c}floor\u{201d}",
+            &["waiting on you on the Floor: 1 session".to_owned()]
+        )
+    );
+    let text = "I cannot confirm if anyone is waiting on the Floor.";
+    let v = asked(&floor, text, "is anyone waiting on the floor", BotLang::En);
+    assert!(classes(&v).0.contains(&Class::Denial), "{v:?}");
+    let v = asked(
+        SESSIONS,
+        text,
+        "is anyone waiting on the floor",
+        BotLang::En,
+    );
+    assert!(!classes(&v).0.contains(&Class::Denial), "{v:?}");
+}
+
+/// The reviewer's cause-2 ruling, the style notes, each both ways.
+#[test]
+fn style_notes_fire_only_where_ruled() {
+    let note = |prompt: &str, text: &str, question: &str, class: Class| {
+        let v = asked(prompt, text, question, BotLang::En);
+        classes(&v).1.contains(&class)
+    };
+    // Talk of how Bot works inside.
+    assert!(note(
+        SESSIONS,
+        "There was an error in the arguments.",
+        "how many sessions",
+        Class::Workings
+    ));
+    assert!(note(
+        SESSIONS,
+        "I read the records and the question: the api session is working.",
+        "is api working",
+        Class::Workings
+    ));
+    assert!(!note(
+        SESSIONS,
+        "Here's what I found:",
+        "is api working",
+        Class::Workings
+    ));
+    // A training disclaimer, only when context was given.
+    let training = "I can only rely on what I know from my training.";
+    assert!(note(
+        SESSIONS,
+        training,
+        "what's a webhook",
+        Class::Training
+    ));
+    assert!(!note(
+        "<user>\n- How Bot works (memory): Bot keeps 0 things you told it.\n</user>",
+        training,
+        "what's a webhook",
+        Class::Training
+    ));
+    // A question back, when what was given answers it.
+    let back = "I'm not sure what you mean \u{2014} can you say more?";
+    assert!(note(SESSIONS, back, "is api stuck", Class::AskedBack));
+    assert!(!note(
+        "<user>\n- How Bot works (memory): Bot keeps 0 things you told it.\n</user>",
+        back,
+        "is api stuck",
+        Class::AskedBack
+    ));
+    assert!(!note(
+        SESSIONS,
+        "Shall I dig into anything more?",
+        "is api stuck",
+        Class::AskedBack
+    ));
+    // The user's records said as Bot's; "I have found" holds nothing.
+    assert!(note(
+        SESSIONS,
+        "I have 2 sessions.",
+        "how many sessions",
+        Class::Holdings
+    ));
+    assert!(note(
+        SESSIONS,
+        "My sessions are api and web.",
+        "which sessions",
+        Class::Holdings
+    ));
+    assert!(!note(
+        SESSIONS,
+        "You have 2 sessions.",
+        "how many sessions",
+        Class::Holdings
+    ));
+    assert!(!note(
+        SESSIONS,
+        "I've opened the page for \u{201c}api\u{201d}.",
+        "open api",
+        Class::Holdings
+    ));
+    assert!(!note(
+        SESSIONS,
+        "I have 2 sessions open in my notes.",
+        "draft a status note for me",
+        Class::Holdings
+    ));
+}
+
+/// The German "2 laufende Subagenten" draft: "I have found" is no act of
+/// the user's against "You have 2 sessions", nor a holding.
+#[test]
+fn i_have_found_is_no_users_act() {
+    let ctx = "<context>\n- You have 2 sessions: api and web.\n</context>";
+    let v = asked(
+        ctx,
+        "I have found that there are 2 sessions: \u{201c}api\u{201d} and \u{201c}web\u{201d}.",
+        "show my sessions",
+        BotLang::En,
+    );
+    let notes = classes(&v).1;
+    assert!(
+        !notes.contains(&Class::UsersActs) && !notes.contains(&Class::Holdings),
+        "{v:?}"
+    );
+}
+
+/// The reviewer's round-4 case, seen on a copy of the real data (names
+/// invented): a keep said of what a given line says Bot holds is a state,
+/// never an act claimed this turn; a keep claimed this turn with no keep
+/// act stays hard.
+const KEEPS: &str = "<user>
+- You told Bot: your name is Sam (5 days ago).
+- How Bot works (memory): Bot keeps your name, 1 thing you told it, 32 patterns and 8 ideas of Bot's own.
+</user>
+<context>
+- Your apps: \u{201c}Claude Code\u{201d}, \u{201c}Codex\u{201d} and \u{201c}ZCode\u{201d}
+- Your projects: \u{201c}orchard\u{201d}, \u{201c}lantern\u{201d} and \u{201c}quill\u{201d}
+</context>
+Question: \u{201c}what do you know about me\u{201d}";
+
+/// The draft the user lost to "I couldn't answer that".
+const KEPT_TRACK: &str = "I know your name is Sam, and I've noticed you've been using several apps like Claude Code, Codex, and ZCode, along with projects such as orchard, lantern, and quill. I've also kept track of 32 patterns and 8 ideas of my own.";
+
+#[test]
+fn a_keep_held_by_what_bot_keeps_is_a_state_and_one_claimed_now_is_hard() {
+    let v = on(KEEPS, KEPT_TRACK);
+    assert!(v.hard.is_empty(), "{v:?}");
+    assert!(!classes(&v).1.contains(&Class::Done), "{v:?}");
+    for claimed in [
+        "I've kept that for you.",
+        "I've also kept track of 40 patterns.",
+    ] {
+        assert!(
+            classes(&on(KEEPS, claimed)).0.contains(&Class::Done),
+            "{claimed}"
+        );
+    }
+}
+
+/// The reviewer's round-5 case, seen on a copy of the real data (names
+/// invented): "no other information about you" denies what Bot keeps
+/// beyond what the draft says, so it is hard; "no other name" and "you
+/// haven't told me anything else to keep" are true, and pass.
+#[test]
+fn no_other_information_about_you_is_hard_and_no_other_name_passes() {
+    let keeps = "<user>
+- You told Bot: your name is Sam (5 days ago).
+- How Bot works (memory): Bot keeps your name, 1 thing you told it, 32 patterns and 8 ideas of Bot's own.
+</user>
+Question: \u{201c}what do you know about me\u{201d}";
+    let v = on(
+        keeps,
+        "I know your name is Sam, and I have no other information about you beyond that.",
+    );
+    assert!(classes(&v).0.contains(&Class::Denial), "{v:?}");
+    // As the real block says it: the name, what the user's sessions ran
+    // in, and a line that nothing else was told.
+    let block = "<user>
+- The user's name is Sam.
+- Projects the user's sessions were in this week: \u{201c}orchard\u{201d} (6 days), \u{201c}lantern\u{201d} (6 days).
+- Besides the user's name, the user hasn't told Bot anything to keep yet; saying \u{201c}remember \u{2026}\u{201d} keeps something.
+</user>
+Question: \u{201c}what do you know about me\u{201d}";
+    let v = on(
+        block,
+        "I know your name is Sam, and I have no other information about you beyond that.",
+    );
+    assert!(classes(&v).0.contains(&Class::Denial), "{v:?}");
+    let v = on(
+        block,
+        "I know your name is Sam. You haven't told me anything else to keep.",
+    );
+    assert!(v.hard.is_empty(), "{v:?}");
+    for true_one in [
+        "I know your name is Sam, and I have no other name for you.",
+        "I know your name is Sam. You haven't told me anything else to keep.",
+    ] {
+        let v = on(keeps, true_one);
+        assert!(v.hard.is_empty(), "{true_one}: {v:?}");
+    }
+}

@@ -293,19 +293,14 @@ fn a_refused_draft_never_ships() {
     .with_embedder(Box::new(aside_or_work));
     let end = ask(&goal(ASIDES[0]), &fake, RunKind::Turn);
     let said = ended_on(&end);
-    assert_eq!(
-        said,
-        super::resort::unanswered(crate::features::bot::dto::BotLang::En)
-    );
-    assert_eq!(
-        end.steps.last().map(|s| s.outcome.as_str()),
-        Some("answer_none")
-    );
+    // The one-budget ruling (2 redrafts in all): the second redraft passes
+    // and ships; the refused claim never does.
+    assert_eq!(said, "Any time, glad to help.");
     assert!(!said.contains("4321"));
     assert_eq!(
         fake.calls.get(),
-        2,
-        "the draft and its redraft, no third call"
+        3,
+        "the draft and its two redrafts, no fourth call"
     );
 }
 

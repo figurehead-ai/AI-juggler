@@ -157,36 +157,6 @@ fn a_code_part(
         })
 }
 
-/// A bare account total ("You have 4 accounts.", "There are 4 accounts in
-/// total.") said with another number than the `held` accounts on record,
-/// said with the record's: the number right before the noun, the noun
-/// last or followed only by a total's words. "2 accounts run low" or
-/// "4 Claude accounts" count a part, and stand.
-pub(super) fn account_total_said(text: &str, held: usize) -> Option<String> {
-    const TOTAL: [&str; 6] = ["", "in total", "total", "altogether", "in all", "set up"];
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let at = words.iter().position(|w| {
-        matches!(
-            w.trim_end_matches(|c: char| !c.is_alphanumeric()),
-            "account" | "accounts"
-        )
-    })?;
-    let said: usize = words.get(at.checked_sub(1)?)?.parse().ok()?;
-    let tail = words[at + 1..]
-        .join(" ")
-        .trim_end_matches(|c: char| !c.is_alphanumeric())
-        .to_lowercase();
-    if said == held || !TOTAL.contains(&tail.as_str()) {
-        return None;
-    }
-    let noun = if held == 1 { "account" } else { "accounts" };
-    let end = words[at].trim_start_matches(|c: char| c.is_alphanumeric());
-    let mut out: Vec<String> = words.iter().map(|w| (*w).to_owned()).collect();
-    out[at - 1] = held.to_string();
-    out[at] = format!("{noun}{end}");
-    Some(out.join(" "))
-}
-
 /// 0.5.7 ship bar: whether `words` claim none of a record kind ("0
 /// sessions", "no reminders", "zero tasks"): the number or "no" right
 /// before the noun.
@@ -231,26 +201,6 @@ pub(super) fn none_unread(
             && sentences
                 .iter()
                 .any(|(t, _)| claims_zero(&crate::features::bot::check::words(t))))
-}
-
-/// 0.5.7 ship bar (priya 7: "You have 4 accounts." citing nothing, five on
-/// record): each bare account total that cites no record says the
-/// record's own count (`held`; none held: left alone).
-///
-/// 0.5.8 (the gate: an aside turn's "You have 8 accounts." became "You
-/// have 1 account."): `held` is the count the step's card gave, none when
-/// it gave none.
-pub(super) fn with_account_totals(sentences: &mut [(String, Vec<String>)], held: Option<usize>) {
-    let Some(held) = held.filter(|n| *n > 0) else {
-        return;
-    };
-    for (text, cites) in sentences {
-        if cites.is_empty()
-            && let Some(fixed) = account_total_said(text, held)
-        {
-            *text = fixed;
-        }
-    }
 }
 
 /// Class C (sam, on Bot: "You have 3 pools." sent back, and the run
@@ -351,40 +301,6 @@ pub(super) fn listed_rows(
     Vec::new()
 }
 
-/// The two narrow normalisers (the coordinator's ruling: never touching
-/// other wording). The user's records are theirs: a small model's "I have
-/// 5 pools" is said "You have 5 pools" (only "I have" and a number of a
-/// record kind). A reply opening "I know it's …" or "I know the time is
-/// …" drops "I know".
-pub(super) fn yours(text: String) -> String {
-    if let Some(rest) = text.strip_prefix("I have ") {
-        let mut words = rest.split_whitespace();
-        let counted = words.next().is_some_and(|n| n.parse::<u32>().is_ok());
-        let kind = words
-            .take(2)
-            .any(|w| kind_of_noun(&w.to_lowercase()).is_some());
-        // 0.5.10 (run 12): the model voiced the user's card in the first
-        // person ("I have … 5 pools (2 made by me: …)"); said as the
-        // user's, its "made by me" is theirs too.
-        if counted && kind {
-            return format!("You have {rest}")
-                .replace(" made by me", " made by you")
-                .replace(" created by me", " created by you");
-        }
-    }
-    for opener in ["I know it's ", "I know it is ", "I know the time is "] {
-        if let Some(rest) = text.strip_prefix(opener) {
-            let said = opener.strip_prefix("I know ").unwrap_or(opener);
-            let mut said = said.to_owned();
-            if let Some(first) = said.get(..1) {
-                said.replace_range(..1, &first.to_uppercase());
-            }
-            return format!("{said}{rest}");
-        }
-    }
-    text
-}
-
 /// The stem of a state's word as an answer says it ("block" in "blocked",
 /// "ask" in "asking").
 pub(super) const fn state_key(state: crate::features::bot::dto::BotState) -> &'static str {
@@ -471,7 +387,7 @@ pub(super) fn miscounted_in(
 
 #[cfg(test)]
 mod tests {
-    use super::{account_total_said, claims_zero, counted_nouns};
+    use super::{claims_zero, counted_nouns};
 
     /// 0.5.8 (the coordinator: read-back corrected "4" in an answer to
     /// 3+5 into an account count): only a number said of a kind is a
@@ -484,25 +400,6 @@ mod tests {
             assert!(counted_nouns(&words(general)).is_empty(), "{general}");
         }
         assert_eq!(counted_nouns(&words("You have 4 accounts.")).len(), 1);
-    }
-
-    #[test]
-    fn a_bare_account_total_says_the_record_s_count() {
-        assert_eq!(
-            account_total_said("You have 4 accounts.", 5).as_deref(),
-            Some("You have 5 accounts.")
-        );
-        assert_eq!(
-            account_total_said("There are 2 accounts in total.", 1).as_deref(),
-            Some("There are 1 account in total.")
-        );
-        assert_eq!(account_total_said("You have 5 accounts.", 5), None);
-        assert_eq!(account_total_said("2 accounts run low.", 5), None);
-        assert_eq!(account_total_said("You have 4 Claude accounts.", 5), None);
-        assert_eq!(
-            account_total_said("You have 4 accounts: work, home, lab and spare.", 5),
-            None
-        );
     }
 
     /// A none of a record kind is read; other "no" is not.
