@@ -63,6 +63,7 @@ impl Run<'_, '_> {
             // more than what this run has left: budget, not choice (the
             // gate: two sub-agents ran 20 s each inside a 45 s turn).
             budget: Some(self.sub_budget()),
+            waited_ms: 0,
         };
         let started = Instant::now();
         let end = run(&child, &goal, self.model, &mut NoSink);

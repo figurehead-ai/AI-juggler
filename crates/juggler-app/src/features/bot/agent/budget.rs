@@ -94,13 +94,17 @@ impl Budget {
     }
 }
 
-/// A foreground question.
+/// A foreground question. Its wall counts from the user's send (the
+/// turn's setup and smart context included, `RunCx::waited_ms`): 40 s,
+/// so the wall, one step running past it and the forced last step end
+/// under the 60 s bar on a busy machine (the coordinator, 2026-12-23:
+/// the context took 35 s cold on the last dry run).
 pub const TURN: Budget = Budget {
     steps: 8,
     tools: 12,
     subs: 3,
     subs_at_once: 2,
-    wall_ms: 45_000,
+    wall_ms: 40_000,
     tokens_small: 24_000,
     tokens_large: 40_000,
     errors: 4,

@@ -11,7 +11,7 @@
 
 use super::budget::RunKind;
 use super::judged::record::{Line, Section};
-use super::tests::{ask, goal};
+use super::tests::{ask, ask_waited, goal};
 use super::{Outcome, RunEnd, StepKind};
 use crate::features::ai::tools::RefKind;
 use crate::features::bot::fake::{Fake, ScriptStep};
@@ -324,4 +324,33 @@ fn a_redraft_shows_its_line_as_it_starts() {
         1
     );
     assert_eq!(shown(&end), "You have 2 sessions.");
+}
+
+/// The coordinator (2026-12-23): the wall counts from the send. With a
+/// slow smart context (35 s before the first step) and slow steps (7 s
+/// each), a turn whose draft was kept ships it at the wall, with no
+/// forced step, and ends under the 60 s bar.
+#[test]
+fn at_the_wall_a_kept_draft_ships_under_sixty_seconds() {
+    let mut fake = Fake::steps(vec![
+        says("You have 2 sessions (1)."),
+        says("You have 2 sessions."),
+    ]);
+    fake.step_ms = 7_000;
+    let end = ask_waited(&goal("what's open?"), &fake, 35_000);
+    assert_eq!(shown(&end), "You have 2 sessions (1).", "{:#?}", end.steps);
+    assert_eq!(answer_steps(&end).last(), Some(&"answer_kept_draft"));
+    assert_eq!(
+        fake.calls.get(),
+        1,
+        "no step after the wall: {:#?}",
+        end.steps
+    );
+    assert!(end.used.ms < 60_000, "{} ms", end.used.ms);
+    // With no kept draft, the forced step still ends under the bar.
+    let mut fake = Fake::steps(vec![says("\u{201c}codex\u{201d} is out.")]);
+    fake.step_ms = 7_000;
+    let end = ask_waited(&goal("what's open?"), &fake, 39_000);
+    assert!(fake.calls.get() <= 2, "{:#?}", end.steps);
+    assert!(end.used.ms < 60_000, "{} ms", end.used.ms);
 }

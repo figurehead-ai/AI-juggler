@@ -155,6 +155,10 @@ pub struct RunCx<'a> {
     pub drafts: bool,
     /// Its budget row when not its kind's (ADR-0042 §4.1: a report's).
     pub budget: Option<Budget>,
+    /// How long the user had already waited when a chat turn's run
+    /// started (from their send: the turn's setup and reads): its wall
+    /// counts from the send ([`budget::TURN`]); 0 for every other run.
+    pub waited_ms: u64,
 }
 
 /// A step's kind (ADR-0040 §2.1).
@@ -623,7 +627,17 @@ pub fn run_from(
         };
         run.card.push(format!("Bot runs on: {name}{on}."));
     }
+    let gathering = Instant::now();
     run.gather(sink);
+    // The coordinator (2026-12-23): a chat turn's wall counts from the
+    // user's send, its smart context included.
+    if cx.kind == RunKind::Turn {
+        run.used.ms = run
+            .used
+            .ms
+            .saturating_add(cx.waited_ms)
+            .saturating_add(elapsed_ms(gathering));
+    }
     crate::features::bot::debug_log::note("context", || run.debug_context());
     let outcome = run.go(sink);
     let offset_hours = run.offset_with(cx.reads.world().ok().as_deref());
@@ -727,6 +741,19 @@ impl Run<'_, '_> {
             }
             let step_tokens = self.row.window;
             if let Some(reached) = self.used.reached(&self.budget, self.window, step_tokens) {
+                // The coordinator (2026-12-23): at a chat turn's wall a
+                // kept draft ships; the forced step is only for a turn
+                // with none.
+                if reached == Reached::Wall
+                    && self.cx.kind == RunKind::Turn
+                    && !self.kept.is_empty()
+                {
+                    crate::features::bot::debug_log::note(
+                        "wall_kept",
+                        || serde_json::json!({ "ms": self.used.ms, "kept": self.kept.len() }),
+                    );
+                    return self.turn_settled(sink);
+                }
                 return self.forced(sink, Some(reached));
             }
             if self.no_progress >= NO_PROGRESS {

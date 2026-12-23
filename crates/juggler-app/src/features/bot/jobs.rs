@@ -271,6 +271,7 @@ mod tests {
             user_words: &[],
             drafts: true,
             budget: None,
+            waited_ms: 0,
         };
         let end = run(&cx, &goal, &fake, &mut NoSink);
         let id = super::fresh_id(NOW);

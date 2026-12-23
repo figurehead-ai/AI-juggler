@@ -67,6 +67,7 @@ pub(super) fn cx<'a>(
         user_words: &[],
         drafts: true,
         budget: None,
+        waited_ms: 0,
     }
 }
 
@@ -132,6 +133,20 @@ pub(super) fn ask_in(
     let end = run(&cx, goal, fake, &mut kept);
     assert_eq!(kept.0, end.steps, "every step went to the sink as it ended");
     end
+}
+
+/// As [`ask`], a chat turn the user had waited `waited_ms` for when its
+/// run started (the wall counts from the send).
+pub(super) fn ask_waited(goal: &Goal, fake: &Fake, waited_ms: u64) -> RunEnd {
+    let fixture = Fixture::new();
+    let registry = register_all().unwrap();
+    let stop = stop();
+    let mut kept = Kept::default();
+    let cx = RunCx {
+        waited_ms,
+        ..cx(&fixture, &registry, &stop, RunKind::Turn)
+    };
+    run(&cx, goal, fake, &mut kept)
 }
 
 /// As [`ask`], the question the user's own words (a Draft tool keeps only

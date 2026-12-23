@@ -64,6 +64,8 @@ pub struct Ask<'a> {
     pub here: Option<super::dto::BotHere>,
     /// 0.5.10 (AJ-E3888): the setup way in clicked, if one was.
     pub setup: Option<String>,
+    /// When the user sent it: the turn's wall counts from here.
+    pub sent: std::time::Instant,
 }
 
 /// 0.5.5 J23: a foreground run's steps, told to the window as they end
@@ -428,6 +430,8 @@ pub fn answer(
         // card (the other drafts are code's, before the loop).
         drafts: true,
         budget: None,
+        // The coordinator (2026-12-23): the wall counts from the send.
+        waited_ms: u64::try_from(ask.sent.elapsed().as_millis()).unwrap_or(u64::MAX),
     };
     let _recording = super::debug_log::begin_turn(state, &status, &goal, &ask, &turns);
     let mut end = match ask.live.clone() {

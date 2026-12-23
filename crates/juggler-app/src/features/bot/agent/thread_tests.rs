@@ -40,6 +40,7 @@ fn cx<'a>(
         user_words: &[],
         drafts: true,
         budget: None,
+        waited_ms: 0,
     }
 }
 
