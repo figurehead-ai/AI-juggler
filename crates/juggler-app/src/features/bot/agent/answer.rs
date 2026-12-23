@@ -393,6 +393,11 @@ pub struct CheckCx<'a> {
     /// 0.5.10 (run 9, 227): how many things the user told Bot to keep, as
     /// code read Bot's memory (`None`: not read).
     pub told: Option<u64>,
+    /// Bot v3 step 9: code's counts by kind and state, over every record.
+    pub in_states: &'a crate::features::bot::count::InStates,
+    /// Bot v3 step 9: whether the claim check runs (off: the other
+    /// checks, for a send-back that carries every fault).
+    pub claims: bool,
 }
 
 /// `text` without a list mark before it ("- ", "* ", "• "): 0.5.11 (the
@@ -562,20 +567,6 @@ pub(super) fn each_sentence(args: &serde_json::Value) -> Vec<(String, serde_json
         .collect()
 }
 
-/// Whether a sentence says Bot can't reach something (class E), by its
-/// words or, said of Bot itself, by its meaning; never a question back,
-/// nor an act's "not yet" with where the user does it.
-fn denies_a_read(text: &str, sense: &super::sense::Sense<'_>) -> bool {
-    use super::disclaims::{denies_reach, of_itself, then_where};
-    let lower = text.to_lowercase().replace('\u{2019}', "'");
-    let not_yet = crate::features::bot::acting::not_yet(text) || then_where(&lower);
-    if not_yet || sense.asks(text) == Some(super::sense::Asks::Clarify) {
-        return false;
-    }
-    denies_reach(&lower)
-        || (of_itself(&lower) && sense.refused(text) == Some(super::sense::Refused::Reach))
-}
-
 /// 0.5.9 (the coordinator's ruling: a name that isn't a record is a
 /// provable fault): a name the draft quotes that nothing the step was
 /// given holds (no record's title, no fact or read, not the question's
@@ -620,6 +611,8 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
             .map(|s| unmarked(&s).to_owned())
             .filter(|s| !s.is_empty())
             .collect();
+        // Bot v3 step 9: the claims of the whole draft, before the cut.
+        super::counted::claims_hold(&split, cx)?;
         super::counted::keep_a_total(&mut split, super::given::PLAIN_MAX);
         split.truncate(super::given::PLAIN_MAX);
         let text = split.join(" ");
@@ -628,6 +621,7 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
         }
         sentences = super::given::attributed(&split, cx.refs);
     } else {
+        super::counted::claims_hold(&sentences.iter().map(|(t, _)| t).collect::<Vec<_>>(), cx)?;
         sentences = linked(sentences, cx)?;
     }
     // The records a plain reply named, before a listing sentence is cut.
@@ -890,7 +884,9 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         Some(super::room::Wrong::Full(..)) => return Err(Refusal::Room),
         Some(super::room::Wrong::NotMost(..)) => return Err(Refusal::RoomNotMost),
         Some(super::room::Wrong::Other(_)) => return Err(Refusal::OtherAccount),
-        Some(super::room::Wrong::Figure(..)) => return Err(Refusal::RoomFigure),
+        Some(super::room::Wrong::Figure(..) | super::room::Wrong::Bare(..)) => {
+            return Err(Refusal::RoomFigure);
+        }
         Some(super::room::Wrong::NoReading(_)) => return Err(Refusal::NoReading),
         Some(super::room::Wrong::HasReading(_)) => return Err(Refusal::HasReading),
         None => {}
@@ -945,7 +941,9 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if judge.tone
         && !cx.acted
         && !cx.memory_drafted
-        && unheld.iter().any(|(t, _)| denies_a_read(t, cx.sense))
+        && unheld
+            .iter()
+            .any(|(t, _)| super::disclaims::denies_a_read(t, cx.sense))
     {
         return Err(Refusal::Unread);
     }

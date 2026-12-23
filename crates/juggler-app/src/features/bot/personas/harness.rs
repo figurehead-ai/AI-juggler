@@ -20,6 +20,11 @@
 //! - `AIJ_BANK_REQUESTS`: also write every request the engine gets (its
 //!   instructions, prompt, shape and tools) to this JSONL file, with each
 //!   draft; `AIJ_BANK_NO_MODEL=1` writes them without calling a model.
+//! - `AIJ_BANK_REPLAY`: a file `AIJ_BANK_REQUESTS` wrote: each step is
+//!   answered with its recorded draft, no model called, so Bot's checks
+//!   run on recorded drafts offline. `AIJ_BANK_REQUESTS` then gets what
+//!   happened: each step replayed (or `missing`: a step the recording
+//!   lacks ends the turn), each answer's outcome, each send-back's note.
 //! - `AIJ_BANK_OUT`: the review file (default a new file in the system's
 //!   temporary folder; its path is printed). Never commit it.
 //! - `AIJ_BANK_PROMPTS=1`: each step's prompt as sent, in the review.
@@ -578,11 +583,26 @@ fn the_persona_bank_on_the_real_engine() {
     crate::features::ai::service::share_for_test(rm::service());
     // `AIJ_BANK_REQUESTS`: every request the engine gets, to a JSONL file
     // (`AIJ_BANK_NO_MODEL=1`: written, never sent).
-    if let Some(requests) = std::env::var_os("AIJ_BANK_REQUESTS") {
-        crate::features::ai::engines::record::start(
+    // `AIJ_BANK_REPLAY`: each step answered with a recorded run's draft,
+    // no model called; what happened goes to `AIJ_BANK_REQUESTS`.
+    assert!(
+        std::env::var_os("AIJ_BANK_REPLAY").is_none()
+            || std::env::var_os("AIJ_BANK_REQUESTS").is_some(),
+        "AIJ_BANK_REPLAY needs AIJ_BANK_REQUESTS for what it writes"
+    );
+    match (
+        std::env::var_os("AIJ_BANK_REPLAY"),
+        std::env::var_os("AIJ_BANK_REQUESTS"),
+    ) {
+        (Some(recorded), Some(requests)) => crate::features::ai::engines::record::replay(
+            std::path::Path::new(&recorded),
+            std::path::Path::new(&requests),
+        ),
+        (None, Some(requests)) => crate::features::ai::engines::record::start(
             std::path::Path::new(&requests),
             std::env::var("AIJ_BANK_NO_MODEL").is_ok_and(|v| v == "1"),
-        );
+        ),
+        (_, None) => {}
     }
     // `AIJ_BANK_QUESTIONS=off` (the ablation, AJ-E3886): the reasoning
     // questions left out; unset, as shipped (listed on every engine).

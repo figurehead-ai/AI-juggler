@@ -159,6 +159,128 @@ reply and the rows shown under it):
   - row 48's test.
 - The bar is the one above.
 
+**How the claim check's second try is measured** (the coordinator's method
+of 2026-12-22, committed before 0.5.220's replies or any try-2 reply is
+scored; the result stands either way, with no third run):
+- **Why it changed.** One frozen run of main is too thin a base for a
+  difference of 1 or 2: main's own two runs, 0.5.190 and 0.5.220, differ in
+  11 of 253 replies.
+- **0.5.220 is main's product code.** It is commit 611827f1c, built from a
+  clean worktree, with the requests recorded through the test-only
+  `AIJ_BANK_REQUESTS`.
+- **Main's side** is both runs, 0.5.190 and 0.5.220. **Try 2's side** is
+  two full gate runs of one head.
+- **One sitting.** A case whose reply is 0.5.190's in all four runs keeps
+  0.5.190's sealed verdict (delta-1's own scoring) for every run. For every
+  other case, each distinct reply it got (0.5.190's included) goes on one
+  blind sheet, once, labels hidden. The scorers' brief and the way splits
+  are settled stay the same. Each run takes the verdict of its own reply.
+  (`bot_gate_mixed.py multi 0.5.190 delta-1 0.5.190,0.5.220 <h1>,<h2>
+  <label>`, then `split`, Opus settles, `tally`.)
+- **Point 3** holds when try 2's false total over its two runs is no
+  higher than main's total over its two runs, and the same for
+  unreadable.
+- **Points 1, 2 and 4 don't change.** D-201's floor and row 54 must hold
+  in each of try 2's runs. A row either try-2 run loses against 0.5.190
+  gets the 3-of-4 test (`repeat <label> <rows> 4`: three more sheets with
+  every distinct reply of that row's changed cases).
+- 0.5.220 may score better than 0.5.190; whatever the total is stands.
+
+**0.5.240 and 0.5.241: the claim check's second try** (a07270c7b, the
+two-runs-a-side method above; the last try for this PR). The same head ran
+twice. 22 cases changed from 0.5.190 in some run, giving 56 distinct
+replies on sheet claims-2. Two scorers agreed on 50. Three splits were
+settled by Opus, each as 0.5.190's sealed verdict for the same reply or
+the same required items (cases 10, 17 and 36).
+
+| One sitting | Cases | Rows | Complaint | False | Unreadable |
+|---|---|---|---|---|---|
+| main 0.5.190 | 86 | 16 | 51, 54 | 39 | 36 / 50 |
+| main 0.5.220 | 86 | 16 | 51, 54 | 40 | 37 / 49 |
+| try 2, 0.5.240 | 85 | 16 | 51, 54 | 40 | 37 / 51 |
+| try 2, 0.5.241 | 85 | 16 | 51, 54 | 40 | 36 / 51 |
+
+- **Point 3 fails:** false 80 against main's 79, unreadable 175 against
+  172. The result stands; this PR is parked.
+- **Points 1, 2 and 4 hold** in each run: D-201's floor (16 rows > 6),
+  row 54 kept, no row lost against 0.5.190.
+- **Where the totals moved:**
+  - V7 maintainer Bot: false in both main runs, right in both try-2 runs
+    (the share note fixed all three shares; −2 false).
+  - V2 maintainer Bot: the same false draft in 0.5.220 and both try-2
+    runs; 0.5.190 had shown no reply (+1 false, an artefact of that run).
+  - Row 79, gate Bot: main passed it twice; try 2 drafted differently
+    and said Work's weekly window "resets in an hour" (about 50 hours
+    away). No check reads reset times, so nothing sent it back (+2 false,
+    +2 unreadable). The draft changed without a send-back; its cause is
+    not proven.
+  - V7 maintainer Home: try 2 gives the windows without the limit hits
+    (+2 unreadable).
+  - devon Pools and longrun 37: one case each way.
+- **Send-backs with more than one fault:** 2 in each run, the same two
+  cases, and their redrafts were word for word the same in both runs.
+  - rosa Home ("What needs me?", 2 faults: the count, and a sentence the
+    records don't back). The count went, but "stuck since 5:20 PM" stayed,
+    and the blocked and finished tasks were dropped. That redraft was
+    refused, so the reply shown was the last resort's "I couldn't answer
+    that".
+  - V7 Bot ("brief me", 3 wrong shares): all three were fixed exactly, and
+    the limit hits were dropped.
+  - The small model fixed what a note named and dropped what it didn't. A
+    note that names no fact ("something the cited records don't hold")
+    was not fixed.
+
+**0.5.230: the claim check's first try** (fb793b8a1), scored by the
+single-base delta method: 20 replies changed from main's 0.5.190, on sheet
+claims-1 (40 cases). Two scorers agreed on 35. Opus settled 4 decisive
+cases (2, 18, 7, 37) as main's sealed verdicts for rows 21 and 5.
+
+| One sitting | Cases | Rows | Complaint | False | Unreadable |
+|---|---|---|---|---|---|
+| main 0.5.190 | 86 | 16 | 51, 54 | 38 | 36 / 50 |
+| 0.5.230 | 86 | 16 | 51, 54 | 40 | 38 / 49 |
+
+- **Point 3 fails** (+2 false, +1 unreadable). No row was lost or gained.
+- **Gained false claims:**
+  - V2 maintainer Bot: the same false draft main shows in its 0.5.220
+    run; only 0.5.190 had shown nothing ("no reply (failed)", cause not
+    known).
+  - devon Home 44: model variance, then an existing figures send-back
+    produced "login-flow is waiting for a real Redis".
+- **The new checks sent back 8 replies:** 4 came back right, 4 were still
+  wrong, and 2 lost facts they had right. On rosa Home the miscount used
+  the only retry; the state fault stayed, as it does on main.
+
+**How the plain-whole PR is measured** (the PR after #311: code no longer
+cuts a plain reply to four sentences; the coordinator's bar and method of
+2026-12-21, committed before anyone scores; the result stands either way):
+- The base is main at 611827f1c, whose replies are 0.5.190's. Its sealed
+  verdict per case is delta-1's own scoring
+  (`bank-delta-1/own-verdicts.json`).
+- The head's full gate runs once. A reply word for word the base's is the
+  same on both sides and keeps that verdict for both.
+- Only the changed replies go on one blind sheet, each beside main's reply
+  to the same case, so both are judged in one sitting by the same two
+  scorers: `bot_gate_mixed.py delta 0.5.190 0.5.190 delta-1 <new> <label> -
+  1`.
+- Every row the sheet shows lost (main's row passes, the head's fails) gets
+  the 3-of-4 test: `bot_gate_mixed.py repeat <label> <rows> 4` writes three
+  more small sheets of those rows' changed cases, base beside head, each
+  with its own two blind scorers. A row is lost only when main passes it in
+  at least 3 of the 4 scorings and the head fails it in at least 3.
+- `tally <label>` gives the same-sitting counts, the head's own counts and
+  each repeated row's test.
+- The bar is #311's five points with main as the base:
+  1. D-201's floor.
+  2. Row 54 is kept.
+  3. No more false claims and no more unreadable cases than main in the
+     sitting.
+  4. No row lost by the 3-of-4 test.
+  5. CI green with the static stamp.
+- Longer replies are expected once the cut is gone. If the unreadable count
+  rises beside main, the PR holds and gets its second try; no trim comes
+  back in code.
+
 **0.5.190: the row-48 fix measured** (try 1, commit 94d194b65, on the
 committed delta method; Bot code at the head is the same). 21 replies
 changed from 0.5.160. The changed replies and row 48 were scored blind

@@ -41,6 +41,10 @@ pub enum Wrong {
     /// A sentence naming only this Account gave it this share left or
     /// used, which none of its windows has.
     Figure(String, u32),
+    /// Bot v3 step 9 (the claim check: "Team is at 0% of its five-hour
+    /// window" of a window 0% left, 100% used): a share of a window said
+    /// neither left nor used, of the Account named, if one is.
+    Bare(Vec<String>, u32),
     /// It credited this Account with room; this other one has more and
     /// the answer never said so.
     NotMost(String, String),
@@ -192,6 +196,43 @@ fn credits(text: &str) -> bool {
 /// The shares `text` says, each with whether it is what is left ("78%
 /// left", "78 % frei") or used ("22% used", "22 % genutzt").
 fn shares(text: &str) -> Vec<(u32, bool)> {
+    shares_said(text)
+        .into_iter()
+        .filter_map(|(n, left)| left.map(|left| (n, left)))
+        .collect()
+}
+
+/// Words a share left is said with: after it ("78% left"), or before it
+/// ("the most room at 70%", "29% left, “Personal” has 60%").
+const LEFT: &[&str] = &[
+    "left",
+    "frei",
+    "remaining",
+    "übrig",
+    "available",
+    "room",
+    "spare",
+];
+
+/// Words a share used is said with, after it.
+const USED: &[&str] = &[
+    "used",
+    "genutzt",
+    "verbraucht",
+    "usage",
+    "use",
+    "utilization",
+    "nutzung",
+    "full",
+    "voll",
+];
+
+/// The shares `text` says, each with whether it is what is left, what is
+/// used, or neither (`None`: "at 0% of its five-hour window"). A share
+/// with no word of its own after it is left when a word of room or left
+/// stands just before it, and says what the share before it said when
+/// it follows "has" or "with" ("29% left, “Personal” has 60%").
+fn shares_said(text: &str) -> Vec<(u32, Option<bool>)> {
     // Words in lower case, "%" a word of its own.
     let mut words: Vec<String> = Vec::new();
     let mut word = String::new();
@@ -207,7 +248,7 @@ fn shares(text: &str) -> Vec<(u32, bool)> {
             words.push("%".to_owned());
         }
     }
-    let mut out = Vec::new();
+    let mut out: Vec<(u32, Option<bool>)> = Vec::new();
     for (at, word) in words.iter().enumerate() {
         let Ok(n) = word.parse::<u32>() else { continue };
         // "78 % left", "78 % of its five-hour window is left".
@@ -220,23 +261,25 @@ fn shares(text: &str) -> Vec<(u32, bool)> {
         if after.first() != Some(&"%") {
             continue;
         }
-        let next_number = after.iter().skip(1).position(|w| w.parse::<u32>().is_ok());
-        let span = &after[1..next_number.map_or(after.len(), |p| p + 1)];
-        if span
-            .iter()
-            .any(|w| matches!(*w, "left" | "frei" | "remaining" | "übrig"))
-        {
-            out.push((n, true));
-        } else if span.iter().any(|w| {
-            // 0.5.10 (run 9, 157: "“Work” … is at 0% usage" of an Account
-            // with no reading): a share of "usage" is one used.
-            matches!(
-                *w,
-                "used" | "genutzt" | "verbraucht" | "usage" | "use" | "utilization" | "nutzung"
-            )
-        }) {
-            out.push((n, false));
-        }
+        // Up to the next share ("5-hour" is no share).
+        let next_number = (1..after.len())
+            .find(|i| after[*i].parse::<u32>().is_ok() && after.get(i + 1) == Some(&"%"));
+        let span = &after[1..next_number.unwrap_or(after.len())];
+        let before = &words[at.saturating_sub(4)..at];
+        // 0.5.10 (run 9, 157: "“Work” … is at 0% usage" of an Account
+        // with no reading): a share of "usage" is one used.
+        let left = if span.iter().any(|w| LEFT.contains(w)) {
+            Some(true)
+        } else if span.iter().any(|w| USED.contains(w)) {
+            Some(false)
+        } else if before.iter().any(|w| LEFT.contains(&w.as_str())) {
+            Some(true)
+        } else if at > 0 && matches!(words[at - 1].as_str(), "has" | "have" | "with" | "hat") {
+            out.iter().rev().find_map(|(_, left)| *left)
+        } else {
+            None
+        };
+        out.push((n, left));
     }
     out
 }
@@ -378,7 +421,7 @@ fn claims_room(text: &str) -> bool {
 #[must_use]
 pub fn wrong(question: &str, sentences: &[&str], accounts: &[Row]) -> Option<Wrong> {
     let cited: Vec<(&str, Vec<String>)> = sentences.iter().map(|t| (*t, Vec::new())).collect();
-    wrong_cited(question, &cited, accounts)
+    wrong_cited(question, &cited, accounts).or_else(|| share_said(sentences, accounts))
 }
 
 /// [`wrong`], each sentence with the ids of the rows it cites (a sentence
@@ -410,57 +453,15 @@ pub fn wrong_cited(
         return Some(credit);
     }
     for text in &texts {
-        let mut named: Vec<&&Row> = accounts.iter().filter(|r| names(text, &r.title)).collect();
-        // 0.5.10 (run 8: "Work" named both “Work” and “work”, and the
-        // figure went unchecked): names that differ only in case are told
-        // apart by the case said.
-        if named.len() > 1 {
-            let exact: Vec<&&Row> = named
-                .iter()
-                .copied()
-                .filter(|r| names_exactly(text, &r.title))
-                .collect();
-            // 0.5.10 (run 11: "Your "Work" account (lower-case w) is out
-            // of usage" of lower-case “work”, true): the case it says the
-            // name is in tells them apart before the case it wrote.
-            let lower = text.to_lowercase();
-            let says_lower = ["lower-case", "lowercase", "lower case"]
-                .iter()
-                .any(|p| lower.contains(p));
-            let says_capital = ["capital", "upper-case", "uppercase"]
-                .iter()
-                .any(|p| lower.contains(p));
-            let by_case: Vec<&&Row> = named
-                .iter()
-                .copied()
-                .filter(|r| {
-                    let all_lower = r.title == r.title.to_lowercase();
-                    (says_lower && all_lower) || (says_capital && !all_lower)
-                })
-                .collect();
-            if says_lower != says_capital && by_case.len() == 1 {
-                named = by_case;
-            } else if exact.len() == 1 {
-                named = exact;
-            }
-        }
-        let [row] = named.as_slice() else { continue };
+        let Some(row) = named_one(text, &accounts) else {
+            continue;
+        };
         let windows = held(row);
         if !windows.is_empty() && denies_reading(text) {
             return Some(Wrong::HasReading(row.title.clone()));
         }
-        if windows.is_empty() {
-            if says_usage(text) {
-                return Some(Wrong::NoReading(row.title.clone()));
-            }
-            continue;
-        }
-        if let Some((n, _)) = shares(text).into_iter().find(|(n, left)| {
-            !windows
-                .iter()
-                .any(|(l, u)| if *left { l == n } else { u == n })
-        }) {
-            return Some(Wrong::Figure(row.title.clone(), n));
+        if windows.is_empty() && says_usage(text) {
+            return Some(Wrong::NoReading(row.title.clone()));
         }
     }
     let asked: Vec<&&Row> = accounts
@@ -474,6 +475,143 @@ pub fn wrong_cited(
     let spoke_of: Vec<&&Row> = accounts.iter().filter(|r| names(&all, &r.title)).collect();
     let answered = spoke_of.iter().any(|r| asked.iter().any(|a| a.id == r.id));
     (!spoke_of.is_empty() && !answered).then(|| Wrong::Other(asked[0].title.clone()))
+}
+
+/// The one Account of `accounts` that `text` names; names that differ
+/// only in case told apart by the case said (0.5.10, run 8: "Work" named
+/// both “Work” and “work”, and the figure went unchecked).
+fn named_one<'r>(text: &str, accounts: &[&'r Row]) -> Option<&'r Row> {
+    let mut named: Vec<&'r Row> = accounts
+        .iter()
+        .copied()
+        .filter(|r| names(text, &r.title))
+        .collect();
+    if named.len() > 1 {
+        let exact: Vec<&Row> = named
+            .iter()
+            .copied()
+            .filter(|r| names_exactly(text, &r.title))
+            .collect();
+        // 0.5.10 (run 11: "Your "Work" account (lower-case w) is out
+        // of usage" of lower-case “work”, true): the case it says the
+        // name is in tells them apart before the case it wrote.
+        let lower = text.to_lowercase();
+        let says_lower = ["lower-case", "lowercase", "lower case"]
+            .iter()
+            .any(|p| lower.contains(p));
+        let says_capital = ["capital", "upper-case", "uppercase"]
+            .iter()
+            .any(|p| lower.contains(p));
+        let by_case: Vec<&Row> = named
+            .iter()
+            .copied()
+            .filter(|r| {
+                let all_lower = r.title == r.title.to_lowercase();
+                (says_lower && all_lower) || (says_capital && !all_lower)
+            })
+            .collect();
+        if says_lower != says_capital && by_case.len() == 1 {
+            named = by_case;
+        } else if exact.len() == 1 {
+            named = exact;
+        }
+    }
+    match named.as_slice() {
+        [row] => Some(row),
+        _ => None,
+    }
+}
+
+/// Bot v3 step 9 (the claim check, on the whole draft before any cut):
+/// the first share of a window `sentences` say wrong. A share left or
+/// used in a sentence naming one Account is one of that Account's
+/// windows ([`Wrong::Figure`]); a share of a window or of usage says
+/// whether it is left or used ([`Wrong::Bare`]: the context says each as
+/// "0% left (100% used)", so a bare "at 0%" drops the word), unless the
+/// sentence gives the rest of that window labelled ("at 29% of its
+/// weekly window (71% used)").
+#[must_use]
+pub fn share_said(sentences: &[&str], accounts: &[Row]) -> Option<Wrong> {
+    let accounts: Vec<&Row> = accounts
+        .iter()
+        .filter(|r| r.kind == BotRowKind::Account && !r.name_hidden)
+        .collect();
+    for text in sentences {
+        let said = shares_said(text);
+        if said.is_empty() {
+            continue;
+        }
+        let row = named_one(text, &accounts);
+        let windows = row.map(held).unwrap_or_default();
+        // An Account with no reading: `Wrong::NoReading` says so.
+        if row.is_some() && windows.is_empty() {
+            continue;
+        }
+        if let (Some(row), Some((n, _))) = (
+            row,
+            said.iter().find(|(n, left)| {
+                left.is_some_and(|left| {
+                    !windows.is_empty()
+                        && !windows
+                            .iter()
+                            .any(|(l, u)| if left { l == n } else { u == n })
+                })
+            }),
+        ) {
+            return Some(Wrong::Figure(row.title.clone(), *n));
+        }
+        let words = crate::features::bot::check::words(text);
+        let of_usage = row.is_some()
+            || words
+                .iter()
+                .any(|w| matches!(w.as_str(), "window" | "usage" | "limit" | "fenster"));
+        let rest = |n: u32| said.iter().any(|(m, left)| left.is_some() && n + m == 100);
+        if let Some((n, _)) = said
+            .iter()
+            .find(|(n, left)| of_usage && left.is_none() && !rest(*n))
+        {
+            // The Account the sentence is about, else each it names.
+            let named = row.map_or_else(
+                || {
+                    accounts
+                        .iter()
+                        .filter(|r| names(text, &r.title))
+                        .map(|r| r.title.clone())
+                        .collect()
+                },
+                |r| vec![r.title.clone()],
+            );
+            return Some(Wrong::Bare(named, *n));
+        }
+    }
+    None
+}
+
+/// An Account's windows as its record gives them, each named beside its
+/// share ("\u{201c}Work Max\u{201d}: weekly window: 29% left (71% used); five-hour
+/// window: 62% left (38% used)"), for a send-back's note.
+#[must_use]
+pub fn record_said(title: &str, accounts: &[Row]) -> Option<String> {
+    let row = accounts
+        .iter()
+        .find(|r| r.kind == BotRowKind::Account && r.title == title)?;
+    let share = |used: u32| format!("{}% left ({used}% used)", 100_u32.saturating_sub(used));
+    let said: Vec<String> = if row.windows.is_empty() {
+        row.used_percent.map(share).into_iter().collect()
+    } else {
+        row.windows
+            .iter()
+            .map(|w| {
+                let window = if w.window == "weekly" {
+                    "weekly"
+                } else {
+                    "five-hour"
+                };
+                format!("{window} window: {}", share(w.used_percent))
+            })
+            .collect()
+    };
+    (!said.is_empty()).then(|| format!("\u{201c}{title}\u{201d}: {}", said.join("; ")))
 }
 
 /// The credits of room in `sentences`, each held to the ranking: the
@@ -566,8 +704,77 @@ fn crediting<'r>(sentences: &[(&str, Vec<String>)], accounts: &[&'r Row]) -> Vec
 
 #[cfg(test)]
 mod tests {
-    use super::{Wrong, ranked, wrong, wrong_cited};
+    use super::{Wrong, ranked, share_said, wrong, wrong_cited};
     use crate::features::bot::world::tests_support::account;
+
+    /// Bot v3 step 9 (the gate's "“Work Max” is at 29% of its weekly
+    /// window, 38% of its five-hour window"): a share of a window says
+    /// left or used; the rest of the window said, a word of room before
+    /// it, or the share before it carried over, says it too.
+    #[test]
+    fn a_share_of_a_window_says_left_or_used() {
+        let accounts = [account("Team", 100), account("Work Max", 71)];
+        let said = |text: &str| share_said(&[text], &accounts);
+        assert_eq!(
+            said(
+                "Account \u{201c}Team\u{201d} is at 0% of its five-hour window, resets in 2 hours."
+            ),
+            Some(Wrong::Bare(vec!["Team".to_owned()], 0))
+        );
+        assert_eq!(
+            said("It is at 29% of its weekly window, 38% of its five-hour window."),
+            Some(Wrong::Bare(Vec::new(), 29))
+        );
+        for right in [
+            "\u{201c}Work Max\u{201d} is at 29% of its weekly window (71% used).",
+            "\u{201c}Work Max\u{201d} has 29% left, \u{201c}Team\u{201d} has 0%.",
+            "\u{201c}Work Max\u{201d} has the most room at 29%.",
+            "\u{201c}Team\u{201d} is out of usage: 0% of its five-hour window is left, 100% used.",
+            "The session \u{201c}web\u{201d} is 80% done.",
+        ] {
+            assert_eq!(said(right), None, "{right}");
+        }
+        assert_eq!(
+            said("\u{201c}Work Max\u{201d} has 71% of its window left."),
+            Some(Wrong::Figure("Work Max".to_owned(), 71))
+        );
+        assert_eq!(
+            super::record_said("Work Max", &accounts).as_deref(),
+            Some("\u{201c}Work Max\u{201d}: 29% left (71% used)")
+        );
+        // Each window named beside its share, as the records hold it.
+        let windowed = crate::features::bot::dto::BotRowInfo {
+            windows: vec![
+                crate::features::bot::dto::BotWindow {
+                    window: "five_hour",
+                    used_percent: 100,
+                    resets_at_ms: None,
+                },
+                crate::features::bot::dto::BotWindow {
+                    window: "weekly",
+                    used_percent: 64,
+                    resets_at_ms: None,
+                },
+            ],
+            ..account("Pro", 100)
+        };
+        assert_eq!(
+            super::record_said("Pro", &[windowed]).as_deref(),
+            Some(
+                "\u{201c}Pro\u{201d}: five-hour window: 0% left (100% used); weekly window: 36% left (64% used)"
+            )
+        );
+        // A sentence naming two Accounts: each one's windows go back.
+        assert_eq!(
+            said(
+                "\u{201c}Work Max\u{201d} is at 29% and \u{201c}Team\u{201d} is at 0% of its window."
+            ),
+            Some(Wrong::Bare(
+                vec!["Team".to_owned(), "Work Max".to_owned()],
+                29
+            ))
+        );
+    }
 
     /// The coordinator's class D tests: "which account has room" with Work
     /// Max 96 % used and Personal 29 % gives Personal; room credited to

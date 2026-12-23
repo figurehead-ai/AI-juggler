@@ -10,7 +10,7 @@ use crate::features::bot::dto::BotRowKind;
 
 /// The lead of a send-back's count to say, code's own words (the answer's
 /// check holds them as given, P4).
-pub(super) const SAY_AS_COUNTED: &str = "Say it as AI Juggler counted it: ";
+pub(super) const SAY_AS_COUNTED: &str = "The count to say: ";
 
 /// A record kind's noun ("tasks", "session").
 pub(super) fn kind_of_noun(word: &str) -> Option<BotRowKind> {
@@ -47,13 +47,24 @@ pub(super) fn counted_nouns(words: &[String]) -> Vec<(usize, BotRowKind, String)
         .collect()
 }
 
+/// A count's number as said: digits, or a number word up to twenty
+/// (Bot v3 step 9: "Five tasks finished", "One task is blocked" were never
+/// read as counts).
+fn count_number(word: &str) -> Option<usize> {
+    word.parse::<usize>().ok().or_else(|| {
+        crate::features::bot::check::number_word(word)
+            .filter(|n| *n <= 20)
+            .and_then(|n| usize::try_from(n).ok())
+    })
+}
+
 /// [`counted_nouns`] with where each count's number is in `words`.
 fn counted_at(words: &[String]) -> Vec<(usize, usize, BotRowKind, String)> {
     words
         .iter()
         .enumerate()
         .filter_map(|(at, word)| {
-            let said = word.parse::<usize>().ok()?;
+            let said = count_number(word)?;
             let (kind, noun) = words
                 .iter()
                 .skip(at + 1)
@@ -84,24 +95,29 @@ const STATE_GLUE: [&str; 9] = [
 /// right after the noun ("2 sessions waiting", "1 session is stuck").
 /// None: a bare count.
 fn states_of_count(words: &[String], at: usize) -> Vec<crate::features::bot::dto::BotState> {
+    said_of_count(words, at).0
+}
+
+/// [`states_of_count`], and where the count's words end in `words` (past
+/// its state word, else its noun).
+fn said_of_count(words: &[String], at: usize) -> (Vec<crate::features::bot::dto::BotState>, usize) {
     use crate::features::bot::check::state_word;
     let Some(noun_at) =
         (at + 1..words.len().min(at + 3)).find(|i| kind_of_noun(&words[*i]).is_some())
     else {
-        return Vec::new();
+        return (Vec::new(), at + 1);
     };
-    let before = words[at + 1..noun_at].iter();
-    let after = words
+    let after = (noun_at + 1..words.len())
+        .find(|i| !STATE_GLUE.contains(&words[*i].as_str()))
+        .filter(|i| state_word(&words[*i]).is_some());
+    let states = words[at + 1..noun_at]
         .iter()
-        .skip(noun_at + 1)
-        .skip_while(|w| STATE_GLUE.contains(&w.as_str()))
-        .take(1);
-    before
-        .chain(after)
+        .chain(after.map(|i| &words[i]))
         .filter_map(|w| state_word(w))
         .flatten()
         .copied()
-        .collect()
+        .collect();
+    (states, after.unwrap_or(noun_at) + 1)
 }
 
 /// The kinds `text` counts in a state ("2 sessions waiting on you").
@@ -193,8 +209,13 @@ pub(super) fn account_total_said(text: &str, held: usize) -> Option<String> {
 /// cut takes. When only sentences past `most` say one, the first of them
 /// takes the last kept place.
 pub(super) fn keep_a_total(split: &mut [String], most: usize) {
-    let says_count =
-        |text: &str| !counted_nouns(&crate::features::bot::check::words(text)).is_empty();
+    // A total is said in digits, as code says it ("One account has the
+    // most room" counts a part).
+    let says_count = |text: &str| {
+        counted_nouns(&crate::features::bot::check::words(text))
+            .iter()
+            .any(|(said, ..)| *said != 1)
+    };
     if most == 0 || split.len() <= most || split[..most].iter().any(|t| says_count(t)) {
         return;
     }
@@ -446,11 +467,71 @@ pub(super) fn miscounted_in(
     given: &str,
     counts: &[count::Count],
 ) -> bool {
+    miscount(text, rows, given, counts, &count::InStates::default()).is_some()
+}
+
+/// A count a draft says against code's: its words, and code's count.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Miscount {
+    /// What the draft said ("Five tasks finished").
+    pub said: String,
+    /// Code's count, in the draft's words ("2 tasks finished").
+    pub counted: String,
+    /// Code's number.
+    pub held: usize,
+}
+
+/// The "waiting" and "needs" words' states (each a few of Home's Needs
+/// you) stand for every state that waits on the user (`said_states`: a
+/// session that failed or reached its limit waits on them too).
+fn widened(
+    states: &[crate::features::bot::dto::BotState],
+) -> Vec<crate::features::bot::dto::BotState> {
+    use crate::features::bot::dto::BotState as S;
+    let mut out = states.to_vec();
+    if states.contains(&S::AsksYou)
+        && (states.contains(&S::Blocked) || states.contains(&S::InReview))
+    {
+        out.extend([S::Stuck, S::Limit, S::Failed, S::Parked]);
+    }
+    out
+}
+
+/// `noun` said of `n` ("1 task", "2 tasks").
+fn noun_of(noun: &str, n: usize) -> String {
+    let stem = noun
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .trim_end_matches('s');
+    if n == 1 {
+        stem.to_owned()
+    } else {
+        format!("{stem}s")
+    }
+}
+
+/// The first count `text` says that code's counts don't hold, and code's
+/// count for it. A code total in `given` excuses a bare count ("You have
+/// 13 accounts."), its part a count in a state ("tasks 3 (2 blocked)"),
+/// and a part of a pools count by who made them ("1 made by you, 4
+/// project pools"). Bot v3 step 9 (the claim check: "Five tasks
+/// finished" of three, past the cut): a count of a kind in a state is
+/// never more than code counted of that kind in that state over every
+/// record (`in_states`), said today, overnight or at any time; nor is a
+/// bare count more than the kind's total. Then (the rows given) a count
+/// of the rows of its kind shown, as before.
+pub(super) fn miscount(
+    text: &str,
+    rows: &[Row],
+    given: &str,
+    counts: &[count::Count],
+    in_states: &count::InStates,
+) -> Option<Miscount> {
     let words = crate::features::bot::check::words(&without_list_marks(text));
     for (at, said, kind, noun) in counted_at(&words) {
         // A code total excuses a bare count only: a count of those in a
         // state is held to the rows in that state (run 8, 202).
-        let claimed = states_of_count(&words, at);
+        let (claimed, end) = said_of_count(&words, at);
+        let phrase = words[at..end.min(words.len())].join(" ");
         if (claimed.is_empty() && a_code_total(given, &noun, said))
             || (!claimed.is_empty() && a_code_part(given, &noun, said, &claimed))
             || (kind == BotRowKind::Pool
@@ -461,8 +542,34 @@ pub(super) fn miscounted_in(
         {
             continue;
         }
+        let held = if claimed.is_empty() {
+            in_states.total(kind)
+        } else {
+            in_states.count(kind, &widened(&claimed))
+        };
+        if let Some(held) = held
+            && said > usize::try_from(held).unwrap_or(usize::MAX)
+        {
+            let held = usize::try_from(held).unwrap_or(0);
+            let state = words[at + 1..end.min(words.len())]
+                .iter()
+                .filter(|w| kind_of_noun(w).is_none() && !STATE_GLUE.contains(&w.as_str()))
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" ");
+            return Some(Miscount {
+                said: phrase,
+                counted: format!("{held} {} {state}", noun_of(&noun, held))
+                    .trim_end()
+                    .to_owned(),
+                held,
+            });
+        }
+        // The rows' exact count reads digits only, as before: "One
+        // account has the most room" names one of them.
         let of_kind: Vec<&Row> = rows.iter().filter(|r| r.kind == kind).collect();
-        if of_kind.is_empty() || of_kind.len() >= super::answer::LISTED_MAX {
+        let digits = words[at].chars().all(|c| c.is_ascii_digit());
+        if !digits || of_kind.is_empty() || of_kind.len() >= super::answer::LISTED_MAX {
             continue;
         }
         let stated = of_kind
@@ -479,15 +586,245 @@ pub(super) fn miscounted_in(
             .count();
         let held = if stated == 0 { of_kind.len() } else { stated };
         if said != held {
-            return true;
+            return Some(Miscount {
+                said: phrase,
+                counted: format!("{held} {}", noun_of(&noun, held)),
+                held,
+            });
         }
     }
-    false
+    None
+}
+
+/// Bot v3 step 9 (the claim check): a claim a draft makes against the
+/// records, with what the send-back tells the model.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct WrongClaim {
+    /// The refusal it goes back for.
+    pub refusal: super::answer::Refusal,
+    /// What is wrong, with the record's own fact.
+    pub note: String,
+    /// Code's count to say, when it is one ([`SAY_AS_COUNTED`]).
+    pub counted: Option<String>,
+}
+
+/// Bot v3 step 9 (north star: every name and number in the answer comes
+/// from what Bot read): the claims of `sentences`, the model's whole
+/// draft before any cut, that the records don't hold, one a sentence for
+/// each check, so one send-back carries every fault.
+/// - **A count of a kind in a state** ("Five tasks finished", "one
+///   session is stuck"), number words too, against code's count of that
+///   kind in that state over every record ([`miscount`]).
+/// - **Backing by kind**: a count's number is in what the step was given
+///   as a count, never only inside a name or as a share or a measure
+///   ("Apple M5" never backs "5 pools", [`super::given::count_backers`]).
+/// - **A share of a window** says left or used, as its record does
+///   ([`super::room::share_said`]).
+///
+/// Keyed on the records and the step's lines, never the question's words;
+/// code changes no sentence: the claims go back once with the facts.
+pub(super) fn wrong_claims<S: AsRef<str>>(
+    sentences: &[S],
+    cx: &super::answer::CheckCx<'_>,
+) -> Vec<WrongClaim> {
+    use super::answer::Refusal;
+    let mut out = Vec::new();
+    for text in sentences.iter().map(AsRef::as_ref) {
+        if let Some(wrong) = miscount(text, &[], cx.given, cx.counts, cx.in_states) {
+            // The note gives code's count to say and asks for a list no
+            // longer than it; the count itself reads as a plain count, so
+            // a redraft that repeats it says it naturally.
+            out.push(WrongClaim {
+                refusal: Refusal::Miscount,
+                note: format!(
+                    "Your answer said \u{201c}{}\u{201d}, but the records hold {}. {}",
+                    wrong.said,
+                    wrong.counted,
+                    if wrong.held == 0 {
+                        "Say that count, naming none, or leave the count out.".to_owned()
+                    } else {
+                        format!(
+                            "Say that count; if you name them, name only those {}, with nothing added past that number, named or not. Or leave the count out.",
+                            wrong.held
+                        )
+                    }
+                ),
+                counted: Some(wrong.counted),
+            });
+        }
+    }
+    let backers: Vec<u64> = super::given::count_backers(cx.given)
+        .into_iter()
+        .chain(super::given::count_backers(cx.question))
+        .collect();
+    // A number nothing given holds at all is `given::ungrounded`'s.
+    let anywhere: Vec<u64> =
+        crate::features::bot::check::numbers_in(&super::given::without_times_and_dates(cx.given))
+            .into_iter()
+            .chain(crate::features::bot::check::numbers_in(cx.question))
+            .collect();
+    for text in sentences.iter().map(AsRef::as_ref) {
+        let words = crate::features::bot::check::words(&without_list_marks(text));
+        // The records given of that kind (in that state) back their own
+        // count: "2 accounts" over the two the context lists.
+        let given_rows = |at: usize, kind: BotRowKind| {
+            let (claimed, _) = said_of_count(&words, at);
+            let of_kind: Vec<&Row> = cx.refs.rows().filter(|r| r.kind == kind).collect();
+            let stated = of_kind
+                .iter()
+                .filter(|r| r.state.is_some_and(|s| claimed.contains(&s)))
+                .count();
+            [of_kind.len(), stated]
+        };
+        if let Some((at, said, _, noun)) =
+            counted_at(&words).into_iter().find(|(at, said, kind, _)| {
+                let n = u64::try_from(*said).unwrap_or(u64::MAX);
+                n > 1
+                    && !backers.contains(&n)
+                    && anywhere.contains(&n)
+                    && !given_rows(*at, *kind).contains(said)
+            })
+        {
+            let (_, end) = said_of_count(&words, at);
+            out.push(WrongClaim {
+                refusal: Refusal::Ungrounded,
+                note: format!(
+                    "Your answer said \u{201c}{}\u{201d}, but {said} is in what you were given only inside a name, as a share or as a measure, never as a count of {}. Say a count as the line you were given counts that kind, or leave it out.",
+                    words[at..end.min(words.len())].join(" "),
+                    noun_of(&noun, said)
+                ),
+                counted: None,
+            });
+        }
+    }
+    // Each share with its window named beside it, as the records hold it.
+    let windows = |names: &[String]| {
+        names
+            .iter()
+            .filter_map(|name| super::room::record_said(name, cx.accounts))
+            .map(|r| format!(" {r}."))
+            .collect::<Vec<_>>()
+            .concat()
+    };
+    for text in sentences.iter().map(AsRef::as_ref) {
+        let note = match super::room::share_said(&[text], cx.accounts) {
+            Some(super::room::Wrong::Figure(name, n)) => format!(
+                "Your answer gave \u{201c}{name}\u{201d} {n}%, which none of its windows has.{} Say each share exactly as one of these, left or used, with its window beside it.",
+                windows(std::slice::from_ref(&name))
+            ),
+            Some(super::room::Wrong::Bare(names, n)) => format!(
+                "Your answer said {n}% of a window without saying whether that is left or used.{} Say each share exactly as one of these, left or used, with its window beside it.",
+                windows(&names)
+            ),
+            _ => continue,
+        };
+        out.push(WrongClaim {
+            refusal: Refusal::RoomFigure,
+            note,
+            counted: None,
+        });
+    }
+    out
+}
+
+/// The first of [`wrong_claims`].
+pub(super) fn wrong_claim<S: AsRef<str>>(
+    sentences: &[S],
+    cx: &super::answer::CheckCx<'_>,
+) -> Option<WrongClaim> {
+    wrong_claims(sentences, cx).into_iter().next()
+}
+
+/// [`wrong_claim`] as the check's step: its refusal, if any (none with the
+/// claim check off).
+pub(super) fn claims_hold<S: AsRef<str>>(
+    sentences: &[S],
+    cx: &super::answer::CheckCx<'_>,
+) -> Result<(), super::answer::Refusal> {
+    if !cx.claims {
+        return Ok(());
+    }
+    wrong_claim(sentences, cx).map_or(Ok(()), |wrong| Err(wrong.refusal))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{account_total_said, claims_zero, counted_nouns};
+    use super::{account_total_said, claims_zero, counted_nouns, miscount};
+    use crate::features::bot::count::InStates;
+    use crate::features::bot::dto::{BotRowKind, BotState};
+    use crate::features::bot::world::{World, tests_support::row};
+
+    /// Devon's and Rosa's records as the claim check reads them: five
+    /// tasks, two of them done; sessions: one asks, one at its limit, two
+    /// failed, three finished.
+    fn in_states() -> InStates {
+        let task = |title: &str, state| row(BotRowKind::Task, title, Some(state));
+        let session = |title: &str, state| row(BotRowKind::Session, title, Some(state));
+        InStates::of(&World {
+            tasks: vec![
+                task("changelog", BotState::Ready),
+                task("logout everywhere", BotState::Blocked),
+                task("session refresh", BotState::InReview),
+                task("login page", BotState::Done),
+                task("auth schema", BotState::Done),
+            ],
+            sessions: vec![
+                session("calendar-sync", BotState::AsksYou),
+                session("discount-codes", BotState::Limit),
+                session("export-bookings", BotState::Failed),
+                session("export-bookings 2", BotState::Failed),
+                session("rate-limit-mw", BotState::Finished),
+                session("search-page", BotState::Finished),
+                session("invoice-pdf", BotState::Finished),
+            ],
+            ..World::default()
+        })
+    }
+
+    /// Bot v3 step 9 (the gate's false claims, past main's cut): a count
+    /// of a kind in a state, number words too, is never more than code
+    /// counted of that kind in that state; the fact goes back in the
+    /// draft's own words.
+    #[test]
+    fn a_count_of_a_kind_in_a_state_is_held_to_code_s_count() {
+        let wrong = |text: &str| miscount(text, &[], "", &[], &in_states());
+        let five =
+            wrong("Five tasks finished in the last day, including \u{201c}login page\u{201d}.")
+                .unwrap();
+        assert_eq!(five.said, "five tasks finished");
+        assert_eq!(five.counted, "2 tasks finished");
+        assert_eq!(five.held, 2);
+        assert_eq!(
+            wrong("One session is stuck, two tasks failed.").map(|m| m.counted),
+            Some("0 sessions stuck".to_owned())
+        );
+        assert!(wrong("Then two tasks failed.").is_some());
+        // Right, or fewer than code counted (a day's part of them), stand.
+        for right in [
+            "Two tasks finished overnight: \u{201c}login page\u{201d} and \u{201c}auth schema\u{201d}.",
+            "Two sessions failed: \u{201c}export-bookings\u{201d} twice.",
+            "One task is blocked, and two accounts run low.",
+            "1 session finished today.",
+            // "waiting" stands for every state that waits on the user.
+            "2 sessions are waiting on you.",
+            // A bare count of sessions no more than there are.
+            "You have 7 sessions.",
+            "The pool holds 4 sessions.",
+        ] {
+            assert_eq!(wrong(right), None, "{right}");
+        }
+        // A bare count past the kind's total.
+        assert!(wrong("You have 9 tasks.").is_some());
+        // Tasks beyond those read: no count of tasks is held.
+        let beyond = InStates::of(&World {
+            tasks_beyond: 40,
+            ..World::default()
+        });
+        assert_eq!(
+            miscount("Five tasks finished.", &[], "", &[], &beyond),
+            None
+        );
+    }
 
     /// 0.5.8 (the coordinator: read-back corrected "4" in an answer to
     /// 3+5 into an account count): only a number said of a kind is a

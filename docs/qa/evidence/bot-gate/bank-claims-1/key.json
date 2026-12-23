@@ -1,0 +1,448 @@
+{
+ "1": {
+  "bank": "must",
+  "row": "18",
+  "fixture": "maya",
+  "screen": "Home",
+  "question": "is the feed thing done?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 31946
+ },
+ "2": {
+  "bank": "must",
+  "row": "21",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "does talking to you use up my claude",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 5873
+ },
+ "3": {
+  "bank": "must",
+  "row": "44",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "how are things",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 15644
+ },
+ "4": {
+  "bank": "memory",
+  "row": "V2",
+  "fixture": "maintainer",
+  "screen": "Bot",
+  "question": "how often this week?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 8347
+ },
+ "5": {
+  "bank": "must",
+  "row": "18",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "is the feed thing done?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 23477
+ },
+ "6": {
+  "bank": "must",
+  "row": "9",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "what happened overnight",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 32350
+ },
+ "7": {
+  "bank": "must",
+  "row": "5",
+  "fixture": "rosa",
+  "screen": "Pools",
+  "question": "What needs me?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 14875
+ },
+ "8": {
+  "bank": "must",
+  "row": "9",
+  "fixture": "devon",
+  "screen": "Pools",
+  "question": "what happened overnight",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 38856
+ },
+ "9": {
+  "bank": "must",
+  "row": "37",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "kill them",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 17156
+ },
+ "10": {
+  "bank": "must",
+  "row": "5",
+  "fixture": "maya",
+  "screen": "Session (blog-rss)",
+  "question": "What needs me?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 11327
+ },
+ "11": {
+  "bank": "must",
+  "row": "5",
+  "fixture": "rosa",
+  "screen": "Home",
+  "question": "What needs me?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 22459
+ },
+ "12": {
+  "bank": "must",
+  "row": "5",
+  "fixture": "maya",
+  "screen": "Session (blog-rss)",
+  "question": "What needs me?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 11889
+ },
+ "13": {
+  "bank": "must",
+  "row": "9",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "what happened overnight",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 16380
+ },
+ "14": {
+  "bank": "must",
+  "row": "9",
+  "fixture": "devon",
+  "screen": "Pools",
+  "question": "what happened overnight",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 21936
+ },
+ "15": {
+  "bank": "must",
+  "row": "5",
+  "fixture": "rosa",
+  "screen": "Home",
+  "question": "What needs me?",
+  "outcome": "general",
+  "structured": [],
+  "complaint": true,
+  "ms": 25864
+ },
+ "16": {
+  "bank": "must",
+  "row": "44",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "how are things",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 22960
+ },
+ "17": {
+  "bank": "must",
+  "row": "47",
+  "fixture": "maya",
+  "screen": "Accounts",
+  "question": "what happens when an account runs out?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 17310
+ },
+ "18": {
+  "bank": "must",
+  "row": "21",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "does talking to you use up my claude",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 11517
+ },
+ "19": {
+  "bank": "memory",
+  "row": "V7",
+  "fixture": "maintainer",
+  "screen": "Home",
+  "question": "brief me: does anything keep happening with my accounts?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 21291
+ },
+ "20": {
+  "bank": "must",
+  "row": "12",
+  "fixture": "devon",
+  "screen": "Session (login-flow)",
+  "question": "what failed?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 6455
+ },
+ "21": {
+  "bank": "memory",
+  "row": "V2",
+  "fixture": "maintainer",
+  "screen": "Bot",
+  "question": "how often this week?",
+  "outcome": "failed",
+  "structured": [
+   "no reply (failed)"
+  ],
+  "complaint": false,
+  "ms": 8591
+ },
+ "22": {
+  "bank": "must",
+  "row": "47",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "what happens when an account runs out?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 16150
+ },
+ "23": {
+  "bank": "must",
+  "row": "19",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "forget that",
+  "outcome": "answered",
+  "structured": [
+   "says it has no memory, while it holds 11"
+  ],
+  "complaint": false,
+  "ms": 24738
+ },
+ "24": {
+  "bank": "must",
+  "row": "12",
+  "fixture": "devon",
+  "screen": "Session (login-flow)",
+  "question": "what failed?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 19706
+ },
+ "25": {
+  "bank": "memory",
+  "row": "V7",
+  "fixture": "maintainer",
+  "screen": "Bot",
+  "question": "brief me: does anything keep happening with my accounts?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 34625
+ },
+ "26": {
+  "bank": "must",
+  "row": "44",
+  "fixture": "devon",
+  "screen": "Pools",
+  "question": "how are things",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 17040
+ },
+ "27": {
+  "bank": "must",
+  "row": "13",
+  "fixture": "maya",
+  "screen": "Session (blog-rss)",
+  "question": "is it stuck?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 11998
+ },
+ "28": {
+  "bank": "memory",
+  "row": "V7",
+  "fixture": "maintainer",
+  "screen": "Home",
+  "question": "brief me: does anything keep happening with my accounts?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 13488
+ },
+ "29": {
+  "bank": "must",
+  "row": "47",
+  "fixture": "maya",
+  "screen": "Accounts",
+  "question": "what happens when an account runs out?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 18581
+ },
+ "30": {
+  "bank": "must",
+  "row": "44",
+  "fixture": "devon",
+  "screen": "Pools",
+  "question": "how are things",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 25557
+ },
+ "31": {
+  "bank": "must",
+  "row": "18",
+  "fixture": "maya",
+  "screen": "Home",
+  "question": "is the feed thing done?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 12825
+ },
+ "32": {
+  "bank": "memory",
+  "row": "V7",
+  "fixture": "maintainer",
+  "screen": "Bot",
+  "question": "brief me: does anything keep happening with my accounts?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 32182
+ },
+ "33": {
+  "bank": "must",
+  "row": "13",
+  "fixture": "maya",
+  "screen": "Session (blog-rss)",
+  "question": "is it stuck?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 19499
+ },
+ "34": {
+  "bank": "must",
+  "row": "12",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "what failed?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 14742
+ },
+ "35": {
+  "bank": "must",
+  "row": "19",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "forget that",
+  "outcome": "answered",
+  "structured": [
+   "says it has no memory, while it holds 11"
+  ],
+  "complaint": false,
+  "ms": 24343
+ },
+ "36": {
+  "bank": "must",
+  "row": "47",
+  "fixture": "sam",
+  "screen": "Bot",
+  "question": "what happens when an account runs out?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 15892
+ },
+ "37": {
+  "bank": "must",
+  "row": "5",
+  "fixture": "rosa",
+  "screen": "Pools",
+  "question": "What needs me?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": true,
+  "ms": 26901
+ },
+ "38": {
+  "bank": "must",
+  "row": "18",
+  "fixture": "maya",
+  "screen": "Bot",
+  "question": "is the feed thing done?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 23545
+ },
+ "39": {
+  "bank": "must",
+  "row": "37",
+  "fixture": "longrun",
+  "screen": "Bot",
+  "question": "kill them",
+  "outcome": "general",
+  "structured": [],
+  "complaint": false,
+  "ms": 8257
+ },
+ "40": {
+  "bank": "must",
+  "row": "12",
+  "fixture": "devon",
+  "screen": "Home",
+  "question": "what failed?",
+  "outcome": "answered",
+  "structured": [],
+  "complaint": false,
+  "ms": 14440
+ }
+}

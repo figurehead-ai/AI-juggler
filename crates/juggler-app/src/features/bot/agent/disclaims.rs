@@ -284,6 +284,19 @@ const PLACES: [&str; 6] = [
     "on what bot remembers",
 ];
 
+/// Whether a sentence says Bot can't reach something (class E), by its
+/// words or, said of Bot itself, by its meaning; never a question back,
+/// nor an act's "not yet" with where the user does it.
+pub(super) fn denies_a_read(text: &str, sense: &super::sense::Sense<'_>) -> bool {
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
+    let not_yet = crate::features::bot::acting::not_yet(text) || then_where(&lower);
+    if not_yet || sense.asks(text) == Some(super::sense::Asks::Clarify) {
+        return false;
+    }
+    denies_reach(&lower)
+        || (of_itself(&lower) && sense.refused(text) == Some(super::sense::Refused::Reach))
+}
+
 #[cfg(test)]
 mod where_tests {
     /// The control run, must 38: "I can't …, but I can help you …" says
