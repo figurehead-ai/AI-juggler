@@ -1059,7 +1059,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     }
     // A remember or forget is confirmed in one clean line: what else the
     // reply said is left out.
-    if cx.memory_drafted && sentences.iter().any(|(t, _)| claims_memory_change(t)) {
+    if !cx.tiers && cx.memory_drafted && sentences.iter().any(|(t, _)| claims_memory_change(t)) {
         sentences.retain(|(t, _)| claims_memory_change(t));
     }
     let (cited, parts) = cite(&sentences, cx)?;
