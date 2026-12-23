@@ -280,10 +280,13 @@ fn the_language_is_read_by_the_recognizer_and_the_words_without_one() {
     assert!(sense.in_german("Die api Sitzung wartet auf deine Antwort."));
     assert!(sense.in_german("Die api Sitzung wartet auf deine Antwort."));
     assert_eq!(asked.get(), 1, "a reply is read once per turn");
-    assert!(sense.in_german("this mixed reply keeps English labels"));
+    // Run 11 (the draft judged by its own words too): a German reply
+    // keeping English labels is German; an English one with "und" isn't.
+    assert!(sense.in_german("Die mixed Antwort beh\u{e4}lt English labels"));
+    assert!(!sense.in_german("this mixed reply keeps English labels"));
     assert!(!sense.in_german("The api session is waiting on your answer."));
     assert!(sense.in_german("\u{201c}api\u{201d} and \u{201c}web\u{201d}."));
-    assert_eq!(asked.get(), 3, "names only are never asked");
+    assert_eq!(asked.get(), 4, "names only are never asked");
 
     // No recognizer: the word list reads it.
     let words = Fake::new();

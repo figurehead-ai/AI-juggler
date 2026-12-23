@@ -814,7 +814,12 @@ impl<'a> Sense<'a> {
             }
             read
         });
-        read.unwrap_or_else(|| crate::features::bot::reply_lang::in_german(text))
+        // Run 11: the recognizer's read and the draft's own words agree
+        // (an English draft with one "und" is no German answer).
+        read.map_or_else(
+            || crate::features::bot::reply_lang::in_german(text),
+            |german| german && !crate::features::bot::reply_lang::mostly_english(text),
+        )
     }
 
     fn guess(&self, text: &str) -> Option<LanguageGuess> {
