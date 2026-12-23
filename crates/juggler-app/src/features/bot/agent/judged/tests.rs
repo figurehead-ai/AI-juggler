@@ -1167,3 +1167,204 @@ Frage: \u{201e}wann wird work zurückgesetzt\u{201c}";
         "\u{201e}work\u{201c} wird in etwa 5 Minuten zurückgesetzt."
     ));
 }
+
+/// The reviewer's is_wait ruling (2026-12-23): a count is a wait only
+/// with its lead right before it, so these true sentences of a "what do
+/// you know about me" answer are held by their lines.
+#[test]
+fn a_count_with_in_elsewhere_is_no_wait() {
+    let held = |line: &str, text: &str, lang: BotLang| {
+        let now = match lang {
+            BotLang::En => "Now: Tuesday, 24 November 2026, 7:00 AM",
+            BotLang::De => "Now: Dienstag, 24 November 2026, 7:00 AM",
+        };
+        let p = format!(
+            "<now>\n{now}\n</now>\n<context>\n- {line}\n</context>\nQuestion: \u{201c}what do you know about me\u{201d}"
+        );
+        let v = judge(&Draft {
+            prompt: &p,
+            text,
+            cited: &[],
+            question: "what do you know about me",
+            lang,
+            ran: BTreeSet::new(),
+            earlier: &[],
+            reread: &unchanged,
+        });
+        !v.hard.iter().any(|f| f.class == Class::Figure)
+    };
+    let en = BotLang::En;
+    assert!(held(
+        "Session \u{201c}booknyx\u{201d} [r1], last active 2 hours ago.",
+        "You opened it in \u{201c}booknyx\u{201d} 2 hours ago.",
+        en
+    ));
+    assert!(held(
+        "Project \u{201c}web\u{201d} [r2]: you worked in it for 3 days this week.",
+        "You worked in \u{201c}web\u{201d} for 3 days.",
+        en
+    ));
+    assert!(held(
+        "You opened project \u{201c}web\u{201d} 5 times on 5 days of the last 7 days.",
+        "You opened \u{201c}web\u{201d} 5 times in the last 7 days.",
+        en
+    ));
+    assert!(held(
+        "Sitzung \u{201e}booknyx\u{201c} [r1], zuletzt aktiv vor 2 Stunden.",
+        "Du hast \u{201e}booknyx\u{201c} vor 2 Stunden ge\u{f6}ffnet.",
+        BotLang::De
+    ));
+    // Still a wait, and refused when no line gives it.
+    assert!(!held(
+        "Session \u{201c}work-api\u{201d} [r3], started 3 days ago.",
+        "\u{201c}work-api\u{201d} resets in 3 days.",
+        en
+    ));
+}
+
+/// The reviewer (2026-12-23): another Account's reset never holds this
+/// one's wait; any line does only when the subject's own give none.
+#[test]
+fn another_accounts_reset_never_holds_a_wait() {
+    let p = "<now>
+Now: Tuesday, 24 November 2026, 7:00 AM
+</now>
+<context>
+- Account \u{201c}work\u{201d} [r2], 40% left of its weekly window now (60% used), resets in 2 days
+- Account \u{201c}team\u{201d} [r1], 70% left of its weekly window now (30% used), resets in 3 days
+</context>
+Question: \u{201c}when do my accounts reset\u{201d}";
+    let hard = |text: &str| {
+        judge(&Draft {
+            prompt: p,
+            text,
+            cited: &[],
+            question: "when do my accounts reset",
+            lang: BotLang::En,
+            ran: BTreeSet::new(),
+            earlier: &[],
+            reread: &unchanged,
+        })
+        .hard
+        .iter()
+        .any(|f| f.class == Class::Figure)
+    };
+    assert!(hard("\u{201c}work\u{201d} resets in 3 days."));
+    assert!(!hard("\u{201c}work\u{201d} resets in 2 days."));
+    assert!(!hard("\u{201c}team\u{201d} resets in 3 days."));
+}
+
+/// The reviewer (2026-12-23): every form the app writes a reset in (the
+/// room line's `when_words`, the prompt's `reset_words`, the world's
+/// `until_words`), in English and German, holds the true wait and no
+/// other.
+#[test]
+fn every_reset_form_the_app_writes_holds_its_true_wait() {
+    use jiff::tz::TimeZone;
+    const H: i64 = 3_600_000;
+    // Tuesday, 24 November 2026, 7:00 AM UTC.
+    let now = jiff::civil::date(2026, 11, 24)
+        .at(7, 0, 0, 0)
+        .to_zoned(TimeZone::UTC)
+        .unwrap()
+        .timestamp()
+        .as_millisecond();
+    let env = crate::features::bot::environment::ClockEnv {
+        zone: TimeZone::UTC,
+        ..crate::features::bot::environment::clock_env(now)
+    };
+    let figure_hard = |line: &str, text: &str, lang: BotLang| {
+        let now_line = match lang {
+            BotLang::En => "Now: Tuesday, 24 November 2026, 7:00 AM",
+            BotLang::De => "Now: Dienstag, 24 November 2026, 7:00 AM",
+        };
+        let p = format!(
+            "<now>\n{now_line}\n</now>\n<context>\n- {line}\n</context>\nQuestion: \u{201c}when does work reset\u{201d}"
+        );
+        judge(&Draft {
+            prompt: &p,
+            text,
+            cited: &[],
+            question: "when does work reset",
+            lang,
+            ran: BTreeSet::new(),
+            earlier: &[],
+            reread: &unchanged,
+        })
+        .hard
+        .iter()
+        .any(|f| f.class == Class::Figure)
+    };
+    // (reset in hours from now, the true wait, a false one), in English
+    // and German.
+    let cases: [(i64, &str, &str, &str, &str); 3] = [
+        (
+            13,
+            "in about 13 hours",
+            "in about 1 hour",
+            "in etwa 13 Stunden",
+            "in etwa 1 Stunde",
+        ),
+        (
+            25,
+            "in about 25 hours",
+            "in about 13 hours",
+            "in etwa 25 Stunden",
+            "in etwa 13 Stunden",
+        ),
+        (
+            4 * 24 + 13,
+            "in 4 days",
+            "in about 13 hours",
+            "in 4 Tagen",
+            "in etwa 13 Stunden",
+        ),
+    ];
+    let w = "\u{201c}work\u{201d}";
+    let wd = "\u{201e}work\u{201c}";
+    for (hours, en_true, en_false, de_true, de_false) in cases {
+        let at = now + hours * H;
+        let when_en = crate::features::bot::usage::when_words_of(at, &env, BotLang::En).unwrap();
+        let when_de = crate::features::bot::usage::when_words_of(at, &env, BotLang::De).unwrap();
+        let prompt_words = crate::features::bot::agent::prompt::reset_words(at, now, 0);
+        let until = crate::features::ai::world::resolve::until_words_of(now, at);
+        let en_lines = [
+            format!(
+                "{w} has room: 40% of its weekly window is left, 60% used, and it resets {when_en}. [r2]"
+            ),
+            format!("{w} [r2], 40% left of its weekly window, resets {prompt_words}"),
+            format!(
+                "Account {w} [r2], 40% left of its weekly window now (60% used), resets in {until}"
+            ),
+        ];
+        for line in &en_lines {
+            assert!(
+                !figure_hard(line, &format!("{w} resets {en_true}."), BotLang::En),
+                "{line} / {en_true}"
+            );
+            assert!(
+                figure_hard(line, &format!("{w} resets {en_false}."), BotLang::En),
+                "{line} / {en_false}"
+            );
+        }
+        let de_line = format!(
+            "{wd} hat Platz: 40 % seines Wochenfensters sind frei, 60 % genutzt, und es wird {when_de} zur\u{fc}ckgesetzt. [r2]"
+        );
+        assert!(
+            !figure_hard(
+                &de_line,
+                &format!("{wd} wird {de_true} zur\u{fc}ckgesetzt."),
+                BotLang::De
+            ),
+            "{de_line} / {de_true}"
+        );
+        assert!(
+            figure_hard(
+                &de_line,
+                &format!("{wd} wird {de_false} zur\u{fc}ckgesetzt."),
+                BotLang::De
+            ),
+            "{de_line} / {de_false}"
+        );
+    }
+}

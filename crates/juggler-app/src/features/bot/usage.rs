@@ -135,6 +135,13 @@ const fn window_words(window: &str, lang: BotLang) -> &'static str {
 /// When `ms` comes, in words, seen from now ("today at 7:00 PM",
 /// "tomorrow at 9:00 AM", "on Tuesday at 7:00 PM", "on Tuesday, 8
 /// December at 7:00 PM"); noted in `also` for the facts check.
+/// [`when_words`], for the judge's tests of every form a reset is
+/// written in.
+#[cfg(test)]
+pub(crate) fn when_words_of(ms: i64, env: &ClockEnv, lang: BotLang) -> Option<String> {
+    when_words(ms, env, lang, &mut Also::default())
+}
+
 fn when_words(ms: i64, env: &ClockEnv, lang: BotLang, also: &mut Also) -> Option<String> {
     let zone = env.zone.clone();
     let at = Timestamp::from_millisecond(ms).ok()?.to_zoned(zone.clone());

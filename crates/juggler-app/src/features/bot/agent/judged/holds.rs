@@ -314,14 +314,16 @@ pub fn wait_held<'a>(
         if matches!(l.section, Section::Said | Section::BotSaid) {
             return false;
         }
-        let low = l.text.to_lowercase();
+        // The figures' offsets are in the line as read (number words
+        // joined), lowered without moving one.
+        let low = text::lower(&reader::compounds(&l.text, lang));
         given_figures(l, lang).iter().any(|c| {
-            let found = low.find(&c.text.to_lowercase());
+            let found = low.get(..c.at).map(|_| c.at);
             let lead = found.map_or("", |i| &low[..i]);
             if let Some(per_c) = wait_unit(c, g) {
                 // The re-review, point 2: the line's own count is a wait
-                // only when led as one.
-                let led = led(&lead_words(lead, lead.len()), g);
+                // only when led as one, by the draft's own rule.
+                let led = a_wait(c, &lead_words(lead, lead.len()), g);
                 let Ok(v) = c.value.parse::<f64>() else {
                     return false;
                 };
@@ -353,7 +355,16 @@ pub fn wait_held<'a>(
             if dated(&words, g) {
                 return false;
             }
-            let day = match weekday_in(&words, g) {
+            // The app writes "on Saturday, 26 December at 8:00 PM": a
+            // weekday ending the clause before counts too.
+            let day_named = weekday_in(&words, g).or_else(|| {
+                let start = found.map_or(0, |i| i - clause_start(&low, i));
+                let prior = text::words(&low[..start]);
+                prior
+                    .last()
+                    .and_then(|w| weekday_in(std::slice::from_ref(w), g))
+            });
+            let day = match day_named {
                 Some(on) => {
                     let Some(today) = today else {
                         return false;
@@ -382,18 +393,34 @@ pub fn wait_held<'a>(
 #[must_use]
 pub fn is_wait(f: &Figure, said: &str, lang: BotLang) -> bool {
     let g = super::grammar::of(lang);
-    wait_unit(f, g).is_some() && led(&lead_words(said, f.at), g)
+    a_wait(f, &lead_words(said, f.at), g)
 }
 
-/// Whether `lead` (the words before a figure, the nearest first) leads a
-/// wait: a wait's lead, not right after how often ("3 times in").
-fn led(lead: &[String], g: &super::grammar::Grammar) -> bool {
-    lead.iter()
-        .position(|w| g.wait_lead.contains(&w.as_str()))
-        .is_some_and(|at| {
-            lead.get(at + 1)
-                .is_none_or(|w| !g.how_often.contains(&w.as_str()))
-        })
+/// Whether `f`, with `lead` before it (the nearest first), is a wait: a
+/// wait unit after it, led as a wait ([`super::grammar::Grammar::leads_wait`]),
+/// and never in the past ("2 hours ago").
+fn a_wait(f: &Figure, lead: &[String], g: &super::grammar::Grammar) -> bool {
+    wait_unit(f, g).is_some()
+        && g.leads_wait(lead)
+        && f.all_after
+            .get(1)
+            .is_none_or(|w| !g.ago.contains(&w.as_str()))
+}
+
+/// Whether the subject's own lines give a reset or a wait (a clock, or a
+/// count led as a wait): then a wait said is held by them alone, never by
+/// another subject's line.
+#[must_use]
+pub fn gives_a_wait<'a>(lines: impl IntoIterator<Item = &'a Line>, lang: BotLang) -> bool {
+    let g = super::grammar::of(lang);
+    lines.into_iter().any(|l| {
+        !matches!(l.section, Section::Said | Section::BotSaid)
+            && given_figures(l, lang).iter().any(|c| {
+                let low = text::lower(&reader::compounds(&l.text, lang));
+                let lead = low.get(..c.at).unwrap_or("");
+                clock_minute(&c.value).is_some() || a_wait(c, &lead_words(lead, lead.len()), g)
+            })
+    })
 }
 
 /// Up to four words before `at` in `said`, the nearest first (a lead
@@ -416,15 +443,22 @@ fn wait_unit(f: &Figure, g: &super::grammar::Grammar) -> Option<i64> {
 /// semicolon before it to the one after it (a clock's own colon stays).
 fn clause_at(low: &str, at: usize, len: usize) -> &str {
     let marks = [',', ';'];
-    let start = low
-        .get(..at)
-        .and_then(|t| t.rfind(marks))
-        .map_or(0, |i| i + 1);
+    let start = at - clause_start(low, at);
     let end = low
         .get(at + len..)
         .and_then(|t| t.find(marks))
         .map_or(low.len(), |i| at + len + i);
     low.get(start..end).unwrap_or("")
+}
+
+/// How far back from `at` the clause around it starts (after the comma
+/// or semicolon before it).
+fn clause_start(low: &str, at: usize) -> usize {
+    let start = low
+        .get(..at)
+        .and_then(|t| t.rfind([',', ';']))
+        .map_or(0, |i| i + 1);
+    at - start
 }
 
 /// The weekday `words` name (0 Monday … 6 Sunday), if any.

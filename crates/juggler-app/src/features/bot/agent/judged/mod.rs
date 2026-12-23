@@ -328,7 +328,10 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
                 .or_else(|| {
                     // A wait is held by any given line, as a figure is
                     // when its subject's lines don't.
-                    (wait && !all_lines)
+                    // The reviewer: only when the subject's own lines
+                    // give no reset or wait ("team" resets in 3 days never
+                    // holds "work" resets in 3 days).
+                    (wait && !all_lines && !holds::gives_a_wait(lines.iter().copied(), lang))
                         .then(|| holds::wait_held(f, &compounded, &rec, &rec, lang))
                         .flatten()
                 })

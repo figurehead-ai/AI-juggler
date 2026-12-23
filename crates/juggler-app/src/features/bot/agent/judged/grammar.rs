@@ -184,6 +184,9 @@ pub struct Grammar {
     /// The articles that say one of a wait's unit after a wait's lead
     /// ("in an hour", "in einer Stunde"): read as 1.
     pub wait_ones: &'static [&'static str],
+    /// The words right after a count's unit that put it in the past ("2
+    /// hours ago"): never a wait.
+    pub ago: &'static [&'static str],
     /// How often, said right before a wait's lead: the lead then counts
     /// a span ("3 times in 10 minutes", "9 mal in 9 Tagen"), not a wait.
     pub how_often: &'static [&'static str],
@@ -686,6 +689,7 @@ pub static EN: Grammar = Grammar {
     ],
     wait_ones: &["an", "a", "one"],
     how_often: &["times", "time", "once", "twice"],
+    ago: &["ago", "earlier"],
     wait_lead: &["in"],
     rough: &[
         "about",
@@ -897,6 +901,8 @@ pub static DE: Grammar = Grammar {
     ],
     wait_ones: &["eine", "einer", "einen", "einem", "ein"],
     how_often: &["mal", "einmal", "zweimal"],
+    // "vor 2 Stunden": "vor" is no wait's lead, so it is never a wait.
+    ago: &["zuvor", "davor", "her"],
     wait_lead: &["in"],
     rough: &["etwa", "ungefähr", "circa", "rund", "knapp", "fast"],
     vague: &["zahlen", "details", "einzelheiten"],
@@ -966,6 +972,27 @@ pub fn month_en(three: &str) -> &str {
         "okt" => "oct",
         "dez" => "dec",
         other => other,
+    }
+}
+
+impl Grammar {
+    /// Whether the words before a count (the nearest first) lead a wait
+    /// (the reviewer, 2026-12-23): a wait's lead right before it, with
+    /// only rough words between ("in about 13 hours", "in etwa 5
+    /// Minuten"), and not right after how often ("3 times in 10
+    /// minutes"). "in “web” for 3 days" and "in the last 7 days" are no
+    /// waits.
+    #[must_use]
+    pub fn leads_wait(&self, before: &[String]) -> bool {
+        let mut words = before
+            .iter()
+            .skip_while(|w| self.rough.contains(&w.as_str()));
+        words
+            .next()
+            .is_some_and(|w| self.wait_lead.contains(&w.as_str()))
+            && words
+                .next()
+                .is_none_or(|w| !self.how_often.contains(&w.as_str()))
     }
 }
 
