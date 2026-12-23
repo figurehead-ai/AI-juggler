@@ -1381,10 +1381,6 @@ pub(super) fn tidied_with(
         let written = text;
         let mut text = without_fields(&written);
         edited("fields", &written, &text);
-        if let Some(rest) = super::fields::after_a_pipeline_lead(&text) {
-            edited("pipeline_lead", &text, &rest);
-            text = rest;
-        }
         if let Some(said) = super::fields::without_a_pipeline_reason(&text) {
             edited("pipeline_reason", &text, &said);
             text = said;
