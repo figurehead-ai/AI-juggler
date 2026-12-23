@@ -16,6 +16,10 @@ use crate::features::bot::tools::more::ACTS;
 
 /// The act tool whose act the sentence says done, though it didn't run.
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one claim read in order: its lead, its tense, then what ran"
+)]
 pub fn claimed(
     r: &Read,
     ran: &BTreeSet<String>,
@@ -46,7 +50,7 @@ pub fn claimed(
             let mut from = 0;
             while let Some(i) = low.get(from..).and_then(|t| t.find(lead)).map(|i| from + i) {
                 from = i + 1;
-                if before(&low, i).is_some_and(|c| is_word(c) || c == '\'') {
+                if before(low, i).is_some_and(|c| is_word(c) || c == '\'') {
                     continue;
                 }
                 let after = &low[i + lead.len()..];

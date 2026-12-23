@@ -596,10 +596,7 @@ fn as_you(text: &str, lang: BotLang) -> Option<String> {
     {
         while let Some(&at) = text::find_form(&lower(&out), alias).first() {
             let end = at + alias.len();
-            if !out
-                .get(at..end)
-                .is_some_and(|w| w.to_lowercase() == **alias)
-            {
+            if out.get(at..end).is_none_or(|w| w.to_lowercase() != **alias) {
                 break; // a lowered letter of another length before it
             }
             out.replace_range(at..end, you);

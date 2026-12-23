@@ -215,14 +215,14 @@ pub struct Draft<'a> {
 /// them) and the sentences that cite a record.
 #[must_use]
 pub fn of_answer(args: &serde_json::Value) -> (String, Vec<String>) {
+    fn text_of(x: &serde_json::Value) -> Option<&str> {
+        x.get("text").and_then(serde_json::Value::as_str)
+    }
     let sentences = args
         .get("sentences")
         .and_then(serde_json::Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or_default();
-    fn text_of(x: &serde_json::Value) -> Option<&str> {
-        x.get("text").and_then(serde_json::Value::as_str)
-    }
     let text = sentences
         .iter()
         .filter_map(text_of)
@@ -687,7 +687,9 @@ pub fn fix_it(v: &Verdict) -> Option<String> {
         if !lines.is_empty() {
             out.push_str("\nAnswer from these lines, in your own words:");
             for l in lines {
-                out.push_str(&format!("\n\u{201c}{l}\u{201d}"));
+                out.push_str("\n\u{201c}");
+                out.push_str(l);
+                out.push('\u{201d}');
             }
         }
     }

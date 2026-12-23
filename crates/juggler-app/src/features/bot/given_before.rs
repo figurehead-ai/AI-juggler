@@ -68,9 +68,11 @@ struct TurnLines {
     lines: Vec<GivenBefore>,
 }
 
+/// A conversation's key and its kept turns.
+type Kept = (String, VecDeque<TurnLines>);
+
 /// Every conversation's kept turns, the most recently used last.
-static KEPT: LazyLock<Mutex<VecDeque<(String, VecDeque<TurnLines>)>>> =
-    LazyLock::new(|| Mutex::new(VecDeque::new()));
+static KEPT: LazyLock<Mutex<VecDeque<Kept>>> = LazyLock::new(|| Mutex::new(VecDeque::new()));
 
 /// A line's lead: its words before the first colon (a list mark and a
 /// handle off), else before its first digit; at most 80 characters.

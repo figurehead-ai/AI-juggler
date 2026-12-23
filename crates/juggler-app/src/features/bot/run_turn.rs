@@ -360,6 +360,10 @@ fn failed_why(outcome: Outcome, model: &dyn BotModel) -> Outcome {
 /// # Errors
 ///
 /// Storage failures.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one turn in order: its thread, its run, then what is kept"
+)]
 pub fn answer(
     state: &Arc<AppState>,
     model: &dyn BotModel,
