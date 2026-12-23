@@ -23,7 +23,10 @@ pub const HERE_MAX: usize = 50;
 /// draft whole, and a long draft (a pasted needs list) passed the goal's
 /// share: the question failed `TooLong` with no words. The draft's quote
 /// is cut (the reason and the part to change stay whole; 0.5.10: never
-/// the note itself, which once went out as a bare "…").
+/// the note itself, which once went out as a bare "…"), by whole
+/// sentences only: the coordinator's live turn 8, where the model copied a
+/// quote cut mid-word ("set u…") into its answer. A draft with no whole
+/// sentence that fits is left out of the note, not quoted in part.
 #[must_use]
 pub fn fit_note(note: &str, tokens: u32) -> String {
     use crate::features::ai::run::estimate;
@@ -39,16 +42,29 @@ pub fn fit_note(note: &str, tokens: u32) -> String {
             .or_else(|| note.rfind('\u{201d}'))
             .filter(|end| *end >= start);
         if let Some(end) = end {
-            let draft: Vec<char> = note[start..end].chars().collect();
-            let over = chars(estimate(note).saturating_sub(tokens)) + 2;
-            let keep = draft.len().saturating_sub(over);
-            let cut: String = draft.iter().take(keep).collect();
-            fitted = format!(
-                "{}{}\u{2026}{}",
-                &note[..start],
-                cut.trim_end(),
-                &note[end..]
-            );
+            let draft = &note[start..end];
+            let over = chars(estimate(note).saturating_sub(tokens));
+            let room = draft.chars().count().saturating_sub(over);
+            let mut kept = String::new();
+            for s in sentences(draft) {
+                let next = if kept.is_empty() {
+                    s.clone()
+                } else {
+                    format!("{kept} {s}")
+                };
+                if next.chars().count() > room {
+                    break;
+                }
+                kept = next;
+            }
+            fitted = if kept.is_empty() {
+                // No whole sentence fits: the quote goes, its lead too.
+                let lead = note[..start - open.len()].trim_end();
+                let tail = note[end + '\u{201d}'.len_utf8()..].trim_start();
+                format!("{lead} {tail}")
+            } else {
+                format!("{}{kept}{}", &note[..start], &note[end..])
+            };
         }
     }
     // 0.5.10 (the coordinator's decision): the reason and the part named
@@ -156,6 +172,36 @@ mod note_tests {
 
     fn note_short() -> String {
         note("It went out at 9:00 AM.")
+    }
+
+    /// The coordinator's live turn 8 (the model copied "set u…" into its
+    /// answer): a quoted draft is cut by whole sentences, never inside
+    /// one; with no whole sentence that fits, it is left out.
+    #[test]
+    fn a_cut_quote_keeps_whole_sentences_only() {
+        let draft = format!(
+            "You work on \u{201c}orchard\u{201d}. {}I noticed you set up alerts in Settings.",
+            "You also work on \u{201c}lantern\u{201d} in the app \u{201c}Code (north)\u{201d}. "
+                .repeat(12)
+        );
+        let full = note(&draft);
+        let fitted = super::fit_note(&full, crate::features::ai::run::estimate(&full) - 40);
+        let quoted = fitted
+            .split_once("Your draft: \u{201c}")
+            .and_then(|(_, r)| r.split_once("\u{201d} The part"))
+            .map(|(q, _)| q)
+            .unwrap();
+        assert!(
+            quoted.ends_with('.') && !quoted.contains('\u{2026}'),
+            "{quoted}"
+        );
+        assert!(draft.starts_with(quoted), "{quoted}");
+        let none = super::fit_note(&full, 60);
+        assert!(!none.contains("Your draft"), "{none}");
+        assert!(
+            none.starts_with(REASON) && none.contains("The part to change"),
+            "{none}"
+        );
     }
 }
 
@@ -485,25 +531,6 @@ pub fn world_piece(lines: &[String]) -> Piece {
     }
 }
 
-/// A list line's text without its marker (`- `, `* `, `• `, `1. `, `2) `),
-/// or `None` for a line that isn't a list item.
-fn list_item(line: &str) -> Option<&str> {
-    let line = line.trim_start();
-    for marker in ["- ", "* ", "\u{2022} "] {
-        if let Some(rest) = line.strip_prefix(marker) {
-            return Some(rest.trim());
-        }
-    }
-    let digits = line.chars().take_while(char::is_ascii_digit).count();
-    if digits > 0 && digits <= 2 {
-        let rest = &line[digits..];
-        if let Some(rest) = rest.strip_prefix(". ").or_else(|| rest.strip_prefix(") ")) {
-            return Some(rest.trim());
-        }
-    }
-    None
-}
-
 /// The longest bracketed aside [`without_handles`] says in parentheses.
 const BRACKET_ASIDE: usize = 40;
 
@@ -617,53 +644,41 @@ fn without_context_echoes(text: &str) -> String {
         .join("\n")
 }
 
-/// A plain reply as Bot shows it: no markdown marks; a list of short
-/// items (names) joined to the line it follows ("You have 2 pools:
-/// “Release”, “Team”."); a list of sentences kept as sentences.
+/// A shown line as the checks read it: without its list mark (`- `,
+/// `* `, `• `, `1. `, `2) `). Reading only; the line shows with it.
+#[must_use]
+pub fn without_mark(line: &str) -> &str {
+    let line = line.trim_start();
+    for mark in ["- ", "* ", "\u{2022} "] {
+        if let Some(rest) = line.strip_prefix(mark) {
+            return rest.trim_start();
+        }
+    }
+    let digits = line.chars().take_while(char::is_ascii_digit).count();
+    if (1..=2).contains(&digits)
+        && let Some(rest) = line[digits..]
+            .strip_prefix(". ")
+            .or_else(|| line[digits..].strip_prefix(") "))
+    {
+        return rest.trim_start();
+    }
+    line
+}
+
+/// A plain reply as Bot shows it: no markdown emphasis, handles or
+/// context echoes; each line as the model wrote it, a list item with its
+/// mark, for the window to lay out (D-200: code never joins, cuts or
+/// rewords the model's lines).
 #[must_use]
 pub fn tidy(text: &str) -> String {
     let unmarked = without_handles(&text.replace("**", "").replace("__", "").replace('`', ""));
     let unmarked = without_context_echoes(&unmarked);
-    let mut out: Vec<String> = Vec::new();
-    let mut items: Vec<String> = Vec::new();
-    let flush = |out: &mut Vec<String>, items: &mut Vec<String>| {
-        if items.is_empty() {
-            return;
-        }
-        let joined = items.join(", ");
-        match out.last_mut() {
-            Some(lead) if lead.ends_with(':') => {
-                lead.push(' ');
-                lead.push_str(&joined);
-                lead.push('.');
-            }
-            _ => out.push(format!("{joined}.")),
-        }
-        items.clear();
-    };
-    for line in unmarked.lines() {
-        let line = line.trim().trim_start_matches('#').trim();
-        if line.is_empty() {
-            continue;
-        }
-        match list_item(line) {
-            Some(item)
-                if item.split_whitespace().count() < 6 && !item.ends_with(['.', '!', '?']) =>
-            {
-                items.push(item.to_owned());
-            }
-            Some(item) => {
-                flush(&mut out, &mut items);
-                out.push(item.to_owned());
-            }
-            None => {
-                flush(&mut out, &mut items);
-                out.push(line.to_owned());
-            }
-        }
-    }
-    flush(&mut out, &mut items);
-    out.join(" ")
+    unmarked
+        .lines()
+        .map(|line| line.trim().trim_start_matches('#').trim())
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// A plain reply's sentences: split at sentence ends, blanks dropped.
@@ -685,7 +700,16 @@ pub fn sentences(text: &str) -> Vec<String> {
             _ => {}
         }
         let next_free = chars.get(i + 1).is_none_or(|n| n.is_whitespace());
+        // A list's number ("1. api, asks you") is no sentence of its own.
+        let numbered = *c == '.'
+            && !current.trim().is_empty()
+            && current
+                .trim()
+                .trim_end_matches('.')
+                .chars()
+                .all(|d| d.is_ascii_digit());
         let ends = (!quoted
+            && !numbered
             && matches!(c, '.' | '!' | '?')
             && next_free
             // "3.5", "e.g." stay whole: a digit before and after isn't an end.
@@ -1022,17 +1046,29 @@ mod tests {
         crate::features::ai::context::assemble(row, &[piece, goal]).unwrap();
     }
 
-    /// A model's list reads as Bot's sentences: short items joined to
-    /// their lead, sentence items kept, marks and numbering gone.
+    /// A model's list keeps its lines, marks and numbering for the window
+    /// to lay out (D-200: the coordinator, live turn 7, where the items
+    /// ran together): only markdown emphasis and handles go.
     #[test]
     fn a_listed_reply_is_tidied_into_sentences() {
         assert_eq!(
             tidy("There are 2 pools:\n- \"Release\"\n- **Team**"),
-            "There are 2 pools: \"Release\", Team."
+            "There are 2 pools:\n- \"Release\"\n- Team"
         );
         assert_eq!(
             tidy("You have 2 sessions:\n1. api, asks you\n2. web, working"),
-            "You have 2 sessions: api, asks you, web, working."
+            "You have 2 sessions:\n1. api, asks you\n2. web, working"
+        );
+        // Each line its own sentence, its number or mark kept.
+        assert_eq!(
+            sentences(&tidy(
+                "You have 2 sessions:\n1. api, asks you\n2. web, working"
+            )),
+            [
+                "You have 2 sessions:",
+                "1. api, asks you",
+                "2. web, working"
+            ]
         );
         assert_eq!(
             tidy("You have 2 sessions: api [r1] and web (r2), see (about_bot)."),
@@ -1040,7 +1076,7 @@ mod tests {
         );
         assert_eq!(
             tidy("- Short-term: the last turns go with every question.\n- Long-term: 0 notes."),
-            "Short-term: the last turns go with every question. Long-term: 0 notes."
+            "- Short-term: the last turns go with every question.\n- Long-term: 0 notes."
         );
     }
 
