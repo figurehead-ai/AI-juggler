@@ -39,16 +39,26 @@ its report ends "SCORING PENDING". Then:
       line written by hand after the machine's, or a verdict changed by
       hand, fails.
 
-  bot_gate.py compare <report> <report>
-      (0.5.11) refuses, exit 1, unless the two runs' reports name the
-      same seeded data: every fixture's SHA-256 from the data dump
-      (scripts/qa/fixture_dump.sh, which bot_gate.sh runs before the
-      bank). Two heads' gates count against each other only on the same
-      data.
+  bot_gate.py compare <a> <b> [<a.json> <b.json>]
+      (0.5.11) refuses, exit 1, unless the two runs (their reports, or
+      their fixture-data.json dumps) name the same seeded data: every
+      fixture's seeded SHA-256 (fixture-data lines). What the code under
+      test builds from the seeded events while a fixture loads (its
+      observed Patterns and their graph rows: split, the rule beside it)
+      may differ between heads and is never refused; it is always listed
+      under "built by the code under test", with each table's counts and a
+      sample when the two dumps are given. Two heads' gates count against
+      each other only on the same seeded data.
+
+  bot_gate.py datalines <fixture-data.json>
+      a dump's report lines: each fixture's seeded SHA-256 (fixture-data)
+      and built SHA-256 (fixture-built). scripts/qa/fixture_dump.sh
+      prints them for bot_gate.sh's report.
 
   bot_gate.py datadiff <a.json> <b.json>
-      names what differs between two data dumps: by fixture, each table's
-      rows only in one, and each file whose content differs.
+      names what differs between two data dumps: by fixture, the seeded
+      tables' rows only in one, each file whose content differs, then the
+      built rows, marked "(built by the code under test)".
 
   bot_gate.py freeze
       (0.5.11) the freeze hash: one SHA-256 over the sorted lines
@@ -667,57 +677,195 @@ def freeze(root: pathlib.Path = ROOT) -> tuple[str, list[str]]:
     return hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest(), lines
 
 
-def data_shas(report: pathlib.Path) -> dict:
-    """The report's seeded data: each fixture's SHA-256, and "all"."""
-    out = {}
-    for line in report.read_text(encoding="utf-8").splitlines():
-        m = re.fullmatch(r"fixture-data (\S+) sha256 ([0-9a-f]{64})", line.strip())
+# What the code under test builds from the seeded events while a fixture
+# loads, apart from what the seeding writes. Both heads run one seeding;
+# each head's own memory and graph code turns its observed events into
+# Patterns and graph rows, so those may differ between heads (that is the
+# code being scored); a seeded row may not. Decided row by row, never by
+# table (the reviewer's ruling, 2026-12-23):
+# - memory_records: authority "app" and kind "observed" (a Pattern the app
+#   noticed), never one from the persona fixture; a told note, a
+#   preference or anything with user authority is seeded;
+# - gyrus_nodes: authority "app" and either a node of one of those
+#   records (memory:/behaviour:/preference:<its id>) or an event or
+#   pattern node of the observed-acts stream (props "event":
+#   "action_observed", what the Patterns are built from);
+# - gyrus_links, gyrus_aliases, the fts index's docsize rows: built when
+#   they touch a built node (compared by node keys: a node's row id moves
+#   when the other head builds more nodes);
+# - ai_log: the one line of stream "memory", verb "linked", actor "app"
+#   (the graph's counts after linking);
+# - app_settings: the key "learning.events_split" only.
+# Every other row is seeded. The fts shards' own storage (gyrus_fts_NN,
+# _data, _idx, _config) is left out: SQLite's segments of the index, by row
+# id, that no row of can be traced to one node; what they index is each
+# node's label, compared in gyrus_nodes, and which nodes each shard holds is
+# compared by its docsize rows.
+BUILT_SETTINGS = ("learning.events_split",)
+BUILT_LOG = {"stream": "memory", "verb": "linked", "actor": "app"}
+FTS_STORAGE = re.compile(r"gyrus_fts_\d+(_data|_idx|_config)?")
+FTS_DOCSIZE = re.compile(r"gyrus_fts_\d+_docsize")
+
+
+def split(fixture: dict) -> tuple[dict, dict]:
+    """One fixture's dump as (seeded, built), each by table (graph rows by
+    node key, not row id); seeded also keeps "now", the files and what
+    varies per build."""
+    tables = fixture.get("tables", {})
+    nodes = {r.get("id"): r for r in tables.get("gyrus_nodes", [])}
+    key = lambda i: nodes[i]["key"] if i in nodes else f"<no node {i}>"  # noqa: E731
+    observed = {r.get("id") for r in tables.get("memory_records", [])
+                if r.get("authority") == "app" and r.get("kind") == "observed"
+                and r.get("source_id") != "persona-fixture"}
+
+    def node_built(n: dict) -> bool:
+        if n.get("authority") != "app":
+            return False
+        m = re.fullmatch(r"(?:memory|behaviour|preference):(\w+)", str(n.get("key", "")))
         if m:
-            out[m.group(1)] = m.group(2)
+            return m.group(1) in observed
+        if n.get("kind") in ("event", "pattern"):
+            try:
+                return json.loads(n.get("props") or "{}").get("event") == "action_observed"
+            except (ValueError, AttributeError):
+                return False
+        return False
+
+    built_keys = {n["key"] for n in nodes.values() if node_built(n)}
+    seeded = {k: v for k, v in fixture.items() if k != "tables"}
+    seeded["tables"], built = {}, {}
+
+    def put(table: str, row: dict, is_built: bool) -> None:
+        (built if is_built else seeded["tables"]).setdefault(table, []).append(row)
+
+    for table, rows in tables.items():
+        if FTS_STORAGE.fullmatch(table):
+            continue
+        seeded["tables"].setdefault(table, [])
+        for r in rows:
+            if table == "gyrus_nodes":
+                row = {k: v for k, v in r.items() if k != "id"}
+                put(table, row, row.get("key") in built_keys)
+            elif table == "gyrus_links":
+                row = {**{k: v for k, v in r.items() if k not in ("id", "src", "dst")},
+                       "src": key(r.get("src")), "dst": key(r.get("dst"))}
+                put(table, row, row["src"] in built_keys or row["dst"] in built_keys)
+            elif table == "gyrus_aliases":
+                row = {**r, "node": key(r.get("node"))}
+                put(table, row, row["node"] in built_keys)
+            elif FTS_DOCSIZE.fullmatch(table):
+                row = {"node": key(r.get("id")), "sz": r.get("sz")}
+                put("gyrus_fts_docsize", row, row["node"] in built_keys)
+            elif table == "memory_records":
+                put(table, r, r.get("id") in observed)
+            elif table == "ai_log":
+                put(table, r, all(r.get(k) == v for k, v in BUILT_LOG.items()))
+            elif table == "app_settings":
+                put(table, r, r.get("key") in BUILT_SETTINGS)
+            else:
+                put(table, r, False)
+    for part in (seeded["tables"], built):
+        for rows in part.values():
+            rows.sort(key=lambda r: json.dumps(r, sort_keys=True, ensure_ascii=False))
+    return seeded, built
+
+
+def _sha(part) -> str:
+    return hashlib.sha256(json.dumps(part, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def dump_lines(dump: dict) -> list[str]:
+    """The report's lines for one dump: each fixture's seeded SHA-256
+    (fixture-data) and built SHA-256 (fixture-built), then "all" of each."""
+    seeded, built = {}, {}
+    for name, fixture in dump.items():
+        seeded[name], built[name] = split(fixture)
+    out = [f"fixture-data {n} sha256 {_sha(seeded[n])}" for n in dump]
+    out += [f"fixture-built {n} sha256 {_sha(built[n])}" for n in dump]
+    return out + [f"fixture-data all sha256 {_sha(seeded)}", f"fixture-built all sha256 {_sha(built)}"]
+
+
+def data_shas(source: pathlib.Path) -> tuple[dict, dict]:
+    """A report's (or a dump's) SHA-256s: (seeded, built), by fixture."""
+    if source.suffix == ".json":
+        lines = dump_lines(json.loads(source.read_text(encoding="utf-8")))
+    else:
+        lines = source.read_text(encoding="utf-8").splitlines()
+    out: tuple[dict, dict] = ({}, {})
+    for line in lines:
+        m = re.fullmatch(r"fixture-(data|built) (\S+) sha256 ([0-9a-f]{64})", line.strip())
+        if m:
+            out[m.group(1) == "built"][m.group(2)] = m.group(3)
     return out
 
 
-def compare(a: pathlib.Path, b: pathlib.Path) -> str | None:
-    """Why two runs' data differ, or None when they asked on the same."""
-    sa, sb = data_shas(a), data_shas(b)
+def compare(a: pathlib.Path, b: pathlib.Path, dumps: tuple | None = None) -> tuple[str | None, list[str]]:
+    """Whether two runs asked on the same seeded data: (why not, or None;
+    the lines naming what the code under test built otherwise, always
+    given). `a` and `b` are reports or dumps; `dumps` (the two runs'
+    fixture-data.json) adds each built difference's counts and a sample."""
+    (sa, ba), (sb, bb) = data_shas(a), data_shas(b)
     for path, shas in ((a, sa), (b, sb)):
         if not shas:
-            return f"{path.name} names no fixture data (a run before the dump, or the dump failed)"
+            return f"{path.name} names no fixture data (a run before the dump, or the dump failed)", []
     fixtures = sorted((set(sa) | set(sb)) - {"all"})
     differ = [f for f in fixtures if sa.get(f) != sb.get(f)]
+    built = [f for f in fixtures if ba.get(f) != bb.get(f)]
+    said = []
+    if built:
+        said.append("built by the code under test (may differ between heads; never refused):")
+        if dumps is None and a.suffix == ".json" and b.suffix == ".json":
+            dumps = (a, b)
+        if dumps:
+            da, db = (json.loads(pathlib.Path(p).read_text(encoding="utf-8")) for p in dumps)
+            for f in built:
+                one, two = split(da.get(f, {}))[1], split(db.get(f, {}))[1]
+                said += ["  " + line for line in tablediff(f, one, two, examples=1)]
+        else:
+            said.append("  on " + ", ".join(built) + " (give the two runs' fixture-data.json for counts and samples)")
     if differ:
         return "the seeded data differs on " + ", ".join(differ) + \
-            " (scripts/qa/bot_gate.py datadiff <a.json> <b.json> names what)"
-    return None
+            " (scripts/qa/bot_gate.py datadiff <a.json> <b.json> names what)", said
+    return None, said
+
+
+def tablediff(name: str, ta: dict, tb: dict, examples: int = 3) -> list[str]:
+    """What differs between two sets of tables (rows as given)."""
+    out = []
+    for table in sorted(set(ta) | set(tb)):
+        if table not in ta or table not in tb:
+            out.append(f"{name}.{table}: a table only in {'b' if table not in ta else 'a'}")
+            continue
+        ra = [json.dumps(r, sort_keys=True, ensure_ascii=False) for r in ta[table]]
+        rb = [json.dumps(r, sort_keys=True, ensure_ascii=False) for r in tb[table]]
+        sa, sb = set(ra), set(rb)
+        only_a, only_b = [r for r in ra if r not in sb], [r for r in rb if r not in sa]
+        if only_a or only_b:
+            out.append(f"{name}.{table}: {len(only_a)} rows only in a, {len(only_b)} only in b")
+            out += [f"  a: {r[:300]}" for r in only_a[:examples]] + [f"  b: {r[:300]}" for r in only_b[:examples]]
+    return out
 
 
 def datadiff(a: dict, b: dict, examples: int = 3) -> list[str]:
-    """What differs between two data dumps, by fixture and table."""
+    """What differs between two data dumps, by fixture and table: the
+    seeded rows first, then those built by the code under test (split)."""
     out = []
     for fixture in sorted(set(a) | set(b)):
         fa, fb = a.get(fixture), b.get(fixture)
         if fa is None or fb is None:
             out.append(f"{fixture}: only in {'b' if fa is None else 'a'}")
             continue
-        if fa.get("now") != fb.get("now"):
-            out.append(f"{fixture}: now {fa.get('now')} / {fb.get('now')}")
-        ta, tb = fa.get("tables", {}), fb.get("tables", {})
-        for table in sorted(set(ta) | set(tb)):
-            ra = [json.dumps(r, sort_keys=True, ensure_ascii=False) for r in ta.get(table, [])]
-            rb = [json.dumps(r, sort_keys=True, ensure_ascii=False) for r in tb.get(table, [])]
-            if table not in ta or table not in tb:
-                out.append(f"{fixture}.{table}: a table only in {'b' if table not in ta else 'a'}")
-                continue
-            sa, sb = set(ra), set(rb)
-            only_a, only_b = [r for r in ra if r not in sb], [r for r in rb if r not in sa]
-            if only_a or only_b:
-                out.append(f"{fixture}.{table}: {len(only_a)} rows only in a, {len(only_b)} only in b")
-                out += [f"  a: {r[:300]}" for r in only_a[:examples]] + [f"  b: {r[:300]}" for r in only_b[:examples]]
-        da, db = fa.get("files", {}), fb.get("files", {})
+        (sa, ba), (sb, bb) = split(fa), split(fb)
+        if sa.get("now") != sb.get("now"):
+            out.append(f"{fixture}: now {sa.get('now')} / {sb.get('now')}")
+        out += tablediff(fixture, sa["tables"], sb["tables"], examples)
+        da, db = sa.get("files", {}), sb.get("files", {})
         for path in sorted(set(da) | set(db)):
             if da.get(path) != db.get(path):
                 out.append(f"{fixture} file {path}: " + ("only in b" if path not in da else
                                                         "only in a" if path not in db else "content differs"))
+        out += [line if line.startswith("  ") else line + " (built by the code under test)"
+                for line in tablediff(fixture, ba, bb, examples)]
     return out
 
 
@@ -904,15 +1052,65 @@ def data_selftest() -> None:
     """The data comparison: same data passes, any difference refuses and is named."""
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
-        a, b, c, d = (pathlib.Path(tmp) / f"{n}.txt" for n in "abcd")
-        one, two = "0" * 64, "1" * 64
-        a.write_text(f"bot-gate 9.9.9\nfixture-data sam sha256 {one}\nfixture-data all sha256 {one}\n")
-        b.write_text(f"bot-gate 9.9.8\nfixture-data sam sha256 {one}\nfixture-data all sha256 {one}\n")
-        c.write_text(f"fixture-data sam sha256 {two}\nfixture-data all sha256 {two}\n")
-        d.write_text("bot-gate 0.5.212\nSCORING PENDING\n")
-        assert compare(a, b) is None
-        assert "differs on sam" in compare(a, c)
-        assert "names no fixture data" in compare(a, d)
+        t = pathlib.Path(tmp)
+        told = {"id": "m1", "authority": "user", "kind": "note", "source_id": "persona-fixture",
+                "text": "web is my main project"}
+        noticed = {"id": "m2", "authority": "app", "kind": "observed", "source_id": None, "payload": "a"}
+        base = {"sam": {"now": "n", "files": {}, "varies": [], "tables": {
+            "accounts": [{"id": 1}],
+            "memory_records": [told, noticed],
+            "gyrus_nodes": [{"id": 1, "key": "memory:m1", "authority": "user", "kind": "memory"},
+                            {"id": 2, "key": "memory:m2", "authority": "app", "kind": "memory"}],
+            "gyrus_links": [{"id": 1, "src": 1, "dst": 2, "kind": "about"}],
+            "ai_log": [{"seq": 1, "stream": "usage", "verb": "read", "actor": "app"},
+                       {"seq": 2, "stream": "memory", "verb": "linked", "actor": "app", "payload": "{}"}],
+            "app_settings": [{"key": "bot.engine", "value": "apple"},
+                             {"key": "learning.events_split", "value": "about,act"}]}}}
+
+        def changed(edit) -> dict:
+            dump = json.loads(json.dumps(base))
+            edit(dump["sam"]["tables"])
+            return dump
+
+        def other_built(tb: dict) -> None:
+            tb["memory_records"][1]["payload"] = "b"
+            tb["gyrus_nodes"].insert(0, {"id": 9, "key": "event:x", "authority": "app", "kind": "event",
+                                         "props": '{"event": "action_observed"}'})
+            tb["ai_log"][1]["payload"] = '{"links": 2}'
+            tb["app_settings"][1]["value"] = "about"
+
+        dumps = {
+            "a": base,
+            "built": changed(other_built),
+            "told": changed(lambda tb: tb["memory_records"][0].update(text="api is my main project")),
+            "setting": changed(lambda tb: tb["app_settings"][0].update(value="local")),
+            "user_node": changed(lambda tb: tb["gyrus_nodes"][0].update(label="x")),
+            "log": changed(lambda tb: tb["ai_log"][0].update(verb="wrote")),
+        }
+        paths = {}
+        for name, dump in dumps.items():
+            paths[name] = t / f"{name}.json"
+            paths[name].write_text(json.dumps(dump))
+            (t / f"{name}.txt").write_text("bot-gate 9.9.9\n" + "\n".join(dump_lines(dump)) + "\n")
+        seeded, built = split(base["sam"])
+        assert [r["id"] for r in seeded["tables"]["memory_records"]] == ["m1"], seeded
+        assert [r["id"] for r in built["memory_records"]] == ["m2"] and len(built["gyrus_links"]) == 1, built
+        # Built rows that differ (with a node that moves the others' row
+        # ids) pass, and are listed under "built by the code under test".
+        why, said = compare(t / "a.txt", t / "built.txt", (paths["a"], paths["built"]))
+        assert why is None, why
+        assert said[0].startswith("built by the code under test"), said
+        for table in ("memory_records", "gyrus_nodes", "ai_log", "app_settings"):
+            assert any(f"sam.{table}:" in line for line in said), (table, said)
+        assert compare(paths["a"], paths["built"])[0] is None
+        # One told note changed on one head's dump refuses; so does any
+        # other seeded row, whatever its table.
+        for name in ("told", "setting", "user_node", "log"):
+            why = compare(t / "a.txt", t / f"{name}.txt")[0]
+            assert why and "differs on sam" in why, (name, why)
+        assert compare(t / "a.txt", t / "a.txt") == (None, [])
+        (t / "d.txt").write_text("bot-gate 0.5.212\nSCORING PENDING\n")
+        assert "names no fixture data" in compare(t / "a.txt", t / "d.txt")[0]
     x = {"sam": {"now": "n", "tables": {"accounts": [{"id": 1}], "pools": []}, "files": {"f": "1"}}}
     y = {"sam": {"now": "n", "tables": {"accounts": [{"id": 1}, {"id": 2}], "pools": []}, "files": {"f": "2"}}}
     assert datadiff(x, x) == []
@@ -930,10 +1128,16 @@ def main(argv: list[str]) -> None:
         total, lines = freeze()
         print("\n".join(lines) + f"\nfreeze sha256 {total}")
         return None
-    if len(argv) == 4 and argv[1] == "compare":
-        why = compare(pathlib.Path(argv[2]), pathlib.Path(argv[3]))
+    if len(argv) in (4, 6) and argv[1] == "compare":
+        paths = [pathlib.Path(p) for p in argv[2:]]
+        why, said = compare(paths[0], paths[1], tuple(paths[2:]) or None)
         print(f"bot-gate compare: {why or 'OK (the same seeded data on every fixture)'}")
+        if said:
+            print("\n".join(said))
         sys.exit(1 if why else 0)
+    if len(argv) == 3 and argv[1] == "datalines":
+        print("\n".join(dump_lines(json.loads(pathlib.Path(argv[2]).read_text(encoding="utf-8")))))
+        return None
     if len(argv) == 4 and argv[1] == "datadiff":
         said = datadiff(*(json.loads(pathlib.Path(p).read_text(encoding="utf-8")) for p in argv[2:]))
         print("\n".join(said) or "the same data")
