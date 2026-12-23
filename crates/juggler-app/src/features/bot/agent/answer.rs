@@ -1381,13 +1381,6 @@ pub(super) fn tidied_with(
         let written = text;
         let mut text = without_fields(&written);
         edited("fields", &written, &text);
-        // 0.5.9 (the misses audit, 220: "The pool “Release” has the most
-        // tasks among the 5 pools, as shown in the records." went back as
-        // a hedge): where it was read from comes off; the answer stays.
-        if let Some(said) = super::mend::without_a_pipeline_source(&text) {
-            edited("pipeline_source", &text, &said);
-            text = said;
-        }
         // 0.5.7 (P1 run, must 37: "Nothing found. Nothing found."): the
         // same sentence twice is said once.
         let once = text.trim().to_lowercase();
