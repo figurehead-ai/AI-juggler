@@ -1405,17 +1405,6 @@ pub(super) fn tidied_with(
         // 0.5.11 (the gate's 0.5.73 run, must 29: "I said in my last
         // report: “…”" lost its lead and left a bare quote): an opener
         // whose rest is only a quote stays; it says whose words they are.
-        let opened = if at == 0 && judge.fallback {
-            Some(without_opener(&text))
-        } else if at == 0 && judge.tone {
-            Some(without_a_narrated_lead(&text))
-        } else {
-            None
-        };
-        if let Some(opened) = opened.filter(|o| !only_quoted(o)) {
-            edited("opener", &text, &opened);
-            text = opened;
-        }
         // 0.5.7 (class E, must 36): a question back with an answer after
         // it in the same sentence: the answer stands.
         let lower = text.to_lowercase();
