@@ -373,13 +373,20 @@ pub fn account_remove_impl(
     folder: CopyFolder,
     trash: &dyn Fn(&Path) -> std::io::Result<()>,
 ) -> AppResult<AccountRemovedInfo> {
+    on_this_mac(state, |mac| {
+        account_remove_on(state, account_id, folder, trash, mac, &|| {})
+    })
+}
+
+/// `look` run on this Mac: its processes (a test's made-up Mac when one
+/// is set) and its user's home.
+fn on_this_mac<T>(state: &Arc<AppState>, look: impl FnOnce(&Mac<'_>) -> T) -> T {
     let this_mac = crate::features::sessions::open_now::ThisMac::of(state);
     let home = this_mac.home();
-    let mac = Mac {
+    look(&Mac {
         os: &this_mac,
         home: &home,
-    };
-    account_remove_on(state, account_id, folder, trash, &mac, &|| {})
+    })
 }
 
 /// [`account_remove_impl`] looking at `mac`, calling `before_move`
@@ -917,13 +924,9 @@ pub fn project_forget_impl(
     project_id: &str,
     forgotten: bool,
 ) -> AppResult<()> {
-    let this_mac = crate::features::sessions::open_now::ThisMac::of(state);
-    let home = this_mac.home();
-    let mac = Mac {
-        os: &this_mac,
-        home: &home,
-    };
-    project_forget_on(state, project_id, forgotten, &mac)
+    on_this_mac(state, |mac| {
+        project_forget_on(state, project_id, forgotten, mac)
+    })
 }
 
 /// [`project_forget_impl`] looking at `mac`.
