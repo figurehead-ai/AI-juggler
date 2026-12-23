@@ -715,6 +715,20 @@ impl ConversationIndex {
             .unwrap_or_default()
     }
 
+    /// [`Self::live_model`], or why it couldn't be read: a check that
+    /// must not take "nothing seen" for "nothing open"
+    /// (`sessions::open_now`).
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::StatePoisoned`] when its lock is poisoned.
+    pub fn live_model_checked(&self) -> AppResult<scan::LiveModel> {
+        self.model
+            .lock()
+            .map(|model| model.clone())
+            .map_err(|_| AppError::StatePoisoned)
+    }
+
     /// F-rc3g-4: processes AI Juggler saw end hold nothing open any more:
     /// each place they held goes from what is open now, at once (the live
     /// refresher's next look is up to 15 s away; meanwhile an ended

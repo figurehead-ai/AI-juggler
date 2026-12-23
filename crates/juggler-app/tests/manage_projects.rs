@@ -265,9 +265,13 @@ fn a_forgotten_project_is_hidden_until_it_is_used_again() {
 
     // An open session keeps it, named.
     let words = refusal(manage::project_forget_impl(&state, busy.as_str(), true).unwrap_err());
-    check_eq!(
-        words,
-        "busy has a session open: busy. Stop it first, then forget the project"
+    assert!(
+        words.starts_with("busy is still in use: “busy” in "),
+        "{words}"
+    );
+    assert!(
+        words.ends_with(". Close or finish it first, then forget the project"),
+        "{words}"
     );
     check_eq!(project(&state, &busy).forgotten, None);
 

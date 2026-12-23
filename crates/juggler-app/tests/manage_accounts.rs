@@ -431,7 +431,9 @@ fn an_account_with_open_sessions_is_not_removed_and_they_are_named() {
     );
     assert_eq!(
         words,
-        "“Busy” has 2 sessions open: api, web. Stop them first, then remove the account"
+        "“Busy” is still in use: “api” in claude-code CLI · Busy; \
+         “web” in claude-code CLI · Busy (paused at its usage limit). \
+         Close or finish them first, then remove the account"
     );
     assert_eq!(labels(&state), ["Busy"]);
     assert!(audit_actions(&state, "acc-busy").is_empty());
