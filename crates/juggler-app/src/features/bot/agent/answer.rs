@@ -849,7 +849,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // Bot's own reports says the days, times and number a day the
     // Bot-reports node holds ("I don't create reports on weekends
     // anymore" of an every-day schedule is a fact said wrong).
-    if let Some(schedule) = cx.reports
+    if !cx.tiers
+        && let Some(schedule) = cx.reports
         && sentences
             .iter()
             .any(|(t, _)| super::own_schedule::contradicts(t, schedule))
@@ -861,7 +862,9 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // was posted at 4:53 PM" of one that didn't go out, a 7:40 report
     // "held back" that Bot never wrote), and "I can't change how often I
     // report" with no word of how, when the node says by telling Bot.
-    if let Some(schedule) = cx.reports {
+    if !cx.tiers
+        && let Some(schedule) = cx.reports
+    {
         let texts: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
         if texts
             .iter()
