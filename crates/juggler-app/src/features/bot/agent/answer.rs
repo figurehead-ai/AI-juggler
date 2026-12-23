@@ -1425,11 +1425,6 @@ pub(super) fn tidied_with(
         // 0.5.10 (run 12): a fragment that starts inside a quote ("No
         // reports before 9.” This means …") was cut from a sentence; it
         // never shows.
-        if super::fields::starts_mid_quote(&text) {
-            edited("mid_quote", &text, "");
-            dropped = true;
-            continue;
-        }
         let spelled = spelled_as_cited(&text, &cites, refs);
         edited("spelled_as_cited", &text, &spelled);
         let yours = super::counted::yours(spelled.clone());
