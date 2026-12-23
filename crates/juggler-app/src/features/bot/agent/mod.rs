@@ -474,7 +474,7 @@ struct Run<'a, 'm> {
     /// last resort's records).
     drafts_seen: Vec<serde_json::Value>,
     /// Bot v3 §3.6: the run-on was asked about (once a turn).
-    run_on_asked: bool,
+    asked_run_on: bool,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
     redraft_only: bool,
@@ -521,6 +521,10 @@ pub fn run(cx: &RunCx<'_>, goal: &Goal, model: &dyn BotModel, sink: &mut dyn Run
 /// Runs `goal` on from `carried` (§6.4): to its end, or, with a `slice`,
 /// until the slice's share is used ([`Outcome::Sliced`]) or its step
 /// waited past its deadline ([`Outcome::Paused`]).
+#[expect(
+    clippy::too_many_lines,
+    reason = "one run in order: its budget, its steps, then its end"
+)]
 pub fn run_from(
     cx: &RunCx<'_>,
     goal: &Goal,
@@ -580,7 +584,7 @@ pub fn run_from(
         redrafts_left: ending::REDRAFTS,
         kept: Vec::new(),
         drafts_seen: Vec::new(),
-        run_on_asked: false,
+        asked_run_on: false,
         redraft_only: false,
         first_draft: None,
         you: Vec::new(),
@@ -1001,6 +1005,10 @@ impl Run<'_, '_> {
     }
 
     /// One generation: its calls, or the run's end.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one generation in order: the request, the call, its cut or parse"
+    )]
     fn generate(
         &mut self,
         offered: &[Offered],

@@ -60,6 +60,10 @@ pub(in crate::features::bot::agent) struct Kept {
     front: Option<answer::FrontNote>,
     /// It runs on (asked once).
     run_on: bool,
+    /// It answers: a fact in it is held by a line given (a figure or a
+    /// name the tiers found held), or it cites a record. The reviewer's
+    /// code review, point 6: between kept drafts, one that answers wins.
+    answers: bool,
 }
 
 impl Kept {
@@ -258,7 +262,7 @@ impl Run<'_, '_> {
         verdict_noted(checked.as_ref().err().copied(), tone);
         let refused = checked.as_ref().err().copied();
         let verdict = self.judged(args);
-        let run_on = !self.run_on_asked && checked.as_ref().is_ok_and(answer::runs_on);
+        let run_on = !self.asked_run_on && checked.as_ref().is_ok_and(answer::runs_on);
         let hard = refused.is_some() || !verdict.hard.is_empty();
         let open = hard || !verdict.notes.is_empty() || front.is_some() || run_on;
         self.drafts_seen.push(args.clone());
@@ -272,12 +276,14 @@ impl Run<'_, '_> {
                 notes: verdict.notes.clone(),
                 front: front.clone(),
                 run_on,
+                answers: !c.rows.is_empty() || verdict.log.iter().any(|s| s.line.is_some()),
             });
         }
         // The reviewer's cause-2 ruling: a redraft costs the user ~10 s, so
         // a turn whose only open notes are style ones gets one, not two.
-        let style_only =
-            !hard && front.is_none() && verdict.notes.iter().all(|n| n.class.is_style());
+        // The reviewer's code review, point 5: a kept check's note is sent
+        // back once, as a style note is.
+        let style_only = !hard && verdict.notes.iter().all(|n| n.class.is_style());
         let budget_left = if style_only {
             self.redrafts_left.saturating_sub(REDRAFTS - 1)
         } else {
@@ -321,7 +327,7 @@ impl Run<'_, '_> {
                 // A redraft keeps every tool: what the note asks may need
                 // a read.
                 self.redraft_only = false;
-                self.run_on_asked |= run_on;
+                self.asked_run_on |= run_on;
                 self.retry = told;
                 if self.first_draft.is_none() {
                     self.first_draft = Some(args.clone());
@@ -374,8 +380,9 @@ impl Run<'_, '_> {
 
     /// A chat turn whose budget is used, or whose next draft never came
     /// (the model failed, the steps ran out): the setup step's own words;
-    /// else the kept draft with the fewest open notes, the latest among
-    /// equals, its open notes logged; else the last resort (every draft had
+    /// else the kept draft that answers (`Kept::answers`) with the fewest
+    /// open notes, the latest among equals, its open notes logged; else
+    /// the last resort (every draft had
     /// a hard fault): the records found as linked rows, else its end.
     pub(in crate::features::bot::agent) fn turn_settled(
         &mut self,
@@ -388,7 +395,7 @@ impl Run<'_, '_> {
             .kept
             .iter()
             .enumerate()
-            .min_by_key(|(at, k)| (k.open(), std::cmp::Reverse(*at)))
+            .min_by_key(|(at, k)| (!k.answers, k.open(), std::cmp::Reverse(*at)))
             .map(|(at, _)| at);
         if let Some(at) = best {
             let kept = self.kept.swap_remove(at);
@@ -432,6 +439,10 @@ impl Run<'_, '_> {
     }
 
     /// The draft's step of Bot debug log (only while a turn is recorded).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one log entry of the draft's every verdict, each its own part"
+    )]
     fn noted_tiers(
         &self,
         args: &Value,

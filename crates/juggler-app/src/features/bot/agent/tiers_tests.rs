@@ -5,6 +5,7 @@
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
+    clippy::panic,
     reason = "a test: a failed step fails the test"
 )]
 
@@ -229,6 +230,8 @@ fn an_empty_answer_after_noted_drafts_ships_the_latest_noted_one() {
         says(""),
     ]);
     let end = ask(&goal("what's open?"), &fake, RunKind::Turn);
+    // The second draft is never kept: “codex” is a name no line holds
+    // (hard), so the first, noted, is the one kept.
     assert_eq!(
         shown(&end),
         "I looked that up in smart_context.",
@@ -253,4 +256,37 @@ fn an_empty_answer_after_noted_drafts_ships_the_latest_noted_one() {
         "{:#?}",
         end.steps
     );
+}
+
+/// The reviewer's code review, point 5: a kept check's note is sent back
+/// once, then the turn settles.
+#[test]
+fn a_kept_checks_note_costs_one_redraft() {
+    let draft = "You have 2 sessions (1).";
+    let fake = Fake::steps(vec![says(draft), says(draft), says(draft)]);
+    let end = ask(&goal("what's open?"), &fake, RunKind::Turn);
+    let steps = answer_steps(&end);
+    assert_eq!(steps.first(), Some(&"kept_note"), "{steps:?}");
+    assert_eq!(steps.len(), 3, "one draft, one redraft, settled: {steps:?}");
+    assert_eq!(steps.last(), Some(&"answer_kept_draft"), "{steps:?}");
+    assert_eq!(shown(&end), draft);
+}
+
+/// Point 6: between noted drafts, one that answers (a fact a given line
+/// holds, or a record cited) wins over a later one that doesn't.
+#[test]
+fn between_noted_drafts_the_one_that_answers_is_kept() {
+    let fake = Fake::steps(vec![
+        says("You have 2 sessions (1)."),
+        says("I looked that up in smart_context."),
+        says(""),
+    ]);
+    let end = ask(&goal("what's open?"), &fake, RunKind::Turn);
+    assert_eq!(
+        shown(&end),
+        "You have 2 sessions (1).",
+        "{:?}",
+        answer_steps(&end)
+    );
+    assert_eq!(answer_steps(&end).last(), Some(&"answer_kept_draft"));
 }
