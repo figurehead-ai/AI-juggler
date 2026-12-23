@@ -1157,6 +1157,13 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             general,
         });
     }
+    if cx.tiers {
+        return Ok(Checked {
+            parts,
+            rows,
+            general,
+        });
+    }
     // 0.5.5 J16: an answer saying a count `count` made is checked against
     // that count (its number code's, never one the model added up).
     if let Some(shown) = by_count(&parts, &rows, cx) {
