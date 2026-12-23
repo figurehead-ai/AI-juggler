@@ -30,7 +30,7 @@
 //! fails, the read says so ([`Unchecked`]) instead of answering "nothing
 //! open": a guard then keeps what it guards.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -179,36 +179,60 @@ impl Scope<'_> {
 
 /// This Mac's processes as the places read them: the real table, or a
 /// made-up Mac's in a test (`places::MadeUpMac`).
-pub struct ThisMac<'a>(&'a AppState);
+pub struct ThisMac<'a> {
+    state: &'a AppState,
+    /// A table it gave lacked this app: the listing failed.
+    blind: std::cell::Cell<bool>,
+}
 
 impl<'a> ThisMac<'a> {
     /// `state`'s Mac.
     #[must_use]
     pub const fn of(state: &'a AppState) -> Self {
-        Self(state)
+        Self {
+            state,
+            blind: std::cell::Cell::new(false),
+        }
     }
 
     /// Its user's home.
     #[must_use]
     pub fn home(&self) -> PathBuf {
-        self.0.places.home()
+        self.state.places.home()
     }
+}
+
+/// Whether `table` can be a look at the Mac running this app (`me`): AI
+/// Juggler always runs, so a table without it (an empty one: the listing
+/// failed) is no look. A lab's table keeps this app too
+/// ([`crate::lab_scope::keep_in`]).
+#[must_use]
+pub fn sees(table: &crate::features::conversations::procs::Table, me: u32) -> bool {
+    table.contains_key(&me)
 }
 
 impl Os for ThisMac<'_> {
     fn table(&self) -> crate::features::conversations::procs::Table {
-        self.0.places.table()
+        let table = self.state.places.table();
+        if self.state.places.made_up.get().is_none() && !sees(&table, std::process::id()) {
+            self.blind.set(true);
+        }
+        table
     }
 
     fn some(&self, pids: &[u32]) -> crate::features::conversations::procs::Table {
-        self.0.places.some(pids)
+        self.state.places.some(pids)
     }
 
     fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>> {
-        if self.0.places.made_up.get().is_some() {
+        if self.state.places.made_up.get().is_some() {
             return None;
         }
         crate::features::conversations::scan::open_files(pid)
+    }
+
+    fn blind(&self) -> bool {
+        self.blind.get()
     }
 }
 
@@ -290,6 +314,10 @@ pub fn read_on(
         .map_err(|_| Unchecked::Unreadable)?;
     crate::features::conversations::live_look_now(state, os, home)
         .map_err(|_| Unchecked::Unreadable)?;
+    // An empty look at the real Mac is no look, never "nothing runs".
+    if os.blind() {
+        return Err(Unchecked::Unreadable);
+    }
     let rows = scoped_rows(state, now_ms, scope)?;
     let model = state
         .conversations
@@ -314,6 +342,7 @@ pub fn read_on(
         desktop,
         items: Vec::new(),
         chats: HashSet::new(),
+        unplaced: BTreeSet::new(),
     };
     reader.stored(&stored, &rows);
     for row in rows.iter().filter(|row| row.live || row.paused.is_some()) {
@@ -329,6 +358,24 @@ pub fn read_on(
         reader.live_entry(entry, &rows);
     }
     reader.apps(&running_places, &model);
+    // A running chat on no folder known could be on any of its tool's
+    // Accounts, and in any project: not checked, never "nothing open".
+    match scope {
+        Scope::Account(id) => {
+            let tool = stored
+                .accounts
+                .iter()
+                .find(|account| account.id.as_str() == id)
+                .map(|account| account.harness.as_str());
+            if tool.is_some_and(|tool| reader.unplaced.contains(tool)) {
+                return Err(Unchecked::Unreadable);
+            }
+        }
+        Scope::Project { .. } if !reader.unplaced.is_empty() => {
+            return Err(Unchecked::StillReading);
+        }
+        Scope::Project { .. } => {}
+    }
     Ok(OpenNow {
         items: reader.items,
     })
@@ -374,6 +421,8 @@ struct Reader<'a> {
     items: Vec<OpenItem>,
     /// (Account, conversation) already listed.
     chats: HashSet<(String, String)>,
+    /// The tools of running chats on no folder known (no Account's).
+    unplaced: BTreeSet<String>,
 }
 
 impl Reader<'_> {
@@ -470,7 +519,14 @@ impl Reader<'_> {
                 .iter()
                 .find_map(|place| self.folders.account_of(place.profile.as_deref()?))
         });
-        let Some(account) = account else { return };
+        let Some(account) = account else {
+            // A folder known and no Account's is no Account's chat; no
+            // folder known could be any of its tool's.
+            if entry.places.iter().all(|place| place.profile.is_none()) {
+                self.unplaced.insert(entry.tool.clone());
+            }
+            return;
+        };
         if !self
             .chats
             .insert((account.clone(), entry.session_id.clone()))

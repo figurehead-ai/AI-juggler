@@ -63,6 +63,12 @@ pub trait Os {
     fn some(&self, pids: &[u32]) -> Table;
     /// The files a process holds open, when they can be listed.
     fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>>;
+    /// 0.5.11: whether a table it gave was no look at what runs (the real
+    /// Mac's, without this app in it: the listing failed). A scripted
+    /// table is what it says.
+    fn blind(&self) -> bool {
+        false
+    }
 }
 
 /// The real OS: sysinfo for processes (no environments), `lsof` for a

@@ -19,6 +19,7 @@
     clippy::expect_used,
     clippy::panic,
     clippy::pedantic,
+    clippy::print_stderr,
     reason = "a test"
 )]
 #![cfg(unix)]
@@ -188,6 +189,11 @@ impl Lab {
 
     /// `claude` running in a terminal (Terminal, its shell, `claude`).
     fn claude_in_a_terminal(&self) {
+        self.in_a_terminal(&["claude"]);
+    }
+
+    /// `claude` with `args` running in a terminal.
+    fn in_a_terminal(&self, args: &[&str]) {
         let mut table = self.os.0.borrow_mut();
         put(
             &mut table,
@@ -211,7 +217,7 @@ impl Lab {
             CLAUDE_PID,
             SHELL_PID,
             claude.to_str().unwrap(),
-            &["claude"],
+            args,
             STARTED,
         );
     }
@@ -274,6 +280,16 @@ impl Lab {
     /// between the first check and the second; the moves counted in
     /// `moved`.
     fn remove(&self, moved: &Cell<u32>, between: &dyn Fn()) -> Result<(), String> {
+        self.remove_on(&self.mac(), moved, between)
+    }
+
+    /// [`Lab::remove`], looking at `mac`.
+    fn remove_on(
+        &self,
+        mac: &Mac<'_>,
+        moved: &Cell<u32>,
+        between: &dyn Fn(),
+    ) -> Result<(), String> {
         let trash = |_: &Path| {
             moved.set(moved.get() + 1);
             Ok(())
@@ -283,7 +299,7 @@ impl Lab {
             &self.account,
             CopyFolder::Trash,
             &trash,
-            &self.mac(),
+            mac,
             between,
         )
         .map(|_| ())
@@ -312,11 +328,16 @@ impl Lab {
 
     /// Forgets the repo's project.
     fn forget(&self) -> Result<(), String> {
+        self.forget_on(&self.mac())
+    }
+
+    /// [`Lab::forget`], looking at `mac`.
+    fn forget_on(&self, mac: &Mac<'_>) -> Result<(), String> {
         let id = {
             let storage = self.state.storage.lock().unwrap();
             storage.projects().ensure(&self.repo).unwrap().id
         };
-        manage::project_forget_on(&self.state, id.as_str(), true, &self.mac())
+        manage::project_forget_on(&self.state, id.as_str(), true, mac)
             .map_err(|error| error.wire().user_message)
     }
 }
@@ -538,6 +559,73 @@ fn a_check_on_this_mac_is_timed() {
     );
     assert!(removed.is_ok(), "{removed:?}");
     assert_eq!(moved.get(), 1);
+}
+
+/// The real Mac when its listing fails: an empty table, and it knows.
+struct ListingFailed;
+
+impl Os for ListingFailed {
+    fn table(&self) -> Table {
+        Table::new()
+    }
+    fn some(&self, _pids: &[u32]) -> Table {
+        Table::new()
+    }
+    fn open_files(&self, _pid: u32) -> Option<Vec<PathBuf>> {
+        None
+    }
+    fn blind(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn an_empty_look_at_this_mac_keeps_the_account_and_the_project() {
+    let Some(home) = in_a_lab("an_empty_look_at_this_mac_keeps_the_account_and_the_project") else {
+        return;
+    };
+    let lab = Lab::new(home);
+    lab.chat(SESSION, 60_000, None);
+    let mac = Mac {
+        os: &ListingFailed,
+        home: &lab.home,
+    };
+    let moved = Cell::new(0);
+    assert_eq!(
+        lab.remove_on(&mac, &moved, &|| {}).unwrap_err(),
+        "Couldn't check whether anything is open on “Work” (what is open couldn't be read), \
+         so it stays. Try again in a moment"
+    );
+    assert_eq!(moved.get(), 0);
+    assert!(!lab.removed());
+    assert_eq!(
+        lab.forget_on(&mac).unwrap_err(),
+        "Couldn't check whether a chat is open in shop (what is open couldn't be read), \
+         so it stays. Try again in a moment"
+    );
+}
+
+#[test]
+fn a_chat_on_no_known_folder_keeps_the_account_and_stops_a_forget() {
+    let Some(home) = in_a_lab("a_chat_on_no_known_folder_keeps_the_account_and_stops_a_forget")
+    else {
+        return;
+    };
+    let lab = Lab::new(home);
+    lab.chat(SESSION, 60_000, None);
+    // `claude --resume` runs with no pid file and no files listed: its
+    // folder unknown, it could be this Account's.
+    lab.in_a_terminal(&["claude", "--resume", SESSION]);
+    assert_eq!(
+        lab.refused(),
+        "Couldn't check whether anything is open on “Work” (what is open couldn't be read), \
+         so it stays. Try again in a moment"
+    );
+    assert_eq!(
+        lab.forget().unwrap_err(),
+        "Couldn't check whether a chat is open in shop (AI Juggler is still reading your chats), \
+         so it stays. Try again in a moment"
+    );
 }
 
 /// `ms` as a transcript writes its time (`2026-11-21T09:00:00.000Z`).

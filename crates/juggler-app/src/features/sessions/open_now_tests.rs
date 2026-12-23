@@ -1,7 +1,8 @@
 //! 0.5.11: a look whose record can't be kept is no look: with the running
 //! Apps' lock poisoned, removing an Account and forgetting a project are
-//! refused as not checked, never taken for "nothing running". (The guards'
-//! end-to-end cases, each over a scripted process table:
+//! refused as not checked, never taken for "nothing running"; and a
+//! process table without this app in it is no look at this Mac. (The
+//! guards' end-to-end cases, each over a scripted process table:
 //! `tests/remove_guard_looks_now.rs`.)
 
 use std::cell::Cell;
@@ -50,7 +51,7 @@ fn a_poisoned_look_at_the_running_apps_keeps_the_account_and_the_project() {
     let held = Arc::clone(&state);
     let poisoned = std::thread::spawn(move || {
         let _last = held.places.presence.lock().unwrap();
-        panic!("a look that never finished");
+        std::panic::resume_unwind(Box::new("a look that never finished"));
     })
     .join();
     assert!(poisoned.is_err());
@@ -91,4 +92,31 @@ fn a_poisoned_look_at_the_running_apps_keeps_the_account_and_the_project() {
         words.starts_with("Couldn't check whether a chat is open in repo"),
         "{words}"
     );
+}
+
+/// The real Mac's table always holds this app; an empty one (the listing
+/// failed) is no look, and this Mac's look now is one.
+#[test]
+fn a_table_without_this_app_is_no_look_at_this_mac() {
+    use crate::features::conversations::procs::Proc;
+    let me = std::process::id();
+    assert!(!super::sees(&Table::new(), me));
+    let mut table = Table::new();
+    table.insert(
+        me,
+        Proc {
+            pid: me,
+            ppid: Some(1),
+            exe: None,
+            args: Vec::new(),
+            start: None,
+        },
+    );
+    assert!(super::sees(&table, me));
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::claude_state(dir.path(), false);
+    let mac = super::ThisMac::of(&state);
+    assert!(state.places.made_up.get().is_none());
+    assert!(super::sees(&mac.table(), me));
+    assert!(!mac.blind());
 }
