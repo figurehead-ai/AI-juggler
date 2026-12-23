@@ -165,6 +165,14 @@ ALLOWED = (
     "crate::features::bot::user_card::fitted",
     "crate::features::bot::user_card::noticed",
     "crate::features::bot::user_card::without_memory",
+    # 0.5.11 (item 7, the final handle): a line with the graph node keys
+    # it names (`keyed::Keyed`, pure data), its texts, whether a key is a
+    # record's, and the rows those keys open as (read through
+    # `memory_screen::item` and the world, no write); the user card's
+    # lines with their keys and the count it names at most.
+    "crate::features::bot::keyed",
+    "crate::features::bot::user_card::block_keyed",
+    "crate::features::bot::user_card::NOTICED_MAX",
     "crate::features::bot::features::NODE_FACT",
     "crate::features::bot::graph_meaning::sentence",
     "crate::features::bot::about::topic_lead",
