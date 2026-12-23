@@ -481,6 +481,7 @@ fn a_stated_act_stands_only_with_its_call_in_the_log() {
                 grounds: super::super::counted::Grounds::default(),
                 reports: None,
                 told: None,
+                tiers: false,
             },
         )
     };

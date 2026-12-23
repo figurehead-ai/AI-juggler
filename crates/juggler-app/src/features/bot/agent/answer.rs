@@ -401,6 +401,13 @@ pub struct CheckCx<'a> {
     /// 0.5.10 (run 9, 227): how many things the user told Bot to keep, as
     /// code read Bot's memory (`None`: not read).
     pub told: Option<u64>,
+    /// Bot v3 §3.6: a chat turn's draft, judged next in two tiers
+    /// ([`super::judged`]): the checks the tiers read are left to them
+    /// (a memory or act claimed, things told, the user's acts as Bot's,
+    /// internals, a name or figure nothing holds, a read or an open
+    /// denied, a figure read back wrong, a question back). Off: every
+    /// other run, which reads them here as before.
+    pub tiers: bool,
 }
 
 /// `text` without a list mark before it ("- ", "* ", "• "): 0.5.11 (the
@@ -741,7 +748,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // tool log) goes back first, so the redraft is told to keep it.
     // Each sentence on its own (run 9, 275: a plain reply is one text,
     // and an offer in one sentence excused a claim in another).
-    if !cx.memory_drafted
+    if !cx.tiers
+        && !cx.memory_drafted
         && args
             .sentences
             .iter()
@@ -755,7 +763,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // held to Bot's memory as code read it.
     // 0.5.11 (the reviewers): "you told me" or "you mentioned" over an
     // empty memory, in a thread with nothing said before it.
-    if cx.told == Some(0)
+    if !cx.tiers
+        && cx.told == Some(0)
         && !cx.memory_drafted
         && args.sentences.iter().any(|s| {
             kept::claims_told(&s.text) || (!cx.follow_up && kept::claims_said_to_bot(&s.text))
@@ -766,15 +775,16 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // 0.5.11 (the reviewers: "I've acted on “web” 16 times", "I've worked
     // on 24 projects"): the user's acts, as the step was given them, said
     // as Bot's own, with no tool of this turn acting.
-    if args
-        .sentences
-        .iter()
-        .any(|s| kept::users_act_as_own(&s.text, cx.given, cx.acted).is_some())
+    if !cx.tiers
+        && args
+            .sentences
+            .iter()
+            .any(|s| kept::users_act_as_own(&s.text, cx.given, cx.acted).is_some())
     {
         return Err(Refusal::UsersActs);
     }
     let (mut sentences, named) = drafted(&args, cx)?;
-    if !cx.asked.is_empty() {
+    if !cx.tiers && !cx.asked.is_empty() {
         let before = sentences.len();
         sentences.retain(|(t, _)| !super::fields::restates(t, cx.asked));
         if sentences.is_empty() && before > 0 {
@@ -805,7 +815,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             // answer stating no act that still says Bot is now filtering
             // or focusing, or made a record, is held as a plain reply's
             // claim is: a call of this turn backs it, or it goes back.
-            if did.iter().all(super::did::Did::is_none)
+            if !cx.tiers
+                && did.iter().all(super::did::Did::is_none)
                 && super::did::standing_unbacked(sentences.iter().map(|(t, _)| t.as_str()), cx.log)
             {
                 return Err(Refusal::Acting);
@@ -814,19 +825,20 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         // 0.5.10 (run 9, 275): each claimed act matched to a call of this
         // turn (one that acts, or a draft on what the sentence names),
         // never excused by some other call having run.
-        None if sentences.iter().any(|(t, _)| {
-            crate::features::bot::acting::claimed_act(t).is_some()
-                && !super::did::backs_plain(t, cx.log)
-        }) || super::did::standing_unbacked(
-            sentences.iter().map(|(t, _)| t.as_str()),
-            cx.log,
-        ) =>
+        None if !cx.tiers
+            && (sentences.iter().any(|(t, _)| {
+                crate::features::bot::acting::claimed_act(t).is_some()
+                    && !super::did::backs_plain(t, cx.log)
+            }) || super::did::standing_unbacked(
+                sentences.iter().map(|(t, _)| t.as_str()),
+                cx.log,
+            )) =>
         {
             return Err(Refusal::Acting);
         }
         None => {}
     }
-    if sentences.iter().any(|(t, _)| internals(t)) {
+    if !cx.tiers && sentences.iter().any(|(t, _)| internals(t)) {
         return Err(Refusal::Internals);
     }
     // 0.5.9 (must 66, the coordinator's condition (b)): a sentence about
@@ -855,7 +867,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             return Err(Refusal::Fact);
         }
     }
-    if quotes_the_unseen(sentences.iter().map(|(t, _)| t.as_str()), cx) {
+    if !cx.tiers && quotes_the_unseen(sentences.iter().map(|(t, _)| t.as_str()), cx) {
         return Err(Refusal::Ungrounded);
     }
     // 0.5.10 (run 8, 10): when a record changed, said of records that
@@ -930,7 +942,11 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // open is read on the draft as written, before any tidying.
     let denied =
         |(t, _): &(String, Vec<String>)| super::disclaims::denies_opening(&t.to_lowercase());
-    if judge.tone && cx.given.contains(abilities::ROW_OPENS) && sentences.iter().any(denied) {
+    if !cx.tiers
+        && judge.tone
+        && cx.given.contains(abilities::ROW_OPENS)
+        && sentences.iter().any(denied)
+    {
         return Err(Refusal::Opens);
     }
     let mut sentences = tidied_with(sentences, cx.refs, args.plain, judge, cx.sense)?;
@@ -939,7 +955,10 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // you like to know?" reads as the latter), before anything was read,
     // goes back once to read first (needs, sessions). A tone check: the
     // forced last step keeps it.
-    if judge.tone && asks_back_only(sentences.iter().map(|(t, _)| t.as_str()), cx.sense) {
+    if !cx.tiers
+        && judge.tone
+        && asks_back_only(sentences.iter().map(|(t, _)| t.as_str()), cx.sense)
+    {
         return Err(if cx.nothing_read {
             Refusal::ReadFirst
         } else {
@@ -953,7 +972,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         .filter(|(t, _)| !held::by_our_lines(t, cx.given))
         .cloned()
         .collect();
-    if super::counted::none_unread(&unheld, cx) {
+    if !cx.tiers && super::counted::none_unread(&unheld, cx) {
         return Err(Refusal::Unread);
     }
     // Class E (must 31, 32, 35, 9): Bot saying it can't read what its
@@ -964,7 +983,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // A turn whose own tool did what was asked (a name kept: must 65 on
     // the real engine, "I can't proceed further as the name was already
     // remembered") denies no read.
-    if judge.tone
+    if !cx.tiers
+        && judge.tone
         && !cx.acted
         && !cx.memory_drafted
         && unheld.iter().any(|(t, _)| denies_a_read(t, cx.sense))
@@ -974,7 +994,9 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // 0.5.11 (the gate, must 52 and 53): "I cannot directly open the
     // account" while the actions given say the row under the answer opens
     // it. A tone send-back, once: the fallback keeps the draft.
-    if super::read_back::against(sentences.iter().map(|(t, _)| t.as_str()), cx.given).is_some() {
+    if !cx.tiers
+        && super::read_back::against(sentences.iter().map(|(t, _)| t.as_str()), cx.given).is_some()
+    {
         return Err(Refusal::ReadBack);
     }
     // 0.5.9 (the coordinator's ruling, rows 212 and 219): a list or a
@@ -983,9 +1005,19 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if sentences.is_empty() {
         return Err(Refusal::Shape);
     }
+    let joined = |s: &[(String, Vec<String>)]| {
+        s.iter()
+            .map(|(t, _)| t.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let before = joined(&sentences);
     super::counted::with_account_totals(&mut sentences, cx.account_total);
+    let totalled = joined(&sentences);
+    edited("account_totals", &before, &totalled);
     // 0.5.10: once code's lines are in, nothing is said twice.
     crate::features::bot::repeats::without_repeats(&mut sentences);
+    edited("repeats", &totalled, &joined(&sentences));
     let all: String = sentences
         .iter()
         .map(|(t, _)| t.as_str())
@@ -1343,28 +1375,36 @@ pub(super) fn tidied_with(
     let mut said: Vec<String> = Vec::new();
     for (at, (text, cites)) in sentences.into_iter().enumerate() {
         if asks.get(at) == Some(&Some(super::sense::Asks::Clarify)) && answered_after(at) {
+            edited("question_back_dropped", &text, "");
             continue;
         }
-        let mut text = without_fields(&text);
+        let written = text;
+        let mut text = without_fields(&written);
+        edited("fields", &written, &text);
         if let Some(rest) = super::fields::after_a_pipeline_lead(&text) {
+            edited("pipeline_lead", &text, &rest);
             text = rest;
         }
         if let Some(said) = super::fields::without_a_pipeline_reason(&text) {
+            edited("pipeline_reason", &text, &said);
             text = said;
         }
         if let Some(said) = super::fields::without_a_narration_lead(&text) {
+            edited("narration_lead", &text, &said);
             text = said;
         }
         // 0.5.9 (the misses audit, 220: "The pool “Release” has the most
         // tasks among the 5 pools, as shown in the records." went back as
         // a hedge): where it was read from comes off; the answer stays.
         if let Some(said) = super::mend::without_a_pipeline_source(&text) {
+            edited("pipeline_source", &text, &said);
             text = said;
         }
         // 0.5.7 (P1 run, must 37: "Nothing found. Nothing found."): the
         // same sentence twice is said once.
         let once = text.trim().to_lowercase();
         if !once.is_empty() && said.contains(&once) {
+            edited("repeat", &text, "");
             continue;
         }
         said.push(once);
@@ -1374,6 +1414,7 @@ pub(super) fn tidied_with(
         // in code. A disclaimer of an act is never one: on a can or does
         // question it is the answer (0.5.9, row 46), and it stays whole.
         if let Some(rest) = super::fields::after_a_disclaimer_lead(&text) {
+            edited("disclaimer_lead", &text, &rest);
             text = rest;
         }
         // 0.5.11 (the gate's 0.5.60 run, must 74 on three fixtures: "I
@@ -1381,6 +1422,7 @@ pub(super) fn tidied_with(
         // one waiting): a sentence of Bot's own that opens with a hedge,
         // before what follows it, is a lead-in too, off in code.
         if at < last && hedged_lead(&text) {
+            edited("hedged_lead", &text, "");
             continue;
         }
         // 0.5.7 (the control run, must 24): an opener is left out in code
@@ -1398,6 +1440,7 @@ pub(super) fn tidied_with(
             None
         };
         if let Some(opened) = opened.filter(|o| !only_quoted(o)) {
+            edited("opener", &text, &opened);
             text = opened;
         }
         // 0.5.7 (class E, must 36): a question back with an answer after
@@ -1406,8 +1449,10 @@ pub(super) fn tidied_with(
         if let Some(at_ask) = lower.find(CLARIFY) {
             let rest = text.get(at_ask + CLARIFY.len()..).unwrap_or("").trim();
             if !rest.is_empty() {
+                edited("clarify", &text, rest);
                 text = rest.to_owned();
             } else if at < last {
+                edited("clarify", &text, "");
                 continue;
             }
         }
@@ -1417,11 +1462,13 @@ pub(super) fn tidied_with(
         if at < last
             && (super::fields::speaks_of_inputs(&lower) || super::fields::announces_a_look(&lower))
         {
+            edited("inputs_or_look", &text, "");
             continue;
         }
         // Must 40 ("… resets at 7:04 AM today. I can't tell you when it
         // will be back"): "can't tell when" after a time was said goes.
         if super::fields::untold_after_a_time(&lower, &kept) {
+            edited("untold_after_a_time", &text, "");
             continue;
         }
         // An opener announcing what never follows ("Here's what I found:"
@@ -1431,6 +1478,7 @@ pub(super) fn tidied_with(
         if text.trim_end().ends_with(':')
             || (!text.trim().is_empty() && super::found::lead_in_only([text.as_str()]))
         {
+            edited("lead_in_only", &text, "");
             dropped = true;
             continue;
         }
@@ -1441,6 +1489,7 @@ pub(super) fn tidied_with(
         // (what to do next, anything else) is left out; the answer before
         // it stands.
         if at == last && !kept.is_empty() && sense.asks(&text) == Some(super::sense::Asks::Next) {
+            edited("hands_back", &text, "");
             continue;
         }
         // 0.5.7 (D-184): a sentence about Bot's own steps (a refused read,
@@ -1448,25 +1497,43 @@ pub(super) fn tidied_with(
         // answer; with nothing else left the draft goes back.
         if super::fields::speaks_of_the_pipeline(&text) {
             let Some(result) = super::fields::result_after_a_read(&text) else {
+                edited("pipeline_talk", &text, "");
                 dropped = true;
                 continue;
             };
+            edited("pipeline_talk", &text, &result);
             text = result;
         }
         // 0.5.10 (run 12): a fragment that starts inside a quote ("No
         // reports before 9.” This means …") was cut from a sentence; it
         // never shows.
         if super::fields::starts_mid_quote(&text) {
+            edited("mid_quote", &text, "");
             dropped = true;
             continue;
         }
-        let text = spelled_as_cited(&text, &cites, refs);
-        kept.push((super::counted::yours(text), cites));
+        let spelled = spelled_as_cited(&text, &cites, refs);
+        edited("spelled_as_cited", &text, &spelled);
+        let yours = super::counted::yours(spelled.clone());
+        edited("yours", &spelled, &yours);
+        kept.push((yours, cites));
     }
     if kept.is_empty() && dropped {
         return Err(Refusal::Hedge);
     }
     Ok(kept)
+}
+
+/// Bot v3 §3.6: each edit code makes to a draft's text is its own step
+/// of Bot debug log (only while a turn is recorded), `after` empty for a
+/// sentence left out.
+fn edited(what: &str, before: &str, after: &str) {
+    if before != after {
+        crate::features::bot::debug_log::note(
+            "code_edit",
+            || serde_json::json!({ "edit": what, "before": before, "after": after }),
+        );
+    }
 }
 
 /// AJ-E3866: `text`'s quoted names in the spelling of the rows `cites`

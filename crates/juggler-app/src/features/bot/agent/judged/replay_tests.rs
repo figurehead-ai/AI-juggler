@@ -60,30 +60,12 @@ fn line_of(v: &Value) -> Line {
 /// A recorded draft's verdict.
 pub(super) fn verdict_of(item: &Value) -> Verdict {
     let s = |k: &str| item.get(k).and_then(Value::as_str).unwrap_or_default();
-    let sentences = item
-        .pointer("/args/sentences")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let joined = sentences
-        .iter()
-        .filter_map(|x| x.get("text").and_then(Value::as_str))
-        .collect::<Vec<_>>()
-        .join(" ");
+    let (joined, cited) = item.get("args").map(super::of_answer).unwrap_or_default();
     let text = if s("text").is_empty() {
         joined
     } else {
         s("text").to_owned()
     };
-    let cited: Vec<String> = sentences
-        .iter()
-        .filter(|x| {
-            x.get("refs")
-                .and_then(Value::as_array)
-                .is_some_and(|r| !r.is_empty())
-        })
-        .filter_map(|x| x.get("text").and_then(Value::as_str).map(str::to_owned))
-        .collect();
     let ran: BTreeSet<String> = item
         .get("tools")
         .and_then(Value::as_array)

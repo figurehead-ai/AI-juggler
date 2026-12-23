@@ -293,6 +293,45 @@ def check_md(data: dict) -> list[str]:
     return out
 
 
+def fault_md(f: dict) -> list[str]:
+    out = [f"- **{f.get('class')}**: {f.get('sentence')}"]
+    if f.get("said"):
+        out.append(f"  - said: \u201c{f['said']}\u201d")
+    given = [l for l in (f.get("given") or "").split("\n") if l]
+    out += [f"  - given: {l}" for l in given] or ["  - given: (nothing)"]
+    return out
+
+
+def judged_md(data: dict) -> list[str]:
+    """Bot v3 §3.6's tiers on one draft: the route taken, each fault with
+    its sentence and given line, what each check found, both drafts."""
+    out = [f"### Tiers: **{data.get('route')}** ({data.get('site')}, after {data.get('redrafts')} redrafts)", ""]
+    out += ["Draft:", "", fence(data.get("draft") or ""), ""]
+    if data.get("first_draft"):
+        out += ["First draft:", "", fence(data["first_draft"]), ""]
+    for tier in ("hard", "notes"):
+        faults = data.get(tier) or []
+        if faults:
+            out += [f"{'Hard' if tier == 'hard' else 'Notes'} ({len(faults)}):", ""]
+            for f in faults:
+                out += fault_md(f)
+            out.append("")
+    found = data.get("found") or []
+    if found:
+        out += ["What each check found:", "", "| what | sentence | said | line |", "|---|---|---|---|"]
+        cell = lambda v: str(v or "").replace("|", "/").replace("\n", " ")
+        out += [f"| {cell(s.get('what'))} | {cell(s.get('sentence'))} | {cell(s.get('said'))} | {cell(s.get('line'))} |" for s in found]
+        out.append("")
+    if data.get("fix_it"):
+        out += ["Fix-it note sent back:", "", fence(data["fix_it"]), ""]
+    return out
+
+
+def judged_open_md(data: dict) -> list[str]:
+    out = [f"### Note still open when the answer shipped ({data.get('site')}, after {data.get('redrafts')} redrafts)", ""]
+    return out + fault_md(data.get("note") or {}) + [""]
+
+
 def step_row(line: dict) -> str:
     s = (line.get("data") or {}).get("step") or {}
     run = (line.get("data") or {}).get("run")
@@ -397,6 +436,15 @@ def page(turn_id: str, lines: list[dict]) -> str:
             body += tool_md(data)
         elif kind == "check":
             body += check_md(data)
+        elif kind == "judged":
+            body += judged_md(data)
+        elif kind == "judged_open":
+            body += judged_open_md(data)
+        elif kind == "code_edit":
+            after = data.get("after") or ""
+            body += [f"### Code edit: {data.get('edit')}" + ("" if after else " (sentence left out)"), "",
+                     "Before:", "", fence(data.get("before") or ""), ""]
+            body += ["After:", "", fence(after), ""] if after else []
         elif kind == "engine_failed":
             body += [f"### Engine failed: {data.get('failure')} after {data.get('ms')} ms", ""]
         elif kind == "final":

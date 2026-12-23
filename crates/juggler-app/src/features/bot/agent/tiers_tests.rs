@@ -1,0 +1,159 @@
+//! Bot v3 §3.6 in a chat turn's answer step ([`super::ending`]'s tiers):
+//! one budget of two redrafts, which draft ships, and the lines earlier
+//! turns were given, read again by key.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test: a failed step fails the test"
+)]
+
+use super::budget::RunKind;
+use super::judged::record::{Line, Section};
+use super::tests::{ask, goal};
+use super::{Outcome, RunEnd, StepKind};
+use crate::features::ai::tools::RefKind;
+use crate::features::bot::fake::{Fake, ScriptStep};
+use crate::features::bot::given_before::{GivenBefore, Source};
+use crate::features::bot::talked::Thread;
+
+/// Each answer step's outcome, in order.
+fn answer_steps(end: &RunEnd) -> Vec<&str> {
+    end.steps
+        .iter()
+        .filter(|s| s.kind == Some(StepKind::Answer))
+        .map(|s| s.outcome.as_str())
+        .collect()
+}
+
+/// What the answer shown says.
+fn shown(end: &RunEnd) -> String {
+    match &end.outcome {
+        Outcome::Answered(checked) => checked
+            .parts
+            .iter()
+            .map(|p| p.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" "),
+        other => panic!("not answered: {other:?}"),
+    }
+}
+
+/// The fixture's Account "team" (42% used of its 5-hour window), as the
+/// record's line an earlier turn was given, saying `used`% used then.
+fn team_given(used: u32) -> GivenBefore {
+    let mut team = crate::features::bot::tools::tests::world()
+        .accounts
+        .into_iter()
+        .find(|a| a.id == "team")
+        .unwrap();
+    team.used_percent = Some(used);
+    for w in &mut team.windows {
+        w.used_percent = used;
+    }
+    GivenBefore {
+        source: Source::Record {
+            kind: RefKind::Account,
+            id: "team".to_owned(),
+        },
+        line: Line {
+            section: Section::Result("account".to_owned()),
+            text: super::prompt::row_line("r2", &team, crate::features::bot::tools::tests::NOW, 0),
+            frames: Vec::new(),
+            parent: String::new(),
+        },
+    }
+}
+
+fn says(text: &str) -> ScriptStep {
+    ScriptStep::answer(&[(text, &[])], false)
+}
+
+/// A notes-only first draft (our own code said), then two drafts each
+/// with a figure nothing holds: the first draft ships, never the last
+/// resort.
+#[test]
+fn a_notes_only_first_draft_ships_when_both_redrafts_are_hard() {
+    let fake = Fake::steps(vec![
+        says("I looked that up in smart_context."),
+        says("You have 977 sessions open."),
+        says("You have 977 sessions open."),
+    ]);
+    let end = ask(&goal("what's open?"), &fake, RunKind::Turn);
+    assert_eq!(
+        answer_steps(&end),
+        [
+            "judged_note",
+            "judged_hard",
+            "judged_hard",
+            "answer_kept_draft"
+        ]
+    );
+    assert_eq!(shown(&end), "I looked that up in smart_context.");
+}
+
+/// Two redrafts in all: a third faulted draft is never asked for.
+#[test]
+fn a_turn_asks_for_two_redrafts_in_all() {
+    let fake = Fake::steps(vec![says("You have 977 sessions open.")]);
+    let end = ask(&goal("what's open?"), &fake, RunKind::Turn);
+    let steps = answer_steps(&end);
+    assert_eq!(
+        steps.iter().filter(|s| s.starts_with("judged")).count(),
+        3,
+        "{steps:?}"
+    );
+    assert_ne!(
+        steps.last(),
+        Some(&"answer_kept_draft"),
+        "a hard draft never ships"
+    );
+}
+
+/// A follow-up saying a figure only the last turn was given, its record
+/// unchanged since: held. Without that turn's line, the same draft is a
+/// figure nothing holds.
+#[test]
+fn a_figure_given_only_last_turn_is_held_while_its_record_is_unchanged() {
+    let draft = "\u{201c}team\u{201d} has 58% left of its 5-hour window.";
+    let followed = super::Goal {
+        thread: Thread {
+            given: vec![team_given(42)],
+            ..Thread::default()
+        },
+        ..goal("and how much is left on team?")
+    };
+    let end = ask(&followed, &Fake::steps(vec![says(draft)]), RunKind::Turn);
+    assert_eq!(answer_steps(&end), ["answer"], "{:#?}", end.steps);
+    let fresh = goal("and how much is left on team?");
+    let end = ask(&fresh, &Fake::steps(vec![says(draft)]), RunKind::Turn);
+    assert_eq!(answer_steps(&end)[0], "judged_hard");
+}
+
+/// A room figure the last turn was given that has changed since: a note
+/// (quoting the line as it is now), never held, never the last resort.
+#[test]
+fn a_room_figure_that_changed_since_gets_the_note() {
+    let draft = "\u{201c}team\u{201d} has 70% left of its 5-hour window.";
+    let followed = super::Goal {
+        thread: Thread {
+            given: vec![team_given(30)],
+            ..Thread::default()
+        },
+        ..goal("and how much is left on team?")
+    };
+    let fake = Fake::steps(vec![says(draft)]);
+    let end = ask(&followed, &fake, RunKind::Turn);
+    let steps = answer_steps(&end);
+    assert_eq!(steps[0], "judged_note", "{:#?}", end.steps);
+    assert_eq!(steps.last(), Some(&"answer_kept_draft"));
+    // The redraft's note quotes the record's line as it is now.
+    let requests = fake.requests.borrow();
+    assert!(
+        requests[1]
+            .prompt
+            .contains("58% left of its 5-hour window (42% used)"),
+        "{}",
+        requests[1].prompt
+    );
+}

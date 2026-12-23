@@ -184,6 +184,11 @@ pub struct Thread {
     /// The other records of a small kind talked about in the current
     /// sitting, as they are now.
     pub others: Vec<BotRowInfo>,
+    /// Bot v3 §3.6: the lines the conversation's last answered turns were
+    /// given that hold a figure, each with where it came from
+    /// ([`super::given_before`]); read again by that key before a figure
+    /// one of them holds is trusted.
+    pub given: Vec<super::given_before::GivenBefore>,
 }
 
 /// 0.5.11: whether the kept turn `turn`, the `at`-th newest, joins this
@@ -255,6 +260,7 @@ pub fn thread(turns: &[Turn], world: Option<&World>, asked: &Asked) -> Thread {
         talked,
         earlier,
         others,
+        given: Vec::new(),
     }
 }
 

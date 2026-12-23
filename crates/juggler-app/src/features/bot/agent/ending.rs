@@ -30,6 +30,11 @@ use crate::features::bot::dto::{BotLang, BotWrittenPart};
 #[path = "refused.rs"]
 mod refused;
 
+#[path = "tiers.rs"]
+mod tiers;
+
+pub(super) use tiers::{Kept, REDRAFTS};
+
 #[cfg(test)]
 #[path = "known_tests.rs"]
 mod known_tests;
@@ -69,8 +74,12 @@ fn verdict_noted(refusal: Option<Refusal>, tone: bool) {
 
 impl Run<'_, '_> {
     /// The answer's check (§2.6): shown, sent back once with what failed,
-    /// or (a question's) the best of what checks.
+    /// or (a question's) the best of what checks. A chat turn's draft is
+    /// read by the check and §3.6's tiers together ([`tiers`]).
     pub(super) fn answer(&mut self, args: &serde_json::Value, sink: &mut dyn RunSink) -> Next {
+        if self.cx.kind == RunKind::Turn {
+            return self.turn_answer(args, sink, true, true);
+        }
         // 0.5.10 (run 11, the coordinator's ruling): the walk's first step,
         // a pause and a skip are code's words, whatever the model wrote.
         if let Some(fixed) = self.setup_said(sink, true) {
@@ -87,21 +96,6 @@ impl Run<'_, '_> {
                 {
                     self.record_answer(sink, args, refusal.code(), &[]);
                     return Next::Done(self.settled_unmended(sink, refusal, checked));
-                }
-                // 0.5.11 (the maintainer: one ~130-word paragraph of facts
-                // joined by "; "): a chat answer that runs on goes back
-                // once to be reshaped, its facts already checked; the
-                // redraft ships as it is (never a fixed line), and a
-                // redraft that fails a check settles on this one.
-                if !self.answer_failed && self.cx.kind == RunKind::Turn && answer::runs_on(&checked)
-                {
-                    verdict_noted(Some(Refusal::RunOn), true);
-                    self.record_answer(sink, args, Refusal::RunOn.code(), &[]);
-                    self.answer_failed = true;
-                    self.redraft_only = false;
-                    self.retry = Some(self.told(args, Refusal::RunOn));
-                    self.first_draft = Some(args.clone());
-                    return Next::Again;
                 }
                 let refs = self.checked_refs(&checked);
                 self.record_answer(sink, args, "answer", &refs);
@@ -153,6 +147,10 @@ impl Run<'_, '_> {
         last: Option<&serde_json::Value>,
         otherwise: Outcome,
     ) -> Outcome {
+        // Bot v3 §3.6: a chat turn settles on its kept drafts.
+        if self.cx.kind == RunKind::Turn {
+            return self.turn_settled(sink);
+        }
         let outcome = self.settled_on(sink, last, otherwise);
         // 0.5.10 (run 12): a question's reply never ends on a lead-in
         // alone over some of what it found ("Here's what I found:" over 2
@@ -198,6 +196,7 @@ impl Run<'_, '_> {
             Some(args) if !repeated => self.kept_draft(args),
             _ => self.fallback.take().map(|c| (c, "answer_first_draft")),
         };
+
         if let Some((kept, code)) = kept {
             let refs = self.checked_refs(&kept);
             self.record_answer(sink, last.unwrap_or(&serde_json::Value::Null), code, &refs);
@@ -740,6 +739,7 @@ impl Run<'_, '_> {
             },
             reports: reports.as_ref(),
             told: self.cx.reads.told_count(),
+            tiers: self.cx.kind == RunKind::Turn,
         })
     }
 
@@ -813,11 +813,22 @@ impl Run<'_, '_> {
         let calls = match self.generate(&offered, sink) {
             Ok(calls) => calls,
             Err(Outcome::Stopped) => return Outcome::Stopped,
+            // A chat turn's cap-cut last step settled it already.
+            Err(settled @ Outcome::Answered(_)) if self.cx.kind == RunKind::Turn => return settled,
             Err(_) => return self.settled(sink, None, Outcome::Budget(why)),
         };
         let Some(call) = calls.iter().find(|c| c.name == ANSWER) else {
             return self.settled(sink, None, Outcome::Budget(why));
         };
+        // Bot v3 §3.6: a chat turn's last draft, read as every draft is,
+        // with no step left for a redraft.
+        if self.cx.kind == RunKind::Turn {
+            let args = call.arguments.clone();
+            return match self.turn_answer(&args, sink, false, false) {
+                Next::Done(outcome) => outcome,
+                Next::Again | Next::Force => self.turn_settled(sink),
+            };
+        }
         let checked = self.check_with(&call.arguments, false);
         verdict_noted(checked.as_ref().err().copied(), false);
         match checked {
@@ -854,6 +865,7 @@ impl super::RunEnd {
             offset_hours: 0,
             lang,
             queried_kinds: Vec::new(),
+            given: Vec::new(),
         }
     }
 }

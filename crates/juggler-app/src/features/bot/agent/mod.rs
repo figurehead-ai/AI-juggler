@@ -65,6 +65,8 @@ mod tests;
 #[cfg(test)]
 mod thread_tests;
 #[cfg(test)]
+mod tiers_tests;
+#[cfg(test)]
 mod typed_request_tests;
 
 use std::time::Instant;
@@ -309,6 +311,10 @@ pub struct RunEnd {
     /// 0.5.11 (no keyword routing): the kinds and states the model's own
     /// tool calls asked for, in the order first asked.
     pub queried_kinds: Vec<queried::Queried>,
+    /// Bot v3 §3.6: the lines the last request gave that hold a figure,
+    /// each with where it came from, kept on the conversation's thread
+    /// ([`crate::features::bot::given_before`]).
+    pub given: Vec<crate::features::bot::given_before::GivenBefore>,
 }
 
 /// A note in the scratchpad (§2.5): working memory, never evidence.
@@ -455,6 +461,16 @@ struct Run<'a, 'm> {
     fallback: Option<Checked>,
     /// A draft was refused this run (the next refusal ends it).
     answer_failed: bool,
+    /// Bot v3 §3.6: the redrafts a chat turn has left, shared by the
+    /// check, the tiers, the run-on and the output cap.
+    redrafts_left: u8,
+    /// Bot v3 §3.6: a chat turn's drafts with no hard fault, in order.
+    kept: Vec<ending::Kept>,
+    /// Bot v3 §3.6: every `answer` call of a chat turn, in order (the
+    /// last resort's records).
+    drafts_seen: Vec<serde_json::Value>,
+    /// Bot v3 §3.6: the run-on was asked about (once a turn).
+    run_on_asked: bool,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
     redraft_only: bool,
@@ -479,6 +495,9 @@ struct Run<'a, 'm> {
     /// tool calls asked for ([`queried::of_call`]).
     queried_kinds: Vec<queried::Queried>,
 }
+
+/// Bot v3 §3.6: what a step cut off at the output cap is told.
+pub const SAY_IT_SHORTER: &str = "Your last step was cut off: it ran past the length one step may take. Say it shorter: the same answer in fewer words, or one tool call.";
 
 /// The most characters a sub-agent's task keeps.
 pub const TASK_MAX: usize = 300;
@@ -554,6 +573,10 @@ pub fn run_from(
         retry: None,
         fallback: None,
         answer_failed: false,
+        redrafts_left: ending::REDRAFTS,
+        kept: Vec::new(),
+        drafts_seen: Vec::new(),
+        run_on_asked: false,
         redraft_only: false,
         first_draft: None,
         you: Vec::new(),
@@ -596,6 +619,7 @@ pub fn run_from(
     crate::features::bot::debug_log::note("context", || run.debug_context());
     let outcome = run.go(sink);
     let offset_hours = run.offset_with(cx.reads.world().ok().as_deref());
+    let given = run.given_lines();
     RunEnd {
         now_ms: cx.now_ms,
         offset_hours,
@@ -609,6 +633,7 @@ pub fn run_from(
         draft: run.draft,
         notes: run.notes,
         queried_kinds: run.queried_kinds,
+        given,
     }
 }
 
@@ -1029,6 +1054,46 @@ impl Run<'_, '_> {
             .saturating_add(tokens_out);
         self.used.ms = self.used.ms.saturating_add(generated.ms);
         self.noted_draft(&generated, (tokens_in, tokens_out));
+        // Bot v3 §3.6: a chat turn's step cut off at the output cap is
+        // never read as it stands: it goes back to be said shorter, one of
+        // the turn's redrafts; with none left, the turn settles on its
+        // kept drafts.
+        if self.cx.kind == RunKind::Turn
+            && generated.draft.finish == crate::features::ai::engine::Finish::Length
+        {
+            self.no_progress = self.no_progress.saturating_add(1);
+            self.record(
+                sink,
+                StepRecord {
+                    kind: Some(StepKind::Model),
+                    outcome: "cut".to_owned(),
+                    tokens_in: Some(tokens_in),
+                    tokens_out: Some(tokens_out),
+                    ms: generated.ms,
+                    line: StepLine {
+                        key: "thinking",
+                        args: Vec::new(),
+                    },
+                    ..StepRecord::default()
+                },
+            );
+            let again = self.redrafts_left > 0;
+            self.redrafts_left = self.redrafts_left.saturating_sub(1);
+            crate::features::bot::debug_log::note("cut", || {
+                serde_json::json!({
+                    "max_tokens": request.max_tokens,
+                    "tokens_out": tokens_out,
+                    "redraft": again,
+                    "redrafts_left": self.redrafts_left,
+                })
+            });
+            if !again {
+                return Err(self.turn_settled(sink));
+            }
+            self.answer_failed = true;
+            self.last = vec![SAY_IT_SHORTER.to_owned()];
+            return Ok(Vec::new());
+        }
         let parsed = protocol::parse_for(&generated.draft, offered, &self.shown);
         // A native engine's answer retyped as JSON is its plain reply.
         let parsed = if self.protocol == ToolProtocol::Native {

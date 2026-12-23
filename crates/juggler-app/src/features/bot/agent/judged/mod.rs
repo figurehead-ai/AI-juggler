@@ -176,6 +176,35 @@ pub struct Draft<'a> {
     pub reread: &'a dyn Fn(&Line) -> Now,
 }
 
+/// An `answer` call's text (its sentences joined, as the model wrote
+/// them) and the sentences that cite a record.
+#[must_use]
+pub fn of_answer(args: &serde_json::Value) -> (String, Vec<String>) {
+    let sentences = args
+        .get("sentences")
+        .and_then(serde_json::Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    fn text_of(x: &serde_json::Value) -> Option<&str> {
+        x.get("text").and_then(serde_json::Value::as_str)
+    }
+    let text = sentences
+        .iter()
+        .filter_map(text_of)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let cited = sentences
+        .iter()
+        .filter(|x| {
+            x.get("refs")
+                .and_then(serde_json::Value::as_array)
+                .is_some_and(|r| !r.is_empty())
+        })
+        .filter_map(|x| text_of(x).map(str::to_owned))
+        .collect();
+    (text, cited)
+}
+
 /// A replay's or sweep's reread: nothing has changed since.
 #[must_use]
 pub fn unchanged(_: &Line) -> Now {

@@ -384,7 +384,15 @@ pub fn answer(
         conversation: super::ledger::older(&turns, super::talked::RECENT),
         // 0.5.7: the last exchanges and the records talked about, above
         // the screen (the coordinator's ruling on follow-ups).
-        thread: super::talked::thread(&turns, Some(ask.world), &asked),
+        thread: super::talked::Thread {
+            // Bot v3 §3.6: what the conversation's last answered turns
+            // were given, read again by key before it is trusted.
+            given: turns
+                .first()
+                .map(|t| super::given_before::of(&t.topic))
+                .unwrap_or_default(),
+            ..super::talked::thread(&turns, Some(ask.world), &asked)
+        },
         here,
         place: super::agent::Place::of(ask.here.as_ref()).clicked(ask.setup.clone()),
         context: Vec::new(),
@@ -475,6 +483,7 @@ pub fn answer(
     // is kept (one write), then written from it.
     meta.memory = remembered_key(ask.world, end.draft.as_ref());
     let kept = keep_turn(state, ask.question, &ask.linked, &shown, &end, &meta, now)?;
+    super::given_before::keep(&kept.topic, &kept.id, end.given.clone());
     keep_as(state, &run_id, &kept, &goal, &end);
     let memory = kept_memory(state, ask.world, &end, &kept.id)?;
     let mut info = turn_info(&kept, None, &|_| None);
@@ -836,6 +845,7 @@ mod tests {
                 offset_hours: 0,
                 lang,
                 queried_kinds: Vec::new(),
+                given: Vec::new(),
             }
         };
         let found = super::shown(&end(BotLang::De, &["api", "web"]), String::new());
