@@ -76,6 +76,13 @@ fn stems(words: &[String], lang: BotLang) -> BTreeSet<String> {
     words.iter().map(|w| stem(w, g)).collect()
 }
 
+/// "records" in our own tool log's step line ("4 · records “accounts” →
+/// 8 records"), written in English whatever the answer's language.
+fn rows_word(w: &str) -> bool {
+    let en = &super::grammar::EN;
+    stem(w, en) == stem("records", en)
+}
+
 /// The world pack's kinds a figure's words name ("12 projects": the
 /// Project kind), by each kind's word and plural.
 fn kinds_named(said: &BTreeSet<String>, lang: BotLang) -> BTreeSet<&'static str> {
@@ -130,7 +137,13 @@ pub fn figure_held<'a>(
             // holding 12 accounts. A figure said of one kind is never held
             // by the same value of another (same value, unit and frame).
             let (of_said, of_given) = (kinds_named(&said, lang), kinds_named(&unit, lang));
-            if !of_said.is_empty() && !of_given.is_empty() && of_said.is_disjoint(&of_given) {
+            // A count of the rows a tool read ("→ 8 records": the grammar's
+            // record noun) is of no kind, so never holds "8 accounts" (a
+            // page of ten).
+            let rows_read = g.after.first().is_some_and(|w| rows_word(w));
+            if !of_said.is_empty()
+                && ((!of_given.is_empty() && of_said.is_disjoint(&of_given)) || rows_read)
+            {
                 continue;
             }
             let clock = f.value.starts_with('t');
