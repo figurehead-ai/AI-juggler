@@ -365,6 +365,9 @@ pub struct CheckCx<'a> {
     /// AJ-E3879: the turn's tool log, the calls that ran: each act the
     /// answer's `did` states is held to one of them ([`super::did`]).
     pub log: &'a [super::did::Logged],
+    /// A tool call of this turn was refused or failed (the kept-checks
+    /// ruling: talk of a refusal stays refused only when the run had none).
+    pub refused_call: bool,
     /// 0.5.6: the rows a list answer shows under its lead sentence when
     /// it names none (the latest `records` or `count` result's, or what
     /// needs the user).
@@ -413,13 +416,6 @@ pub struct CheckCx<'a> {
 /// persona bank's real run: a fact line copied from the context kept its
 /// "- ", and the window, which lists the sentences after the first,
 /// showed two marks). The window lays the sentences out itself.
-fn unmarked(text: &str) -> &str {
-    ["- ", "* ", "\u{2022} "]
-        .iter()
-        .find_map(|mark| text.strip_prefix(mark))
-        .map_or(text, str::trim_start)
-}
-
 fn cleaned(text: &str) -> String {
     // Handles first: the JSON tail's strip would take a closing "]".
     // 0.5.10 (run 11: "“Team” [0 tasks]" went back): so would words in
@@ -433,7 +429,6 @@ fn cleaned(text: &str) -> String {
         .and_then(|t| t.strip_suffix('"'))
         .unwrap_or(text)
         .trim();
-    let text = unmarked(text);
     // The control run, must 6: a sentence cut from a line at its ";"
     // ("1 of my last 2 went out;") ends as a sentence does.
     match text.strip_suffix([';', ',']) {
@@ -534,7 +529,7 @@ pub(super) fn each_sentence(args: &serde_json::Value) -> Vec<(String, serde_json
         let text: Vec<&str> = parsed.sentences.iter().map(|s| s.text.as_str()).collect();
         super::given::sentences(&super::given::tidy(&text.join("\n")))
             .into_iter()
-            .map(|s| (s, Vec::new()))
+            .map(|s| (super::given::without_mark(&s).to_owned(), Vec::new()))
             .collect()
     } else {
         parsed
@@ -631,7 +626,6 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
         let text = super::given::tidy(&text.join("\n"));
         let split: Vec<String> = super::given::sentences(&text)
             .into_iter()
-            .map(|s| unmarked(&s).to_owned())
             .filter(|s| !s.is_empty())
             .collect();
         // 0.5.11 (D-200, the reviewers' q5): every sentence the model
@@ -712,8 +706,8 @@ fn linked(
             }
             // A handle given that names nothing, and no record linked by
             // name: a state it claims is of a record the run never had.
-            if !cx.tiers
-                && kept.len() < hints.len()
+            // Kept in front of the tiers (§2.6; `in_front`'s list).
+            if kept.len() < hints.len()
                 && by_name.is_empty()
                 && crate::features::bot::check::words(&text)
                     .iter()
@@ -741,7 +735,40 @@ fn linked(
 ///
 /// The first [`Refusal`].
 pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
+    match check_noted(args, cx)? {
+        (checked, None) => Ok(checked),
+        // A run with no notes (not a chat turn) refuses what a turn notes.
+        (_, Some(_)) => Err(Refusal::Hedge),
+    }
+}
+
+/// A kept check's note (the reviewer's kept-checks ruling, 2026-12-23):
+/// the sentence and what is wrong with it. The draft goes back with it
+/// once; a redraft that repeats it ships as written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FrontNote {
+    /// The sentence, as the draft wrote it.
+    pub sentence: String,
+    /// What is wrong with it, and what to do.
+    pub why: String,
+}
+
+impl FrontNote {
+    /// The note as the model is told it.
+    #[must_use]
+    pub fn told(&self) -> String {
+        format!("\u{201c}{}\u{201d}: {}.", self.sentence, self.why)
+    }
+}
+
+/// [`check`], a kept check's note returned beside the checked draft
+/// rather than refusing it (a chat turn's tiers send it back with it).
+pub fn check_noted(
+    args: &serde_json::Value,
+    cx: &CheckCx<'_>,
+) -> Result<(Checked, Option<FrontNote>), Refusal> {
     let checked = checked(args, cx)?;
+    let mut noted = None;
     if cx.judge.tone {
         let texts: Vec<String> = checked
             .parts
@@ -749,11 +776,51 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             .flat_map(|p| super::given::sentences(&p.text))
             .collect();
         let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
-        if let Some(refusal) = super::in_front::refused(&texts, cx.sense.lang()) {
-            return Err(refusal);
+        match super::in_front::read(&texts, cx.sense.lang(), cx.refused_call) {
+            Some(super::in_front::Front::Refuse(refusal)) => return Err(refusal),
+            Some(super::in_front::Front::Note(note)) => noted = Some(note),
+            None => {}
         }
     }
-    Ok(checked)
+    if noted.is_none() && cx.tiers {
+        noted = other_account_unshown(&checked, cx);
+    }
+    Ok((checked, noted))
+}
+
+/// Row 10 of the kept-checks ruling: the question names an Account and the
+/// answer speaks of another only, while the Account asked has no row this
+/// turn to show: a note, never a refusal (the answer can't link it).
+fn other_account_unshown(checked: &Checked, cx: &CheckCx<'_>) -> Option<FrontNote> {
+    let said: Vec<(&str, Vec<String>)> = checked
+        .parts
+        .iter()
+        .map(|p| (p.text.as_str(), Vec::new()))
+        .collect();
+    let Some(super::room::Wrong::Other(asked)) =
+        super::room::wrong_cited(cx.question, &said, cx.accounts)
+    else {
+        return None;
+    };
+    let sentence = checked
+        .parts
+        .first()
+        .map(|p| p.text.clone())
+        .unwrap_or_default();
+    Some(FrontNote {
+        sentence,
+        why: format!(
+            "the question names \u{201c}{asked}\u{201d}, and your answer speaks of another account: answer about \u{201c}{asked}\u{201d}, or say what you were given about it"
+        ),
+    })
+}
+
+/// Whether the Account titled `title` has a row this turn could show.
+fn has_a_row(title: &str, cx: &CheckCx<'_>) -> bool {
+    cx.accounts
+        .iter()
+        .filter(|a| a.title == title)
+        .any(|a| cx.refs.rows().any(|r| r.id == a.id))
 }
 
 /// [`check`]'s own checks, in order.
@@ -837,8 +904,8 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
             // answer stating no act that still says Bot is now filtering
             // or focusing, or made a record, is held as a plain reply's
             // claim is: a call of this turn backs it, or it goes back.
-            if !cx.tiers
-                && did.iter().all(super::did::Did::is_none)
+            // Kept in front of the tiers (`in_front`'s list).
+            if did.iter().all(super::did::Did::is_none)
                 && super::did::standing_unbacked(sentences.iter().map(|(t, _)| t.as_str()), cx.log)
             {
                 return Err(Refusal::Acting);
@@ -847,14 +914,14 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
         // 0.5.10 (run 9, 275): each claimed act matched to a call of this
         // turn (one that acts, or a draft on what the sentence names),
         // never excused by some other call having run.
-        None if !cx.tiers
-            && (sentences.iter().any(|(t, _)| {
+        // The standing act is kept in front of the tiers (`in_front`'s
+        // list); a claimed act is the tiers' `done`.
+        None if (!cx.tiers
+            && sentences.iter().any(|(t, _)| {
                 crate::features::bot::acting::claimed_act(t).is_some()
                     && !super::did::backs_plain(t, cx.log)
-            }) || super::did::standing_unbacked(
-                sentences.iter().map(|(t, _)| t.as_str()),
-                cx.log,
-            )) =>
+            }))
+            || super::did::standing_unbacked(sentences.iter().map(|(t, _)| t.as_str()), cx.log) =>
         {
             return Err(Refusal::Acting);
         }
@@ -946,20 +1013,24 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
     // usage" and ran to 95 words): room credited wrong goes back to the
     // model with the reason, like every other claim; code writes no
     // sentence of the answer (Bot v3 §3.6).
-    let wrong = if cx.tiers {
-        None
-    } else {
-        super::room::wrong_cited(cx.question, &said, cx.accounts)
-    };
+    // Kept in front of the tiers (`in_front`'s list).
+    let wrong = super::room::wrong_cited(cx.question, &said, cx.accounts);
     drop(said);
     match wrong {
         Some(super::room::Wrong::Full(..)) => return Err(Refusal::Room),
         Some(super::room::Wrong::NotMost(..)) => return Err(Refusal::RoomNotMost),
-        Some(super::room::Wrong::Other(_)) => return Err(Refusal::OtherAccount),
-        Some(super::room::Wrong::Figure(..)) => return Err(Refusal::RoomFigure),
+        // Row 10 of the kept-checks ruling: on a chat turn, an Account
+        // asked with no row to show is a note (`other_account_unshown`).
+        Some(super::room::Wrong::Other(asked)) if !cx.tiers || has_a_row(&asked, cx) => {
+            return Err(Refusal::OtherAccount);
+        }
+        Some(super::room::Wrong::Other(_)) => {}
+        // A room figure is the tiers' figure tier (held, or the changed
+        // figure's note), never this check's on their route.
+        Some(super::room::Wrong::Figure(..)) if !cx.tiers => return Err(Refusal::RoomFigure),
         Some(super::room::Wrong::NoReading(_)) => return Err(Refusal::NoReading),
         Some(super::room::Wrong::HasReading(_)) => return Err(Refusal::HasReading),
-        None => {}
+        Some(super::room::Wrong::Figure(..)) | None => {}
     }
     let judge = cx.judge;
     // 0.5.7: the draft's sentences embedded once, for the tone checks'
@@ -1023,8 +1094,9 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
     // A turn whose own tool did what was asked (a name kept: must 65 on
     // the real engine, "I can't proceed further as the name was already
     // remembered") denies no read.
-    if !cx.tiers
-        && judge.tone
+    // Kept in front of the tiers (`in_front`'s list): the tiers' denial
+    // reads only the lines given, not what a read would give.
+    if judge.tone
         && !cx.acted
         && !cx.memory_drafted
         && unheld.iter().any(|(t, _)| denies_a_read(t, cx.sense))
@@ -1034,9 +1106,8 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
     // 0.5.11 (the gate, must 52 and 53): "I cannot directly open the
     // account" while the actions given say the row under the answer opens
     // it. A tone send-back, once: the fallback keeps the draft.
-    if !cx.tiers
-        && super::read_back::against(sentences.iter().map(|(t, _)| t.as_str()), cx.given).is_some()
-    {
+    // Kept in front of the tiers (`in_front`'s list).
+    if super::read_back::against(sentences.iter().map(|(t, _)| t.as_str()), cx.given).is_some() {
         return Err(Refusal::ReadBack);
     }
     // 0.5.9 (the coordinator's ruling, rows 212 and 219): a list or a
@@ -1162,7 +1233,8 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
         // guard removed) and says the facts of now as they are.
         // 0.5.10 (run 8, 218): a state said of the records the reply names
         // is one they, or the records in them, hold.
-        if !cx.tiers && said_states::unheld(&sentences, cx.refs).is_some() {
+        // Kept in front of the tiers (`in_front`'s list).
+        if said_states::unheld(&sentences, cx.refs).is_some() {
             return Err(Refusal::Check("state"));
         }
         for part in &parts {
@@ -1184,21 +1256,23 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
             general,
         });
     }
-    if cx.tiers {
-        return Ok(Checked {
-            parts,
-            rows,
-            general,
-        });
-    }
+    // Kept in front of the tiers (`in_front`'s list): the record checks
+    // below run on the tiers' route for their refusals only; what they
+    // would show instead is never used there (D-200: the model's words and
+    // rows stand as it wrote them).
+    let as_written = cx.tiers.then(|| Checked {
+        parts: parts.clone(),
+        rows: rows.clone(),
+        general,
+    });
     // 0.5.5 J16: an answer saying a count `count` made is checked against
     // that count (its number code's, never one the model added up).
     if let Some(shown) = by_count(&parts, &rows, cx) {
-        return Ok(Checked {
+        return Ok(as_written.unwrap_or(Checked {
             parts: shown,
             rows,
             general,
-        });
+        }));
     }
     if general && args.about_their_work && general::speaks_of_work(&all) {
         return Err(Refusal::WorkWithoutRefs);
@@ -1215,6 +1289,10 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
     let cites_account = rows.iter().any(|r| r.kind == BotRowKind::Account);
     let shown_grounded = if grounded.is_empty() {
         Vec::new()
+    } else if cites_account && cx.tiers {
+        // An Account's figures are the tiers' figure tier (held, or the
+        // changed figure's note).
+        grounded.clone()
     } else if cites_account {
         by_usage(&grounded, &rows, cx).ok_or(Refusal::Check("usage"))?
     } else {
@@ -1235,7 +1313,9 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
             // A plain reply's names and numbers were held to the context
             // above; the general guard (no name, no count) is for an
             // answer that chose to cite nothing.
-            if (!args.plain && general::guard(&part.text, cx.names).is_err())
+            // (The guard is the tiers' figure and name tier on their
+            // route.)
+            if (!cx.tiers && !args.plain && general::guard(&part.text, cx.names).is_err())
                 || !plain_words(&part.text, cx.removed)
             {
                 return Err(Refusal::Check("general"));
@@ -1245,18 +1325,20 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
             checked.push(grounded_iter.next().ok_or(Refusal::Shape)?);
         }
     }
-    for part in &checked {
+    // The environment's facts are the tiers' figure tier on their route,
+    // as on a plain reply's.
+    for part in checked.iter().filter(|_| !cx.tiers) {
         if environment::states_a_fact(&part.text)
             && environment::check(&part.text, cx.env, cx.question, &also).is_err()
         {
             return Err(Refusal::Fact);
         }
     }
-    Ok(Checked {
+    Ok(as_written.unwrap_or(Checked {
         parts: checked,
         rows,
         general,
-    })
+    }))
 }
 
 pub use super::run_on::{run_on, runs_on};
@@ -1481,6 +1563,26 @@ mod tests {
     }
 
     /// The refusal of the old checks kept in front of the tiers.
+    /// The coordinator's live turns 4 to 10: the old read check sent back
+    /// "You haven't told me anything to remember yet." (the request's own
+    /// told line said back) as a denied read, and the redraft swapped
+    /// roles. Saying nothing was told denies no read.
+    #[test]
+    fn nothing_told_said_back_denies_no_read() {
+        let sense = super::super::sense::Sense::words_only();
+        for said in [
+            "You haven't told me anything to remember yet.",
+            "You haven\u{2019}t told Bot anything to keep yet.",
+            "You have not told me anything specific to remember.",
+        ] {
+            assert!(!super::denies_a_read(said, &sense), "{said}");
+        }
+        assert!(super::denies_a_read(
+            "I don't have access to that information.",
+            &sense
+        ));
+    }
+
     fn front(texts: &[&str]) -> Option<Refusal> {
         super::super::in_front::refused(texts, crate::features::bot::dto::BotLang::En)
     }
@@ -1734,6 +1836,12 @@ mod tests {
             .collect();
         assert_eq!(shown, [draft]);
         assert_eq!(front(&[draft]), Some(Refusal::Hedge));
+        // The reviewer's kept-checks ruling (row 3): on a chat turn it is
+        // a note naming the sentence, shipped if every redraft repeats it.
+        assert!(matches!(
+            super::super::in_front::read(&[draft], crate::features::bot::dto::BotLang::En, false),
+            Some(super::super::in_front::Front::Note(n)) if n.sentence == draft
+        ));
     }
 
     /// A record's pasted fields and the protocol's words are taken out;
@@ -1949,6 +2057,26 @@ mod tests {
         assert_eq!(
             front(&["I've read the live usage for the accounts: you have 2 sessions."]),
             Some(Refusal::Hedge)
+        );
+        // The reviewer's kept-checks ruling (row 5): on a chat turn, talk
+        // of Bot's own steps that nothing in the run contradicts is a note;
+        // a refusal the run never had stays refused.
+        let en = crate::features::bot::dto::BotLang::En;
+        assert!(matches!(
+            super::super::in_front::read(
+                &["I've read the live usage for the accounts: you have 2 sessions."],
+                en,
+                false
+            ),
+            Some(super::super::in_front::Front::Note(_))
+        ));
+        assert_eq!(
+            super::super::in_front::read(
+                &["The forget action was refused.", "You have 2 sessions."],
+                en,
+                false
+            ),
+            Some(super::super::in_front::Front::Refuse(Refusal::Hedge))
         );
         assert_eq!(
             tidied(

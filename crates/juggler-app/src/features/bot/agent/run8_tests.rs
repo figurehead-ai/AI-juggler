@@ -92,6 +92,7 @@ impl Turn {
             memory_drafted: false,
             acted: false,
             log: &self.log,
+            refused_call: false,
             listed: &[],
             judge,
             accounts: &self.accounts,

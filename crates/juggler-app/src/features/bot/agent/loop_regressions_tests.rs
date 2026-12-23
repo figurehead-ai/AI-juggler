@@ -472,6 +472,7 @@ fn a_stated_act_stands_only_with_its_call_in_the_log() {
                 memory_drafted: false,
                 acted: log.iter().any(|l| l.acts),
                 log,
+                refused_call: false,
                 listed: &[],
                 judge: Judge {
                     tone: true,

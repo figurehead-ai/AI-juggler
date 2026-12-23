@@ -1216,7 +1216,18 @@ fn a_question_back_before_an_answer_is_left_out() {
     ]);
     let end = ask(&goal("and codex?"), &fake, RunKind::Turn);
     assert_eq!(ended_on(&end), "You have 2 sessions.");
-    assert!(fake.requests.borrow().len() >= 2, "sent back first");
+    // The reviewer's kept-checks ruling (row 2): a note naming the
+    // sentence, and it posts only if every redraft repeats it.
+    let back = &fake.requests.borrow()[1].prompt;
+    assert!(
+        back.contains("\u{201c}I'm not sure what you mean by \u{201c}codex\u{201d} \u{2014} can you clarify which account?\u{201d}: asks the user back"),
+        "{back}"
+    );
+    let draft = "I'm not sure what you mean by \u{201c}codex\u{201d} \u{2014} can you clarify which account? You have 2 sessions.";
+    let repeated = Fake::steps(vec![ScriptStep::Text(draft.to_owned())]);
+    let end = ask(&goal("and codex?"), &repeated, RunKind::Turn);
+    assert!(repeated.requests.borrow().len() >= 2, "sent back first");
+    assert_eq!(ended_on(&end), draft);
 }
 
 /// 0.5.7 (the coordinator's ruling on must 43 and 45): a find with a state

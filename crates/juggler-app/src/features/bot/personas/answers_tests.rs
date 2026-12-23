@@ -304,8 +304,10 @@ fn class_e_refusals_are_sent_back_with_the_read_that_answers_them() {
         "what failed today",
         "I don't have exact failure numbers for the 41 sessions.",
     );
+    // Bot v3 §3.6 (ruling 3; the coordinator's live old-3): the tiers'
+    // figure note names the figure.
     assert!(
-        told.contains("41 is in nothing you were given or read"),
+        told.contains("says \u{201c}41\u{201d}, but nothing you were given holds it"),
         "{told}"
     );
 }

@@ -125,9 +125,15 @@ fn a_figure_given_only_last_turn_is_held_while_its_record_is_unchanged() {
     };
     let end = ask(&followed, &Fake::steps(vec![says(draft)]), RunKind::Turn);
     assert_eq!(answer_steps(&end), ["answer"], "{:#?}", end.steps);
+    // Bot v3 §3.1 (smart context): a room question's fresh context now
+    // seeds the Account's room line itself, so the same figure is held
+    // there too; a figure neither turn gives stays hard.
     let fresh = goal("and how much is left on team?");
     let end = ask(&fresh, &Fake::steps(vec![says(draft)]), RunKind::Turn);
-    assert_eq!(answer_steps(&end)[0], "judged_hard");
+    assert_eq!(answer_steps(&end), ["answer"], "{:#?}", end.steps);
+    let unheld = "\u{201c}team\u{201d} has 57% left of its 5-hour window.";
+    let end = ask(&followed, &Fake::steps(vec![says(unheld)]), RunKind::Turn);
+    assert_eq!(answer_steps(&end)[0], "judged_hard", "{:#?}", end.steps);
 }
 
 /// A room figure the last turn was given that has changed since: a note
@@ -188,4 +194,63 @@ fn a_note_said_again_in_every_redraft_never_costs_the_answer() {
         );
         assert_eq!(shown(&end), draft, "{noted}");
     }
+}
+
+/// Live turn 10 (the coordinator, the old pipeline): a draft that passed
+/// ended as the bare line. Here a draft that passes ships, whatever was
+/// sent back before it.
+#[test]
+fn a_draft_that_passes_ships_after_a_sent_back_one() {
+    let fake = Fake::steps(vec![
+        says("I looked that up in smart_context."),
+        says("You have 2 sessions."),
+    ]);
+    let end = ask(&goal("what's open?"), &fake, RunKind::Turn);
+    assert_eq!(
+        answer_steps(&end),
+        ["judged_note", "answer"],
+        "{:#?}",
+        end.steps
+    );
+    assert_eq!(shown(&end), "You have 2 sessions.");
+}
+
+/// Live turns 4, 6, 8, 9 and 10 (the coordinator): drafts with text, then
+/// an empty answer, ended as the bare line. Here the latest draft with
+/// only notes ships; an empty answer never wins over a kept draft, and a
+/// draft an old check in front refused is never the one kept.
+#[test]
+fn an_empty_answer_after_noted_drafts_ships_the_latest_noted_one() {
+    let fake = Fake::steps(vec![
+        says("I looked that up in smart_context."),
+        says(
+            "I'm not sure what you mean by \u{201c}codex\u{201d} \u{2014} can you clarify which account? You have 2 sessions.",
+        ),
+        says(""),
+    ]);
+    let end = ask(&goal("what's open?"), &fake, RunKind::Turn);
+    assert_eq!(
+        shown(&end),
+        "I looked that up in smart_context.",
+        "{:#?}",
+        end.steps
+    );
+    assert_eq!(
+        answer_steps(&end).last(),
+        Some(&"answer_kept_draft"),
+        "{:#?}",
+        end.steps
+    );
+    let fake = Fake::steps(vec![
+        says("I looked that up in smart_context."),
+        says("Everything is in smart_context."),
+        ScriptStep::Text(String::new()),
+    ]);
+    let end = ask(&goal("what's open?"), &fake, RunKind::Turn);
+    assert_eq!(
+        shown(&end),
+        "Everything is in smart_context.",
+        "{:#?}",
+        end.steps
+    );
 }

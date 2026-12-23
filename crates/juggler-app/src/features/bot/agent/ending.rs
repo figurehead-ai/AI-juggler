@@ -650,6 +650,16 @@ impl Run<'_, '_> {
         self.with_cx(tone, false, |cx| answer::check(args, cx))
     }
 
+    /// [`Self::check_with`], a kept check's note beside the draft (a chat
+    /// turn's tiers send it back with it).
+    pub(super) fn check_noted_with(
+        &self,
+        args: &serde_json::Value,
+        tone: bool,
+    ) -> Result<(Checked, Option<answer::FrontNote>), Refusal> {
+        self.with_cx(tone, false, |cx| answer::check_noted(args, cx))
+    }
+
     /// The check's context: tone checks on or off, and whether this is the
     /// first draft kept as the fallback after a send-back.
     pub(super) fn with_cx<T>(
@@ -717,6 +727,10 @@ impl Run<'_, '_> {
                     })
             }),
             log: &log,
+            refused_call: self
+                .steps
+                .iter()
+                .any(|step| step.kind == Some(StepKind::Tool) && step.outcome != "ok"),
             judge: answer::Judge { tone, fallback },
             accounts: &accounts,
             // 0.5.11 (no keyword routing): read back only against a card

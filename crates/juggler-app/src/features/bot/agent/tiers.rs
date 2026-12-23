@@ -56,13 +56,15 @@ pub(in crate::features::bot::agent) struct Kept {
     args: Value,
     /// Its notes still open.
     notes: Vec<Fault>,
+    /// A kept check's note still open (the kept-checks ruling).
+    front: Option<answer::FrontNote>,
     /// It runs on (asked once).
     run_on: bool,
 }
 
 impl Kept {
     fn open(&self) -> usize {
-        self.notes.len() + usize::from(self.run_on)
+        self.notes.len() + usize::from(self.front.is_some()) + usize::from(self.run_on)
     }
 }
 
@@ -249,13 +251,16 @@ impl Run<'_, '_> {
         if let Some(fixed) = self.setup_said(sink, true) {
             return Next::Done(Outcome::Answered(fixed));
         }
-        let checked = self.check_with(args, tone);
+        let (checked, front) = match self.check_noted_with(args, tone) {
+            Ok((checked, front)) => (Ok(checked), front),
+            Err(refusal) => (Err(refusal), None),
+        };
         verdict_noted(checked.as_ref().err().copied(), tone);
         let refused = checked.as_ref().err().copied();
         let verdict = self.judged(args);
         let run_on = !self.run_on_asked && checked.as_ref().is_ok_and(answer::runs_on);
         let hard = refused.is_some() || !verdict.hard.is_empty();
-        let open = hard || !verdict.notes.is_empty() || run_on;
+        let open = hard || !verdict.notes.is_empty() || front.is_some() || run_on;
         self.drafts_seen.push(args.clone());
         if let Ok(c) = &checked
             && verdict.hard.is_empty()
@@ -265,12 +270,14 @@ impl Run<'_, '_> {
                 checked: c.clone(),
                 args: args.clone(),
                 notes: verdict.notes.clone(),
+                front: front.clone(),
                 run_on,
             });
         }
         // The reviewer's cause-2 ruling: a redraft costs the user ~10 s, so
         // a turn whose only open notes are style ones gets one, not two.
-        let style_only = !hard && verdict.notes.iter().all(|n| n.class.is_style());
+        let style_only =
+            !hard && front.is_none() && verdict.notes.iter().all(|n| n.class.is_style());
         let budget_left = if style_only {
             self.redrafts_left.saturating_sub(REDRAFTS - 1)
         } else {
@@ -283,9 +290,17 @@ impl Run<'_, '_> {
         } else {
             Route::Settle
         };
-        let told =
-            (route == Route::Redraft).then(|| self.one_note(args, refused, &verdict, run_on));
-        self.noted_tiers(args, refused, &verdict, run_on, told.as_deref(), route);
+        let told = (route == Route::Redraft)
+            .then(|| self.one_note(args, refused, &verdict, front.as_ref(), run_on));
+        self.noted_tiers(
+            args,
+            refused,
+            &verdict,
+            front.as_ref(),
+            run_on,
+            told.as_deref(),
+            route,
+        );
         match (route, checked) {
             (Route::Pass, Ok(checked)) => {
                 let refs = self.checked_refs(&checked);
@@ -296,6 +311,7 @@ impl Run<'_, '_> {
                 let code = match refused {
                     Some(r) => r.code(),
                     None if !verdict.hard.is_empty() => "judged_hard",
+                    None if front.is_some() => "kept_note",
                     None if !verdict.notes.is_empty() => "judged_note",
                     None => Refusal::RunOn.code(),
                 };
@@ -331,6 +347,7 @@ impl Run<'_, '_> {
         args: &Value,
         refused: Option<Refusal>,
         v: &Verdict,
+        front: Option<&answer::FrontNote>,
         run_on: bool,
     ) -> String {
         let mut parts: Vec<String> = Vec::new();
@@ -341,6 +358,9 @@ impl Run<'_, '_> {
         }
         if let Some(fix) = judged::fix_it(v) {
             parts.push(fix);
+        }
+        if let Some(front) = front {
+            parts.push(front.told());
         }
         if run_on {
             parts.push(Refusal::RunOn.told().to_owned());
@@ -378,6 +398,12 @@ impl Run<'_, '_> {
                     || json!({ "site": "answer", "redrafts_left": self.redrafts_left, "note": fault_json(open) }),
                 );
             }
+            if let Some(front) = &kept.front {
+                note(
+                    "judged_open",
+                    || json!({ "site": "answer", "redrafts_left": self.redrafts_left, "note": { "class": "kept_check", "sentence": front.sentence, "why": front.why } }),
+                );
+            }
             if kept.run_on {
                 note(
                     "judged_open",
@@ -411,6 +437,7 @@ impl Run<'_, '_> {
         args: &Value,
         refused: Option<Refusal>,
         v: &Verdict,
+        front: Option<&answer::FrontNote>,
         run_on: bool,
         told: Option<&str>,
         route: Route,
@@ -426,6 +453,7 @@ impl Run<'_, '_> {
                 "refused": refused.map(Refusal::code),
                 "hard": v.hard.iter().map(fault_json).collect::<Vec<_>>(),
                 "notes": v.notes.iter().map(fault_json).collect::<Vec<_>>(),
+                "kept_note": front.map(|f| json!({ "sentence": f.sentence, "why": f.why })),
                 "run_on": run_on,
                 "found": v.log.iter().map(|s| json!({
                     "what": s.what,
