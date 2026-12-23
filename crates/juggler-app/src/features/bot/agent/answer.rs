@@ -1135,7 +1135,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         // guard removed) and says the facts of now as they are.
         // 0.5.10 (run 8, 218): a state said of the records the reply names
         // is one they, or the records in them, hold.
-        if said_states::unheld(&sentences, cx.refs).is_some() {
+        if !cx.tiers && said_states::unheld(&sentences, cx.refs).is_some() {
             return Err(Refusal::Check("state"));
         }
         for part in &parts {
