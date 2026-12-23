@@ -1398,10 +1398,6 @@ pub(super) fn tidied_with(
         // cannot confirm if anyone is waiting on the Floor." before the
         // one waiting): a sentence of Bot's own that opens with a hedge,
         // before what follows it, is a lead-in too, off in code.
-        if at < last && hedged_lead(&text) {
-            edited("hedged_lead", &text, "");
-            continue;
-        }
         // 0.5.7 (the control run, must 24): an opener is left out in code
         // on every draft, its label kept when it names what follows
         // ("Your usage this month:"). With the tone checks off the words
