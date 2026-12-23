@@ -1188,7 +1188,10 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
         .filter(|l| !guide(l))
         .map(|l| l.text.clone())
         .collect();
-    if !pos_full.is_empty() && !m.modal && !goes_on && !ends_colon {
+    // The reviewer's cause-3 rulings (#1, #2, the Floor): "I can't
+    // determine how much room is left" is as hard as "I don't have it"
+    // when a line holds it whole; the acts' "can't" was read above.
+    if !pos_full.is_empty() && !goes_on && !ends_colon {
         return Some(Denial {
             hard: true,
             lines: cited,

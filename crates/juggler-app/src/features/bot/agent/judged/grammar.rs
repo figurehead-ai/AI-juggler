@@ -619,6 +619,11 @@ pub static EN: Grammar = Grammar {
         "anyone",
         "anybody",
         "someone",
+        // The object's clause word ("confirm if anyone is waiting", "how
+        // much room is left"): it names nothing.
+        "if",
+        "whether",
+        "how",
     ],
     vague: &["number", "numbers", "detail", "details"],
     done_between: &["also", "just", "already", "now"],
@@ -793,7 +798,7 @@ pub static DE: Grammar = Grammar {
         },
     ],
     filler: &[
-        "leider", "direkt", "genau", "genaue", "genauen", "etwas", "noch",
+        "leider", "direkt", "genau", "genaue", "genauen", "etwas", "noch", "ob", "wie",
     ],
     vague: &["zahlen", "details", "einzelheiten"],
     done_between: &["auch", "schon"],
