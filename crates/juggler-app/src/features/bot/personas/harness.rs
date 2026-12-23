@@ -25,6 +25,29 @@
 //! - `AIJ_BANK_PROMPTS=1`: each step's prompt as sent, in the review.
 //! - `AIJ_BANK_CASES`: the scored cases, one JSON line each, to this file
 //!   (`scripts/qa/bot_gate.sh` sets it).
+//! - `AIJ_BANK_DEBUG_LOG`: every turn's Bot debug log (what Bot was given,
+//!   its tools, drafts, checks and the path to what was shown) to this
+//!   file, started fresh, with no size cap, each turn tagged with its case;
+//!   each scored case names its turns (`debug_turns`).
+//!   `scripts/qa/bot_gate.sh` sets it to the run's evidence folder.
+//!
+//! 0.5.11, the maintainer's standing rule: every Bot evaluation runs with
+//! the log on. Each turn is judged by AI reviewers who read the question,
+//! the conversation, the turn's full log page
+//! (`scripts/qa/bot_debug_page.py <log> --turn <id>`) and the fixture's
+//! truth, and reason about it in their own words; code only adds up their
+//! verdicts. A right answer whose log shows a missing part is a finding,
+//! not a pass. Automated checks are for code only (the log changes no
+//! request, privacy, layout), never for judging a Bot answer.
+//!
+//! Gate logs (the reviewer's retention rule): the full log stays on the
+//! Mac that ran it and is never committed (large; the repository is
+//! public). Committed with the evidence: the reviewers' verdicts and
+//! reasons for every reply, the rendered page of each complaint row and
+//! of each reply that failed or changed, and the full log's size and
+//! SHA-256. Gate logs come from the persona fixtures only, never a real
+//! install; pages pass the no-real-names scan before they are committed;
+//! the full local logs are deleted once that release's Beta is out.
 
 use std::fmt::Write as _;
 
@@ -488,6 +511,14 @@ fn scored(
     }))
 }
 
+/// 0.5.11: a case's Bot debug log turns (in the run's file, by id, for
+/// `scripts/qa/bot_debug_page.py --turn`), when the run keeps the log.
+fn with_turns(line: &mut serde_json::Value, logged: bool, turns: &[String]) {
+    if logged && let Some(map) = line.as_object_mut() {
+        map.insert("debug_turns".into(), serde_json::json!(turns));
+    }
+}
+
 /// A scored row whose ask failed: a case with no reply, failed.
 fn failed_case(case: &Case) -> Option<serde_json::Value> {
     let key = case.key.as_ref()?;
@@ -588,6 +619,15 @@ fn the_persona_bank_on_the_real_engine() {
             std::env::var("AIJ_BANK_NO_MODEL").is_ok_and(|v| v == "1"),
         );
     }
+    // 0.5.11: `AIJ_BANK_DEBUG_LOG`: every turn's Bot debug log to the
+    // run's own file (started fresh, no size cap, each turn tagged with its
+    // case; never a fixture's or the app's), so each reply is judged with
+    // what Bot was given and used.
+    let debug_log = std::env::var_os("AIJ_BANK_DEBUG_LOG").map(std::path::PathBuf::from);
+    if let Some(file) = &debug_log {
+        let _ = std::fs::remove_file(file);
+        crate::features::bot::debug_log::run_file::set(Some(file.clone()));
+    }
     // `AIJ_BANK_QUESTIONS=off` (the ablation, AJ-E3886): the reasoning
     // questions left out; unset, as shipped (listed on every engine).
     let questions = std::env::var("AIJ_BANK_QUESTIONS").unwrap_or_default();
@@ -645,7 +685,17 @@ fn the_persona_bank_on_the_real_engine() {
             );
             let mut last = None;
             let mut slowest = 0;
+            let mut debug_turns: Vec<String> = Vec::new();
             for (n, turn) in case.turns.iter().enumerate() {
+                crate::features::bot::debug_log::run_file::set_case(Some(format!(
+                    "{} {} \u{b7} {} \u{b7} {} \u{b7} turn {}",
+                    case.set,
+                    case.id,
+                    persona,
+                    case.screen.label(),
+                    n + 1
+                )));
+                let before = crate::features::bot::debug_log::run_file::last_turn();
                 crate::features::ai::engines::record::case(&format!(
                     "{} {} \u{b7} {} \u{b7} {} \u{b7} turn {}: {:?}",
                     case.set,
@@ -657,6 +707,11 @@ fn the_persona_bank_on_the_real_engine() {
                 ));
                 let (one, asked) = ask(&fx, &service, &here, turn, n > 0);
                 out.push_str(&one);
+                let after = crate::features::bot::debug_log::run_file::last_turn();
+                if let Some(id) = after.filter(|id| before.as_ref() != Some(id)) {
+                    let _ = writeln!(out, "\n- Bot debug log turn: `{id}`");
+                    debug_turns.push(id);
+                }
                 if let Some(asked) = asked {
                     slowest = slowest.max(asked.1);
                     last = Some(asked);
@@ -685,12 +740,14 @@ fn the_persona_bank_on_the_real_engine() {
             // whose ask failed is a case too, with no reply.
             match &last {
                 Some(asked) => {
-                    if let Some(line) = scored(&fx, case, asked, slowest, held.as_ref()) {
+                    if let Some(mut line) = scored(&fx, case, asked, slowest, held.as_ref()) {
+                        with_turns(&mut line, debug_log.is_some(), &debug_turns);
                         case_line(&line);
                     }
                 }
                 None => {
-                    if let Some(line) = failed_case(case) {
+                    if let Some(mut line) = failed_case(case) {
+                        with_turns(&mut line, debug_log.is_some(), &debug_turns);
                         case_line(&line);
                     }
                 }

@@ -491,6 +491,50 @@ complaint row to pass. A waiver goes in
 reason and the day the maintainer was told, before the release. A line
 added to the report by hand fails `scripts/release_scope.py check`.
 
+**Every Bot evaluation runs with Bot debug log on (the maintainer's
+standing rule, 0.5.11).** No Bot reply counts as evaluated without its log
+turn: the gate (`AIJ_BANK_DEBUG_LOG`, set by `scripts/qa/bot_gate.sh` to
+`bank-<version>/debug-log.jsonl`), the persona harness and every
+question in work. `scripts/qa/bot_debug_page.py <log> --turn <id>` lays a
+turn out whole (the question and the conversation first, then every
+section in full, what each section cut and what the smart context found
+but left out, with its reason and score); it counts, it never judges.
+- Each turn is judged by AI reviewers, who read the question, the
+  conversation, the turn's full log page and the fixture's or install's
+  truth, and reason about it in their own words.
+- For the question in work: two fresh Opus reviewers who aren't told the
+  fix, and who see the checklist only after their first judgement.
+- For gate runs: Sonnet scorers read every reply with its log page; Opus
+  reads the complaint rows and every changed reply.
+- Code only adds up the verdicts; no hand PASS.
+- A right answer whose log shows a missing part (a record it needed left
+  out, a section cut, a tool not called while the context lacked the
+  fact) is a finding, not a pass.
+- Automated checks are for code only: the log changes no request (the
+  byte-identical test), the sitting gap, privacy, layout. Never for
+  judging a Bot answer or what it used.
+- Replies travel with their pages: a reply quoted in a finding names its
+  log turn.
+
+**Gate logs: what is kept and where (the reviewer's retention rule,
+0.5.11).**
+- The full debug logs stay on the Mac that ran the gate and are never
+  committed: they are large and the repository is public
+  (`debug-log.jsonl` is git-ignored; `BOT_GATE_DEBUG_DIR` puts it outside
+  the repository).
+- Committed with the evidence: the reviewers' verdicts and reasons for
+  every reply; the rendered log page (`scripts/qa/bot_debug_page.py`) of
+  each complaint row and of each reply that failed or changed; and the
+  full log's size and SHA-256 (the report's `debug log:` line), so every
+  verdict ties to the log it was read from.
+- Gate logs come from the persona fixtures only, never from a real
+  install.
+- Before committing pages, run the no-real-names scan on them
+  (`scripts/hooks/private_terms.py staged` with the pages staged, and
+  `scripts/private_data_lint.py`).
+- Keep the full local logs until that release's Beta is out, then delete
+  them.
+
 **Nightly** needs nothing from you: every day (03:00 UTC) that something
 that ships has changed on `main` since the newest `vX.Y.Z` tag,
 `nightly.yml` builds the next version. Its notes are generated from the
