@@ -315,7 +315,7 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
             // voice ("I post a report …"), so how it is changed does too;
             // "Bot reports is changed by telling Bot" read as someone
             // else's feature.
-            format!("you change them by telling me{rest}")
+            format!("you change them {BY_TELLING_ME}{rest}")
         } else {
             format!(
                 "{} is changed {}",
@@ -361,6 +361,10 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
 /// How a [`Feature::changed_in`] of Bot's own begins: the user changes
 /// it by telling Bot, said in Bot's voice ([`facts`]).
 const BY_TELLING_BOT: &str = "by telling Bot";
+
+/// How a feature of Bot's own is changed, in Bot's voice (§3.6's denial
+/// check reads it as a route).
+pub const BY_TELLING_ME: &str = "by telling me";
 
 /// Whether `line` is a feature node's ([`node_line`]).
 #[must_use]

@@ -39,6 +39,12 @@ pub const KINDS: &[NodeKind] = &[
             Walk::out("behaves", 1, 3),
         ],
         self_named: true,
+        // The user's memory as a whole ("a picture of you", "ein Bild von
+        // dir"); a narrower phrase ("personal details") names no record.
+        whole: &[
+            ("en", &["memory", "picture", "information", "data"]),
+            ("de", &["erinnerung", "bild", "informationen", "daten"]),
+        ],
         ..NodeKind::entity("user", "me", "").words("You", "you", "You")
     },
     NodeKind {

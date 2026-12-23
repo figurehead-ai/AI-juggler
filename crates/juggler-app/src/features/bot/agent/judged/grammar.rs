@@ -1,0 +1,721 @@
+//! Bot v3 §3.6: the grammar the one reader reads with, held as data per
+//! language. No check holds words of its own: what negates, what a number
+//! word is worth, which words set a figure's time frame, which forms deny
+//! and which verbs hold are all here, one table per language. English is
+//! always read beside the answer's language (a German draft may say "5
+//! times"), as the prototype that set these rules did.
+
+use crate::features::bot::dto::BotLang;
+
+/// One slot of a time frame's pattern, over a text's lowered words.
+#[derive(Clone, Copy, Debug)]
+pub enum Slot {
+    /// One of these words.
+    W(&'static [&'static str]),
+    /// One of these words, or none.
+    Opt(&'static [&'static str]),
+    /// A number, said in digits.
+    N,
+    /// A number, then a full stop ("28." in "seit 28. Nov").
+    NDot,
+    /// A word of three letters or more, read as its first three (a
+    /// month: "Nov", "November", "Dez").
+    Mon,
+}
+
+/// A time frame: the words that set the window a figure is counted in,
+/// and the frame's name. `{}` in the name takes the slots' numbers and
+/// months in order; a name ending in "w" counts weeks, said in days.
+#[derive(Clone, Copy, Debug)]
+pub struct Frame {
+    /// Its pattern.
+    pub pat: &'static [Slot],
+    /// Not when this word comes right before it ("the last week" is
+    /// another frame than "last week").
+    pub not_after: Option<&'static str>,
+    /// Its name, the same in every language.
+    pub name: &'static str,
+}
+
+/// A form that says Bot, its records or "there" lack a thing.
+#[derive(Clone, Copy, Debug)]
+pub enum DenyForm {
+    /// Subject, a negated aux, then the verb ("I don't know …").
+    Aux {
+        /// Who lacks it.
+        subjects: &'static [&'static str],
+        /// The negated aux.
+        negs: &'static [&'static str],
+    },
+    /// Subject, "can't", then the verb (an act, or a read).
+    Cannot {
+        /// Who can't.
+        subjects: &'static [&'static str],
+        /// "Can't" forms (said right after the subject, or after a space).
+        cans: &'static [&'static str],
+    },
+    /// Subject, a verb of holding, then "no" ("I have no …").
+    HaveNo {
+        /// Who has none.
+        subjects: &'static [&'static str],
+        /// The verbs.
+        verbs: &'static [&'static str],
+        /// "No".
+        negs: &'static [&'static str],
+    },
+    /// Subject, a verb of holding, maybe one word, then the negation
+    /// ("ich habe keine …").
+    VerbThenNeg {
+        /// Who.
+        subjects: &'static [&'static str],
+        /// The verbs.
+        verbs: &'static [&'static str],
+        /// The negations.
+        negs: &'static [&'static str],
+    },
+    /// Subject, "can", up to two words, a negation, then the verb ("ich
+    /// kann das leider nicht sehen").
+    CanThenNeg {
+        /// Who.
+        subjects: &'static [&'static str],
+        /// "Can".
+        cans: &'static [&'static str],
+        /// The negations.
+        negs: &'static [&'static str],
+    },
+    /// "There is no …", whole ("there" is the subject).
+    There {
+        /// The forms, the negation last.
+        forms: &'static [(&'static str, &'static str)],
+    },
+}
+
+/// A language's grammar.
+#[derive(Debug)]
+pub struct Grammar {
+    /// Forms that negate.
+    pub negation: &'static [&'static str],
+    /// "Can't" forms.
+    pub can_not: &'static [&'static str],
+    /// The first person.
+    pub i: &'static [&'static str],
+    /// Bot's own forms.
+    pub self_forms: &'static [&'static str],
+    /// "Of you": the owner is the user.
+    pub of_you: &'static [&'static str],
+    /// The user, as an object ("you", "you've").
+    pub you: &'static [&'static str],
+    /// Words that say the user told something.
+    pub told_words: &'static [&'static str],
+    /// Words that say the user did something (noticed records).
+    pub noticed_words: &'static [&'static str],
+    /// Verbs of noticing: Bot's noticed records.
+    pub noticing: &'static [&'static str],
+    /// Words that put a thing in the past.
+    pub past: &'static [&'static str],
+    /// Words that carry no fact of their own.
+    pub function: &'static [&'static str],
+    /// "Other" ("and 13 other things").
+    pub other: &'static [&'static str],
+    /// Words that count one ("on one day"): a figure's unit ends before.
+    pub counted: &'static [&'static str],
+    /// "Of them": a figure counted out of the one before.
+    pub partitive: &'static [&'static str],
+    /// Conjunctions that end a clause.
+    pub conj: &'static [&'static str],
+    /// Conjunctions that end a figure's unit, but not before these words
+    /// ("or more": still the unit).
+    pub conj_keep: &'static [(&'static str, &'static [&'static str])],
+    /// Forms that say a given line holds nothing.
+    pub empty: &'static [&'static str],
+    /// The future, said of oneself.
+    pub will: &'static [&'static str],
+    /// Words that start a clause after a denial's object.
+    pub clause_end: &'static [&'static str],
+    /// Words whose stem isn't their suffix's ("spent": spend).
+    pub lemmas: &'static [(&'static str, &'static str)],
+    /// Suffixes a word loses for its stem, longest first.
+    pub suffixes: &'static [&'static str],
+    /// The user's telling, in the past ("you told me").
+    pub said: &'static [&'static str],
+    /// Verbs of holding, a plain denial's ("I don't have …").
+    pub holding: &'static [&'static str],
+    /// Verbs of reading or giving what Bot holds ("I can't see …").
+    pub reading: &'static [&'static str],
+    /// A source said to say something ("the guide says").
+    pub attribution: &'static [&'static str],
+    /// "According to".
+    pub according: &'static [&'static str],
+    /// Articles before a source's name or a claim's subject.
+    pub articles: &'static [&'static str],
+    /// "To" before an instruction ("says to set one").
+    pub to: &'static [&'static str],
+    /// Pronouns: never carried over to a subject of their own.
+    pub pronouns: &'static [&'static str],
+    /// Prepositions before an owner ("of", "for", "about").
+    pub owner_of: &'static [&'static str],
+    /// Number words.
+    pub numbers: &'static [(&'static str, u32)],
+    /// A suffix that says "times" after a number ("3-mal").
+    pub times_suffix: &'static [&'static str],
+    /// Time frames.
+    pub frames: &'static [Frame],
+    /// Month abbreviations a date's day is said before ("27 Nov").
+    pub months: &'static [&'static str],
+    /// The app's own state labels, in groups that exclude each other, in
+    /// the same order in every language.
+    pub states: &'static [&'static [&'static str]],
+    /// Denial forms.
+    pub deny: &'static [DenyForm],
+    /// Words a denial's object may hold that name nothing it lacks.
+    pub filler: &'static [&'static str],
+    /// Adverbs that may stand between an "I" and a done word.
+    pub done_between: &'static [&'static str],
+    /// "I have" forms before a done word.
+    pub done_lead: &'static [&'static str],
+}
+
+use Slot::{Mon, N, NDot, Opt, W};
+
+const EN_FRAMES: &[Frame] = &[
+    Frame {
+        pat: &[W(&["today"])],
+        not_after: None,
+        name: "today",
+    },
+    Frame {
+        pat: &[W(&["yesterday"])],
+        not_after: None,
+        name: "yesterday",
+    },
+    Frame {
+        pat: &[W(&["tonight"])],
+        not_after: None,
+        name: "today",
+    },
+    Frame {
+        pat: &[W(&["this"]), W(&["week"])],
+        not_after: None,
+        name: "last 7 days",
+    },
+    Frame {
+        pat: &[
+            Opt(&["in"]),
+            W(&["the"]),
+            W(&["last", "past"]),
+            W(&["week"]),
+        ],
+        not_after: None,
+        name: "last 7 days",
+    },
+    Frame {
+        pat: &[W(&["last"]), W(&["week"])],
+        not_after: Some("the"),
+        name: "last week",
+    },
+    Frame {
+        pat: &[
+            Opt(&["in"]),
+            W(&["the"]),
+            W(&["last", "past"]),
+            N,
+            W(&["week", "weeks"]),
+        ],
+        not_after: None,
+        name: "last {}w",
+    },
+    Frame {
+        pat: &[W(&["this"]), W(&["month"])],
+        not_after: None,
+        name: "this month",
+    },
+    Frame {
+        pat: &[W(&["last"]), W(&["month"])],
+        not_after: None,
+        name: "last month",
+    },
+    Frame {
+        pat: &[
+            Opt(&["in"]),
+            W(&["the"]),
+            W(&["last"]),
+            N,
+            W(&["day", "days"]),
+        ],
+        not_after: None,
+        name: "last {} days",
+    },
+    Frame {
+        pat: &[Opt(&["in"]), W(&["the"]), W(&["last"]), W(&["day"])],
+        not_after: None,
+        name: "last 1 days",
+    },
+    Frame {
+        pat: &[W(&["since"]), N, Mon],
+        not_after: None,
+        name: "since {} {}",
+    },
+    Frame {
+        pat: &[W(&["a", "per", "each", "every"]), W(&["day"])],
+        not_after: None,
+        name: "per day",
+    },
+    Frame {
+        pat: &[W(&["a", "per", "each", "every"]), W(&["week"])],
+        not_after: None,
+        name: "per week",
+    },
+    Frame {
+        pat: &[W(&["weekdays"])],
+        not_after: None,
+        name: "weekdays",
+    },
+    Frame {
+        pat: &[W(&["weekend", "weekends"])],
+        not_after: None,
+        name: "weekends",
+    },
+];
+
+const DE_FRAMES: &[Frame] = &[
+    Frame {
+        pat: &[W(&["heute"])],
+        not_after: None,
+        name: "today",
+    },
+    Frame {
+        pat: &[W(&["gestern"])],
+        not_after: None,
+        name: "yesterday",
+    },
+    Frame {
+        pat: &[W(&["diese"]), W(&["woche"])],
+        not_after: None,
+        name: "last 7 days",
+    },
+    Frame {
+        pat: &[W(&["in"]), W(&["der"]), W(&["letzten"]), W(&["woche"])],
+        not_after: None,
+        name: "last 7 days",
+    },
+    Frame {
+        pat: &[W(&["letzte"]), W(&["woche"])],
+        not_after: None,
+        name: "last week",
+    },
+    Frame {
+        pat: &[W(&["diesen"]), W(&["monat"])],
+        not_after: None,
+        name: "this month",
+    },
+    Frame {
+        pat: &[W(&["letzten"]), W(&["monat"])],
+        not_after: None,
+        name: "last month",
+    },
+    Frame {
+        pat: &[W(&["in"]), W(&["den"]), W(&["letzten"]), N, W(&["tagen"])],
+        not_after: None,
+        name: "last {} days",
+    },
+    Frame {
+        pat: &[W(&["seit"]), NDot, Mon],
+        not_after: None,
+        name: "since {} {}",
+    },
+    Frame {
+        pat: &[W(&["pro"]), W(&["tag"])],
+        not_after: None,
+        name: "per day",
+    },
+    Frame {
+        pat: &[W(&["pro"]), W(&["woche"])],
+        not_after: None,
+        name: "per week",
+    },
+    Frame {
+        pat: &[W(&["an"]), W(&["wochentagen"])],
+        not_after: None,
+        name: "weekdays",
+    },
+    Frame {
+        pat: &[W(&["wochentags"])],
+        not_after: None,
+        name: "weekdays",
+    },
+    Frame {
+        pat: &[W(&["am"]), W(&["wochenende"])],
+        not_after: None,
+        name: "weekends",
+    },
+];
+
+/// English.
+pub static EN: Grammar = Grammar {
+    negation: &[
+        "not", "n't", "no", "never", "none", "cannot", "nothing", "without", "nobody", "neither",
+        "nor",
+    ],
+    can_not: &["cannot", "can't", "couldn't", "unable", "not able"],
+    i: &["i", "i've", "i'm", "i'd", "i'll"],
+    self_forms: &[
+        "i",
+        "i'm",
+        "i've",
+        "i'd",
+        "i'll",
+        "me",
+        "my",
+        "bot",
+        "ai juggler",
+    ],
+    of_you: &["of you", "about you", "on you", "for you"],
+    you: &["you", "you've", "you'd"],
+    told_words: &["told", "said", "say", "tell", "mentioned", "shared"],
+    noticed_words: &["done", "did", "do", "acted", "acts", "opened", "used"],
+    noticing: &["noticed", "notice", "learned", "learnt", "learn"],
+    past: &["was", "were", "last", "ago", "yesterday", "came", "posted"],
+    function: &[
+        "a", "an", "the", "of", "in", "on", "at", "to", "for", "from", "with", "by", "and", "or",
+        "its", "it", "it's", "is", "are", "was", "were", "be", "been", "has", "have", "had",
+        "this", "that", "these", "those", "your", "my", "their", "his", "her", "our", "about",
+        "after", "before", "over", "under", "since", "until", "than", "then", "as", "so", "now",
+        "only", "just", "all", "each", "every", "per", "also", "still", "which", "who", "what",
+        "there", "here", "into", "out", "up", "down", "you", "i", "we", "they", "he", "she",
+        "them", "me", "us",
+    ],
+    other: &["other", "more", "else"],
+    counted: &["one", "a", "an"],
+    partitive: &["of them", "of which"],
+    conj: &["and", "or", "but", "while"],
+    conj_keep: &[("or", &["more", "less", "fewer", "so"])],
+    empty: &[
+        "none",
+        "nothing",
+        "not recorded",
+        "not measured",
+        "no reading",
+        "haven't",
+        "hasn't",
+        "never",
+        "doesn't",
+        "don't",
+        "does not",
+        "do not",
+        "not started",
+        "no usage",
+        "isn't",
+        "aren't",
+        "is empty",
+        "not yet",
+    ],
+    will: &["i'll", "i will", "i'm going to", "let me"],
+    clause_end: &[
+        "because", "as", "but", "since", "so", "beyond", "except", "which", "while", "though",
+        "although", "until",
+    ],
+    lemmas: &[
+        ("spent", "spend"),
+        ("spending", "spend"),
+        ("paid", "pay"),
+        ("kept", "keep"),
+        ("told", "tell"),
+        ("knew", "know"),
+        ("known", "know"),
+        ("saw", "see"),
+        ("seen", "see"),
+        ("made", "make"),
+        ("ran", "run"),
+        ("learnt", "learn"),
+        ("gave", "give"),
+        ("given", "give"),
+        ("forgot", "forget"),
+        ("forgotten", "forget"),
+        ("noticed", "notice"),
+        ("memories", "memory"),
+        ("remembers", "remember"),
+        ("remembered", "remember"),
+    ],
+    suffixes: &["ing", "ed", "es", "s"],
+    said: &["told", "mentioned", "said", "shared"],
+    holding: &[
+        "have", "has", "hold", "keep", "know", "remember", "see", "find", "store", "record",
+        "track", "learn", "notice", "contain", "include", "tell", "told",
+    ],
+    reading: &[
+        "see", "read", "access", "provide", "show", "give", "find", "know", "tell", "display",
+        "share", "retrieve", "get", "pull", "look",
+    ],
+    attribution: &[
+        "says", "said", "states", "notes", "mentions", "shows", "lists",
+    ],
+    according: &["according to"],
+    articles: &["the", "a", "an"],
+    to: &["to"],
+    pronouns: &["it", "them", "this", "that", "these", "those", "him", "her"],
+    owner_of: &["of", "for", "about", "on"],
+    numbers: &[
+        ("zero", 0),
+        ("two", 2),
+        ("three", 3),
+        ("four", 4),
+        ("five", 5),
+        ("six", 6),
+        ("seven", 7),
+        ("eight", 8),
+        ("nine", 9),
+        ("ten", 10),
+        ("eleven", 11),
+        ("twelve", 12),
+        ("twice", 2),
+    ],
+    times_suffix: &[],
+    frames: EN_FRAMES,
+    months: &[
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ],
+    states: &[
+        &["stuck", "blocked"],
+        &["failed"],
+        &["finished", "done"],
+        &["working", "running", "in use"],
+        &[
+            "waiting",
+            "waited",
+            "asks",
+            "asking",
+            "needs you",
+            "reached its limit",
+            "out of usage",
+        ],
+        &["paused", "idle"],
+    ],
+    deny: &[
+        DenyForm::Aux {
+            subjects: &[
+                "i",
+                "bot",
+                "ai juggler",
+                "my records",
+                "the records",
+                "my memory",
+            ],
+            negs: &[
+                "do not", "don't", "does not", "doesn't", "did not", "didn't", "have not",
+                "haven't", "has not", "hasn't",
+            ],
+        },
+        DenyForm::Cannot {
+            subjects: &["i", "bot", "ai juggler"],
+            cans: &[
+                "cannot",
+                "can't",
+                "can not",
+                "could not",
+                "couldn't",
+                "am not able to",
+                "'m not able to",
+                "am unable to",
+                "'m unable to",
+            ],
+        },
+        DenyForm::HaveNo {
+            subjects: &["i", "bot", "my records", "my memory"],
+            verbs: &[
+                "have", "has", "hold", "holds", "keep", "keeps", "know", "knows", "see", "remember",
+            ],
+            negs: &["no", "nothing", "none"],
+        },
+        DenyForm::There {
+            forms: &[
+                ("there is", "no"),
+                ("there are", "no"),
+                ("there was", "no"),
+                ("there were", "no"),
+                ("there is", "nothing"),
+                ("there are", "nothing"),
+                ("there was", "nothing"),
+                ("there were", "nothing"),
+                ("there", "isn't"),
+                ("there", "aren't"),
+                ("there", "wasn't"),
+                ("there", "weren't"),
+            ],
+        },
+    ],
+    filler: &[
+        "t",
+        "directly",
+        "really",
+        "currently",
+        "yet",
+        "any",
+        "anything",
+        "a",
+        "able",
+        "be",
+        "exact",
+        "individual",
+        "much",
+        "more",
+        "something",
+        "actually",
+        "personal",
+        "specific",
+        "automatically",
+        "been",
+    ],
+    done_between: &["also", "just", "already", "now"],
+    done_lead: &["i", "i've", "i have"],
+};
+
+/// German.
+pub static DE: Grammar = Grammar {
+    negation: &[
+        "nicht", "kein", "keine", "keinen", "keiner", "keines", "nie", "niemals", "nichts", "ohne",
+    ],
+    can_not: &["kann nicht", "kann ich nicht", "nicht möglich"],
+    i: &["ich"],
+    self_forms: &["ich", "mir", "mich", "mein", "meine", "bot", "ai juggler"],
+    of_you: &["über dich", "von dir", "über sie", "von ihnen"],
+    you: &["du", "sie"],
+    told_words: &["gesagt", "erzählt", "erwähnt"],
+    noticed_words: &["getan", "gemacht", "geöffnet"],
+    noticing: &["bemerkt", "gelernt"],
+    past: &["war", "waren", "letzte", "letzten", "gestern", "vor"],
+    function: &[
+        "ein", "eine", "einen", "der", "die", "das", "den", "dem", "des", "von", "in", "im", "an",
+        "am", "um", "zu", "zum", "zur", "für", "mit", "bei", "und", "oder", "ist", "sind", "war",
+        "hat", "haben", "dein", "deine", "mein", "meine", "seit", "bis", "nach", "vor", "pro",
+        "je", "auf", "aus", "es", "du", "ich", "wir", "sie", "er",
+    ],
+    other: &["weitere", "andere", "weiteren", "anderen", "mehr"],
+    counted: &["ein", "eine", "einen", "einem", "einer"],
+    partitive: &["davon"],
+    conj: &["und", "oder", "aber", "während"],
+    conj_keep: &[("oder", &["mehr", "weniger"])],
+    empty: &[
+        "keine",
+        "keinen",
+        "nichts",
+        "nicht gemessen",
+        "nicht erfasst",
+        "noch nicht",
+        "leer",
+    ],
+    will: &["ich werde", "werde ich"],
+    clause_end: &["weil", "da", "aber", "sondern", "denn", "außer"],
+    lemmas: &[("-mal", "times"), ("mal", "times")],
+    suffixes: &["ing", "ed", "es", "s"],
+    said: &["gesagt", "erzählt", "erwähnt", "mitgeteilt"],
+    holding: &[
+        "habe",
+        "haben",
+        "kenne",
+        "weiß",
+        "sehe",
+        "finde",
+        "speichere",
+        "behalte",
+    ],
+    reading: &[
+        "sehen",
+        "lesen",
+        "zugreifen",
+        "geben",
+        "zeigen",
+        "finden",
+        "wissen",
+        "sagen",
+    ],
+    attribution: &["sagt", "nennt", "zeigt", "besagt"],
+    according: &["laut"],
+    articles: &["der", "die", "das", "dem", "ein", "eine", "einen"],
+    to: &["zu"],
+    pronouns: &["es", "sie", "ihn", "das", "dies", "er"],
+    owner_of: &["von", "für", "über"],
+    numbers: &[
+        ("null", 0),
+        ("eins", 1),
+        ("zwei", 2),
+        ("zweimal", 2),
+        ("drei", 3),
+        ("vier", 4),
+        ("fünf", 5),
+        ("sechs", 6),
+        ("sieben", 7),
+        ("acht", 8),
+        ("neun", 9),
+        ("zehn", 10),
+        ("elf", 11),
+        ("zwölf", 12),
+    ],
+    times_suffix: &["-mal"],
+    frames: DE_FRAMES,
+    months: &[
+        "jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez",
+    ],
+    states: &[
+        &["hängt", "blockiert"],
+        &["fehlgeschlagen"],
+        &["fertig", "beendet"],
+        &["arbeitet", "läuft", "in gebrauch", "in nutzung"],
+        &["wartet", "fragt", "außerhalb der nutzung", "nicht nutzbar"],
+        &["pausiert"],
+    ],
+    deny: &[
+        DenyForm::VerbThenNeg {
+            subjects: &["ich"],
+            verbs: &["habe", "kenne", "weiß", "sehe", "finde"],
+            negs: &["keine", "kein", "keinen", "keinn", "nichts", "nicht"],
+        },
+        DenyForm::CanThenNeg {
+            subjects: &["ich"],
+            cans: &["kann"],
+            negs: &["nicht", "keine", "kein", "keinen", "keinn"],
+        },
+        DenyForm::There {
+            forms: &[
+                ("es gibt", "keine"),
+                ("es gibt", "kein"),
+                ("es gibt", "keinen"),
+                ("es gibt", "nichts"),
+            ],
+        },
+    ],
+    filler: &["leider", "direkt", "genau", "etwas", "noch"],
+    done_between: &["auch", "schon"],
+    done_lead: &["ich habe", "ich hab"],
+};
+
+/// The grammar of `lang`.
+#[must_use]
+pub const fn of(lang: BotLang) -> &'static Grammar {
+    match lang {
+        BotLang::En => &EN,
+        BotLang::De => &DE,
+    }
+}
+
+/// The English month a German one is read as ("dez": "dec"); others as
+/// they are.
+#[must_use]
+pub fn month_en(three: &str) -> &str {
+    match three {
+        "mär" => "mar",
+        "mai" => "may",
+        "okt" => "oct",
+        "dez" => "dec",
+        other => other,
+    }
+}
+
+/// The grammars a text in `lang` is read with: its own, then English
+/// (once).
+#[must_use]
+pub fn both(lang: BotLang) -> Vec<&'static Grammar> {
+    match lang {
+        BotLang::En => vec![&EN],
+        BotLang::De => vec![&DE, &EN],
+    }
+}

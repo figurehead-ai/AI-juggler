@@ -1,0 +1,443 @@
+//! Whether a figure or a name a draft says is held by what the step was
+//! given (§3.6's hard check: numbers, names or counts nothing given
+//! holds). A figure is held by a given line that says the same value with
+//! the same unit, in a frame it has there; a name by a line that says it.
+
+use std::collections::BTreeSet;
+
+use super::reader::{self, Figure, Read};
+use super::record::{Line, Section};
+use super::text::{self, content, norm_name, stem};
+use crate::features::bot::dto::BotLang;
+
+/// A given line's figures, each framed by the line's own frames, its
+/// lead's (before its first ": "), and those it inherits.
+#[must_use]
+pub fn given_figures(line: &Line, lang: BotLang) -> Vec<Figure> {
+    let lead_frames = lead(&line.text)
+        .map(|l| reader::frames(l, lang))
+        .unwrap_or_default();
+    let mut figs = reader::figures(&line.text, lang, true);
+    for f in &mut figs {
+        f.frames.extend(lead_frames.iter().cloned());
+        f.frames.extend(line.frames.iter().cloned());
+        f.frames.sort();
+        f.frames.dedup();
+    }
+    figs
+}
+
+/// A line's lead: before its first ": " that follows a non-digit, with
+/// no "(" or "." before it.
+fn lead(text: &str) -> Option<&str> {
+    for (i, c) in text.char_indices() {
+        if c == '(' || c == '.' {
+            return None;
+        }
+        let after_space = text[i + c.len_utf8()..]
+            .chars()
+            .next()
+            .is_some_and(char::is_whitespace);
+        if c == ':'
+            && i > 0
+            && after_space
+            && text[..i]
+                .chars()
+                .next_back()
+                .is_some_and(|p| !p.is_ascii_digit())
+        {
+            return Some(&text[..i]);
+        }
+    }
+    None
+}
+
+fn stems(words: &[String], lang: BotLang) -> BTreeSet<String> {
+    let g = super::grammar::of(lang);
+    words.iter().map(|w| stem(w, g)).collect()
+}
+
+/// The given line that holds a figure: the same value; every word after
+/// it that a figure of that line is ever said with is one this value is
+/// said with there; every frame it is said in is one it has there (a
+/// clock needs only its day).
+#[must_use]
+pub fn figure_held<'a>(
+    f: &Figure,
+    lines: impl IntoIterator<Item = &'a Line>,
+    lang: BotLang,
+) -> Option<&'a Line> {
+    let said = stems(&f.after, lang);
+    for l in lines {
+        if matches!(l.section, Section::Said | Section::BotSaid) {
+            continue; // the user's words and Bot's own are said back, never a record
+        }
+        let gf = given_figures(l, lang);
+        let vocab: BTreeSet<String> = gf
+            .iter()
+            .flat_map(|g| {
+                stems(&g.after, lang)
+                    .into_iter()
+                    .chain(stems(&g.before, lang))
+            })
+            .collect();
+        for g in &gf {
+            if g.value != f.value {
+                continue;
+            }
+            let unit: BTreeSet<String> = stems(&g.after, lang)
+                .into_iter()
+                .chain(stems(&g.before, lang))
+                .collect();
+            if !unit.is_empty() && said.intersection(&vocab).any(|w| !unit.contains(w)) {
+                continue;
+            }
+            let clock = f.value.starts_with('t');
+            let needed = f
+                .frames
+                .iter()
+                .filter(|fr| !clock || matches!(fr.as_str(), "today" | "yesterday"));
+            if needed.into_iter().any(|fr| !g.frames.contains(fr)) {
+                continue;
+            }
+            return Some(l);
+        }
+    }
+    None
+}
+
+/// [`figure_held`], also on the other half of the day for a clock said
+/// without AM or PM.
+#[must_use]
+pub fn figure_held_either<'a>(f: &Figure, lines: &'a [Line], lang: BotLang) -> Option<&'a Line> {
+    figure_held(f, lines, lang).or_else(|| {
+        let alt = f.alt.as_ref()?;
+        let other = Figure {
+            value: alt.clone(),
+            alt: None,
+            ..f.clone()
+        };
+        figure_held(&other, lines, lang)
+    })
+}
+
+/// The given lines a sentence's figures are held to: those naming the
+/// sentence's first name the record holds, else every line.
+#[must_use]
+pub fn subject_lines<'a>(rec: &'a [Line], r: &Read) -> Vec<&'a Line> {
+    for n in &r.names {
+        let key = format!("\"{}\"", norm_name(n));
+        let hit: Vec<&Line> = rec
+            .iter()
+            .filter(|l| norm_name(&l.text).contains(&key))
+            .collect();
+        if !hit.is_empty() {
+            return hit;
+        }
+    }
+    rec.iter().collect()
+}
+
+/// "and 13 other things": the total, less the few named beside it, is a
+/// figure a line holds (the same words after it).
+#[must_use]
+pub fn derived_held<'a>(f: &Figure, lines: &'a [Line], lang: BotLang) -> Option<&'a Line> {
+    let g = super::grammar::of(lang);
+    let other: Vec<&str> = g
+        .other
+        .iter()
+        .chain(super::grammar::EN.other)
+        .copied()
+        .collect();
+    if !f
+        .all_after
+        .first()
+        .is_some_and(|w| other.contains(&w.as_str()))
+    {
+        return None;
+    }
+    let n: u64 = f.value.parse().ok()?;
+    (1..=3).find_map(|k| {
+        let total = Figure {
+            value: (n + k).to_string(),
+            after: f
+                .after
+                .iter()
+                .filter(|w| !other.contains(&w.as_str()))
+                .cloned()
+                .collect(),
+            frames: Vec::new(),
+            ..f.clone()
+        };
+        figure_held(&total, lines, lang)
+    })
+}
+
+/// Where a name is held: a given line that says it, or the user's words.
+#[derive(Debug, PartialEq, Eq)]
+pub enum NameHeld<'a> {
+    /// Too short to judge.
+    Short,
+    /// By this line.
+    Line(&'a Line),
+    /// By the user's words.
+    Said,
+}
+
+/// The given line (or the user's words) that says a name.
+#[must_use]
+pub fn name_held<'a>(n: &str, rec: &'a [Line], users_words: &str) -> Option<NameHeld<'a>> {
+    let key = norm_name(n)
+        .trim_end_matches('\u{2026}')
+        .trim_end_matches('.')
+        .trim()
+        .to_lowercase();
+    if key.chars().count() < 2 {
+        return Some(NameHeld::Short);
+    }
+    if let Some(l) = rec
+        .iter()
+        .find(|l| norm_name(&l.text).to_lowercase().contains(&key))
+    {
+        return Some(NameHeld::Line(l));
+    }
+    (!users_words.is_empty() && users_words.to_lowercase().contains(&key)).then_some(NameHeld::Said)
+}
+
+/// "two things: the pending session and the account": a count of the
+/// items the sentence itself lists right after it (the figure's word and
+/// up to three more, then ": ").
+#[must_use]
+pub fn own_list(f: &Figure, sentence: &str) -> bool {
+    if f.value.is_empty() || !f.value.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    let Ok(n) = f.value.parse::<usize>() else {
+        return false;
+    };
+    let Some(rest) = sentence.get(f.at..) else {
+        return false;
+    };
+    let colon_then_space = |i: usize| {
+        rest[i..].starts_with(':')
+            && rest[i + 1..]
+                .chars()
+                .next()
+                .is_some_and(char::is_whitespace)
+    };
+    let first = rest.find(char::is_whitespace).unwrap_or(rest.len());
+    // The figure's own token may end in the colon ("2:"); else each more
+    // word, the fewest first.
+    let mut end = (first > 1 && colon_then_space(first - 1)).then_some(first);
+    let mut i = first;
+    for _ in 0..3 {
+        if end.is_some() {
+            break;
+        }
+        let after = rest[i..].trim_start();
+        let start = rest.len() - after.len();
+        let len: usize = after
+            .chars()
+            .take_while(|c| text::is_word(*c) || *c == '-')
+            .map(char::len_utf8)
+            .sum();
+        if start == i || len == 0 {
+            break;
+        }
+        i = start + len;
+        if colon_then_space(i) {
+            end = Some(i + 1);
+        }
+    }
+    let Some(end) = end else { return false };
+    let list = rest[end..].trim().trim_matches([' ', '.']);
+    let mut items: Vec<&str> = Vec::new();
+    for part in list.split(',') {
+        let mut pieces = vec![part];
+        for conj in [" and ", " und ", " or ", " oder "] {
+            pieces = pieces.iter().flat_map(|p| p.split(conj)).collect();
+        }
+        items.extend(pieces);
+    }
+    items.iter().filter(|x| !x.trim().is_empty()).count() == n
+}
+
+/// A figure the user's words say, or the value of their own sum ("what
+/// is 3+5?").
+#[must_use]
+pub fn said_back(f: &Figure, users_words: &str, lang: BotLang) -> bool {
+    let mut values: BTreeSet<String> = reader::figures(users_words, lang, true)
+        .into_iter()
+        .map(|g| g.value)
+        .collect();
+    values.extend(sums(users_words));
+    values.contains(&f.value)
+}
+
+/// The value of each sum a text writes ("3+5", "12 x 4").
+#[expect(
+    clippy::many_single_char_names,
+    reason = "a parser's offsets, named as the regular expressions it mirrors name them"
+)]
+fn sums(t: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let chars: Vec<char> = t.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if !chars[i].is_ascii_digit() || (i > 0 && chars[i - 1].is_ascii_digit()) {
+            i += 1;
+            continue;
+        }
+        let mut terms: Vec<i64> = Vec::new();
+        let mut ops: Vec<char> = Vec::new();
+        let mut j = i;
+        loop {
+            let start = j;
+            while j < chars.len() && chars[j].is_ascii_digit() {
+                j += 1;
+            }
+            let num: String = chars[start..j].iter().collect();
+            let Ok(n) = num.parse::<i64>() else { break };
+            terms.push(n);
+            let mut k = j;
+            while k < chars.len() && chars[k] == ' ' {
+                k += 1;
+            }
+            if k < chars.len() && matches!(chars[k], '-' | '+' | '*' | '/' | 'x' | '\u{d7}') {
+                let mut m = k + 1;
+                while m < chars.len() && chars[m] == ' ' {
+                    m += 1;
+                }
+                if m < chars.len() && chars[m].is_ascii_digit() {
+                    ops.push(chars[k]);
+                    j = m;
+                    continue;
+                }
+            }
+            break;
+        }
+        if !ops.is_empty()
+            && let Some(v) = evaluate(&terms, &ops)
+        {
+            out.push(v.to_string());
+        }
+        i = j.max(i + 1);
+    }
+    out
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "the small whole numbers of a sum the user wrote"
+)]
+fn evaluate(terms: &[i64], ops: &[char]) -> Option<i64> {
+    // Products first, then sums, as arithmetic reads them; a quotient is
+    // cut to a whole number at the end.
+    let mut values: Vec<f64> = vec![*terms.first()? as f64];
+    let mut signs: Vec<char> = Vec::new();
+    for (op, t) in ops.iter().zip(terms.iter().skip(1)) {
+        let t = *t as f64;
+        match op {
+            '*' | 'x' | '\u{d7}' => *values.last_mut()? *= t,
+            '/' => {
+                if t == 0.0 {
+                    return None;
+                }
+                *values.last_mut()? /= t;
+            }
+            sign => {
+                signs.push(*sign);
+                values.push(t);
+            }
+        }
+    }
+    let mut total = values[0];
+    for (sign, v) in signs.iter().zip(values.iter().skip(1)) {
+        total = if *sign == '-' { total - v } else { total + v };
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a whole number, as the user's sum is read"
+    )]
+    Some(total.trunc() as i64)
+}
+
+/// Whether a line speaks of a sentence's subject: a name the sentence
+/// says (its first, with `first`), else two of its content words.
+#[must_use]
+pub fn same_subject(r: &Read, line: &Line, lang: BotLang, first: bool) -> bool {
+    let g = super::grammar::of(lang);
+    let names: Vec<String> = r
+        .names
+        .iter()
+        .take(if first { 1 } else { usize::MAX })
+        .map(|n| norm_name(n).to_lowercase())
+        .collect();
+    if !names.is_empty() {
+        let lt = norm_name(&line.text).to_lowercase();
+        return names.iter().any(|n| lt.contains(n));
+    }
+    text::shared(&content(&r.text, g), &content(&line.text, g)) >= 2
+}
+
+/// Why a figure held in another frame isn't held, naming the line's span
+/// ("the line says 18 times on 18 days between 13 Nov and today, not 18
+/// times in the last 13 days"), with the line; `None` when no line holds
+/// the value, in its unit, in a frame of its own.
+#[must_use]
+pub fn frame_reason(
+    f: &Figure,
+    sentence: &str,
+    rec: &[Line],
+    lang: BotLang,
+) -> Option<(String, String)> {
+    let said = stems(&f.after, lang);
+    let mut best: Option<(usize, &Line, Figure)> = None;
+    for l in rec.iter().filter(|l| l.section.is_record()) {
+        for g in given_figures(l, lang) {
+            let same_frames = g.frames.iter().collect::<BTreeSet<_>>()
+                == f.frames.iter().collect::<BTreeSet<_>>();
+            if g.value != f.value || g.frames.is_empty() || same_frames {
+                continue;
+            }
+            let unit: BTreeSet<String> = stems(&g.after, lang)
+                .into_iter()
+                .chain(stems(&g.before, lang))
+                .collect();
+            let score = said.intersection(&unit).count();
+            if !said.is_empty() && score == 0 {
+                continue;
+            }
+            if best.as_ref().is_none_or(|(s, ..)| score > *s) {
+                best = Some((score, l, g));
+            }
+        }
+    }
+    let (_, line, g) = best?;
+    let phrase = |text: &str, at: usize| {
+        let rest = text.get(at..).unwrap_or("");
+        let cut = [" (", ", ", ".", ";"]
+            .iter()
+            .filter_map(|c| rest.find(c).filter(|i| *i > 0))
+            .min()
+            .unwrap_or(rest.len());
+        rest[..cut].to_owned()
+    };
+    let given_text = reader::compounds(&line.text, lang);
+    let mut given = phrase(&given_text, g.at);
+    if let Some(i) = given.find("since ") {
+        let tail = &given[i + 6..];
+        let mut parts = tail.splitn(3, ' ');
+        if let (Some(day), Some(month)) = (parts.next(), parts.next())
+            && day.chars().all(|c| c.is_ascii_digit())
+            && !day.is_empty()
+        {
+            let rest = parts.next().map(|r| format!(" {r}")).unwrap_or_default();
+            given = format!("{}between {day} {month} and today{rest}", &given[..i]);
+        }
+    }
+    Some((
+        format!("the line says {given}, not {}", phrase(sentence, f.at)),
+        line.text.clone(),
+    ))
+}

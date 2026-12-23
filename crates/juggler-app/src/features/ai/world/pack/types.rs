@@ -333,6 +333,11 @@ pub struct NodeKind {
     /// sessions"); its node's label, in the keyword index, is the name
     /// alone (0.5.10, AJ-E3886).
     pub name_head: bool,
+    /// The nouns that name one node of it as a whole, per language code
+    /// ("a picture of you" names the user's node), so a check asks "does
+    /// this phrase name a held record?" of the kind, never of a list of
+    /// its own (bot-v3 §3.6).
+    pub whole: &'static [(&'static str, &'static [&'static str])],
 }
 
 impl NodeKind {
@@ -368,6 +373,7 @@ impl NodeKind {
             self_named: false,
             row: None,
             name_head: false,
+            whole: &[],
         }
     }
 

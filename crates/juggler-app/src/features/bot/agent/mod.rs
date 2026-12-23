@@ -32,6 +32,7 @@ mod fields;
 pub(crate) mod found;
 pub mod given;
 mod handed;
+pub mod judged;
 mod mend;
 pub(crate) mod own_schedule;
 mod partial;
