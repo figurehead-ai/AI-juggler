@@ -133,6 +133,10 @@ pub enum Refusal {
     /// 0.5.7 (class D): room credited to an Account when another has
     /// more, the question naming none.
     RoomNotMost,
+    /// The coordinator's usage claims (2026-12-23): an Account's state said
+    /// against its record ("is out of usage" with 40% left, "has usage
+    /// left" at its limit; `super::usage_said`).
+    UsageState,
     /// 0.5.7 (class E: "I can't directly read the cost", "I don't have
     /// access to that information" of what `records` reads): Bot said it
     /// can't read or reach something.
@@ -212,6 +216,7 @@ impl Refusal {
             Self::OtherAccount => "other_account",
             Self::RoomFigure => "room_figure",
             Self::RoomNotMost => "room_not_most",
+            Self::UsageState => "usage_state",
             Self::Unread => "unread",
             Self::Opens => "opens",
             Self::Language => "language",
@@ -267,6 +272,9 @@ impl Refusal {
             }
             Self::OtherAccount => {
                 "The question names an account; your answer spoke of another one. Answer about the account the question names."
+            }
+            Self::UsageState => {
+                "Your answer said an account is out of usage, or has usage left, while its record says otherwise: say its state as the record gives it."
             }
             Self::RoomNotMost => {
                 "Your answer credited an account with room while another has more: say which has the most room, as the room line ranks them."
@@ -767,6 +775,8 @@ pub fn check_noted(
     args: &serde_json::Value,
     cx: &CheckCx<'_>,
 ) -> Result<(Checked, Option<FrontNote>), Refusal> {
+    let moved = cites_follow_names(args, cx);
+    let args = moved.as_ref().unwrap_or(args);
     let checked = checked(args, cx)?;
     let mut noted = None;
     if cx.judge.tone {
@@ -786,6 +796,93 @@ pub fn check_noted(
         noted = other_account_unshown(&checked, cx);
     }
     Ok((checked, noted))
+}
+
+/// The reviewer's rows ruling (2026-12-23): the words name the record, so
+/// the link follows the words. A sentence that names, in quotes, exactly
+/// one record of a kind while citing another record of that kind it
+/// doesn't name cites the one it names: the row shown and every check
+/// after this read the named record, never the cited one (`cite_moved` in
+/// Bot debug log). A quoted name that fits no record of the kind, or
+/// several, drops that cite (no link). A sentence naming the cited record
+/// too ("“work” is out, so use “team”") keeps its cites. `None`: nothing
+/// moved.
+fn cites_follow_names(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<serde_json::Value> {
+    let mut args = args.clone();
+    let mut moved = false;
+    let records: Vec<&Row> = cx.refs.rows().chain(cx.accounts.iter()).collect();
+    let sentences = args.get_mut("sentences")?.as_array_mut()?;
+    for sentence in sentences.iter_mut() {
+        let Some(text) = sentence.get("text").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let text = text.to_owned();
+        let (quoted, _) = crate::features::bot::check::split_quotes(&text);
+        if quoted.is_empty() {
+            continue;
+        }
+        let Some(cites) = sentence
+            .get_mut("refs")
+            .and_then(serde_json::Value::as_array_mut)
+        else {
+            continue;
+        };
+        let mut kept: Vec<serde_json::Value> = Vec::new();
+        for cite in cites.iter() {
+            let Some(handle) = cite.as_str().and_then(|h| row_handle(cx.refs, h)) else {
+                kept.push(cite.clone());
+                continue;
+            };
+            let Some(cited) = cx.refs.row(&handle) else {
+                kept.push(cite.clone());
+                continue;
+            };
+            let named_title = |r: &Row| {
+                !r.title.trim().is_empty()
+                    && quoted
+                        .iter()
+                        .any(|q| q.trim().eq_ignore_ascii_case(r.title.trim()))
+            };
+            if named_title(cited) {
+                kept.push(cite.clone());
+                continue;
+            }
+            let mut named: Vec<&Row> = records
+                .iter()
+                .copied()
+                .filter(|r| r.kind == cited.kind && named_title(r))
+                .collect();
+            named.dedup_by(|a, b| a.id == b.id);
+            if named.is_empty() {
+                // Names no record of the cited kind: the cite is of
+                // something else the sentence says; it stands.
+                kept.push(cite.clone());
+                continue;
+            }
+            moved = true;
+            let to = match named.as_slice() {
+                [one] => cx.refs.handle_of(
+                    crate::features::ai::tools::RefKind::of_row(one.kind),
+                    &one.id,
+                ),
+                _ => None,
+            };
+            crate::features::bot::debug_log::note("cite_moved", || {
+                serde_json::json!({
+                    "sentence": text,
+                    "from": handle,
+                    "from_title": cited.title,
+                    "to": to,
+                    "named": named.iter().map(|r| r.title.clone()).collect::<Vec<_>>(),
+                })
+            });
+            if let Some(to) = to {
+                kept.push(serde_json::Value::String(to));
+            }
+        }
+        *cites = kept;
+    }
+    moved.then_some(args)
 }
 
 /// Row 10 of the kept-checks ruling: the question names an Account and the
@@ -1031,6 +1128,12 @@ fn checked(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusa
         Some(super::room::Wrong::NoReading(_)) => return Err(Refusal::NoReading),
         Some(super::room::Wrong::HasReading(_)) => return Err(Refusal::HasReading),
         Some(super::room::Wrong::Figure(..)) | None => {}
+    }
+    // The coordinator's usage claims (2026-12-23): the state D-160's word
+    // match guarded, held to the Account's own record.
+    let texts: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
+    if super::usage_said::against_record(&texts, cx.accounts, cx.lang).is_some() {
+        return Err(Refusal::UsageState);
     }
     let judge = cx.judge;
     // 0.5.7: the draft's sentences embedded once, for the tone checks'

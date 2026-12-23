@@ -51,6 +51,10 @@ pub fn failing_part(
                 }
                 _ => own.told().to_owned(),
             },
+            (Refusal::UsageState, _) => {
+                super::usage_said::against_record(&[text.as_str()], cx.accounts, cx.lang)
+                    .map_or_else(|| own.told().to_owned(), |c| format!("{}.", c.truth))
+            }
             (Refusal::NothingTold, _) => {
                 "your memory holds 0 things the user told you".to_owned()
             }

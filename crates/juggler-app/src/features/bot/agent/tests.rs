@@ -115,7 +115,13 @@ fn ask_on(goal: &Goal, fake: &Fake, kind: RunKind, on_device: bool) -> RunEnd {
 }
 
 /// As [`ask_on`], over `fixture`.
-fn ask_in(fixture: &Fixture, goal: &Goal, fake: &Fake, kind: RunKind, on_device: bool) -> RunEnd {
+pub(super) fn ask_in(
+    fixture: &Fixture,
+    goal: &Goal,
+    fake: &Fake,
+    kind: RunKind,
+    on_device: bool,
+) -> RunEnd {
     let registry = register_all().unwrap();
     let stop = stop();
     let mut kept = Kept::default();

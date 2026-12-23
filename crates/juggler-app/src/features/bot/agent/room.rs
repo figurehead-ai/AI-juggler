@@ -433,12 +433,30 @@ pub fn wrong_cited(
         if !claims_room(text) {
             continue;
         }
-        if let Some((row, used)) = accounts
-            .iter()
-            .filter(|r| names(text, &r.title))
-            .find_map(|r| fullest(r).filter(|u| *u >= FULL).map(|u| (r, u)))
-        {
-            return Some(Wrong::Full(row.title.clone(), used));
+        // The coordinator's usage claims (2026-12-23: "“work” is out of its
+        // five-hour window. Its weekly window still has room."): each
+        // sentence claiming room is held to the window it names, else the
+        // fullest.
+        for sentence in super::given::sentences(text) {
+            if !claims_room(&sentence) {
+                continue;
+            }
+            let window = super::usage_said::window_of(&sentence);
+            if let Some((row, used)) =
+                accounts
+                    .iter()
+                    .filter(|r| names(text, &r.title))
+                    .find_map(|r| {
+                        window
+                            .and_then(|kind| r.windows.iter().find(|w| w.window == kind))
+                            .map(|w| w.used_percent)
+                            .or_else(|| fullest(r))
+                            .filter(|u| *u >= FULL)
+                            .map(|u| (r, u))
+                    })
+            {
+                return Some(Wrong::Full(row.title.clone(), used));
+            }
         }
     }
     if let Some(credit) = credited(question, sentences, &accounts) {
@@ -528,18 +546,35 @@ fn credited(question: &str, sentences: &[(&str, Vec<String>)], accounts: &[&Row]
                 .and_then(crate::features::bot::ready::tool_word)
                 .is_some_and(|tool| names(question, &tool))
     });
-    let credited: Vec<&Row> = crediting(sentences, accounts)
-        .into_iter()
-        .map(|(_, row)| row)
-        .collect();
-    for row in &credited {
+    let crediting = crediting(sentences, accounts);
+    for (at, row) in &crediting {
         let Some(room) = ranking.iter().find(|r| r.row.id == row.id) else {
             continue;
         };
-        if nearly_out(room.left) {
-            return Some(Wrong::Full(row.title.clone(), 100 - room.left));
+        // The coordinator's usage claims (2026-12-23: "Its weekly window
+        // still has room." of an Account out of its 5-hour window only):
+        // a credit naming one window is held to that window.
+        let kinds: Vec<Option<&str>> = super::given::sentences(sentences[*at].0)
+            .iter()
+            .filter(|t| claims_room(t) || credits(t))
+            .map(|t| super::usage_said::window_of(t))
+            .collect();
+        let named: Option<Vec<u32>> = kinds
+            .iter()
+            .map(|kind| {
+                kind.and_then(|kind| row.windows.iter().find(|w| w.window == kind))
+                    .map(|w| 100 - w.used_percent.min(100))
+            })
+            .collect();
+        let left = named
+            .filter(|l| !l.is_empty())
+            .and_then(|l| l.into_iter().min())
+            .unwrap_or(room.left);
+        if nearly_out(left) {
+            return Some(Wrong::Full(row.title.clone(), 100 - left));
         }
     }
+    let credited: Vec<&Row> = crediting.into_iter().map(|(_, row)| row).collect();
     let credits_top = credited.iter().any(|row| {
         ranking
             .iter()

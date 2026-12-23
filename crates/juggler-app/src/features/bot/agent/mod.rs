@@ -45,6 +45,7 @@ pub(crate) mod resort;
 mod room;
 pub mod run_on;
 mod seeded;
+mod usage_said;
 use seeded::ranked_text;
 pub mod sense;
 mod skipped;
@@ -69,6 +70,8 @@ mod thread_tests;
 mod tiers_tests;
 #[cfg(test)]
 mod typed_request_tests;
+#[cfg(test)]
+mod usage_claims_tests;
 
 use std::time::Instant;
 
