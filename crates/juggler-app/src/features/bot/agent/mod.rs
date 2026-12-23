@@ -781,6 +781,24 @@ impl Run<'_, '_> {
         }
     }
 
+    /// The coordinator's 60 s bar (2026-12-23): a redraft starts, and the
+    /// window says so at once ("Checking the answer and writing it
+    /// again"), as a step of the list, never the model's words.
+    fn redrafting(&mut self, sink: &mut dyn RunSink) {
+        self.record(
+            sink,
+            StepRecord {
+                kind: Some(StepKind::Note),
+                outcome: "ok".to_owned(),
+                line: StepLine {
+                    key: "redrafting",
+                    args: Vec::new(),
+                },
+                ..StepRecord::default()
+            },
+        );
+    }
+
     fn stopped(&mut self, sink: &mut dyn RunSink) -> Outcome {
         self.record(
             sink,
@@ -1102,6 +1120,7 @@ impl Run<'_, '_> {
             if !again {
                 return Err(self.turn_settled(sink));
             }
+            self.redrafting(sink);
             self.answer_failed = true;
             self.last = vec![SAY_IT_SHORTER.to_owned()];
             return Ok(Vec::new());

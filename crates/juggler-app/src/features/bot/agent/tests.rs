@@ -731,7 +731,13 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
     };
     assert_eq!(found.rows.len(), 1);
     assert_eq!(found.rows[0].title, "api");
-    assert!(!end.steps.iter().any(|s| s.kind == Some(StepKind::Note)));
+    // The redraft line (the 60 s bar) is a step of the list; no note was
+    // kept.
+    assert!(
+        !end.steps
+            .iter()
+            .any(|s| s.kind == Some(StepKind::Note) && s.line.key != "redrafting")
+    );
     assert!(tool_outcomes(&end).contains(&"not_offered"));
 }
 

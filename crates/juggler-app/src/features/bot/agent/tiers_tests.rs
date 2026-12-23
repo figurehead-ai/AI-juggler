@@ -290,3 +290,38 @@ fn between_noted_drafts_the_one_that_answers_is_kept() {
     );
     assert_eq!(answer_steps(&end).last(), Some(&"answer_kept_draft"));
 }
+
+/// The coordinator's 60 s bar (2026-12-23): when a redraft starts, the
+/// window shows it at once, as a step of the list ("Checking the answer
+/// and writing it again"), between the draft sent back and the next
+/// generation.
+#[test]
+fn a_redraft_shows_its_line_as_it_starts() {
+    let fake = Fake::steps(vec![
+        says("You have 2 sessions (1)."),
+        says("You have 2 sessions."),
+    ]);
+    let end = ask(&goal("what's open?"), &fake, RunKind::Turn);
+    let at = end
+        .steps
+        .iter()
+        .position(|s| s.line.key == "redrafting")
+        .unwrap_or_else(|| panic!("no redraft line: {:#?}", end.steps));
+    let line = &end.steps[at];
+    assert_eq!(line.kind, Some(StepKind::Note));
+    assert_eq!(end.steps[at - 1].outcome, "kept_note", "{:#?}", end.steps);
+    assert_eq!(
+        end.steps[at + 1].kind,
+        Some(StepKind::Model),
+        "{:#?}",
+        end.steps
+    );
+    assert_eq!(
+        end.steps
+            .iter()
+            .filter(|s| s.line.key == "redrafting")
+            .count(),
+        1
+    );
+    assert_eq!(shown(&end), "You have 2 sessions.");
+}

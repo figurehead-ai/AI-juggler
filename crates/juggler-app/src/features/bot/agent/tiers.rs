@@ -322,6 +322,7 @@ impl Run<'_, '_> {
                     None => Refusal::RunOn.code(),
                 };
                 self.record_answer(sink, args, code, &[]);
+                self.redrafting(sink);
                 self.redrafts_left = self.redrafts_left.saturating_sub(1);
                 self.answer_failed = true;
                 // A redraft keeps every tool: what the note asks may need
