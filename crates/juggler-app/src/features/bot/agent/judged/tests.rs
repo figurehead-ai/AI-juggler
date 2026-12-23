@@ -853,3 +853,33 @@ Question: \u{201c}what do you know about me\u{201d}";
         assert!(v.hard.is_empty(), "{true_one}: {v:?}");
     }
 }
+
+/// The reviewer's round-5 complaint, the plain denial: the user's node is
+/// read by its part, however the prompt words it, so "I have no
+/// information about you" is hard on the third-person block; what is true
+/// of it still passes.
+#[test]
+fn the_user_block_is_the_node_whatever_its_wording() {
+    let block = "<user>
+- The user's name is Sam.
+- The user has 3 accounts: 2 Claude and 1 Codex.
+- Projects the user's sessions were in this week: \u{201c}orchard\u{201d} (6 days), \u{201c}lantern\u{201d} (6 days).
+- Besides the user's name, the user hasn't told Bot anything to keep yet; saying \u{201c}remember \u{2026}\u{201d} keeps something.
+</user>
+Question: \u{201c}what do you know about me\u{201d}";
+    for denied in [
+        "I have no information about you.",
+        "I don't have any memory of you.",
+    ] {
+        let v = on(block, denied);
+        assert!(classes(&v).0.contains(&Class::Denial), "{denied}: {v:?}");
+    }
+    for true_one in [
+        "I know your name is Sam, and I have no other name for you.",
+        "I know your name is Sam. You haven't told me anything else to keep.",
+        "You haven't told me anything to remember yet.",
+    ] {
+        let v = on(block, true_one);
+        assert!(v.hard.is_empty(), "{true_one}: {v:?}");
+    }
+}

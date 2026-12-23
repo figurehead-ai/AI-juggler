@@ -81,6 +81,19 @@ const DIRECTIVES: [&str; 8] = [
 ];
 
 /// The user node's line kinds, as the prompt builder writes them.
+/// The part the user's node is given in (the world pack's `user` kind):
+/// every line of it is the node's, however the prompt words it ("You
+/// told Bot …", "The user's name is …").
+pub const USER_PART: &str = "user";
+
+/// Whether a line of the user's node says what the user told Bot ("You
+/// told Bot: …", "the user hasn't told Bot anything").
+#[must_use]
+pub fn told_line(text: &str) -> bool {
+    text.to_lowercase().contains("told bot")
+}
+
+/// Lines of the user's node given outside its part (older wordings).
 const USER_NODE: [&str; 6] = [
     "- Bot noticed",
     "- Your own acts",
@@ -253,7 +266,10 @@ pub fn record(prompt: &str) -> Vec<Line> {
         if text.trim() == "-" || (!in_quote && points(&text)) {
             continue;
         }
-        let kind = if section != Section::Thread && USER_NODE.iter().any(|p| text.starts_with(p)) {
+        let in_user_part = section == Section::Part(USER_PART.to_owned());
+        let kind = if section != Section::Thread
+            && (in_user_part || USER_NODE.iter().any(|p| text.starts_with(p)))
+        {
             if text.starts_with("- How Bot works") {
                 Section::UserNodeHow
             } else {

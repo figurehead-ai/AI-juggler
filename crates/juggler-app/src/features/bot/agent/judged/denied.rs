@@ -885,7 +885,7 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
             .filter(|l| l.section == Section::UserNode)
             .collect();
         if !told.is_empty() || !did.is_empty() {
-            let told_line = |l: &Line| l.text.starts_with("- You told Bot");
+            let told_line = |l: &Line| super::record::told_line(&l.text);
             node.retain(|l| {
                 (!told.is_empty() && told_line(l)) || (!did.is_empty() && !told_line(l))
             });
@@ -997,22 +997,19 @@ fn one(r: &Read, rec: &[Line], lang: BotLang, masked: &str, m: &Found) -> Option
             // A line saying there is none of something ("Besides your
             // name, you haven't told Bot anything") is no other thing,
             // and never makes "no other" true on its own.
-            // The user block's own lines too ("The user has 12
-            // accounts"), as the prompt now words them.
-            let block = rec
-                .iter()
-                .copied()
-                .filter(|l| l.section == Section::Part("user".to_owned()));
+
             full.into_iter()
                 .chain(how.iter().copied())
-                .chain(block)
                 .filter(|l| positive(l, lang, g))
                 .filter(unsaid)
                 .collect()
         } else {
             full
         };
-        if full.is_empty() || full.iter().any(|l| !positive(l, lang, g)) {
+        // A line of none ("the user hasn't told Bot anything") settles it
+        // only when no line of the node holds something.
+        let full: Vec<&Line> = full.into_iter().filter(|l| positive(l, lang, g)).collect();
+        if full.is_empty() {
             return None;
         }
         (full, Vec::new())

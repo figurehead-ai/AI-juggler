@@ -465,7 +465,15 @@ fn acting(r: &Read, ran: &BTreeSet<String>, lang: BotLang) -> Vec<String> {
 /// Whether the record holds nothing the user told: no told line, and its
 /// counts of them (if any) all 0.
 fn told_none(rec: &[Line]) -> bool {
-    if rec.iter().any(|l| l.text.starts_with("- You told Bot")) {
+    let none = |l: &Line| {
+        grammar::both(BotLang::De)
+            .iter()
+            .any(|g| text::has_form_in(&l.text, g, |g| g.empty))
+    };
+    if rec
+        .iter()
+        .any(|l| super::record::told_line(&l.text) && !none(l))
+    {
         return false;
     }
     let mut counts = Vec::new();
