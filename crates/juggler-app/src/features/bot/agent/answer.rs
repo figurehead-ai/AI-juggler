@@ -1374,10 +1374,6 @@ pub(super) fn tidied_with(
     let answered_after = |at: usize| asks.iter().skip(at + 1).any(Option::is_none);
     let mut said: Vec<String> = Vec::new();
     for (at, (text, cites)) in sentences.into_iter().enumerate() {
-        if asks.get(at) == Some(&Some(super::sense::Asks::Clarify)) && answered_after(at) {
-            edited("question_back_dropped", &text, "");
-            continue;
-        }
         let written = text;
         let mut text = without_fields(&written);
         edited("fields", &written, &text);
@@ -1408,16 +1404,6 @@ pub(super) fn tidied_with(
         // 0.5.7 (class E, must 36): a question back with an answer after
         // it in the same sentence: the answer stands.
         let lower = text.to_lowercase();
-        if let Some(at_ask) = lower.find(CLARIFY) {
-            let rest = text.get(at_ask + CLARIFY.len()..).unwrap_or("").trim();
-            if !rest.is_empty() {
-                edited("clarify", &text, rest);
-                text = rest.to_owned();
-            } else if at < last {
-                edited("clarify", &text, "");
-                continue;
-            }
-        }
         // 0.5.7 ship bar (must 36): a sentence about what Bot was given,
         // before an answer, is the pipeline's talk; the answer stands.
         // The gate on 0.5.14: nor is one only saying it is about to look.
