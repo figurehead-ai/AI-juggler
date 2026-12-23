@@ -18,7 +18,11 @@
 # reviewers, who judge each reply with its page: no reply counts as
 # evaluated without its log turn. BOT_GATE_DEBUG_DIR=<folder> writes the
 # log there instead (outside the repository); the report keeps its turn
-# count, size and SHA-256 only.
+# count, size and SHA-256 only. 0.5.11: before the bank, every fixture's
+# seeded data is dumped (scripts/qa/fixture_dump.sh, to the same folder as
+# fixture-data.json) and the report keeps each fixture's SHA-256, so
+# `scripts/qa/bot_gate.py compare <report> <report>` shows two runs asked
+# on the same data, or refuses.
 #
 #   scripts/qa/bot_gate.sh <version> [--items 1,42,66] [--fixture longrun]
 set -euo pipefail
@@ -58,6 +62,10 @@ cases="$dir/bank-$version-cases.jsonl"
 debug_dir="${BOT_GATE_DEBUG_DIR:-$PWD/$dir/bank-$version}"
 debug_log="$debug_dir/debug-log.jsonl"
 mkdir -p "$debug_dir"
+# The seeded data the run asks on, dumped from this build before it.
+fixture_data="$debug_dir/fixture-data.json"
+data_lines="$(CARGO_TARGET_DIR="$CARGO_TARGET_DIR" scripts/qa/fixture_dump.sh "$fixture_data")" \
+  || { echo "the fixture data dump failed" >&2; exit 1; }
 log="$(mktemp -t bot-gate-log)"
 review="$(mktemp -t bot-gate-review)"
 trap 'rm -f "$log" "$review"; rm -rf "$helper_dir"' EXIT
@@ -83,6 +91,8 @@ set -e
   else
     echo "debug log: none written"
   fi
+  # Each fixture's seeded data, by its SHA-256 (the dump stays on this Mac).
+  echo "$data_lines"
   if [[ $status -eq 0 ]] && grep -q 'test result: ok. 1 passed' "$log"; then
     echo "SCORING PENDING: scripts/qa/bot_gate.py blind $version, two blind runs, then merge $version"
   else

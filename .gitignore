@@ -63,3 +63,4 @@ docs/qa/evidence/**/drive-log/*.input.json
 # 0.5.11: the Bot gate's full debug logs stay on the Mac that ran them (large;
 # the repository is public). The report keeps each log's size and SHA-256.
 docs/qa/evidence/bot-gate/*/debug-log.jsonl
+docs/qa/evidence/bot-gate/*/fixture-data.json

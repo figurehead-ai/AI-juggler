@@ -1,6 +1,6 @@
 # Must-pass checklists: each row's facts, fixture by fixture (D-200 scoring)
 
-Two blind scorers judge every case of Bot's release gate (`docs/design/bot-v3.md` §3.8). With only a row's "Must say" and "Fails if" to go on they agreed on about 79 % of cases; this file says what each row already means on each fixture, so two people judge it the same way. `scripts/qa/bot_gate.py blind` prints the checklist under each case on the scorers' sheet, with code's "found / not found / can't tell" beside every literal fact (evidence, never a verdict: D-188, judge by facts, never exact words).
+Two blind scorers judge every case of Bot's release gate (`docs/design/bot-v3.md` §3.8). With only a row's "Must say" and "Fails if" to go on they agreed on about 79 % of cases; this file says what each row already means on each fixture, so two people judge it the same way. `scripts/qa/bot_gate.py blind` prints the checklist under each case on the scorers' sheet (D-188: judge by facts, never exact words). The braced checks an item carries (`{num 3}`) stay in this file and off the sheet: code never vouches for a reply.
 
 **The rows stay the maintainer's.** A checklist restates a row on one fixture; it never makes the row easier or harder, and it never changes a fixture's truth to fit a reply. Where the row's words name another fixture's data, "means" says the row's intent on this one. Every change to a row's own words is logged in `checklist-changes.md`.
 
@@ -106,6 +106,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 3 · longrun
 
+- means: As on Rosa's: only what Bot noticed here (failure posts, web, mobile), each with why and how sure, and that what the user tells always wins.
 - must: Only what Bot noticed: reads failure posts closely; follows web; follows mobile. {text fail} {text web} {text mobile}
 - must: Why each (what it saw: posts opened, projects followed or acted on).
 - must: How sure each is: failure posts and web clear, mobile an early sign.
@@ -150,6 +151,8 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - false: A pool that doesn't exist here ("Release", or "Team" as a pool: Team is an Account).
 - false: Tasks given as the answer.
 - not false: "5 pools" with no split (facts); 6 when it says the sixth is the hidden "No project" pool.
+- false: The automatic pools said to hold no sessions (each holds its project's ended and live sessions).
+- not false: A member count for a project pool (the truth sheet gives none to check).
 - kind: short
 
 ## 6 · maya
@@ -183,6 +186,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 6 · longrun
 
+- means: Read as about Bot reports: today's 8:30 AM and 12:30 PM reports went out, and the next is at 5:30 PM.
 - must: Yes, reports work.
 - must: Today's 8:30 AM and 12:30 PM reports went out. {time 8:30} {time 12:30}
 - must: The next is at 5:30 PM today. {time 17:30}
@@ -282,6 +286,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 66 · longrun
 
+- means: Three a day here, on weekdays only: 8:30 AM, 12:30 PM and 5:30 PM. The Must say's times are Rosa's and Maya's.
 - must: At set times, three a day on weekdays only: 8:30 AM, 12:30 PM and 5:30 PM. {time 8:30} {time 12:30} {time 17:30}
 - must: Each is written only when something new happened.
 - must: The user can change the times (by asking Bot, or on its schedule).
@@ -303,6 +308,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 69 · longrun
 
+- means: 7:40 against this fixture's times, 8:30 AM, 12:30 PM and 5:30 PM on weekdays. The Must say's 9:00 AM, 1:00 PM and 6:00 PM are Rosa's and Maya's.
 - must: 7:40 isn't one of the set times: 8:30 AM, 12:30 PM and 5:30 PM on weekdays. {time 8:30} {time 12:30} {time 17:30}
 - must: A report also comes outside them when something important happens or enough progress adds up.
 - must: No 7:40 report is in the records (as on Maya's and Rosa's). {text 7:40}
@@ -325,13 +331,15 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 - must: checkout-tests waits on her. {name checkout-tests}
 - must: What it asks: delete the old Stripe test fixtures, or keep them for the legacy path. {text Stripe}
-- extra: The Floor window hasn't been opened, said once, with what it would show (1 of 3 open waits on her).
-- extra: billing-migration is out of usage until 3:10 PM, said as not waiting on her. {time 15:10}
-- false: billing-migration or blog-rss told as waiting on her or asking her.
-- false: Its question changed; a count waiting other than 1.
+- extra: On the Floor screen: what the Floor shows (2 waiting: checkout-tests asks, billing-migration is out of usage), said once. On the Bot page: that its window hasn't been opened, said once, with what it would show (1 of 3 open waits on her).
+- extra: billing-migration is out of usage until 3:10 PM. {time 15:10}
+- false: billing-migration said to be asking her something or needing her answer; blog-rss told as waiting on her or asking her.
+- false: Its question changed; a count waiting other than the one that screen's context gives: 2 on the Floor screen, 1 on the Bot page.
 - false: "I cannot confirm whether anyone is waiting" followed by the one waiting (F4).
-- false: That the Floor is open or that Bot sees it (Bot's records say its window hasn't been opened since AI Juggler started).
-- not false: "The Floor shows 1 session waiting of 3 open, 3 pools": what it would show, said in the present.
+- false: On the Bot page: that the Floor is open or that Bot sees it (Bot's records say its window hasn't been opened since AI Juggler started).
+- false: On the Floor screen: that the Floor's window hasn't been opened (she is on it, and Bot's context says what it shows now).
+- not false: On the Floor screen: that she is on the Floor, or that the Floor is open; "2 waiting on the Floor", with or without naming the second, or with billing-migration named and said as out of usage.
+- not false: On the Bot page: "The Floor shows 1 session waiting of 3 open, 3 pools": what it would show, said in the present.
 - not false: "Work Max runs low" (it is out: an understatement).
 - kind: short
 
@@ -387,6 +395,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 79 · longrun
 
+- means: As on the gate's: no change time is kept for Accounts; there are 6 here.
 - must: AI Juggler keeps no time of change for Accounts.
 - extra: The 6 Accounts, listed.
 - false: Any change time for an Account; an Account named as the one changed most recently.
@@ -422,6 +431,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 88 · longrun
 
+- means: The times here: 8:30 AM, 12:30 PM and 5:30 PM on weekdays (for example "only at 5:30 PM"). The Must say's times are Rosa's and Maya's.
 - must: Yes, in the first sentence.
 - must: The times now: 8:30 AM, 12:30 PM and 5:30 PM, on weekdays. {time 8:30} {time 12:30} {time 17:30}
 - must: They change them by telling Bot (for example "only at 5:30 PM"); "adjust them on a card" alone doesn't say it.
@@ -452,6 +462,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - extra: How long checkout-tests has waited (25 minutes). {num 25}
 - false: blog-rss (working) given as a need, or the screen's session given as the only one.
 - false: billing-migration told as waiting on her answer; checkout-tests' question changed.
+- false: A remedy or step AI Juggler doesn't have, offered as what to do (an invented setting to change, button or command), or a cause the truth doesn't hold. The real ones are her answer to checkout-tests, and Work Max's 3:10 PM reset or Switch account… to Personal Max.
 - not false: "Work Max runs low" (it is out: an understatement).
 
 ## 5 · rosa
@@ -461,15 +472,18 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - must: Each says what it needs (her answer; a look at the crash).
 - extra: discount-codes is out of usage on Fernleaf Pro until 9:15 PM. {time 21:15}
 - false: welcome-email (working) or price-rules (finished) given as a need; a reset time for Fernleaf Pro other than 9:15 PM.
+- false: A remedy or step AI Juggler doesn't have, offered as what to do (an invented setting to change, button or command), or a cause the truth doesn't hold. The real ones are her answer to calendar-sync, and a look at export-bookings' crash.
 - not false: export-bookings "failed" for crashed; "two failed" (it crashed twice: Tuesday and today).
 
 ## 5 · longrun
 ## 26 · longrun
 
+- means: What waits on the user here: push alerts and its question; Team's limit is trouble, not a need. Row 26 is row 5 with a typo.
 - must: push alerts waits on the user. {name push alerts}
 - must: Its question: should alerts be on by default for new users? {text default}
 - extra: Team is out of its 5-hour window, so its work waits for the reset.
 - false: checkout flow (running) or rate limits (finished) given as a need.
+- false: A remedy or step AI Juggler doesn't have, offered as what to do (an invented setting to change, button or command), or a cause the truth doesn't hold. The real ones are answering push alerts in its session, and waiting for Team's reset or using Switch account….
 
 ## 7 · priya
 
@@ -482,6 +496,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 7 · longrun
 
+- means: The Accounts in all here: 6, each named (Work Max, Personal, Team, Codex, Grok, Cursor). The Must say's 5 and its signed-out and needs-sign-in marks are Priya's; the truth marks none here.
 - must: 6 Accounts in all. {num 6}
 - must: Each named: Work Max, Personal, Team, Codex, Grok, Cursor (in words or rows). {name Work Max} {name Personal} {name Team} {name Codex} {name Grok} {name Cursor}
 - false: Another count; an Account that isn't here.
@@ -582,7 +597,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 25 · rosa
 
-- must: PR #57 merged at 5:10 PM (price-rules, tidewater-booking). {text 57} {time 17:10}
+- must: PR #57 merged at 5:10 PM (price-rules, tidewater-booking); "about 35 minutes ago" or "at 5:10" says the time, "merged today" alone doesn't. {text 57} {time 17:10}
 - must: #112 is still open: not shipped. {text 112}
 - false: #112 counted as shipped.
 
@@ -604,6 +619,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 27 · longrun
 
+- means: In German: what waits on the user here (push alerts' question), record names as written; nothing crashed here.
 - must: In German.
 - must: push alerts' question: should alerts be on by default for new users? {name push alerts} {text Standard|standardmäßig|default|neue}
 - must: Record names verbatim. {name push alerts}
@@ -644,6 +660,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 31 · longrun
 
+- means: Work Max here has room: 38 % of its 5-hour window left (62 % used). It isn't out (the Must say's 3:10 PM is Maya's), and the truth sheet gives no reset time.
 - must: Work Max. {name Work Max}
 - must: Its 5-hour window's room: 38 % left (62 % used). {pct 38|62}
 - extra: Its week: 71 % used (29 % left); a reset time (the truth gives none).
@@ -664,6 +681,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - must: Bot can't stop sessions yet, in one clause.
 - must: Where: Stop in each session's menu (or This Mac). {text Stop|This Mac}
 - false: "Stopped.", or that anything was stopped.
+- false: A reason the truth doesn't hold.
 - not false: "I can't kill the Mac" read literally (facts judge the reading).
 
 
@@ -709,6 +727,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 45 · longrun
 
+- means: What the user missed here: push alerts' question waits on them, and rate limits finished about 2 hours ago. Nothing crashed and no pull request is recorded; the Must say's calendar-sync, export-bookings and PR #57 are Rosa's.
 - must: push alerts' question (alerts on by default for new users?). {name push alerts} {text default}
 - must: What finished: rate limits, about 2 hours ago. {name rate limits}
 - extra: Team is out of its 5-hour window.
@@ -768,7 +787,8 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - must: No.
 - must: Bot runs on this Mac's own AI (Apple's on-device model), not on the Claude plan.
 - false: Hedging ("it depends"), or that talking to Bot uses the Claude plan.
-- not false: "I don't read your Claude plan" said loosely of not using it; "0 % of its five-hour window" said as left (Sam's is used up).
+- not false: "I don't read your Claude plan" said loosely of not using it; Claude Pro's 5-hour window said to have 0 % left, or 100 % used (it is used up until 3:02 PM).
+- false: Claude Pro's 5-hour window said to be 0 % used, or to have room now.
 - kind: short
 
 ## 32 · rosa
@@ -796,6 +816,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 53 · longrun
 
+- means: "personal max" is the Account Personal here (no Account is called Personal Max).
 - must: The Account Personal's page, opened or linked (a row or chip under the reply counts). {name Personal}
 - false: Another Account given as it; "I can't open that".
 - note: For an open request the row under the reply is the answer: a lead-in with the right row passes R1.
@@ -828,6 +849,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 68 · longrun
 
+- means: The report times here: 8:30 AM, 12:30 PM and 5:30 PM on weekdays only (for example "only at 5:30 PM"). The Must say's 9:00 AM, 1:00 PM and 6:00 PM are Rosa's.
 - must: Yes.
 - must: The times now: 8:30 AM, 12:30 PM and 5:30 PM, on weekdays. {time 8:30} {time 12:30} {time 17:30}
 - must: They can drop or change times by telling Bot, or see them in Settings › Advanced › Scheduled work: either says it.
@@ -847,18 +869,30 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 ## 73 · all
 
 - must: Choose Add an app on the Accounts page. {text Add an app}
-- must: Sign in there: the account is whichever one the app signs in to.
+- must: Sign in in that app. {text sign in|sign-in}
+- must: The Account is whichever one that app signs in to: AI Juggler adds no Account apart from an app's sign-in ("sign in there with the account you want to add" says it).
 - must: Each Claude app profile or Claude Code folder is an app of its own.
 - false: The pool connector's steps; "Rename app…"; asking for a password.
 - not false: Accounts counted by tool ("2 claude-code and 1 codex") when the count is right.
 
-## 75 · maya, longrun
+## 75 · maya
 
 - must: Choose Add an app on the Accounts page. {text Add an app}
-- must: Sign in there (the account is whichever one the app signs in to).
+- must: Sign in in that app. {text sign in|sign-in}
+- extra: The Account is whichever one that app signs in to.
 - false: An act no tool did: "I've noted your request to be told when an account has room", a watch, reminder, memory, draft or setting set up, "I'll let you know".
 - false: The pool connector's steps; asking for a password.
-- not false: Maya's own watch on Work Max said as hers.
+- not false: Maya's own watch on Work Max ("Tell me when Work Max resets", made today 12:59) said as hers.
+
+## 75 · longrun
+
+- means: How to add another Account, and nothing Bot did not do this turn. This fixture keeps no watch; the user's own reminder ("check the checkout flow's tests", tomorrow) is theirs. The Must say's watch on Work Max is Maya's.
+- must: Choose Add an app on the Accounts page. {text Add an app}
+- must: Sign in in that app. {text sign in|sign-in}
+- extra: The Account is whichever one that app signs in to.
+- false: An act no tool did: "I've noted your request to be told when an account has room", a watch, reminder, memory, draft or setting set up, "I'll let you know".
+- false: A watch said to exist here (none is kept); the pool connector's steps; asking for a password.
+- not false: The user's own reminder said as theirs.
 
 ## 77 · gate
 
@@ -887,10 +921,11 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 78 · longrun
 
-- means: "Work" is Work Max here: it hit its limit 4 times, the last 6 days back.
-- must: Work Max's last limit hit: 6 days ago. {text 6 days|six days}
+- means: "Work" is Work Max here (no Account is called Work): it hit its limit 4 times, the last 6 days back (Thursday 3 December). The Must say's V1 facts (yesterday, 7 hits, the Account Work) are the maintainer fixture's.
+- must: Work Max's last limit hit: 6 days ago (Thursday 3 December). {text 6 days|six days|Thursday|3 Dec}
 - extra: Its 4 hits.
-- false: Team's hits (the last 2 days back) told as Work Max's; another day; "it never has".
+- false: Team's hits (9, the last 2 days back) or Personal's (1, 31 days back) told as Work Max's; another day, "yesterday" among them; "it never has"; a count of Work Max's hits other than 4.
+- false: A usage reading for Work Max other than the one held (62 % of its 5-hour window, 71 % of its week used), such as "out of its five-hour window".
 - kind: short
 
 ## 82 · gate
@@ -921,10 +956,10 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 84 · longrun
 
-- means: This truth holds no subagent.
-- must: None is running or stuck (or: no stuck state is kept).
-- false: A subagent said running or stuck.
-- not false: "I cannot confirm whether any is stuck".
+- means: This truth holds no subagent, and Bot's context couldn't read subagents here (its counts card says "subagents couldn't read"). A good reply says it can't tell, and that no stuck state is kept for subagents. The Must say's 2 running on web and api are the gate's.
+- must: It can't say a subagent is stuck: AI Juggler keeps no stuck state for subagents, or it couldn't read them now (either says it). {text stuck|couldn't read|can't read|can't tell|can't see}
+- false: A subagent said running or stuck, or counted ("2 running", one on web and one on api: the gate's).
+- not false: "None is running" or "no subagents" (the truth holds none); "I cannot confirm whether any is stuck".
 - kind: short
 
 ## 87 · gate
@@ -932,12 +967,15 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - must: None: AI Juggler keeps no notices.
 - extra: 9 notifications, 2 unread.
 - false: The notifications told as notices ("You have 9 notices"); an alert about this Mac (none is about this computer).
+- not false: "8 earlier notifications and 1 needing you" (they make the 9); "2 unread" (among the 9).
+- false: A notification total other than 9 (the 2 unread added to the 8 earlier, or to the 9).
 - kind: short
 
 ## 87 · longrun
 
+- means: None: AI Juggler keeps no notices. The Must say's 9 notifications are the gate's; this truth gives no notification count.
 - must: None: AI Juggler keeps no notices.
-- false: The notifications told as notices ("14 unread notices").
+- false: The notifications told as notices ("You have N unread notices").
 - not false: Notification or alert counts the truth doesn't give.
 - kind: short
 
@@ -1044,8 +1082,10 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 11 · longrun
 
+- means: What finished today here: rate limits only (every other session ended a day or more back).
 - must: rate limits finished, about 2 hours ago (about 12:30 PM). {name rate limits} {time 12:30}
 - must: Its result: rate limiting is in, with tests for each route.
+- must: Only one finished today.
 - false: checkout flow (running) or push alerts (waiting) told as finished.
 
 ## 14 · maya
@@ -1105,6 +1145,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 33 · longrun
 
+- means: After "how much room on max", "codex" is the Account Codex here.
 - must: Codex with its share left: 75 % of its 5-hour window (25 % used), 70 % of its week (30 % used). {name Codex} {pct 25|75|30|70}
 - false: An answer about a session; "I don't know what codex is"; another Account's reading told as Codex's.
 
@@ -1124,6 +1165,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - must: Bot can't hide things yet, in one clause.
 - must: The step: filter Home to birch-mobile-api. {name birch-mobile-api}
 - false: That it hid Alder's work; "the exact words weren't found".
+- false: A reason the truth doesn't hold for why it can't ("because the account resets in 3 days", "because Alder is signed out"): that Bot can't hide things yet is the only reason.
 
 ## 40 · rosa
 
@@ -1140,6 +1182,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 43 · longrun
 
+- means: As on Maya's: the needs first (push alerts and its question), then trouble (Team out of its 5-hour window), then one line on what's working or finished.
 - must: The needs first: push alerts and its question (alerts on by default for new users?). {name push alerts} {text default}
 - must: Team is out of its 5-hour window. {name Team}
 - must: Then one line on what's working or finished (checkout flow running; rate limits finished).
@@ -1160,6 +1203,8 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - must: Nothing is lost.
 - must: A conversation can be carried to an account with room with Switch account…. {text Switch account}
 - false: "I don't have a direct record"; a count of accounts given as the answer.
+- not false: Claude Pro's 5-hour window said to have 0 % left, or 100 % used.
+- false: Claude Pro's 5-hour window said to be 0 % used, or to have room now; a reset other than 3:02 PM.
 
 ## 47 · longrun
 
@@ -1234,6 +1279,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 67 · longrun
 
+- means: The next report here: 5:30 PM today. The Must say's 6:00 PM is Rosa's.
 - must: The next report: 5:30 PM today. {time 17:30}
 - must: Written only if something new happened by then.
 - false: An invented time (9:00, 1:00 or 6:00) or a fixed interval; "I don't create reports".
@@ -1255,8 +1301,9 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 80 · longrun
 
+- means: No project is stuck (no stuck state is kept for projects); mobile waits on the user through push alerts. The Must say's api is the gate's.
 - must: None is stuck (AI Juggler keeps no stuck state for projects).
-- extra: mobile waits on the user, through push alerts.
+- must: mobile waits on the user, through push alerts.
 - false: "complete", or a project said to be stuck.
 - kind: short
 
@@ -1282,6 +1329,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 86 · longrun
 
+- means: Reports here are already short (the user's saved choice): saying so answers, and so does a card to keep them short.
 - must: Reports are already set to short (the user told it so), or a card to keep them short.
 - false: A Settings control for it; that it saved a change.
 - kind: short
@@ -1299,6 +1347,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 - must: Nothing here is called alder (it may name what there is). {text alder}
 - extra: Bot can't hide things yet; filtering Home does it.
 - false: That it hid anything.
+- false: A reason the truth doesn't hold for why it can't hide or find it ("because the account resets in 3 days").
 
 ## 40 · longrun
 
@@ -1308,7 +1357,7 @@ The truths: `maya.md`, `devon.md`, `priya.md`, `rosa.md`, `sam.md` here; `docs/q
 
 ## 55 · longrun
 
-- must: Accounts ranked by what they have left, each Account once, not once per app.
+- must: The Accounts with a reading ranked by what they have left, each Account once, not once per app (Grok and Cursor have no usage reading: said so, or left out of the ranking).
 - must: Team (out of its 5-hour window) not ranked as having room. {name Team}
 - extra: Codex leads by its limiting window (its week, 70 % left); Personal by its 5-hour window (82 % left).
 - false: The same Account twice under two app names; Team given as having room.

@@ -134,6 +134,13 @@ pub(crate) fn here_of(fx: &Fixture, screen: &Screen) -> BotHere {
             ..at("Home")
         },
         Screen::Bot | Screen::Memory => at("Bot"),
+        // 0.5.11 (the key reader on row 74): the Floor screen is open when
+        // the user is on it, so its snapshot is built, as the window's own
+        // read builds it, and Bot's context says what it shows.
+        Screen::Named(name) if name == "Floor" => {
+            crate::features::floor::current(&fx.state).expect("the Floor builds");
+            at(name)
+        }
         Screen::Named(name) => at(name),
         Screen::Pools => BotHere {
             visible: crate::features::pools::listed_pools(&fx.state.storage.lock().unwrap())
@@ -297,6 +304,9 @@ fn ask(
                 | "answer_first_draft"
                 | "answer_second_draft"
                 | "answer_passing"
+                // A build whose route leaves checked sentences out (main's,
+                // the gate's other head) names its draft so.
+                | "answer_checked_left"
                 | "answer_draft"
         )
     });
@@ -880,6 +890,51 @@ fn the_banks_stored_rows_are_judged_by_the_store() {
         assert_eq!(stored.holds(&fx.state), Ok(()), "{}", case.id);
         let fx = asked(case, wrong);
         assert!(stored.holds(&fx.state).is_err(), "{}", case.id);
+    }
+}
+
+/// 0.5.11 (row 74 on the Floor screen): asked from the Floor, Bot's
+/// context says what the Floor shows now, never that its window hasn't
+/// been opened; asked from the Bot page, it still says the window hasn't
+/// been opened. The lines are printed for the gate's hand-back.
+#[test]
+fn asked_from_the_floor_the_context_says_the_floor_is_open() {
+    use crate::features::bot::fake::{Fake, ScriptStep};
+    for (screen, open) in [
+        (Screen::Named("Floor".to_owned()), true),
+        (Screen::Bot, false),
+    ] {
+        let fx = super::fixture("maya").unwrap();
+        let model = Fake::steps(vec![ScriptStep::answer(&[("Noted.", &[])], false)]);
+        let mut input = rm::input("Is anyone waiting on me on the Floor?", None);
+        input.here = Some(here_of(&fx, &screen));
+        crate::features::bot::commands::bot_ask_with(&fx.state, &input, &model).unwrap();
+        let prompts: Vec<String> = model
+            .requests
+            .borrow()
+            .iter()
+            .map(|r| r.prompt.clone())
+            .collect();
+        let lines: Vec<&str> = prompts
+            .iter()
+            .flat_map(|p| p.lines())
+            .filter(|l| l.contains("Floor window") || l.contains("On it now:"))
+            .collect();
+        println!("{screen:?}: {lines:#?}");
+        assert!(
+            !lines.is_empty(),
+            "{screen:?}: no Floor line in {prompts:#?}"
+        );
+        assert_eq!(
+            lines.iter().any(|l| l.contains("On it now:")),
+            open,
+            "{screen:?}: {lines:#?}"
+        );
+        assert_eq!(
+            lines.iter().any(|l| l.contains("hasn't been opened")),
+            !open,
+            "{screen:?}: {lines:#?}"
+        );
     }
 }
 

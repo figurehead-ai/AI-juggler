@@ -38,6 +38,8 @@ pub(crate) mod bank;
 mod clock_tests;
 mod devon;
 #[cfg(test)]
+mod dump;
+#[cfg(test)]
 mod first_minutes_tests;
 mod gate;
 #[cfg(test)]
