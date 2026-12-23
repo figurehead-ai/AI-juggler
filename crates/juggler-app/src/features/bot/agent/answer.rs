@@ -1413,13 +1413,6 @@ pub(super) fn tidied_with(
         // over a row; must 25) says nothing.
         // 0.5.10 (run 13): nor do bare names left after it ("Here's what
         // I found: “Grok”." posted as "“Grok”."): no fact about them.
-        if text.trim_end().ends_with(':')
-            || (!text.trim().is_empty() && super::found::lead_in_only([text.as_str()]))
-        {
-            edited("lead_in_only", &text, "");
-            dropped = true;
-            continue;
-        }
         if text.is_empty() {
             continue;
         }
