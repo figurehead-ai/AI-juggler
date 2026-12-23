@@ -1381,10 +1381,6 @@ pub(super) fn tidied_with(
         let written = text;
         let mut text = without_fields(&written);
         edited("fields", &written, &text);
-        if let Some(said) = super::fields::without_a_narration_lead(&text) {
-            edited("narration_lead", &text, &said);
-            text = said;
-        }
         // 0.5.9 (the misses audit, 220: "The pool “Release” has the most
         // tasks among the 5 pools, as shown in the records." went back as
         // a hedge): where it was read from comes off; the answer stays.
