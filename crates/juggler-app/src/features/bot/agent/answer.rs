@@ -638,7 +638,7 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
         // 0.5.11 (D-200, the reviewers' q5): every sentence the model
         // wrote is kept, never cut to a count.
         let text = split.join(" ");
-        if super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some() {
+        if !cx.tiers && super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some() {
             return Err(Refusal::Ungrounded);
         }
         sentences = super::given::attributed(&split, cx.refs);
@@ -683,7 +683,9 @@ fn linked(
             // plain reply is (a sentence with none is held as before).
             // 0.5.9 (the coordinator's ruling: a number with no source is a
             // provable fault): a sentence with no handle is held too.
-            if super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some() {
+            if !cx.tiers
+                && super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some()
+            {
                 return Err(Refusal::Ungrounded);
             }
             let by_name = super::given::attributed(std::slice::from_ref(&text), cx.refs)
@@ -698,7 +700,8 @@ fn linked(
                 .map(|r| super::given::lowered_words(&r.title))
                 .collect();
             let said = super::given::lowered_words(&text);
-            if kept.len() < hints.len()
+            if !cx.tiers
+                && kept.len() < hints.len()
                 && cx.work_names.iter().any(|name| {
                     let name = super::given::lowered_words(name);
                     name.trim().chars().count() >= 3
@@ -710,7 +713,8 @@ fn linked(
             }
             // A handle given that names nothing, and no record linked by
             // name: a state it claims is of a record the run never had.
-            if kept.len() < hints.len()
+            if !cx.tiers
+                && kept.len() < hints.len()
                 && by_name.is_empty()
                 && crate::features::bot::check::words(&text)
                     .iter()
