@@ -73,6 +73,7 @@ fn run_11_a_fully_refused_repeat_ends_on_the_last_resort() {
 /// model's checked words.
 #[test]
 fn run_11_memory_after_a_read_denied_never_posts_the_denial() {
+    // (Name kept; its redraft now ships, the coordinator's turn-10 ruling.)
     let (_dir, state) = crate::features::bot::real_model_tests::count_state();
     let fake = Fake::steps(vec![
         ScriptStep::Text(
@@ -86,9 +87,13 @@ fn run_11_memory_after_a_read_denied_never_posts_the_denial() {
     ]);
     let said = words(&asked(&state, "how much memory this machine has ?", &fake));
     assert!(!said.contains("memory details"), "{said}");
-    // 0.5.11 (D-200): a redraft that mended nothing is a second refused
-    // draft: the last resort answers, never a part of it.
-    assert!(!said.contains("4 accounts, 4 apps"), "{said}");
+    // The coordinator's ruling on live turn 10 (a passed draft ships):
+    // the redraft that dropped the denied sentence passes and is shown as
+    // the model wrote it; code wrote no line.
+    assert_eq!(
+        said,
+        "I have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 2 moves."
+    );
     assert!(!said.contains("GB of memory"), "code wrote no line: {said}");
 }
 

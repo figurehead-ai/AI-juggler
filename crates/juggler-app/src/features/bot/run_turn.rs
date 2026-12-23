@@ -767,7 +767,7 @@ mod tests {
     }
 
     /// The ladder (§2.3, 0.5.7): an answer that cites a record the run
-    /// never issued fails its check, once more, and is never shown; nor
+    /// never issued fails its check, twice more, and is never shown; nor
     /// is a refusal box: Bot v3 §3.6's last resort (here, nothing found:
     /// the one line that Bot couldn't answer).
     #[test]
@@ -789,7 +789,9 @@ mod tests {
                 super::super::dto::BotLang::En
             ))
         );
-        assert_eq!(fake.calls.get(), 2, "the answer and its one retry");
+        // Bot v3 §3.6 (the reviewer's REDRAFTS = 2): the answer and its two
+        // redrafts.
+        assert_eq!(fake.calls.get(), 3, "the answer and its two redrafts");
     }
 
     /// §8 (0.5.6: the loop is the only path): a window under 4,096
