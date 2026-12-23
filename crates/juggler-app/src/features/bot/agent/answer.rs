@@ -1426,10 +1426,6 @@ pub(super) fn tidied_with(
         // 0.5.7 (must 44): an answer's last sentence handing the turn back
         // (what to do next, anything else) is left out; the answer before
         // it stands.
-        if at == last && !kept.is_empty() && sense.asks(&text) == Some(super::sense::Asks::Next) {
-            edited("hands_back", &text, "");
-            continue;
-        }
         // 0.5.7 (D-184): a sentence about Bot's own steps (a refused read,
         // its arguments, "the records mention") is never the user's
         // answer; with nothing else left the draft goes back.
