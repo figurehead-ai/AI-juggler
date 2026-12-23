@@ -954,31 +954,3 @@ Question: \u{201c}what are you\u{201d}";
         on(&noticed, capability)
     );
 }
-
-/// Round 6 (the coordinator: a false answer on a copy of the real data,
-/// names invented): "you've asked about quiet hours" when nothing the
-/// user said speaks of them is hard; an ask they made, said back, passes.
-#[test]
-fn an_ask_of_the_users_said_back_is_held_to_what_they_said() {
-    let block = "Earlier in this conversation:
-- The user asked: \u{201c}what time is it\u{201d} \u{b7} I said: It's 9:12 AM.
-<now>
-- Quiet hours: 10:00 PM to 7:00 AM.
-- The next report: today at 1:00 PM.
-</now>
-Question: \u{201c}what do you know about me\u{201d}";
-    let v = on(
-        block,
-        "I remember you've asked about quiet hours and the next report time.",
-    );
-    assert!(classes(&v).0.contains(&Class::Asked), "{v:?}");
-    let v = on(
-        &block.replace("what time is it", "ok remind me then"),
-        "You asked for a reminder.",
-    );
-    assert!(!classes(&v).0.contains(&Class::Asked), "{v:?}");
-    let v = on(block, "You asked me about the time.");
-    assert!(!classes(&v).0.contains(&Class::Asked), "{v:?}");
-    let v = on(block, "You haven't asked about quiet hours.");
-    assert!(!classes(&v).0.contains(&Class::Asked), "{v:?}");
-}

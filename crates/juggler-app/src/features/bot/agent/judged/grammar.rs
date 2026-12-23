@@ -138,8 +138,6 @@ pub struct Grammar {
     pub suffixes: &'static [&'static str],
     /// The user's telling, in the past ("you told me").
     pub said: &'static [&'static str],
-    /// The user's asking, in the past ("you've asked about …").
-    pub asked: &'static [&'static str],
     /// Verbs of holding, a plain denial's ("I don't have …").
     pub holding: &'static [&'static str],
     /// Verbs of reading or giving what Bot holds ("I can't see …").
@@ -475,7 +473,6 @@ pub static EN: Grammar = Grammar {
     ],
     suffixes: &["ing", "ed", "es", "s"],
     said: &["told", "mentioned", "said", "shared"],
-    asked: &["asked", "wondered"],
     holding: &[
         "have", "has", "hold", "keep", "know", "remember", "see", "find", "store", "record",
         "track", "learn", "notice", "contain", "include", "tell", "told",
@@ -716,7 +713,6 @@ pub static DE: Grammar = Grammar {
     lemmas: &[("-mal", "times"), ("mal", "times")],
     suffixes: &["ing", "ed", "es", "s"],
     said: &["gesagt", "erzählt", "erwähnt", "mitgeteilt"],
-    asked: &["gefragt"],
     holding: &[
         "habe",
         "haben",

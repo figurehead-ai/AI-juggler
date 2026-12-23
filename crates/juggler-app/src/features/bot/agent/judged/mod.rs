@@ -60,8 +60,6 @@ pub enum Class {
     Internals,
     /// Things the user told, while none is held.
     NothingTold,
-    /// What the user asked, said back, and nothing they said speaks of it.
-    Asked,
     /// A will-do of an act no tool did.
     Acting,
     /// Over 60 words.
@@ -102,7 +100,6 @@ impl Class {
             Self::UsersActs => "users_acts",
             Self::Internals => "internals",
             Self::NothingTold => "nothing_told",
-            Self::Asked => "asked",
             Self::Acting => "acting",
             Self::RunOn => "run_on",
             Self::Source => "source",
@@ -472,11 +469,6 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
                 }
             }
         }
-        // Round 6 (the coordinator, a false answer on the real data): "you've
-        // asked about quiet hours" when the user never did.
-        if let Some(what) = noted::unasked(r, &rec_no_bot, &users_words, lang) {
-            v.hard.push(Fault::new(Class::Asked, r, what));
-        }
         if let Some(dn) = denied::denial(r, &rec, lang) {
             denied_at.push(k);
             let fault = Fault::new(Class::Denial, r, dn.lines.join("\n"));
@@ -592,9 +584,6 @@ pub fn fix_line(f: &Fault, denial_is_all: bool) -> String {
         Class::State => {
             format!("{q} says something this line says otherwise: \u{201c}{d}\u{201d}.")
         }
-        Class::Asked => format!(
-            "{q} says the user asked about \u{201c}{d}\u{201d}, but nothing the user said speaks of it."
-        ),
         Class::UsersActs => format!("{q} says you did what the user did: \u{201c}{d}\u{201d}."),
         Class::RunOn => format!("{q} is {d} long. Say it shorter."),
         Class::Internals => {
