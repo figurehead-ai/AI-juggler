@@ -62,10 +62,13 @@ pub(super) fn accounts_and_apps(
 ) -> std::collections::BTreeMap<&'static str, String> {
     for &(id, tool, label, five, week) in accounts {
         // 0.5.11: a reading only for a tool whose adapter reports its
-        // limits, as the app gets them (Grok, OpenCode and Cursor report
-        // none: the Usage screen says so, and their numbers above are
-        // never read).
-        let measured = crate::features::quota::reports_limits(tool);
+        // limits (a limits feed, or limits from its plan's caps), as the
+        // app gets them. Grok and OpenCode report none, and Cursor has no
+        // adapter at all, so nothing ever writes it a reading: their
+        // numbers above are never read. (`quota::reports_limits` is true
+        // for a tool with no adapter, so it gave Cursor a 0 % reading the
+        // app can never have.)
+        let measured = seeds_a_reading(tool);
         s.account(&AccountSpec {
             id,
             tool,
@@ -91,6 +94,15 @@ pub(super) fn accounts_and_apps(
             (folder, app)
         })
         .collect()
+}
+
+/// Whether a fixture's Account on `tool` gets a usage reading: only when
+/// the tool's adapter reports limits, as a feed or from its plan's caps.
+/// A tool with no adapter here (Cursor) never does.
+pub(super) fn seeds_a_reading(tool: &str) -> bool {
+    use juggler_adapter::Capabilities;
+    crate::features::quota::adapter_has(tool, Capabilities::USAGE_QUOTA_FEED)
+        || crate::features::quota::adapter_has(tool, Capabilities::LIMITS_FROM_PLAN_CAPS)
 }
 
 /// One upkeep pass, as an idle app runs it (the notices become Events

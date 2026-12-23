@@ -599,3 +599,59 @@ fn the_german_card_names_each_kind_in_german() {
     );
     assert!(!en.iter().any(|l| l.contains("Umzüge")), "{en:?}");
 }
+
+/// 0.5.11 (the key reader's ruling on the gate's rows 10, 51, 52, 55 and
+/// 76): longrun's Cursor Account carried a 0 % reading, the most room of
+/// all, because the fixtures seeded one wherever `quota::reports_limits`
+/// holds, and that holds for a tool with no adapter. On every fixture, an
+/// Account whose tool's adapter reports no limits (Grok, OpenCode) or
+/// that has no adapter at all (Cursor) has no reading: the Usage screen
+/// shows it no window figure, and Bot's room line says it "has no usage
+/// reading", never ranks it.
+#[test]
+fn an_account_whose_tool_reports_no_limits_has_no_reading_on_any_fixture() {
+    let mut seen_without = 0;
+    for name in super::FIXTURES {
+        let fx = persona(name);
+        let w = world::gather(&fx.state).unwrap();
+        let room = crate::features::bot::usage::room(
+            BotLang::En,
+            &w.accounts,
+            &crate::features::bot::environment::clock_env(w.now_ms),
+        );
+        let storage = fx.state.storage.lock().unwrap();
+        for folder in storage.accounts().list().unwrap() {
+            let tool = folder.harness.as_str();
+            if super::maintainer::seeds_a_reading(tool) {
+                continue;
+            }
+            seen_without += 1;
+            for shown in crate::features::quota::shown_all(&fx.state, &storage, &folder, w.now_ms) {
+                for window in [&shown.five_hour, &shown.weekly].into_iter().flatten() {
+                    assert!(
+                        window.percentage.is_none(),
+                        "{name}: {} ({tool}) shows a reading on the Usage screen",
+                        folder.label
+                    );
+                }
+            }
+            let Some(at) = room
+                .rows
+                .iter()
+                .position(|row| row.folders.iter().any(|f| f == folder.id.as_str()))
+            else {
+                continue;
+            };
+            let sentence = &room.sentences[at].0;
+            assert!(
+                sentence.ends_with("has no usage reading."),
+                "{name}: {} ({tool}): {sentence}",
+                folder.label
+            );
+        }
+    }
+    assert!(
+        seen_without >= 4,
+        "the fixtures hold Accounts with no reading"
+    );
+}
