@@ -369,3 +369,44 @@ fn the_thread_records_say_where_they_were_talked_about() {
         ]
     );
 }
+
+/// A test run's own file (the persona harness, `AIJ_BANK_DEBUG_LOG`): every
+/// turn goes there with its case, the switch off and the app's file never
+/// written, past the app's size cap with every turn kept.
+#[test]
+fn a_run_file_takes_every_turn_with_its_case_and_no_cap() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("run").join("bot-debug.jsonl");
+    let fx = crate::features::bot::personas::fixture("maintainer").unwrap();
+    run_file::set(Some(file.clone()));
+    for n in 0..2 {
+        run_file::set_case(Some(format!("must {n}")));
+        let fake = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+        let _ = fake.first_request_on(&fx, &Screen::Home, "What needs me?");
+    }
+    run_file::set(None);
+    run_file::set_case(None);
+    let text = std::fs::read_to_string(&file).unwrap();
+    let cases: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains("\"kind\":\"case\""))
+        .collect();
+    assert_eq!(cases.len(), 2, "{cases:?}");
+    assert!(cases[1].contains("must 1"));
+    let last = run_file::last_turn().unwrap();
+    assert!(cases[1].contains(&last));
+    assert!(!path(&fx.state.data_dir).exists(), "the app's own file");
+    // Past the app's cap, a run's file keeps every turn.
+    let big = vec![
+        format!(
+            "{{\"turn\":\"bt-x\",\"kind\":\"turn\",\"pad\":\"{}\"}}",
+            "x".repeat(1024 * 1024)
+        );
+        1
+    ];
+    for _ in 0..22 {
+        write_turn(&file, &big, false).unwrap();
+    }
+    assert!(std::fs::metadata(&file).unwrap().len() > MAX_BYTES);
+    assert!(std::fs::read_to_string(&file).unwrap().contains("must 0"));
+}

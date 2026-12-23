@@ -64,6 +64,9 @@ thread_local! {
 struct Turn {
     id: String,
     path: PathBuf,
+    /// Trimmed past [`MAX_BYTES`] (the app's file); a test run's own file
+    /// keeps every turn.
+    capped: bool,
     started: Instant,
     last: Instant,
     seq: u32,
@@ -176,23 +179,40 @@ pub struct Recording {
 impl Drop for Recording {
     fn drop(&mut self) {
         if let Some(turn) = TURN.with(|t| t.borrow_mut().take()) {
-            let _ = write_turn(&turn.path, &turn.lines);
+            let _ = write_turn(&turn.path, &turn.lines, turn.capped);
+            #[cfg(test)]
+            run_file::written(turn.id);
         }
     }
+}
+
+/// A test run's own file for this thread ([`run_file`]); the app has none.
+#[cfg(test)]
+fn own_file() -> Option<PathBuf> {
+    run_file::path()
+}
+
+/// A test run's own file for this thread; the app has none.
+#[cfg(not(test))]
+const fn own_file() -> Option<PathBuf> {
+    None
 }
 
 /// Starts recording a turn into `data_dir`'s log when `on`, its first line
 /// `head()`; `None` when off, or when this thread already records one.
 pub fn begin(data_dir: &Path, on: bool, head: impl FnOnce() -> Value) -> Option<Recording> {
-    if !on || recording() {
+    let run_file = own_file();
+    if !(on || run_file.is_some()) || recording() {
         return None;
     }
     let now = Instant::now();
     let id = format!("bt-{}-{}", wall_ms(), TURNS.fetch_add(1, Ordering::Relaxed));
+    let capped = run_file.is_none();
     TURN.with(|t| {
         *t.borrow_mut() = Some(Turn {
             id,
-            path: path(data_dir),
+            capped,
+            path: run_file.unwrap_or_else(|| path(data_dir)),
             started: now,
             last: now,
             seq: 0,
@@ -200,7 +220,58 @@ pub fn begin(data_dir: &Path, on: bool, head: impl FnOnce() -> Value) -> Option<
         });
     });
     note("turn", head);
+    #[cfg(test)]
+    if let Some(case) = run_file::case() {
+        note("case", || serde_json::json!({ "case": case }));
+    }
     Some(Recording { _private: () })
+}
+
+/// Test runs (the persona harness, `AIJ_BANK_DEBUG_LOG`): every turn on
+/// any fixture goes to the run's own file, never an app's, with no size
+/// cap (a full bank run must keep every turn), each tagged with the case
+/// asking it. Never in a shipped build.
+#[cfg(test)]
+pub mod run_file {
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+
+    // Per thread, as the turn itself is: a run's file never catches
+    // another test's turns.
+    thread_local! {
+        static TO: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+        static CASE: RefCell<Option<String>> = const { RefCell::new(None) };
+        static LAST: RefCell<Option<String>> = const { RefCell::new(None) };
+    }
+
+    /// Every turn this thread asks from now to this file (`None`: back to
+    /// the app's switch).
+    pub fn set(path: Option<PathBuf>) {
+        TO.with(|t| *t.borrow_mut() = path);
+    }
+
+    pub(super) fn path() -> Option<PathBuf> {
+        TO.with(|t| t.borrow().clone())
+    }
+
+    /// The case the next turns are asked for.
+    pub fn set_case(case: Option<String>) {
+        CASE.with(|c| *c.borrow_mut() = case);
+    }
+
+    pub(super) fn case() -> Option<String> {
+        CASE.with(|c| c.borrow().clone())
+    }
+
+    pub(super) fn written(id: String) {
+        LAST.with(|l| *l.borrow_mut() = Some(id));
+    }
+
+    /// The id of the turn this thread wrote last.
+    #[must_use]
+    pub fn last_turn() -> Option<String> {
+        LAST.with(|l| l.borrow().clone())
+    }
 }
 
 /// [`begin`], on when the app's setting is.
@@ -272,7 +343,7 @@ fn redact(value: &mut Value) {
 }
 
 /// Appends a turn's lines, then drops the oldest turns past the cap.
-fn write_turn(path: &Path, lines: &[String]) -> std::io::Result<()> {
+fn write_turn(path: &Path, lines: &[String], capped: bool) -> std::io::Result<()> {
     if lines.is_empty() {
         return Ok(());
     }
@@ -288,7 +359,7 @@ fn write_turn(path: &Path, lines: &[String]) -> std::io::Result<()> {
         text.push('\n');
         file.write_all(text.as_bytes())?;
     }
-    if std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_BYTES) {
+    if capped && std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_BYTES) {
         trim(path, KEEP_BYTES)?;
     }
     Ok(())
