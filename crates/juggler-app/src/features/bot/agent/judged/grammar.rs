@@ -169,6 +169,20 @@ pub struct Grammar {
     pub deny: &'static [DenyForm],
     /// Words a denial's object may hold that name nothing it lacks.
     pub filler: &'static [&'static str],
+    /// The nouns of a span of time a figure counts ("3 days", "2 hours").
+    pub spans: &'static [&'static str],
+    /// Day words that are also nouns, counted as a frame only as written
+    /// in lower case ("morgen", never "Morgen").
+    pub frame_as_written: &'static [&'static str],
+    /// A frame left out when the other word is in the same clause
+    /// ("tomorrow" beaten by "heute": "heute Morgen" is this morning).
+    pub frame_beaten_by: &'static [(&'static str, &'static str)],
+    /// A wait's units, each in minutes ("in 13 hours", "in 40 minutes").
+    pub waits: &'static [(&'static str, i64)],
+    /// The words that lead a wait ("in").
+    pub wait_lead: &'static [&'static str],
+    /// The words saying a wait is rough ("about").
+    pub rough: &'static [&'static str],
     /// Words of a denial, not of the thing denied ("exact room numbers",
     /// "memory details"), left out of its object except of the user,
     /// where they narrow it ("personal details about you").
@@ -222,6 +236,13 @@ const EN_FRAMES: &[Frame] = &[
         pat: &[W(&["tonight"])],
         not_after: None,
         name: "today",
+    },
+    // The coordinator's usage claims (2026-12-23): "resets tomorrow at
+    // 8:30 AM" of a window resetting today is a day said wrong.
+    Frame {
+        pat: &[W(&["tomorrow"])],
+        not_after: None,
+        name: "tomorrow",
     },
     Frame {
         pat: &[W(&["this"]), W(&["week"])],
@@ -317,6 +338,13 @@ const DE_FRAMES: &[Frame] = &[
         pat: &[W(&["gestern"])],
         not_after: None,
         name: "yesterday",
+    },
+    // "heute Morgen" is this morning: the clause's "heute" wins
+    // (`frame_beaten_by`), and "Morgen" as written is the noun.
+    Frame {
+        pat: &[W(&["morgen"])],
+        not_after: None,
+        name: "tomorrow",
     },
     Frame {
         pat: &[W(&["diese"]), W(&["woche"])],
@@ -625,6 +653,23 @@ pub static EN: Grammar = Grammar {
         "whether",
         "how",
     ],
+    spans: &[
+        "second", "seconds", "minute", "minutes", "hour", "hours", "day", "days", "week", "weeks",
+        "month", "months", "year", "years",
+    ],
+    frame_as_written: &[],
+    frame_beaten_by: &[],
+    waits: &[("minute", 1), ("minutes", 1), ("hour", 60), ("hours", 60)],
+    wait_lead: &["in"],
+    rough: &[
+        "about",
+        "around",
+        "roughly",
+        "approximately",
+        "nearly",
+        "almost",
+        "some",
+    ],
     vague: &["number", "numbers", "detail", "details"],
     done_between: &["also", "just", "already", "now"],
     done_with: &["track"],
@@ -800,6 +845,20 @@ pub static DE: Grammar = Grammar {
     filler: &[
         "leider", "direkt", "genau", "genaue", "genauen", "etwas", "noch", "ob", "wie",
     ],
+    spans: &[
+        "sekunde", "sekunden", "minute", "minuten", "stunde", "stunden", "tag", "tage", "tagen",
+        "woche", "wochen", "monat", "monate", "jahr", "jahre",
+    ],
+    frame_as_written: &["morgen"],
+    frame_beaten_by: &[("tomorrow", "heute")],
+    waits: &[
+        ("minute", 1),
+        ("minuten", 1),
+        ("stunde", 60),
+        ("stunden", 60),
+    ],
+    wait_lead: &["in"],
+    rough: &["etwa", "ungefähr", "circa", "rund", "knapp", "fast"],
     vague: &["zahlen", "details", "einzelheiten"],
     done_between: &["auch", "schon"],
     done_with: &[],

@@ -314,6 +314,7 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
                     }
                 })
                 .or_else(|| holds::derived_held(f, &rec, lang))
+                .or_else(|| holds::wait_held(f, &compounded, lines.iter().copied(), &rec, lang))
                 .map(|l| l.text.clone());
             let by_record = by_record.or_else(|| {
                 let alt = f.alt.as_ref()?;
@@ -419,7 +420,11 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
                 };
                 // Ruling 2 (bt-…145): the day is the frame, so a clock
                 // held only on another day is hard.
-                if let Some(l) = holds::figure_held(&any_day, &rec, lang) {
+                // The line of the sentence's own subject first ("work"'s
+                // reset, never "team"'s at the same time).
+                if let Some(l) = holds::figure_held(&any_day, lines.iter().copied(), lang)
+                    .or_else(|| holds::figure_held(&any_day, &rec, lang))
+                {
                     v.hard.push(Fault {
                         said: f.text.clone(),
                         ..Fault::new(Class::Frame, r, l.text.clone())
@@ -432,9 +437,13 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
             let why = holds::frame_reason(f, &compounded, &rec, lang).map_or_else(
                 || {
                     let named = lines.len() < rec.len();
+                    // Old-3 (live): with no name, the line of the kind the
+                    // figure counts ("two projects": the projects line).
                     lines
                         .iter()
                         .find(|l| named && l.section.is_record())
+                        .copied()
+                        .or_else(|| holds::kind_line(f, &rec, lang))
                         .map_or_else(String::new, |l| {
                             format!("nothing you were given holds it; the line given of the same subject says\n{}", l.text)
                         })
@@ -556,6 +565,11 @@ pub fn fix_line(f: &Fault, denial_is_all: bool) -> String {
             )
         }
         Class::Figure => match d.split_once('\n') {
+            // Old-3 (live): the note names the figure and the line.
+            Some((why, line)) if why.starts_with("nothing you were given") => format!(
+                "{q} says \u{201c}{}\u{201d}, but {why}: \u{201c}{line}\u{201d}.",
+                f.said
+            ),
             Some((why, line)) => format!("{q}: {why}: \u{201c}{line}\u{201d}."),
             None => format!(
                 "{q} says \u{201c}{}\u{201d}, but nothing you were given holds it, and no line of the same subject is given.",

@@ -365,11 +365,40 @@ pub fn frame_spans(t: &str, lang: BotLang) -> Vec<(usize, usize, String)> {
                 {
                     name = format!("last {} days", n * 7);
                 }
+                // The reviewer's ruling 3 (2026-12-23): a day word that is
+                // also a noun ("morgen", "Morgen") counts only as written in
+                // lower case, and a frame another word beats in the same
+                // clause ("heute Morgen", "heute … morgen") is left out.
+                let written = &t[ws[start].0..ws[k - 1].1];
+                let as_noun = g
+                    .frame_as_written
+                    .iter()
+                    .any(|w| written.to_lowercase() == *w && written != *w);
+                let clause = clause_of(&low, ws[start].0);
+                let beaten = g.frame_beaten_by.iter().any(|(fr, by)| {
+                    *fr == name && clause.split(|c: char| !is_word(c)).any(|w| w == *by)
+                });
+                if as_noun || beaten {
+                    crate::features::bot::debug_log::note(
+                        "day_frame_unclear",
+                        || serde_json::json!({ "said": written, "frame": name, "as_noun": as_noun }),
+                    );
+                    continue;
+                }
                 out.push((ws[start].0, ws[k - 1].1, name));
             }
         }
     }
     out
+}
+
+/// The clause of `low` around byte `at`: between the nearest ",", ";",
+/// "." or line break on each side.
+fn clause_of(low: &str, at: usize) -> &str {
+    let stops = |c: char| matches!(c, ',' | ';' | '.' | '\n' | '!' | '?');
+    let from = low[..at].rfind(stops).map_or(0, |i| i + 1);
+    let to = low[at..].find(stops).map_or(low.len(), |i| at + i);
+    &low[from..to]
 }
 
 /// The frames a text says, each once, sorted.
@@ -502,6 +531,11 @@ fn numbers(t: &str) -> Vec<(usize, usize)> {
 /// conjunction between spaces ("or more" is still the unit).
 fn unit_end(text: &str) -> usize {
     let mut cut = text.find([',', ';', '(', ')', '\n']).unwrap_or(text.len());
+    // A list's lead ends its unit ("5 pools in your app: “Release”,
+    // “api” …": the names listed are no word of the count's).
+    if let Some(i) = text.find(": ") {
+        cut = cut.min(i);
+    }
     for dash in [" \u{2013} ", " \u{2014} ", " - "] {
         if let Some(i) = text.find(dash) {
             cut = cut.min(i);

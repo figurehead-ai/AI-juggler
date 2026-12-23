@@ -83,6 +83,34 @@ fn rows_word(w: &str) -> bool {
     stem(w, en) == stem("records", en)
 }
 
+/// The given record line of the kind `f` counts ("two projects": the
+/// first line naming projects), for its fix-it to quote.
+#[must_use]
+pub fn kind_line<'a>(f: &Figure, rec: &'a [Line], lang: BotLang) -> Option<&'a Line> {
+    let kinds = kinds_named(&stems(&f.after, lang), lang);
+    if kinds.is_empty() {
+        return None;
+    }
+    rec.iter().find(|l| {
+        l.section.is_record()
+            && !kinds_named(
+                &content(&l.text, super::grammar::of(lang))
+                    .into_iter()
+                    .collect(),
+                lang,
+            )
+            .is_disjoint(&kinds)
+    })
+}
+
+/// Whether `f` counts a kind: the first word said after it names one
+/// ("two projects"; never "10 seconds … in its own profile").
+fn counts_a_kind(f: &Figure, lang: BotLang) -> bool {
+    f.after
+        .first()
+        .is_some_and(|w| !kinds_named(&stems(std::slice::from_ref(w), lang), lang).is_empty())
+}
+
 /// The world pack's kinds a figure's words name ("12 projects": the
 /// Project kind), by each kind's word and plural.
 fn kinds_named(said: &BTreeSet<String>, lang: BotLang) -> BTreeSet<&'static str> {
@@ -141,8 +169,16 @@ pub fn figure_held<'a>(
             // record noun) is of no kind, so never holds "8 accounts" (a
             // page of ten).
             let rows_read = g.after.first().is_some_and(|w| rows_word(w));
+            // Old-3 (live): "two projects" of a line listing three, each
+            // "(2 days)": a span counted is of no kind.
+            let span = g.after.first().is_some_and(|w| {
+                let gr = super::grammar::of(lang);
+                gr.spans.contains(&w.as_str()) || super::grammar::EN.spans.contains(&w.as_str())
+            });
             if !of_said.is_empty()
-                && ((!of_given.is_empty() && of_said.is_disjoint(&of_given)) || rows_read)
+                && ((!of_given.is_empty() && of_said.is_disjoint(&of_given))
+                    || rows_read
+                    || (span && counts_a_kind(f, lang)))
             {
                 continue;
             }
@@ -150,7 +186,7 @@ pub fn figure_held<'a>(
             let needed = f
                 .frames
                 .iter()
-                .filter(|fr| !clock || matches!(fr.as_str(), "today" | "yesterday"));
+                .filter(|fr| !clock || matches!(fr.as_str(), "today" | "yesterday" | "tomorrow"));
             if needed.into_iter().any(|fr| !g.frames.contains(fr)) {
                 continue;
             }
@@ -227,6 +263,68 @@ pub fn derived_held<'a>(f: &Figure, lines: &'a [Line], lang: BotLang) -> Option<
     })
 }
 
+/// The coordinator's usage claims (2026-12-23; a reset counts as a
+/// figure): a wait said ("resets in about 13 hours", "back in 40
+/// minutes") is held by a given line of the same subject whose clock,
+/// on the day it gives (today unless it says tomorrow), comes that long
+/// after the prompt's now: within 5 minutes, or 30 of a wait in hours,
+/// and an eighth of it (an hour at least) said roughly.
+pub fn wait_held<'a>(
+    f: &Figure,
+    said: &str,
+    lines: impl IntoIterator<Item = &'a Line>,
+    rec: &[Line],
+    lang: BotLang,
+) -> Option<&'a Line> {
+    let g = super::grammar::of(lang);
+    let unit = f.all_after.first()?;
+    let per = g.waits.iter().find(|(w, _)| w == unit).map(|(_, m)| *m)?;
+    let n: f64 = f.value.parse().ok()?;
+    let before: Vec<String> = text::words(said.get(..f.at).unwrap_or(""))
+        .into_iter()
+        .rev()
+        .take(3)
+        .collect();
+    if !before.iter().any(|w| g.wait_lead.contains(&w.as_str())) {
+        return None;
+    }
+    let rough = before.iter().any(|w| g.rough.contains(&w.as_str()));
+    let now = rec
+        .iter()
+        .filter(|l| l.section == Section::Part("now".to_owned()))
+        .flat_map(|l| given_figures(l, lang))
+        .find_map(|g| clock_minute(&g.value))?;
+    #[allow(clippy::cast_possible_truncation)]
+    let wait = (n * per as f64).round() as i64;
+    let tol = match (per >= 60, rough) {
+        (true, true) => (wait / 8).max(60),
+        (true, false) => 30,
+        (false, true) => 10,
+        (false, false) => 5,
+    };
+    lines.into_iter().find(|l| {
+        !matches!(l.section, Section::Said | Section::BotSaid)
+            && given_figures(l, lang).iter().any(|c| {
+                let Some(at) = clock_minute(&c.value) else {
+                    return false;
+                };
+                let day = if c.frames.iter().any(|fr| fr == "tomorrow") {
+                    1
+                } else {
+                    0
+                };
+                let real = day * 24 * 60 + at - now;
+                (wait - real).abs() <= tol
+            })
+    })
+}
+
+/// The minute of the day of a clock figure's value ("t08:30").
+fn clock_minute(value: &str) -> Option<i64> {
+    let (h, m) = value.strip_prefix('t')?.split_once(':')?;
+    Some(h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?)
+}
+
 /// Where a name is held: a given line that says it, or the user's words.
 #[derive(Debug, PartialEq, Eq)]
 pub enum NameHeld<'a> {
@@ -260,7 +358,8 @@ pub fn name_held<'a>(n: &str, rec: &'a [Line], users_words: &str) -> Option<Name
 
 /// "two things: the pending session and the account": a count of the
 /// items the sentence itself lists right after it (the figure's word and
-/// up to three more, then ": ").
+/// up to five more, then ": "; held-out 204: "the two accounts with usage
+/// limits: “Team” and “Work Max”").
 #[must_use]
 pub fn own_list(f: &Figure, sentence: &str) -> bool {
     if f.value.is_empty() || !f.value.chars().all(|c| c.is_ascii_digit()) {
@@ -284,7 +383,7 @@ pub fn own_list(f: &Figure, sentence: &str) -> bool {
     // word, the fewest first.
     let mut end = (first > 1 && colon_then_space(first - 1)).then_some(first);
     let mut i = first;
-    for _ in 0..3 {
+    for _ in 0..5 {
         if end.is_some() {
             break;
         }

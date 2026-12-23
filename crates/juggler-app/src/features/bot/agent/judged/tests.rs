@@ -954,3 +954,99 @@ Question: \u{201c}what are you\u{201d}";
         on(&noticed, capability)
     );
 }
+
+/// The coordinator's live check: "You haven't told me anything to
+/// remember yet" is true over a block whose told line says nothing but
+/// the name.
+#[test]
+fn nothing_told_but_the_name_passes_youve_told_me_nothing() {
+    let block = "<user>
+- Your name is \u{201c}Alpha\u{201d}.
+- Besides your name, you haven't told Bot anything to keep yet; saying \u{201c}remember \u{2026}\u{201d} keeps something.
+- You have 2 accounts: \u{201c}Alpha Max\u{201d} (Claude) and \u{201c}Beta\u{201d} (Codex).
+</user>
+Question: \u{201c}what do you know about me\u{201d}";
+    let v = on(block, "You haven't told me anything to remember yet.");
+    assert!(v.hard.is_empty() && v.notes.is_empty(), "{v:?}");
+}
+
+/// Old-3 (the coordinator, live): "working on two projects this week"
+/// with three in the line went back with "say the number the result
+/// gives" and came back the same. The tier's fix-it names the line that
+/// holds the projects.
+#[test]
+fn a_miscounted_list_is_hard_and_its_fix_it_quotes_the_line() {
+    let block = "<user>
+- Projects the user's sessions were in this week: \u{201c}orchard\u{201d} (3 days), \u{201c}lantern\u{201d} (2 days) and \u{201c}quill\u{201d} (1 day).
+</user>
+Question: \u{201c}what do you know about me\u{201d}";
+    let v = on(block, "You're working on two projects this week.");
+    assert!(classes(&v).0.contains(&Class::Figure), "{v:?}");
+    let fix = super::fix_it(&v).unwrap();
+    assert!(fix.contains("\u{201c}orchard\u{201d} (3 days)"), "{fix}");
+    assert!(fix.contains("says \u{201c}two\u{201d}"), "{fix}");
+}
+
+/// The reviewer's ruling 3 (2026-12-23): German "morgen" is tomorrow only
+/// as the lower-case adverb, and "heute" in the same clause wins ("heute
+/// Morgen" is this morning).
+#[test]
+fn german_morgen_is_tomorrow_unless_heute_says_today() {
+    use super::reader::frames;
+    let de = BotLang::De;
+    assert_eq!(
+        frames(
+            "\u{201e}work\u{201c} setzt heute Morgen um 8:30 zur\u{fc}ck.",
+            de
+        ),
+        ["today"]
+    );
+    assert_eq!(
+        frames(
+            "\u{201e}work\u{201c} setzt morgen fr\u{fc}h um 8:30 zur\u{fc}ck.",
+            de
+        ),
+        ["tomorrow"]
+    );
+    assert_eq!(
+        frames("\u{201e}work\u{201c} setzt morgen um 8:30 zur\u{fc}ck.", de),
+        ["tomorrow"]
+    );
+    // The noun alone ("am Morgen") is no day: left alone.
+    assert!(
+        frames(
+            "\u{201e}work\u{201c} setzt am Morgen um 8:30 zur\u{fc}ck.",
+            de
+        )
+        .is_empty()
+    );
+    // On a reset today at 8:30, "heute Morgen" is held and "morgen" is hard.
+    let prompt = "<now>
+Now: Dienstag, 24. November 2026, 7:00 Uhr
+</now>
+<context>
+- \u{201e}work\u{201c} hat Platz: 40 % seines F\u{fc}nf-Stunden-Fensters sind frei, 60 % genutzt, und es wird heute um 8:30 Uhr zur\u{fc}ckgesetzt. [r2]
+</context>
+Question: \u{201c}wann wird work zur\u{fc}ckgesetzt\u{201d}";
+    let draft = |text: &str| {
+        judge(&Draft {
+            prompt,
+            text,
+            cited: &[],
+            question: "wann wird work zur\u{fc}ckgesetzt",
+            lang: de,
+            ran: BTreeSet::new(),
+            earlier: &[],
+            reread: &unchanged,
+        })
+    };
+    let today = draft("\u{201e}work\u{201c} wird heute Morgen um 8:30 Uhr zur\u{fc}ckgesetzt.");
+    assert!(today.hard.is_empty(), "{:?}", today.hard);
+    let tomorrow = draft("\u{201e}work\u{201c} wird morgen um 8:30 Uhr zur\u{fc}ckgesetzt.");
+    assert_eq!(
+        tomorrow.hard.iter().map(|f| f.class).collect::<Vec<_>>(),
+        [Class::Frame],
+        "{:?}",
+        tomorrow.hard
+    );
+}
