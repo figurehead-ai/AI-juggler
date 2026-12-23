@@ -883,17 +883,19 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // the memory line's own time, went back twice): a clock time the
     // context or a tool's result says is theirs, never a change time made
     // up, so a time a line naming the cited record says is left out.
-    if sentences.iter().any(|(t, cites)| {
-        let handles: Vec<String> = cites
-            .iter()
-            .filter_map(|h| row_handle(cx.refs, h))
-            .collect();
-        said_states::untimed_change(
-            &environment::without_read_times(t, &lines_naming(cx.read, &handles, cx.refs)),
-            &handles,
-            cx.refs,
-        )
-    }) {
+    if !cx.tiers
+        && sentences.iter().any(|(t, cites)| {
+            let handles: Vec<String> = cites
+                .iter()
+                .filter_map(|h| row_handle(cx.refs, h))
+                .collect();
+            said_states::untimed_change(
+                &environment::without_read_times(t, &lines_naming(cx.read, &handles, cx.refs)),
+                &handles,
+                cx.refs,
+            )
+        })
+    {
         return Err(Refusal::Fact);
     }
     // 0.5.10 (run 8, 14 and 55): "the app called “web”" when every App
