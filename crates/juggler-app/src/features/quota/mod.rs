@@ -794,7 +794,11 @@ pub fn quota_display_from(
     let provider = account.harness.as_str();
     let mut unavailable_reason = None;
     let (five_hour, five_hour_reason, weekly, weekly_reason) = match provider {
-        "gemini" | "antigravity" => {
+        // 0.5.11 (the gate's key reader on longrun's Cursor): a tool with no
+        // adapter here (Gemini, Antigravity, Cursor) has nothing that reads
+        // its limits, so its windows are never "not measured yet", as if a
+        // reading were coming: the reason says there is no source.
+        _ if adapter_capabilities(provider).is_none() => {
             unavailable_reason = Some("No verified quota source for this tool yet".to_owned());
             (None, None, None, None)
         }
@@ -1069,6 +1073,32 @@ fn reported_windows(
         })
     };
     (reported(five_hour), reported(weekly))
+}
+
+#[cfg(test)]
+mod no_adapter_tests {
+    /// 0.5.11: an Account on a tool with no adapter here (Cursor, Gemini)
+    /// shows no window waiting for a reading ("Limits not measured yet"),
+    /// only the reason it has none; a registered tool's Account still
+    /// shows its windows.
+    #[test]
+    fn a_tool_with_no_adapter_shows_no_window_and_says_why() {
+        let storage = juggler_core::storage::Storage::open_in_memory().unwrap();
+        let dir = std::env::temp_dir();
+        for (tool, windows) in [("cursor", false), ("gemini", false), ("claude-code", true)] {
+            let account =
+                crate::test_support::account(&format!("a-{tool}"), tool, tool, dir.join(tool));
+            storage.accounts().insert(&account).unwrap();
+            let shown = super::quota_display_inner(&storage, &account, 1_800_000_000_000);
+            assert_eq!(shown.five_hour.is_some(), windows, "{tool}");
+            assert_eq!(shown.weekly.is_some(), windows, "{tool}");
+            assert_eq!(
+                shown.unavailable_reason.as_deref(),
+                (!windows).then_some("No verified quota source for this tool yet"),
+                "{tool}"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
