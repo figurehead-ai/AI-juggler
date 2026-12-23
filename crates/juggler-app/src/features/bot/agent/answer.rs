@@ -1394,10 +1394,6 @@ pub(super) fn tidied_with(
         // spending records, but here's what I read: …") is a lead-in, off
         // in code. A disclaimer of an act is never one: on a can or does
         // question it is the answer (0.5.9, row 46), and it stays whole.
-        if let Some(rest) = super::fields::after_a_disclaimer_lead(&text) {
-            edited("disclaimer_lead", &text, &rest);
-            text = rest;
-        }
         // 0.5.11 (the gate's 0.5.60 run, must 74 on three fixtures: "I
         // cannot confirm if anyone is waiting on the Floor." before the
         // one waiting): a sentence of Bot's own that opens with a hedge,
