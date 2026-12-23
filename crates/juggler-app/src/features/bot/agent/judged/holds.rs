@@ -18,6 +18,25 @@ pub fn given_figures(line: &Line, lang: BotLang) -> Vec<Figure> {
         .map(|l| reader::frames(l, lang))
         .unwrap_or_default();
     let mut figs = reader::figures(&line.text, lang, true);
+    // "You have 12 accounts: 6 Claude, 3 Codex, 1 Cursor": the kind the
+    // lead counts is the unit of each figure after it that names none.
+    if let Some(head) = lead(&line.text) {
+        let in_lead = reader::figures(head, lang, true).len();
+        let g = super::grammar::of(lang);
+        let kind_words: Vec<String> = text::words(&head.to_lowercase())
+            .into_iter()
+            .filter(|w| !kinds_named(&BTreeSet::from([stem(w, g)]), lang).is_empty())
+            .collect();
+        for f in figs.iter_mut().skip(in_lead) {
+            let unit: BTreeSet<String> = stems(&f.after, lang)
+                .into_iter()
+                .chain(stems(&f.before, lang))
+                .collect();
+            if kinds_named(&unit, lang).is_empty() {
+                f.before.extend(kind_words.iter().cloned());
+            }
+        }
+    }
     for f in &mut figs {
         f.frames.extend(lead_frames.iter().cloned());
         f.frames.extend(line.frames.iter().cloned());
@@ -57,6 +76,21 @@ fn stems(words: &[String], lang: BotLang) -> BTreeSet<String> {
     words.iter().map(|w| stem(w, g)).collect()
 }
 
+/// The world pack's kinds a figure's words name ("12 projects": the
+/// Project kind), by each kind's word and plural.
+fn kinds_named(said: &BTreeSet<String>, lang: BotLang) -> BTreeSet<&'static str> {
+    let g = super::grammar::of(lang);
+    crate::features::ai::world::pack::kinds()
+        .iter()
+        .filter(|k| {
+            [k.word, k.plural]
+                .iter()
+                .any(|w| !w.is_empty() && said.contains(&stem(&w.to_lowercase(), g)))
+        })
+        .map(|k| k.name)
+        .collect()
+}
+
 /// The given line that holds a figure: the same value; every word after
 /// it that a figure of that line is ever said with is one this value is
 /// said with there; every frame it is said in is one it has there (a
@@ -90,6 +124,13 @@ pub fn figure_held<'a>(
                 .chain(stems(&g.before, lang))
                 .collect();
             if !unit.is_empty() && said.intersection(&vocab).any(|w| !unit.contains(w)) {
+                continue;
+            }
+            // The reviewer's round-6 case: "You have 12 projects" of a line
+            // holding 12 accounts. A figure said of one kind is never held
+            // by the same value of another (same value, unit and frame).
+            let (of_said, of_given) = (kinds_named(&said, lang), kinds_named(&unit, lang));
+            if !of_said.is_empty() && !of_given.is_empty() && of_said.is_disjoint(&of_given) {
                 continue;
             }
             let clock = f.value.starts_with('t');

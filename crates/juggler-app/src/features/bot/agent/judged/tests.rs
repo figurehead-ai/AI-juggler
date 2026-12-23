@@ -908,3 +908,18 @@ Question: \u{201c}what do you know about me\u{201d}";
     );
     assert!(classes(&on(&patterns, said)).0.contains(&Class::Denial));
 }
+
+/// The reviewer's round-6 case, seen on a copy of the real data (names
+/// invented): a figure held for one kind and said of another is not held.
+#[test]
+fn a_count_held_for_accounts_is_never_held_for_projects() {
+    let block = "<user>
+- The user has 12 accounts: 6 Claude, 3 Codex and 3 Kimi.
+- Projects the user's sessions were in this week: \u{201c}orchard\u{201d} (6 days), \u{201c}lantern\u{201d} (5 days), \u{201c}quill\u{201d} (2 days) and \u{201c}fern\u{201d} (1 day); earlier: \u{201c}moss\u{201d}, 7 more.
+</user>
+Question: \u{201c}what do you know about me\u{201d}";
+    let v = on(block, "You have 12 projects.");
+    assert!(classes(&v).0.contains(&Class::Figure), "{v:?}");
+    let v = on(block, "You have 12 accounts.");
+    assert!(v.hard.is_empty(), "{v:?}");
+}
