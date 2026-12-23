@@ -59,6 +59,16 @@ fn app_state(dir: &Path) -> (Arc<AppState>, Arc<MemoryStore>) {
     registry.register(Arc::new(ClaudeCodeAdapter::with_bin(stub(dir, "claude"))));
     registry.register(Arc::new(CodexAdapter::with_bin(stub(dir, "codex"))));
     let state = Arc::new(AppState::init_with_registry(dir.join("app-data"), registry).unwrap());
+    // 0.5.11: the removal guard looks at what runs: a Mac with nothing
+    // running, never this one's.
+    let _ = state
+        .places
+        .made_up
+        .set(juggler_app::features::places::MadeUpMac {
+            table: Default::default(),
+            home: dir.to_path_buf(),
+            installs: Some(Vec::new()),
+        });
     let store = Arc::new(MemoryStore::default());
     state.service_keys.install(store.clone());
     (state, store)

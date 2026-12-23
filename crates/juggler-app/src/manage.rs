@@ -295,9 +295,11 @@ pub fn account_rename_impl(
 /// 0.5.11: refused while anything is open on `account`, in any App
 /// (`sessions::open_now`), naming each; refused too when that couldn't be
 /// checked, so nothing goes on a guess.
-fn refuse_if_open_on(state: &Arc<AppState>, account: &Account) -> AppResult<()> {
+fn refuse_if_open_on(state: &Arc<AppState>, account: &Account, mac: &Mac<'_>) -> AppResult<()> {
     use crate::features::sessions::open_now;
-    let open = open_now::read(state, crate::commands::now_millis()).map_err(|why| {
+    let scope = open_now::Scope::Account(account.id.as_str());
+    let now = crate::commands::now_millis();
+    let open = open_now::read_on(state, now, scope, mac.os, mac.home).map_err(|why| {
         AppError::Refused(format!(
             "Couldn't check whether anything is open on “{}” ({}), so it stays. \
              Try again in a moment",
@@ -315,6 +317,16 @@ fn refuse_if_open_on(state: &Arc<AppState>, account: &Account) -> AppResult<()> 
         open_now::listed(&items),
         if items.len() == 1 { "it" } else { "them" },
     )))
+}
+
+/// 0.5.11: the Mac a guard looks at (`sessions::open_now`): its
+/// processes and its user's home. This Mac's in the app; a scripted one in
+/// a test.
+pub struct Mac<'a> {
+    /// Its processes.
+    pub os: &'a dyn crate::features::conversations::scan::Os,
+    /// Its user's home.
+    pub home: &'a Path,
 }
 
 /// Before an account used where it is goes: the user's own status line
@@ -361,21 +373,32 @@ pub fn account_remove_impl(
     folder: CopyFolder,
     trash: &dyn Fn(&Path) -> std::io::Result<()>,
 ) -> AppResult<AccountRemovedInfo> {
-    account_remove_with(state, account_id, folder, trash, &|| {})
+    let this_mac = crate::features::sessions::open_now::ThisMac::of(state);
+    let home = this_mac.home();
+    let mac = Mac {
+        os: &this_mac,
+        home: &home,
+    };
+    account_remove_on(state, account_id, folder, trash, &mac, &|| {})
 }
 
-/// [`account_remove_impl`], calling `before_move` between the first check
-/// and the second, right before a move to the Trash (a test opens a chat
-/// there).
-pub(crate) fn account_remove_with(
+/// [`account_remove_impl`] looking at `mac`, calling `before_move`
+/// between the first check and the second, right before a move to the
+/// Trash (a test opens a chat there).
+///
+/// # Errors
+///
+/// As [`account_remove_impl`].
+pub fn account_remove_on(
     state: &Arc<AppState>,
     account_id: &str,
     folder: CopyFolder,
     trash: &dyn Fn(&Path) -> std::io::Result<()>,
+    mac: &Mac<'_>,
     before_move: &dyn Fn(),
 ) -> AppResult<AccountRemovedInfo> {
     let account = active_account(&*lock_storage_arc(state)?, account_id)?;
-    refuse_if_open_on(state, &account)?;
+    refuse_if_open_on(state, &account, mac)?;
     // AJ-E1530: the user's own status line goes back first.
     if account.in_place && folder == CopyFolder::Keep {
         status_line_back(state, &account)?;
@@ -413,7 +436,7 @@ pub(crate) fn account_remove_with(
         // Trash refuses, nothing changed.
         drop(storage);
         before_move();
-        refuse_if_open_on(state, &account)?;
+        refuse_if_open_on(state, &account, mac)?;
         trash(&dir).map_err(|error| AppError::io("move the copy to the Trash", &error))?;
         lock_storage_arc(state)?
     } else {
@@ -894,18 +917,46 @@ pub fn project_forget_impl(
     project_id: &str,
     forgotten: bool,
 ) -> AppResult<()> {
+    let this_mac = crate::features::sessions::open_now::ThisMac::of(state);
+    let home = this_mac.home();
+    let mac = Mac {
+        os: &this_mac,
+        home: &home,
+    };
+    project_forget_on(state, project_id, forgotten, &mac)
+}
+
+/// [`project_forget_impl`] looking at `mac`.
+///
+/// # Errors
+///
+/// As [`project_forget_impl`].
+pub fn project_forget_on(
+    state: &Arc<AppState>,
+    project_id: &str,
+    forgotten: bool,
+    mac: &Mac<'_>,
+) -> AppResult<()> {
     use crate::features::sessions::open_now;
     if forgotten {
         let project = known_project(&*lock_storage_arc(state)?, project_id)?;
-        let open = open_now::read(state, crate::commands::now_millis()).map_err(|why| {
+        let scope = open_now::Scope::Project {
+            id: project.id.as_str(),
+            root: &project.root,
+        };
+        let now = crate::commands::now_millis();
+        let couldnt = |why: open_now::Unchecked| {
             AppError::Refused(format!(
                 "Couldn't check whether a chat is open in {} ({}), so it stays. \
                  Try again in a moment",
                 project.name,
                 why.words()
             ))
-        })?;
-        let items = open.in_project(project.id.as_str(), &project.root);
+        };
+        let open = open_now::read_on(state, now, scope, mac.os, mac.home).map_err(couldnt)?;
+        let items = open
+            .in_project(project.id.as_str(), &project.root)
+            .map_err(couldnt)?;
         if !items.is_empty() {
             return Err(AppError::Refused(format!(
                 "{} is still in use: {}. Close or finish {} first, then forget the project",

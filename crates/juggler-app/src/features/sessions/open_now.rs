@@ -19,9 +19,16 @@
 //! folder (Account) and the conversation; an App is listed on its own only
 //! when none of its chats is.
 //!
-//! When the index can't be read, or hasn't been read whole yet, the read
-//! says so ([`Unchecked`]) instead of answering "nothing open": a guard
-//! then keeps what it guards.
+//! Every read looks afresh: the process table, every session folder and
+//! the desktop Apps running are looked at as it reads (on the caller's
+//! thread, never the window's), never the live thread's last look, which
+//! can be seconds old. It reads every chat in its scope (an Account, or a
+//! project) of the last week, not the window's capped working set: a chat
+//! paused at a weekly limit days ago counts.
+//!
+//! When the index can't be read, or hasn't been read whole yet, or a look
+//! fails, the read says so ([`Unchecked`]) instead of answering "nothing
+//! open": a guard then keeps what it guards.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -31,7 +38,7 @@ use juggler_core::model::{Account, SessionStatus};
 
 use crate::commands::lock_storage_arc;
 use crate::features::conversations::dto::ConversationInfo;
-use crate::features::conversations::scan::{LiveEntry, LiveModel};
+use crate::features::conversations::scan::{LiveEntry, LiveModel, Os};
 use crate::features::places::DesktopApps;
 use crate::features::places::book::KnownPlace;
 use crate::state::AppState;
@@ -90,7 +97,8 @@ impl OpenItem {
 pub enum Unchecked {
     /// The chats haven't all been read yet since AI Juggler started.
     StillReading,
-    /// The chats, the apps or the stored sessions couldn't be read.
+    /// A look at what runs failed, or the chats, the apps or the stored
+    /// sessions couldn't be read.
     Unreadable,
 }
 
@@ -100,7 +108,7 @@ impl Unchecked {
     pub const fn words(self) -> &'static str {
         match self {
             Self::StillReading => "AI Juggler is still reading your chats",
-            Self::Unreadable => "your chats couldn't be read",
+            Self::Unreadable => "what is open couldn't be read",
         }
     }
 }
@@ -123,12 +131,84 @@ impl OpenNow {
     }
 
     /// The chats open in project `project` (its folder `root`).
+    ///
+    /// # Errors
+    ///
+    /// [`Unchecked::StillReading`] while a chat runs that the index hasn't
+    /// read yet: its folder isn't known, so it may be in the project.
+    pub fn in_project(&self, project: &str, root: &Path) -> Result<Vec<&OpenItem>, Unchecked> {
+        let chats = || self.items.iter().filter(|item| item.chat.is_some());
+        if chats().any(|item| item.cwd.is_none() && item.project_id.is_none()) {
+            return Err(Unchecked::StillReading);
+        }
+        Ok(chats()
+            .filter(|item| item.in_project(project, root))
+            .collect())
+    }
+}
+
+/// What a [`read`] reads every chat of.
+#[derive(Clone, Copy, Debug)]
+pub enum Scope<'a> {
+    /// Account `0`'s.
+    Account(&'a str),
+    /// Project `id`'s, in folder `root`.
+    Project {
+        /// Its id.
+        id: &'a str,
+        /// Its folder.
+        root: &'a Path,
+    },
+}
+
+impl Scope<'_> {
+    /// Whether conversation `c` is in it (a project's: by the folder it
+    /// ran in, under the project's).
+    fn holds(&self, c: &crate::features::conversations::Conversation) -> bool {
+        match self {
+            Self::Account(account) => c.account_id == *account,
+            Self::Project { root, .. } => c
+                .summary
+                .cwd
+                .as_deref()
+                .or(c.folder.as_deref())
+                .is_some_and(|cwd| cwd.starts_with(root)),
+        }
+    }
+}
+
+/// This Mac's processes as the places read them: the real table, or a
+/// made-up Mac's in a test (`places::MadeUpMac`).
+pub struct ThisMac<'a>(&'a AppState);
+
+impl<'a> ThisMac<'a> {
+    /// `state`'s Mac.
     #[must_use]
-    pub fn in_project(&self, project: &str, root: &Path) -> Vec<&OpenItem> {
-        self.items
-            .iter()
-            .filter(|item| item.chat.is_some() && item.in_project(project, root))
-            .collect()
+    pub const fn of(state: &'a AppState) -> Self {
+        Self(state)
+    }
+
+    /// Its user's home.
+    #[must_use]
+    pub fn home(&self) -> PathBuf {
+        self.0.places.home()
+    }
+}
+
+impl Os for ThisMac<'_> {
+    fn table(&self) -> crate::features::conversations::procs::Table {
+        self.0.places.table()
+    }
+
+    fn some(&self, pids: &[u32]) -> crate::features::conversations::procs::Table {
+        self.0.places.some(pids)
+    }
+
+    fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>> {
+        if self.0.places.made_up.get().is_some() {
+            return None;
+        }
+        crate::features::conversations::scan::open_files(pid)
     }
 }
 
@@ -176,26 +256,45 @@ fn chat_name(title: Option<&str>, branch: Option<&str>, cwd: Option<&Path>) -> O
     })
 }
 
-/// What is open now (see the module). Takes the storage lock and the
-/// conversation index's for moments; the caller holds neither.
+/// What is open now in `scope` (see the module), looked at on this Mac
+/// ([`ThisMac`]).
 ///
 /// # Errors
 ///
-/// [`Unchecked`] when the chats, the apps or the stored sessions couldn't
-/// be read, or the chats haven't all been read yet.
-pub fn read(state: &Arc<AppState>, now_ms: i64) -> Result<OpenNow, Unchecked> {
-    // The index's working set: every open chat, and every one of the last
-    // day (a usage-limit pause is one), each paused one said so.
-    let rows = crate::features::conversations::commands::working_impl(state, now_ms)
+/// As [`read_on`].
+pub fn read(state: &Arc<AppState>, now_ms: i64, scope: Scope<'_>) -> Result<OpenNow, Unchecked> {
+    let mac = ThisMac::of(state);
+    read_on(state, now_ms, scope, &mac, &mac.home())
+}
+
+/// [`read`] over `os`'s processes, `home` the user's. Takes the storage
+/// lock, the conversation index's and the live scanner's for moments; the
+/// caller holds none.
+///
+/// # Errors
+///
+/// [`Unchecked`] when a look fails, the chats, the apps or the stored
+/// sessions couldn't be read, or the chats haven't all been read yet.
+pub fn read_on(
+    state: &Arc<AppState>,
+    now_ms: i64,
+    scope: Scope<'_>,
+    os: &dyn Os,
+    home: &Path,
+) -> Result<OpenNow, Unchecked> {
+    // The index first (a first read when it has none), so the look below
+    // joins what it sees to the chats it read.
+    crate::features::conversations::read_if_cold(state).map_err(|_| Unchecked::Unreadable)?;
+    // A look now: the desktop Apps running, then the sessions open.
+    let running = crate::features::presence::watch::look_now(state, &os.table(), home, now_ms)
         .map_err(|_| Unchecked::Unreadable)?;
-    if !state.conversations.first_pass_done() {
-        return Err(Unchecked::StillReading);
-    }
+    crate::features::conversations::live_look_now(state, os, home)
+        .map_err(|_| Unchecked::Unreadable)?;
+    let rows = scoped_rows(state, now_ms, scope)?;
     let model = state
         .conversations
         .live_model_checked()
         .map_err(|_| Unchecked::Unreadable)?;
-    let running = crate::features::places::running_at_last_look(state);
     let (desktop, running_places) = crate::features::places::with_book(state, |book| {
         (
             DesktopApps::of(book),
@@ -227,12 +326,42 @@ pub fn read(state: &Arc<AppState>, now_ms: i64) -> Result<OpenNow, Unchecked> {
         }
     }
     for entry in &model.entries {
-        reader.live_entry(entry);
+        reader.live_entry(entry, &rows);
     }
     reader.apps(&running_places, &model);
     Ok(OpenNow {
         items: reader.items,
     })
+}
+
+/// The index's chats in `scope`, every one of the last week and every
+/// open one, each paused one said so; a project's with the window's
+/// working set too (a worktree outside its folder is its by the project
+/// the index found for it).
+fn scoped_rows(
+    state: &Arc<AppState>,
+    now_ms: i64,
+    scope: Scope<'_>,
+) -> Result<Vec<ConversationInfo>, Unchecked> {
+    use crate::features::conversations::commands;
+    let mut rows = commands::scoped_impl(state, now_ms, &|c| scope.holds(c))
+        .map_err(|_| Unchecked::Unreadable)?;
+    if matches!(scope, Scope::Project { .. }) {
+        let known: HashSet<(String, String)> = rows
+            .iter()
+            .map(|row| (row.account_id.clone(), row.id.clone()))
+            .collect();
+        let working = commands::working_impl(state, now_ms).map_err(|_| Unchecked::Unreadable)?;
+        rows.extend(
+            working
+                .into_iter()
+                .filter(|row| !known.contains(&(row.account_id.clone(), row.id.clone()))),
+        );
+    }
+    if !state.conversations.first_pass_done() {
+        return Err(Unchecked::StillReading);
+    }
+    Ok(rows)
 }
 
 /// One [`read`] as it goes.
@@ -331,9 +460,10 @@ impl Reader<'_> {
         }
     }
 
-    /// A chat a process runs that no row above listed (the index hasn't
-    /// read it yet): by the live look's own record of it.
-    fn live_entry(&mut self, entry: &LiveEntry) {
+    /// A chat a process runs that no row above listed as open (the index
+    /// hasn't read it yet, or read it only after the look): by the live
+    /// look's own record of it, named by its row when there is one.
+    fn live_entry(&mut self, entry: &LiveEntry, rows: &[ConversationInfo]) {
         let account = entry.account_id.clone().or_else(|| {
             entry
                 .places
@@ -370,7 +500,11 @@ impl Reader<'_> {
             let name = self.app_name(&cli, || self.tool_name(&entry.tool));
             (cli, name)
         };
-        self.items.push(OpenItem {
+        // The index's row of it, when the index read it after the look.
+        let row = rows
+            .iter()
+            .find(|row| row.account_id == account && row.id == entry.session_id);
+        let mut item = OpenItem {
             account_id: Some(account),
             project_id: None,
             cwd: None,
@@ -385,7 +519,14 @@ impl Reader<'_> {
             ),
             paused: false,
             background: entry.background,
-        });
+        };
+        if let Some(row) = row {
+            let from_row = self.row_item(row);
+            item.project_id = from_row.project_id;
+            item.cwd = from_row.cwd;
+            item.chat = from_row.chat.or(item.chat);
+        }
+        self.items.push(item);
     }
 
     /// Apps open with no chat listed: a desktop App on an Account's

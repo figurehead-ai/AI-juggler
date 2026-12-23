@@ -70,6 +70,40 @@ pub fn working_impl(state: &Arc<AppState>, now_ms: i64) -> AppResult<Vec<Convers
     Ok(rows)
 }
 
+/// 0.5.11: the conversations `keep` holds of that are open now, or
+/// active in the last [`RECENT_MS`], every one (no [`RECENT`] cap: a chat
+/// paused at a weekly limit days ago is one), each paused one said so.
+/// For a guard that must see every chat on an Account or in a project
+/// (`sessions::open_now`), never the window's working set.
+///
+/// # Errors
+///
+/// As [`list_impl`].
+pub fn scoped_impl(
+    state: &Arc<AppState>,
+    now_ms: i64,
+    keep: &dyn Fn(&super::Conversation) -> bool,
+) -> AppResult<Vec<ConversationInfo>> {
+    super::read_if_cold(state)?;
+    let index = &state.conversations;
+    let live: std::collections::HashSet<super::live::Live> =
+        index.live_keys().into_iter().collect();
+    let mut rows = rows_of(
+        state,
+        index.all_where(|c| {
+            keep(c)
+                && (c
+                    .summary
+                    .last_ms
+                    .or(c.summary.started_ms)
+                    .is_some_and(|at| at >= now_ms - RECENT_MS)
+                    || live.contains(&(c.account_id.clone(), c.tool.clone(), c.summary.id.clone())))
+        })?,
+    )?;
+    crate::features::sessions::paused::attach(state, &mut rows);
+    Ok(rows)
+}
+
 /// [`list_impl`]'s rows as the index has them now, without reading any
 /// file or counting subagents (AJ-E3102: the relation counts are made
 /// from these, so they and the lists agree).

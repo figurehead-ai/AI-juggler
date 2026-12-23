@@ -1156,6 +1156,28 @@ pub fn live_tick(state: &Arc<AppState>) -> AppResult<bool> {
     live_tick_on(state, &scan::RealOs, &home)
 }
 
+/// 0.5.11: a look at what is open now made now, over `os`'s processes
+/// (`home` the user's): the whole process table and every session folder
+/// and app record, whatever the live thread's cadence says (a guard,
+/// `sessions::open_now`, never reads an older look).
+///
+/// # Errors
+///
+/// A poisoned lock.
+pub fn live_look_now(
+    state: &Arc<AppState>,
+    os: &dyn scan::Os,
+    home: &std::path::Path,
+) -> AppResult<()> {
+    state
+        .conversations
+        .scanner
+        .lock()
+        .map_err(|_| AppError::StatePoisoned)?
+        .look_fresh();
+    live_tick_on(state, os, home).map(|_| ())
+}
+
 /// [`live_tick`] over `os`'s processes, with `home` the user's home (the
 /// end-to-end tests script the process table; the files read are real).
 ///
