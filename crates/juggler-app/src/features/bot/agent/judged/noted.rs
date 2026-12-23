@@ -496,6 +496,62 @@ fn told_none(rec: &[Line]) -> bool {
     counts.is_empty() || counts.iter().all(|c| c == "0")
 }
 
+/// "You've asked about X and Y": each thing said asked of that neither
+/// the user's words this conversation nor a given line of their asking
+/// or telling ("You asked about project “mobile” 5 times", "You told
+/// Bot: “Short reports”") speaks of (no content word of it is there, a
+/// word's longer form its own: "reminder" of "remind me"), the first
+/// such, or `None`. The ask ends at its first comma, where the next
+/// clause starts.
+#[must_use]
+pub fn unasked(r: &Read, rec: &[Line], users_words: &str, lang: BotLang) -> Option<String> {
+    let g = grammar::of(lang);
+    if r.negated {
+        return None;
+    }
+    let low = lower(&r.text);
+    let asking = |l: &Line| {
+        let ll = lower(&l.text);
+        super::record::told_line(&l.text)
+            || g.asked
+                .iter()
+                .chain(grammar::EN.asked)
+                .any(|w| !text::find_form(&ll, w).is_empty())
+    };
+    let one_word = |a: &str, b: &str| {
+        a == b || (a.len().min(b.len()) >= 4 && (a.starts_with(b) || b.starts_with(a)))
+    };
+    let mut theirs: BTreeSet<String> = content(users_words, g).into_iter().collect();
+    for l in rec.iter().filter(|l| l.section.is_record() && asking(l)) {
+        theirs.extend(content(&l.text, g));
+    }
+    for y in ["you've", "you have", "you"] {
+        for i in text::find_form(&low, y) {
+            let after = &low[i + y.len()..];
+            let a = after.trim_start();
+            if a.len() == after.len() {
+                continue;
+            }
+            let Some(verb) = g
+                .asked
+                .iter()
+                .find(|s| a.starts_with(**s) && at(a, s.len()).is_none_or(|c| !is_word(c)))
+            else {
+                continue;
+            };
+            let rest = &a[verb.len()..];
+            let rest = &rest[..rest.find(['.', ';', '?', '!', ',']).unwrap_or(rest.len())];
+            for part in rest.split(" and ") {
+                let said = content(part, g);
+                if !said.is_empty() && !said.iter().any(|w| theirs.iter().any(|t| one_word(w, t))) {
+                    return Some(part.trim().to_owned());
+                }
+            }
+        }
+    }
+    None
+}
+
 /// "You told me …" while nothing told is held.
 fn nothing_told(r: &Read, lang: BotLang) -> bool {
     let g = grammar::of(lang);
