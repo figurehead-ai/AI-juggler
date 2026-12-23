@@ -901,10 +901,11 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // 0.5.10 (run 8, 14 and 55): "the app called “web”" when every App
     // was listed and none is.
     let all_said: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
-    if sentences
-        .iter()
-        .any(|(t, _)| called::uncalled(t, cx.given).is_some())
-        || called::asked_uncalled(cx.question, &all_said.join(" "), cx.given).is_some()
+    if !cx.tiers
+        && (sentences
+            .iter()
+            .any(|(t, _)| called::uncalled(t, cx.given).is_some())
+            || called::asked_uncalled(cx.question, &all_said.join(" "), cx.given).is_some())
     {
         return Err(Refusal::NotCalled);
     }
