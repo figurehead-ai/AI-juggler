@@ -256,3 +256,12 @@ Question 1's design check (try 2's debug logs, 35 designed parts on its path) fo
 7. **"Nothing is compacted"** stays true of what is sent now. The sitting rule is a rule about old answers: an answer from an older sitting, or to the same question asked again, is left out of the conversation part. The debug log says so, with the reason.
 8. **Labels go by what the answer used and cites**, not by what was present in the request. A block that was present but not used doesn't make an answer "From what Bot knows".
 
+9. **§3.6's two tiers, as built** (`crates/juggler-app/src/features/bot/agent/judged/`). One record of what a step was given and one reader (sentences, figures, frames, names) serve every check. The grammar each check reads is data per language, beside the thing it describes: an act tool's done and will words sit beside the tool, and the nouns that name the user's memory as a whole sit on the user node's kind.
+   - **Hard** (2 redrafts, then the last resort): a secret; a figure, name or count that nothing given holds; denying what the context holds; claiming that Bot did something this turn that no tool did. The last one is added to §3.6's list because it is a false claim the user would act on ("I've set a watch", and no watch exists).
+   - **Note** (every other class, folded into one fix-it note per draft, 2 redrafts, then the draft ships): each note quotes the sentence and the given line. Notes never lead to the last resort.
+   - **What is given:** a tool's result always (only the step's own wording is left out). The user's words hold a figure, time or name said back, never a denial or a claimed act. Bot's own earlier reply is a note (said before) only for the same figure of the same subject. An earlier turn's line holds a figure of its own first named subject while its record is unchanged; changed, the note quotes the line as it is now; unreadable, it is a note.
+   - **Known gaps** (cause, then owner):
+     - unread-6 and -7: "per-client" resolves only by meaning to the per-account lines. Owner: group 1, the context.
+     - unread-8 and -9: "it" is the account, and the guide never speaks of it. Owner: subject binding, a later group.
+     - unread-23 and -24: the context. Owner: group 1.
+     - read_first: the class is removed; a draft that only asks back is the model's own call, read by the reviewers.
