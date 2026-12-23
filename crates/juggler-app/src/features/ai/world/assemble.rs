@@ -545,9 +545,6 @@ fn kind_patterns(
     question: &str,
     now: i64,
 ) -> Vec<(String, f32)> {
-    let Some(pattern) = super::pack::Sort::Pattern.node_kind() else {
-        return Vec::new();
-    };
     let said: Vec<&str> = kinds_said(question)
         .into_iter()
         .map(|(kind, _)| kind)
@@ -555,28 +552,24 @@ fn kind_patterns(
     if said.is_empty() {
         return Vec::new();
     }
-    let mut rows: Vec<gyrus::NodeRow> = reader
-        .between(pattern, (now - KIND_PATTERNS_MS, now), WALK_CAP)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|row| row.valid_to.is_none() && !row.archived)
-        .collect();
-    rows.sort_by(|a, b| super::pattern::by_strength(b, a, now));
+    // 0.5.11 (the reviewer): each kind's strongest over every current
+    // Pattern about its records in the window, by count then strength
+    // (`memories::strongest_patterns`), never the window's latest few.
     let mut out = Vec::new();
     for kind in said {
-        let about = |row: &&gyrus::NodeRow| {
-            // `pattern:<event kind>:<subject key>`
-            row.key
-                .splitn(3, ':')
-                .nth(2)
-                .and_then(super::pack::kind_of_key)
-                .is_some_and(|k| k.name == kind)
-        };
         out.extend(
-            rows.iter()
-                .filter(about)
-                .take(MEMORIES_PER_SEED)
-                .map(|row| (row.key.clone(), MEMORY_SEED)),
+            super::memories::strongest_patterns(
+                reader,
+                now,
+                super::memories::Which {
+                    of_kind: Some(kind),
+                    since: Some(now - KIND_PATTERNS_MS),
+                    ..super::memories::Which::default()
+                },
+                MEMORIES_PER_SEED,
+            )
+            .into_iter()
+            .map(|row| (row.key, MEMORY_SEED)),
         );
     }
     out
@@ -598,15 +591,21 @@ fn none_on_record(
     else {
         return String::new();
     };
-    let Some(pattern) = super::pack::Sort::Pattern.node_kind() else {
-        return String::new();
-    };
     let mut kept: Vec<&str> = Vec::new();
     let mut theirs: BTreeSet<String> = BTreeSet::new();
-    for row in reader
-        .between(pattern, (now - KIND_PATTERNS_MS, now), WALK_CAP)
-        .unwrap_or_default()
-    {
+    // 0.5.11: the Patterns about records of its kind only, by count over
+    // every one (`memories::strongest_patterns`): the user's own many
+    // never crowd them out of the read.
+    for row in super::memories::strongest_patterns(
+        reader,
+        now,
+        super::memories::Which {
+            of_kind: Some(kind.name),
+            since: Some(now - KIND_PATTERNS_MS),
+            ..super::memories::Which::default()
+        },
+        WALK_CAP,
+    ) {
         // `pattern:<event kind>:<subject key>`
         let mut parts = row.key.splitn(3, ':');
         let (Some(event), Some(subject)) = (parts.nth(1), parts.next()) else {
@@ -724,7 +723,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         .collect();
     let named_none = records.iter().all(|(key, _)| key == super::link::USER_KEY);
     for (key, weight) in records {
-        for row in super::memories::about(&reader, &key, MEMORIES_PER_SEED) {
+        for row in super::memories::about(&reader, &key, MEMORIES_PER_SEED, now) {
             if Some(row.kind.as_str()) != event_kind
                 && ablated(&row.key).is_none()
                 && !given.iter().any(|(k, _)| *k == row.key)

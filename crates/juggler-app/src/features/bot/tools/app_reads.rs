@@ -340,6 +340,8 @@ impl Reads for AppReads {
 
     fn memories(&self, query: &str) -> Result<Vec<crate::features::ai::tools::Row>, ToolError> {
         use juggler_core::storage::memory::Kind;
+        const SHOWN: usize = 40;
+        const PAGE: u32 = 200;
         let words: Vec<String> = query
             .split_whitespace()
             .map(str::to_lowercase)
@@ -353,16 +355,39 @@ impl Reads for AppReads {
         let store = storage.memory();
         let mut rows = Vec::new();
         // What the user stated to Bot (an alias, a focus, a note): their
-        // own words, current records only; nothing an agent wrote.
+        // own words, current records only; nothing an agent wrote. With
+        // words, every one is searched, newest first (0.5.11, the
+        // reviewer: the latest 40 left older told items unfindable); at
+        // most `SHOWN` of each kind go back.
         for kind in [Kind::Preference, Kind::Note] {
-            for record in store
-                .current_of_kind(kind, None, 40)
-                .map_err(|_| ToolError::Failed("the memory couldn't be read"))?
-            {
-                let row = crate::features::bot::memory::row_of(&record);
-                let title = row.title.to_lowercase();
-                if words.is_empty() || words.iter().any(|w| title.contains(w.as_str())) {
-                    rows.push(row);
+            let mut after: Option<(i64, String)> = None;
+            let mut shown = 0;
+            'pages: loop {
+                let page = store
+                    .current_of_kind(
+                        kind,
+                        after.as_ref().map(|(at, id)| (*at, id.as_str())),
+                        PAGE,
+                    )
+                    .map_err(|_| ToolError::Failed("the memory couldn't be read"))?;
+                let Some(last) = page.last() else {
+                    break;
+                };
+                after = Some((last.created_ms, last.id.clone()));
+                let whole = page.len() == PAGE as usize;
+                for record in page {
+                    let row = crate::features::bot::memory::row_of(&record);
+                    let title = row.title.to_lowercase();
+                    if words.is_empty() || words.iter().any(|w| title.contains(w.as_str())) {
+                        rows.push(row);
+                        shown += 1;
+                        if shown >= SHOWN {
+                            break 'pages;
+                        }
+                    }
+                }
+                if !whole {
+                    break;
                 }
             }
         }

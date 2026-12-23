@@ -360,39 +360,51 @@ fn screen_kinds(
     now: i64,
     covered: &mut Vec<String>,
 ) -> [ScreenKind; 4] {
-    use super::memory_screen::listed_for_bot;
-    use crate::features::ai::world::pack;
+    use super::memory_screen::{listed_for_bot, listed_for_bot_keys};
+    use crate::features::ai::world::{memories, pack};
     let count = |code: &str| {
         counts
             .and_then(|c| c.sorts.iter().find(|s| s.sort == code))
             .map_or(0, |s| usize::try_from(s.count).unwrap_or(0))
     };
     let rows = |code: &str| listed_for_bot(storage, code, ROWS_READ, now);
+    // 0.5.11 (the reviewer): the strongest Patterns over every one, by
+    // count then strength, as the card picks them, the user's own named
+    // before the feed's, each read until full: never the list's latest
+    // page re-sorted, nor the feed's many ahead of the user's habits.
+    let (own, feed) = memories::strongest_own_and_feed(
+        &storage.world(),
+        now,
+        ((NAMED_MAX, NAMED_MAX), 0),
+        &mut |row, _| {
+            listed_for_bot_keys(storage, std::slice::from_ref(&row.key), now)
+                .into_iter()
+                .find(|l| l.item.noticed_key.is_none())
+        },
+    );
+    // The list's pattern sort shows what Bot learned (an observed record,
+    // `noticed_key`) beside the Patterns: those are said as noticed, and
+    // only counted out here.
+    let seen: Vec<_> = rows(Sort::Pattern.code())
+        .into_iter()
+        .filter(|l| l.item.noticed_key.is_some())
+        .collect();
     let (patterns, facts, rules, ideas) = (
-        rows(Sort::Pattern.code()),
+        own.into_iter().chain(feed).collect::<Vec<_>>(),
         rows(Sort::State.code()),
         rows(Sort::Procedure.code()),
         rows(pack::REFLECTION),
     );
-    for listed in [&patterns, &facts, &rules, &ideas]
+    for listed in [&seen, &patterns, &facts, &rules, &ideas]
         .into_iter()
         .chain([&rows(Sort::Note.code()), &rows(Sort::Commitment.code())])
     {
         covered.extend(listed.iter().map(|l| l.item.key.clone()));
     }
-    let (seen, mut patterns): (Vec<_>, Vec<_>) = patterns
-        .into_iter()
-        .partition(|l| l.item.noticed_key.is_some());
     // 0.5.11 (the reviewers on "What do you know about me ?": Team's 6
     // limit hits and Work's 4 were behind "16 more patterns" while
-    // twice-seen ones were named): the Patterns by strength, the most
-    // events first, then the latest; the screen keeps its own order.
-    patterns.sort_by(|a, b| {
-        b.item
-            .events
-            .cmp(&a.item.events)
-            .then(b.item.at_ms.cmp(&a.item.at_ms))
-    });
+    // twice-seen ones were named): in the strongest's order; the screen
+    // keeps its own.
     let (mirrors, facts): (Vec<_>, Vec<_>) = facts
         .into_iter()
         .partition(|l| l.predicate.as_deref().is_some_and(pack::about_you));

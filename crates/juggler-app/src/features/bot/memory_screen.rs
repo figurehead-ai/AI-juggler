@@ -440,6 +440,35 @@ pub fn listed_for_bot(storage: &Storage, sort: &str, limit: u32, now_ms: i64) ->
         .collect()
 }
 
+/// [`listed_for_bot`] for these nodes, in this order, as the list shows
+/// each (0.5.11: Bot's memory lines name the strongest Patterns,
+/// [`crate::features::ai::world::memories::strongest_patterns`], never the
+/// list's latest page re-sorted). Those the list doesn't show are left out.
+#[must_use]
+pub fn listed_for_bot_keys(storage: &Storage, keys: &[String], now_ms: i64) -> Vec<BotListed> {
+    if !storage.world().installed() {
+        return Vec::new();
+    }
+    let screen = storage.memory_screen();
+    let listed = screen.listed(listing());
+    let rows: Vec<ItemRow> = keys
+        .iter()
+        .filter_map(|key| listed.item(key).ok().flatten())
+        .collect();
+    let (names, links) = names_for(storage, &rows);
+    rows.iter()
+        .filter_map(|row| {
+            let item = row_of(storage, &names, &links, row, now_ms)?;
+            let predicate = row
+                .props
+                .get("predicate")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            Some(BotListed { item, predicate })
+        })
+        .collect()
+}
+
 /// The filter the screen asked for.
 ///
 /// # Errors

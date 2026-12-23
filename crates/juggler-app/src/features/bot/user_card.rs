@@ -162,9 +162,14 @@ pub fn told(storage: &juggler_core::storage::Storage, facts_max: usize) -> Told 
     let mut out = Told::default();
     if storage.world().installed() {
         let state_kind = Sort::State.node_kind().unwrap_or_default();
-        for row in memories::about(&storage.world(), USER_KEY, ABOUT_READ)
-            .into_iter()
-            .filter(|row| row.kind == state_kind && row.authority == gyrus::Authority::User)
+        for row in memories::about(
+            &storage.world(),
+            USER_KEY,
+            ABOUT_READ,
+            crate::commands::now_millis(),
+        )
+        .into_iter()
+        .filter(|row| row.kind == state_kind && row.authority == gyrus::Authority::User)
         {
             let predicate = row
                 .props
@@ -388,7 +393,7 @@ pub fn learned_line(record: &juggler_core::storage::memory::Record, now_ms: i64)
 /// record's subject and its Patterns' `about`) is a group of feed posts:
 /// its kind as the observation kept it.
 fn in_feed(about: &str) -> bool {
-    about.split(':').nth(1) == Some("group")
+    crate::features::ai::world::memories::about_the_feed(about)
 }
 
 /// What Bot noticed (Bot memory v2 §9): the things learned from what the
@@ -402,10 +407,8 @@ pub fn noticed(
     world: &World,
     on_device: bool,
 ) -> Noticed {
-    use crate::features::ai::world::{memories, pack::Sort, pattern};
+    use crate::features::ai::world::memories;
     use juggler_core::storage::memory::Kind;
-    /// The Patterns read to pick the strongest from.
-    const PATTERNS_READ: usize = 30;
     /// The things learned from what the user does read.
     const OBSERVED_READ: u32 = 3;
     let mut out = Noticed::default();
@@ -450,42 +453,21 @@ pub fn noticed(
             .filter(|said| said.source != memories::Source::User)
             .map(|said| memories::recent_first(&memories::line(&said, now), &row.props, now, &zone))
     };
-    if let Some(kind) = Sort::Pattern.node_kind() {
-        let mut rows = reader
-            .between(kind, (0, now), PATTERNS_READ)
-            .unwrap_or_default();
-        let count = |row: &gyrus::NodeRow| {
-            row.props
-                .get("count")
-                .and_then(serde_json::Value::as_i64)
-                .unwrap_or(0)
-        };
-        rows.sort_by(|a, b| {
-            count(b)
-                .cmp(&count(a))
-                .then_with(|| pattern::by_strength(b, a, now))
-        });
-        for row in &rows {
-            let feed = row
-                .props
-                .pointer("/same/about")
-                .and_then(serde_json::Value::as_str)
-                .is_some_and(in_feed);
-            let (list, most) = if feed {
-                (&mut out.feed, FEED_MAX)
-            } else {
-                (&mut out.items, NOTICED_MAX)
-            };
-            if list.len() >= most || (feed && count(row) < FEED_STRONG) {
-                continue;
-            }
-            if let Some(line) = said(row) {
-                list.push(Keyed::new(
-                    with_sure(&line, row.confidence),
-                    vec![row.key.clone()],
-                ));
-            }
-        }
+    {
+        // The strongest over every current Pattern, the user's own and the
+        // feed's each read until full, never the latest few nor a first
+        // few shared by both (0.5.11, the reviewer).
+        let (own, feed) = memories::strongest_own_and_feed(
+            &reader,
+            now,
+            ((NOTICED_MAX, FEED_MAX), FEED_STRONG),
+            &mut |row, _| {
+                said(row)
+                    .map(|line| Keyed::new(with_sure(&line, row.confidence), vec![row.key.clone()]))
+            },
+        );
+        out.items.extend(own);
+        out.feed.extend(feed);
     }
     for (line, feed) in learned {
         if feed {

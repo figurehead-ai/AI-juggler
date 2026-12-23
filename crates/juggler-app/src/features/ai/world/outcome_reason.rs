@@ -207,8 +207,12 @@ pub fn entity_reason(
     now_ms: i64,
     zone: &TimeZone,
 ) -> Option<String> {
-    let kind = pack::Sort::Pattern.node_kind()?;
-    let rows = reader.linked_to(key, INVOLVES, kind, PATTERNS_READ).ok()?;
+    // 0.5.11 (the reviewer): its strongest Patterns, never its latest few.
+    let which = super::memories::Which {
+        involves: Some(key),
+        ..super::memories::Which::default()
+    };
+    let rows = super::memories::strongest_patterns(reader, now_ms, which, PATTERNS_READ);
     let best = rows
         .iter()
         .filter(|row| pattern::subject(&row.props) == Some(key))
@@ -229,9 +233,6 @@ pub fn entity_reason(
     let room = name.chars().count().saturating_sub(over).max(4);
     compose(&shortened(name, room))
 }
-
-/// The link from a memory to the entities it is about.
-const INVOLVES: &str = "involves";
 
 #[cfg(test)]
 mod tests {

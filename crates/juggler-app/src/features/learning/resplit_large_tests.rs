@@ -263,7 +263,119 @@ fn a_large_store_made_before_the_split_by_act_moves_onto_it_once() {
     };
     let patterns_again = action_nodes(&state, pack::Sort::Pattern);
     assert_eq!(patterns_again, patterns_after, "moved once");
+    // 0.5.11: the strongest Patterns over all of them, as the card and
+    // the memory lines read them every turn, timed here (the best of 5).
+    let (strongest_ms, strongest_rows, card_ms) = {
+        let storage = state.storage.lock().unwrap();
+        let now = crate::commands::now_millis();
+        let mut best = Duration::MAX;
+        let mut rows = 0;
+        for _ in 0..5 {
+            let started = Instant::now();
+            rows = crate::features::ai::world::memories::strongest_patterns(
+                &storage.world(),
+                now,
+                crate::features::ai::world::memories::Which::default(),
+                30,
+            )
+            .len();
+            best = best.min(started.elapsed());
+        }
+        let world = crate::features::bot::world::World {
+            now_ms: now,
+            ..crate::features::bot::world::World::default()
+        };
+        let mut card = Duration::MAX;
+        for _ in 0..5 {
+            let started = Instant::now();
+            let _ = crate::features::bot::user_card::noticed(&storage, &world, true);
+            card = card.min(started.elapsed());
+        }
+        (best.as_micros(), rows, card.as_micros())
+    };
+    // 0.5.11 (the reviewer): a whole turn's smart context on this store,
+    // and the per-record Pattern read before (the latest N linked) and
+    // after (ranked over every one), for every record with Patterns.
+    let (turn_us, old_read_us, new_read_us, records_read) = {
+        use crate::features::ai::world::{assemble, memories};
+        let now = crate::commands::now_millis();
+        let world = crate::features::bot::world::World {
+            now_ms: now,
+            ..crate::features::bot::world::World::default()
+        };
+        let mut turn = BTreeMap::new();
+        for (question, about_user) in [
+            ("What have you figured out about me so far?", true),
+            ("what's going on with my projects?", false),
+            ("how many accounts do I have?", false),
+        ] {
+            let ask = assemble::Ask {
+                question,
+                world: &world,
+                rows: &[],
+                screen: None,
+                vector: None,
+                topic: None,
+                recent: &[],
+                observed: true,
+                facets: &[],
+                about_user,
+                room: 0,
+                skip: &[],
+            };
+            let mut best = Duration::MAX;
+            for _ in 0..3 {
+                let started = Instant::now();
+                let _ = assemble::assemble(&state, &ask);
+                best = best.min(started.elapsed());
+            }
+            turn.insert(question.to_owned(), best.as_micros());
+        }
+        let storage = state.storage.lock().unwrap();
+        let reader = storage.world();
+        let pattern = pack::Sort::Pattern.node_kind().unwrap();
+        let mut records: Vec<String> = vec![crate::features::ai::world::link::USER_KEY.to_owned()];
+        let mut after = 0;
+        loop {
+            let page = reader.of_kind("project", after, 500).unwrap_or_default();
+            let Some(last) = page.last().map(|r| r.id) else {
+                break;
+            };
+            after = last;
+            records.extend(page.into_iter().map(|r| r.key));
+        }
+        let (mut old_read, mut new_read) = (Duration::MAX, Duration::MAX);
+        for _ in 0..3 {
+            let started = Instant::now();
+            for key in &records {
+                let _ = reader.linked_to(key, "involves", pattern, 20);
+            }
+            old_read = old_read.min(started.elapsed());
+            let started = Instant::now();
+            for key in &records {
+                let which = memories::Which {
+                    involves: Some(key),
+                    ..memories::Which::default()
+                };
+                let _ = memories::strongest_patterns(&reader, now, which, 20);
+            }
+            new_read = new_read.min(started.elapsed());
+        }
+        (
+            turn,
+            old_read.as_micros(),
+            new_read.as_micros(),
+            records.len(),
+        )
+    };
     let figures = json!({
+        "turn_context_us": turn_us,
+        "records_read": records_read,
+        "per_record_pattern_reads_old_us": old_read_us,
+        "per_record_pattern_reads_new_us": new_read_us,
+        "strongest_patterns_30_us": strongest_ms,
+        "strongest_patterns_rows": strongest_rows,
+        "card_noticed_us": card_ms,
         "observations": obs_after.len(),
         "patterns_before": patterns_before.len(),
         "patterns_purged_by_the_failed_pass_forgotten_learned": purged,

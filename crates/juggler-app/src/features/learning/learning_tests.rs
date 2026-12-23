@@ -1077,3 +1077,133 @@ fn the_cards_habits_carry_their_nodes_and_each_opens_on_bots_memory() {
         );
     }
 }
+
+/// 0.5.11 (the reviewer: the card read the 30 latest Patterns and sorted
+/// those, so a busy day of one-off acts hid the habit seen 16 times): a
+/// Pattern counted 16 times, last 10 days ago, leads 40 newer ones
+/// counted once, on the user's card and in Bot's memory lines, both read
+/// through `memories::strongest_patterns`.
+#[test]
+fn the_most_counted_habit_leads_the_card_and_the_memory_lines_over_newer_one_offs() {
+    use crate::features::ai::world::memories;
+    let (_dir, state) = world_state();
+    let now = crate::commands::now_millis();
+    {
+        let storage = state.storage.lock().unwrap();
+        let web = storage
+            .projects()
+            .ensure(std::path::Path::new("/lab/web"))
+            .unwrap()
+            .id
+            .to_string();
+        for day in 0..16 {
+            let at = now - (25 - day) * DAY;
+            assert!(record_in(
+                &storage,
+                &act("opened", "project", &web, None),
+                at
+            ));
+        }
+        for n in 0..40 {
+            let id = storage
+                .projects()
+                .ensure(std::path::Path::new(&format!("/lab/one-off-{n:02}")))
+                .unwrap()
+                .id
+                .to_string();
+            assert!(record_in(
+                &storage,
+                &act("opened", "project", &id, None),
+                now - HOUR - n * 60_000
+            ));
+        }
+    }
+    pass(&state);
+    let storage = state.storage.lock().unwrap();
+    let first = memories::strongest_patterns(&storage.world(), now, memories::Which::default(), 1);
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].props["count"], 16, "{:?}", first[0].props);
+    let world = crate::features::bot::world::World {
+        now_ms: now,
+        ..crate::features::bot::world::World::default()
+    };
+    let card = crate::features::bot::user_card::noticed(&storage, &world, true);
+    assert!(
+        card.items
+            .first()
+            .is_some_and(|l| l.text.contains("\u{201c}web\u{201d}") && l.text.contains("16 times")),
+        "{:?}",
+        card.items
+    );
+    assert_eq!(card.items[0].nodes, vec![first[0].key.clone()]);
+    drop(storage);
+    let lines = crate::features::bot::about::lines(&state, "memory", true, now, &[]);
+    let web = lines
+        .iter()
+        .position(|l| l.contains("\u{201c}web\u{201d}") && l.contains("16 times"))
+        .expect("the 16-times habit is in the memory lines");
+    let one_off = lines.iter().position(|l| l.contains("one-off-"));
+    assert!(one_off.is_none_or(|o| web < o), "{lines:#?}");
+    assert!(lines[web].contains("16 times"), "{lines:#?}");
+}
+
+/// 0.5.11 (the reviewer: a first 30 shared by the user's own habits and
+/// the feed's lets 30 stronger feed Patterns empty the card's own list):
+/// one own habit counted 16 times behind 40 feed groups counted 20 times
+/// each is still on the card and named in Bot's memory lines.
+#[test]
+fn the_users_own_habit_is_never_crowded_out_by_stronger_feed_patterns() {
+    let (_dir, state) = world_state();
+    let now = crate::commands::now_millis();
+    {
+        let storage = state.storage.lock().unwrap();
+        let web = storage
+            .projects()
+            .ensure(std::path::Path::new("/lab/web"))
+            .unwrap()
+            .id
+            .to_string();
+        for day in 0..16 {
+            let at = now - (20 - day) * DAY;
+            assert!(record_in(
+                &storage,
+                &act("opened", "project", &web, None),
+                at
+            ));
+        }
+        for n in 0..40 {
+            let grp = format!("grp-{n:02}");
+            for day in 0..20 {
+                let at = now - (21 - day) * DAY + n * 60_000;
+                assert!(record_in(
+                    &storage,
+                    &act("dismissed", "group", &grp, Some(&grp)),
+                    at
+                ));
+            }
+        }
+    }
+    pass(&state);
+    let storage = state.storage.lock().unwrap();
+    let world = crate::features::bot::world::World {
+        now_ms: now,
+        ..crate::features::bot::world::World::default()
+    };
+    let card = crate::features::bot::user_card::noticed(&storage, &world, true);
+    assert!(
+        card.items
+            .iter()
+            .any(|l| l.text.contains("\u{201c}web\u{201d}") && l.text.contains("16 times")),
+        "{:?}",
+        card.items
+    );
+    assert_eq!(card.feed.len(), crate::features::bot::user_card::FEED_MAX);
+    drop(storage);
+    let lines = crate::features::bot::about::lines(&state, "memory", true, now, &[]);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("\u{201c}web\u{201d}") && l.contains("16 times")),
+        "{lines:#?}"
+    );
+}
