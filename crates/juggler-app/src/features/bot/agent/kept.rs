@@ -34,32 +34,29 @@ const LEFT: [&str; 10] = [
 /// within four words.
 #[must_use]
 pub(super) fn claims_told(text: &str) -> bool {
-    let (_, own) = crate::features::bot::check::split_quotes(text);
-    own.split([',', ';', ':', '.', '\u{2014}'])
-        .flat_map(|c| c.split(" but "))
-        .any(|clause| {
-            let said = words(clause);
-            if said
-                .iter()
-                .any(|w| w.ends_with("n't") || LEFT.contains(&w.as_str()))
-            {
-                return false;
-            }
-            said.iter().enumerate().any(|(at, w)| {
-                matches!(w.as_str(), "you" | "you've" | "you'd")
-                    && said
-                        .iter()
-                        .skip(at + 1)
-                        .take(3)
-                        .position(|v| ASKED.contains(&v.as_str()))
-                        .is_some_and(|by| {
-                            said.iter()
-                                .skip(at + 2 + by)
-                                .take(4)
-                                .any(|k| KEEP.iter().any(|keep| k.starts_with(keep)))
-                        })
-            })
+    clauses(text).any(|said| {
+        you_then(&said, &|v| ASKED.contains(&v), &|verb| {
+            said.iter()
+                .skip(verb + 1)
+                .take(4)
+                .any(|k| KEEP.iter().any(|keep| k.starts_with(keep)))
         })
+    })
+}
+
+/// Whether `said` has "you" (or "you've", "you'd") with a word `verb`
+/// takes at most two words after it, for which `then` (given the verb's
+/// place) holds.
+fn you_then(said: &[String], verb: &dyn Fn(&str) -> bool, then: &dyn Fn(usize) -> bool) -> bool {
+    said.iter().enumerate().any(|(at, w)| {
+        matches!(w.as_str(), "you" | "you've" | "you'd")
+            && said
+                .iter()
+                .skip(at + 1)
+                .take(3)
+                .position(|v| verb(v))
+                .is_some_and(|by| then(at + 1 + by))
+    })
 }
 
 /// 0.5.11 (the reviewers' q1 to q5: "You mentioned you work on “web”"
@@ -71,20 +68,11 @@ pub(super) fn claims_told(text: &str) -> bool {
 #[must_use]
 pub(super) fn claims_said_to_bot(text: &str) -> bool {
     clauses(text).any(|said| {
-        said.iter().enumerate().any(|(at, w)| {
-            matches!(w.as_str(), "you" | "you've" | "you'd")
-                && said
-                    .iter()
-                    .skip(at + 1)
-                    .take(3)
-                    .position(|v| matches!(v.as_str(), "told" | "mentioned"))
-                    .is_some_and(|by| {
-                        let verb = &said[at + 1 + by];
-                        verb == "mentioned"
-                            || said
-                                .get(at + 2 + by)
-                                .is_some_and(|o| matches!(o.as_str(), "me" | "bot"))
-                    })
+        you_then(&said, &|v| matches!(v, "told" | "mentioned"), &|verb| {
+            said[verb] == "mentioned"
+                || said
+                    .get(verb + 1)
+                    .is_some_and(|o| matches!(o.as_str(), "me" | "bot"))
         })
     })
 }

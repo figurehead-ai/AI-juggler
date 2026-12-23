@@ -116,12 +116,18 @@ pub(crate) fn write_through_gate(
 
 /// A limit notice `key` on the folder `folder`, recorded at `at`.
 pub(crate) fn limit_notice(storage: &Storage, key: String, folder: &str, at: i64) {
+    notice_on(storage, key, "limit", folder, at);
+}
+
+/// A notice `key` of `kind` on the folder `folder`, recorded at `at`, as
+/// the watchers record it.
+pub(crate) fn notice_on(storage: &Storage, key: String, kind: &str, folder: &str, at: i64) {
     storage
         .notices()
         .record(
             &NewNotice {
                 key,
-                kind: "limit".to_owned(),
+                kind: kind.to_owned(),
                 origin: "app".to_owned(),
                 title: "a generic line".to_owned(),
                 data: format!(r#"{{"target": {{"account_id": "{folder}"}}}}"#),

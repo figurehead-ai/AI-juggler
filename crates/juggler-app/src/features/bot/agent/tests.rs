@@ -45,7 +45,7 @@ pub(super) fn goal(question: &str) -> Goal {
     }
 }
 
-fn cx<'a>(
+pub(super) fn cx<'a>(
     reads: &'a dyn Reads,
     registry: &'a crate::features::ai::tools::registry::ToolRegistry,
     stop: &'a Stop,

@@ -136,14 +136,9 @@ pub fn asked_again(
 /// Whether `a` and `b` are the same words, case, spacing and punctuation
 /// aside (in any language).
 fn same_words(a: &str, b: &str) -> bool {
-    let words = |t: &str| -> Vec<String> {
-        t.split(|c: char| !c.is_alphanumeric())
-            .filter(|w| !w.is_empty())
-            .map(str::to_lowercase)
-            .collect()
-    };
-    let a = words(a);
-    !a.is_empty() && a == words(b)
+    use crate::features::review::lines::plain_words;
+    let a = plain_words(a);
+    !a.is_empty() && a == plain_words(b)
 }
 
 /// How many of `kept` (newest first) are in the current sitting: the

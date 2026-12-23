@@ -349,24 +349,9 @@ pub(crate) fn truth(fx: &Fixture) -> String {
         .collect();
     let _ = writeln!(out, "- What the user told Bot: {}.", told.join("; "));
     if let Ok(storage) = fx.state.storage.lock()
-        && let Ok(summary) = crate::features::bot::memory_screen::summary(&storage)
+        && let Some(line) = super::install::memory_line(&storage)
     {
-        let sorts: Vec<String> = summary
-            .sorts
-            .iter()
-            .map(|s| format!("{} {}", s.word, s.count))
-            .collect();
-        let _ = writeln!(
-            out,
-            "- Bot's memory: short {}, mid {}, long {}, away {}; {}; told {}, noticed {}.",
-            summary.short,
-            summary.mid,
-            summary.long,
-            summary.away,
-            sorts.join(", "),
-            summary.told,
-            summary.noticed
-        );
+        let _ = writeln!(out, "{line}");
     }
     let _ = writeln!(out, "- Seeding notes:");
     for note in &fx.notes {

@@ -585,14 +585,38 @@ fn rail_opens(state: &std::sync::Arc<crate::state::AppState>, project: &str, now
     }
 }
 
-/// A state with the world model's graph, its tables installed.
-fn world_state() -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
-    let dir = tempfile::tempdir().unwrap();
-    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+/// A state on the data folder `dir`, with the world model's graph and its
+/// tables installed.
+fn ready_state(dir: &std::path::Path) -> std::sync::Arc<crate::state::AppState> {
+    let state = crate::test_support::bare_state(dir.to_path_buf());
     {
         let storage = state.storage.lock().unwrap();
         state.world.ready(&state, &storage).unwrap();
     }
+    state
+}
+
+/// A state with the world model's graph, its tables installed.
+fn world_state() -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
+    let dir = tempfile::tempdir().unwrap();
+    let state = ready_state(dir.path());
+    (dir, state)
+}
+
+/// A state on a copy of the data folder `old` (a store made by an earlier
+/// release's code), never the folder itself.
+pub(super) fn opened_copy(
+    old: &std::path::Path,
+) -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
+    let dir = tempfile::tempdir().unwrap();
+    let status = std::process::Command::new("cp")
+        .arg("-R")
+        .arg(format!("{}/.", old.display()))
+        .arg(dir.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let state = ready_state(dir.path());
     (dir, state)
 }
 
@@ -947,19 +971,7 @@ fn what_the_user_does_becomes_a_behaviour_pattern_with_its_counts() {
 fn a_store_made_before_the_split_by_act_moves_onto_it() {
     use crate::features::ai::world::link::USER_KEY;
     let old = std::path::PathBuf::from(std::env::var("AIJ_OLD_STORE").unwrap());
-    let dir = tempfile::tempdir().unwrap();
-    let status = std::process::Command::new("cp")
-        .arg("-R")
-        .arg(format!("{}/.", old.display()))
-        .arg(dir.path())
-        .status()
-        .unwrap();
-    assert!(status.success());
-    let state = crate::test_support::bare_state(dir.path().to_path_buf());
-    {
-        let storage = state.storage.lock().unwrap();
-        state.world.ready(&state, &storage).unwrap();
-    }
+    let (_dir, state) = opened_copy(&old);
     let about = |grp: &str| format!("observed:group:{grp}:{grp}");
     let before = |grp: &str| format!("pattern:action_observed:{USER_KEY}:{}", about(grp));
     let after = |grp: &str, signal: &str| {
@@ -1078,6 +1090,35 @@ fn the_cards_habits_carry_their_nodes_and_each_opens_on_bots_memory() {
     }
 }
 
+/// The project `/lab/web` opened once a day for 16 days from `first`.
+fn web_opened_16_times(storage: &juggler_core::storage::Storage, first: i64) {
+    let web = storage
+        .projects()
+        .ensure(std::path::Path::new("/lab/web"))
+        .unwrap()
+        .id
+        .to_string();
+    for day in 0..16 {
+        assert!(record_in(
+            storage,
+            &act("opened", "project", &web, None),
+            first + day * DAY
+        ));
+    }
+}
+
+/// The user card's noticed part at `now`, learning on.
+fn card_at(
+    storage: &juggler_core::storage::Storage,
+    now: i64,
+) -> crate::features::bot::user_card::Noticed {
+    let world = crate::features::bot::world::World {
+        now_ms: now,
+        ..crate::features::bot::world::World::default()
+    };
+    crate::features::bot::user_card::noticed(storage, &world, true)
+}
+
 /// 0.5.11 (the reviewer: the card read the 30 latest Patterns and sorted
 /// those, so a busy day of one-off acts hid the habit seen 16 times): a
 /// Pattern counted 16 times, last 10 days ago, leads 40 newer ones
@@ -1090,20 +1131,7 @@ fn the_most_counted_habit_leads_the_card_and_the_memory_lines_over_newer_one_off
     let now = crate::commands::now_millis();
     {
         let storage = state.storage.lock().unwrap();
-        let web = storage
-            .projects()
-            .ensure(std::path::Path::new("/lab/web"))
-            .unwrap()
-            .id
-            .to_string();
-        for day in 0..16 {
-            let at = now - (25 - day) * DAY;
-            assert!(record_in(
-                &storage,
-                &act("opened", "project", &web, None),
-                at
-            ));
-        }
+        web_opened_16_times(&storage, now - 25 * DAY);
         for n in 0..40 {
             let id = storage
                 .projects()
@@ -1123,11 +1151,7 @@ fn the_most_counted_habit_leads_the_card_and_the_memory_lines_over_newer_one_off
     let first = memories::strongest_patterns(&storage.world(), now, memories::Which::default(), 1);
     assert_eq!(first.len(), 1);
     assert_eq!(first[0].props["count"], 16, "{:?}", first[0].props);
-    let world = crate::features::bot::world::World {
-        now_ms: now,
-        ..crate::features::bot::world::World::default()
-    };
-    let card = crate::features::bot::user_card::noticed(&storage, &world, true);
+    let card = card_at(&storage, now);
     assert!(
         card.items
             .first()
@@ -1157,20 +1181,7 @@ fn the_users_own_habit_is_never_crowded_out_by_stronger_feed_patterns() {
     let now = crate::commands::now_millis();
     {
         let storage = state.storage.lock().unwrap();
-        let web = storage
-            .projects()
-            .ensure(std::path::Path::new("/lab/web"))
-            .unwrap()
-            .id
-            .to_string();
-        for day in 0..16 {
-            let at = now - (20 - day) * DAY;
-            assert!(record_in(
-                &storage,
-                &act("opened", "project", &web, None),
-                at
-            ));
-        }
+        web_opened_16_times(&storage, now - 20 * DAY);
         for n in 0..40 {
             let grp = format!("grp-{n:02}");
             for day in 0..20 {
@@ -1185,11 +1196,7 @@ fn the_users_own_habit_is_never_crowded_out_by_stronger_feed_patterns() {
     }
     pass(&state);
     let storage = state.storage.lock().unwrap();
-    let world = crate::features::bot::world::World {
-        now_ms: now,
-        ..crate::features::bot::world::World::default()
-    };
-    let card = crate::features::bot::user_card::noticed(&storage, &world, true);
+    let card = card_at(&storage, now);
     assert!(
         card.items
             .iter()

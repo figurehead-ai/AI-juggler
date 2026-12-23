@@ -42,15 +42,12 @@ fn action_nodes(
             if row.props.get("event").and_then(Value::as_str) != Some(behaviour::ACTION) {
                 continue;
             }
-            let at = |field: &str| {
-                ["same", "fields"]
-                    .iter()
-                    .find_map(|part| row.props.pointer(&format!("/{part}/{field}")))
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
-            };
             let count = row.props.get("count").and_then(Value::as_i64).unwrap_or(0);
-            out.push((row.key, at("about").unwrap_or_default(), at("act"), count));
+            let (about, act) = (
+                behaviour::action_field(&row, "about").unwrap_or_default(),
+                behaviour::action_field(&row, "act"),
+            );
+            out.push((row.key, about, act, count));
         }
     }
     out
@@ -65,19 +62,7 @@ fn a_large_store_made_before_the_split_by_act_moves_onto_it_once() {
     let old = std::path::PathBuf::from(std::env::var("AIJ_LARGE_STORE").unwrap());
     let made: Value =
         serde_json::from_str(&std::fs::read_to_string(old.join("fixture.json")).unwrap()).unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    let status = std::process::Command::new("cp")
-        .arg("-R")
-        .arg(format!("{}/.", old.display()))
-        .arg(dir.path())
-        .status()
-        .unwrap();
-    assert!(status.success());
-    let state = crate::test_support::bare_state(dir.path().to_path_buf());
-    {
-        let storage = state.storage.lock().unwrap();
-        state.world.ready(&state, &storage).unwrap();
-    }
+    let (_dir, state) = super::tests::opened_copy(&old);
     let split = || {
         let storage = state.storage.lock().unwrap();
         storage.app_settings().get(behaviour::SPLIT).unwrap()

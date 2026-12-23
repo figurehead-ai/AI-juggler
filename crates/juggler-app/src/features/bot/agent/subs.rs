@@ -286,13 +286,8 @@ impl Run<'_, '_> {
 /// Whether `text` quotes `task`: four of its words in a row (all of a
 /// shorter task's), case and punctuation aside.
 fn quotes(text: &str, task: &str) -> bool {
-    let words = |t: &str| -> Vec<String> {
-        t.split(|c: char| !c.is_alphanumeric())
-            .filter(|w| !w.is_empty())
-            .map(str::to_lowercase)
-            .collect()
-    };
-    let (said, asked) = (words(text), words(task));
+    use crate::features::review::lines::plain_words;
+    let (said, asked) = (plain_words(text), plain_words(task));
     let run = asked.len().min(4);
     if run == 0 {
         return false;

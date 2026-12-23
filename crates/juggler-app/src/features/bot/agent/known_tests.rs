@@ -15,7 +15,7 @@
 use std::sync::Arc;
 
 use super::super::budget::RunKind;
-use super::super::{Goal, NoSink, Outcome, RunCx, RunEnd, run};
+use super::super::{Goal, NoSink, Outcome, RunEnd, run};
 use crate::features::ai::engine::Embedding;
 use crate::features::ai::tools::ToolError;
 use crate::features::ai::tools::reads::{FeedAsk, FeedWindow, PoolBrief, Reads};
@@ -24,7 +24,7 @@ use crate::features::bot::dto::{BotLang, BotRowInfo, BotRowKind};
 use crate::features::bot::environment::{ClockEnv, MachineStatus};
 use crate::features::bot::fake::{Fake, ScriptStep};
 use crate::features::bot::keyed::Keyed;
-use crate::features::bot::tools::tests::{Fixture, NOW, stop};
+use crate::features::bot::tools::tests::{Fixture, stop};
 use crate::features::bot::world::{World, empty_row};
 use crate::features::feed::dto::FeedItemInfo;
 
@@ -186,19 +186,7 @@ fn refused_twice() -> Fake {
 fn ask(reads: &Knows, question: &str) -> RunEnd {
     let registry = register_all().unwrap();
     let stop = stop();
-    let cx = RunCx {
-        reads,
-        registry: &registry,
-        kind: RunKind::Turn,
-        lane: None,
-        on_device: true,
-        last_messages: true,
-        now_ms: NOW,
-        stop: &stop,
-        user_words: &[],
-        drafts: true,
-        budget: None,
-    };
+    let cx = super::super::tests::cx(reads, &registry, &stop, RunKind::Turn);
     let goal = Goal {
         question: question.to_owned(),
         lang: BotLang::En,

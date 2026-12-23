@@ -61,6 +61,38 @@ pub const PER_PASS: usize = 2_000;
 /// The most patterns one purge reads.
 const PURGE_READ: usize = 500;
 
+/// Every current Pattern and Event, paged by [`PURGE_READ`].
+fn patterns_and_events(
+    reader: &juggler_core::storage::memory::world::WorldReader<'_>,
+) -> Vec<gyrus::NodeRow> {
+    let mut rows = Vec::new();
+    for sort in [pack::Sort::Pattern, pack::Sort::Event] {
+        let Some(kind) = sort.node_kind() else {
+            continue;
+        };
+        let mut after = 0;
+        loop {
+            let page = reader.of_kind(kind, after, PURGE_READ).unwrap_or_default();
+            let Some(last) = page.last().map(|r| r.id) else {
+                break;
+            };
+            after = last;
+            rows.extend(page);
+        }
+    }
+    rows
+}
+
+/// An action Pattern's or Event's `field` (`about`, `act`): its same
+/// fields' (a Pattern's) or its fields' (an Event's).
+pub(crate) fn action_field(row: &gyrus::NodeRow, field: &str) -> Option<String> {
+    ["same", "fields"]
+        .iter()
+        .find_map(|part| row.props.pointer(&format!("/{part}/{field}")))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+}
+
 /// The subject key an observation's acts count under (the derivation's,
 /// [`super::derive::Derived::key`]).
 #[must_use]
@@ -212,35 +244,14 @@ fn resplit_with(state: &Arc<AppState>, storage: &Storage, write: &dyn Fn(&Batch)
     }
     // The Patterns and events from before the split, by the thing.
     let mut old: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
-    for sort in [pack::Sort::Pattern, pack::Sort::Event] {
-        let Some(kind) = sort.node_kind() else {
+    for row in patterns_and_events(&reader) {
+        if row.props.get("event").and_then(Value::as_str) != Some(ACTION)
+            || action_field(&row, ACT).is_some()
+        {
             continue;
-        };
-        let mut after = 0;
-        loop {
-            let page = reader.of_kind(kind, after, PURGE_READ).unwrap_or_default();
-            let Some(last) = page.last().map(|r| r.id) else {
-                break;
-            };
-            after = last;
-            for row in &page {
-                if row.props.get("event").and_then(Value::as_str) != Some(ACTION) {
-                    continue;
-                }
-                let at = |field: &str| {
-                    ["same", "fields"]
-                        .iter()
-                        .find_map(|part| row.props.pointer(&format!("/{part}/{field}")))
-                        .and_then(Value::as_str)
-                        .map(str::to_owned)
-                };
-                if at(ACT).is_some() {
-                    continue;
-                }
-                if let Some(about) = at(ABOUT) {
-                    old.entry(about).or_default().push(row.key.clone());
-                }
-            }
+        }
+        if let Some(about) = action_field(&row, ABOUT) {
+            old.entry(about).or_default().push(row.key);
         }
     }
     if old.is_empty() {
@@ -438,21 +449,7 @@ fn purge(state: &Arc<AppState>, storage: &Storage, now_ms: i64) -> usize {
         .filter(|o| super::derive::weight(&o.signal) != 0.0)
         .map(about_of)
         .collect();
-    let mut rows = Vec::new();
-    for sort in [pack::Sort::Pattern, pack::Sort::Event] {
-        let Some(kind) = sort.node_kind() else {
-            continue;
-        };
-        let mut after = 0;
-        loop {
-            let page = reader.of_kind(kind, after, PURGE_READ).unwrap_or_default();
-            let Some(last) = page.last().map(|r| r.id) else {
-                break;
-            };
-            after = last;
-            rows.extend(page);
-        }
-    }
+    let rows = patterns_and_events(&reader);
     let batch = purge_batch(&rows, &held, &|about| {
         storage.memory().current(about).ok().flatten().is_some()
     });

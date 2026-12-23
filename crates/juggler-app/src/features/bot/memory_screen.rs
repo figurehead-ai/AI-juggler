@@ -426,7 +426,12 @@ pub fn listed_for_bot(storage: &Storage, sort: &str, limit: u32, now_ms: i64) ->
         .page(&filter, None, limit)
         .unwrap_or_default();
     rows.sort_by(|a, b| b.rank().cmp(&a.rank()).then(b.id.cmp(&a.id)));
-    let (names, links) = names_for(storage, &rows);
+    bot_listed(storage, &rows, now_ms)
+}
+
+/// `rows` as the list shows each, with its predicate, in their order.
+fn bot_listed(storage: &Storage, rows: &[ItemRow], now_ms: i64) -> Vec<BotListed> {
+    let (names, links) = names_for(storage, rows);
     rows.iter()
         .filter_map(|row| {
             let item = row_of(storage, &names, &links, row, now_ms)?;
@@ -455,18 +460,7 @@ pub fn listed_for_bot_keys(storage: &Storage, keys: &[String], now_ms: i64) -> V
         .iter()
         .filter_map(|key| listed.item(key).ok().flatten())
         .collect();
-    let (names, links) = names_for(storage, &rows);
-    rows.iter()
-        .filter_map(|row| {
-            let item = row_of(storage, &names, &links, row, now_ms)?;
-            let predicate = row
-                .props
-                .get("predicate")
-                .and_then(Value::as_str)
-                .map(str::to_owned);
-            Some(BotListed { item, predicate })
-        })
-        .collect()
+    bot_listed(storage, &rows, now_ms)
 }
 
 /// The filter the screen asked for.

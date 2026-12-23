@@ -317,20 +317,33 @@ pub(super) fn build(persona: &'static str) -> Fixture {
 /// A notice of `kind` on `folder` at `at`, as the watchers record it.
 fn notice(state: &crate::state::AppState, kind: &str, folder: &str, at: i64) {
     let storage = state.storage.lock().unwrap();
-    storage
-        .notices()
-        .record(
-            &juggler_core::storage::NewNotice {
-                key: format!("{kind}:{folder}:{at}"),
-                kind: kind.to_owned(),
-                origin: "app".to_owned(),
-                title: "a generic line".to_owned(),
-                data: format!(r#"{{"target": {{"account_id": "{folder}"}}}}"#),
-                ..Default::default()
-            },
-            at,
-        )
-        .unwrap();
+    crate::features::ai::world::test_support::notice_on(
+        &storage,
+        format!("{kind}:{folder}:{at}"),
+        kind,
+        folder,
+        at,
+    );
+}
+
+/// The truth's line of Bot's memory: its tiers, sorts, told and noticed.
+pub(super) fn memory_line(storage: &juggler_core::storage::Storage) -> Option<String> {
+    let summary = crate::features::bot::memory_screen::summary(storage).ok()?;
+    let sorts: Vec<String> = summary
+        .sorts
+        .iter()
+        .map(|s| format!("{} {}", s.word, s.count))
+        .collect();
+    Some(format!(
+        "- Bot's memory: short {}, mid {}, long {}, away {}; {}; told {}, noticed {}.",
+        summary.short,
+        summary.mid,
+        summary.long,
+        summary.away,
+        sorts.join(", "),
+        summary.told,
+        summary.noticed
+    ))
 }
 
 /// The three-week conversation, kept as Bot keeps its turns: one topic,
@@ -386,23 +399,8 @@ pub(crate) fn truth(fx: &Fixture) -> String {
     if let Ok(storage) = fx.state.storage.lock() {
         let sessions = storage.sessions().list(None).map_or(0, |s| s.len());
         let _ = writeln!(out, "- {sessions} sessions in all.");
-        if let Ok(summary) = crate::features::bot::memory_screen::summary(&storage) {
-            let sorts: Vec<String> = summary
-                .sorts
-                .iter()
-                .map(|s| format!("{} {}", s.word, s.count))
-                .collect();
-            let _ = writeln!(
-                out,
-                "- Bot's memory: short {}, mid {}, long {}, away {}; {}; told {}, noticed {}.",
-                summary.short,
-                summary.mid,
-                summary.long,
-                summary.away,
-                sorts.join(", "),
-                summary.told,
-                summary.noticed
-            );
+        if let Some(line) = memory_line(&storage) {
+            let _ = writeln!(out, "{line}");
         }
     }
     let _ = writeln!(out, "- Seeding notes:");
