@@ -74,7 +74,8 @@ fn stated_now(text: &str) -> Vec<String> {
         " würde ",
         " werden ",
     ];
-    text.replace("'ll ", " will ")
+    text.replace(['\'', '\u{2019}'], "'")
+        .replace("'ll ", " will ")
         .split([',', ';', ':', '\u{2014}', '\u{2013}'])
         .map(padded)
         .filter(|c| !NOT_NOW.iter().any(|w| c.contains(w)))

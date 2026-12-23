@@ -265,10 +265,15 @@ pub fn derived_held<'a>(f: &Figure, lines: &'a [Line], lang: BotLang) -> Option<
 
 /// The coordinator's usage claims (2026-12-23; a reset counts as a
 /// figure): a wait said ("resets in about 13 hours", "back in 40
-/// minutes") is held by a given line of the same subject whose clock,
-/// on the day it gives (today unless it says tomorrow), comes that long
-/// after the prompt's now: within 5 minutes, or 30 of a wait in hours,
-/// and an eighth of it (an hour at least) said roughly.
+/// minutes", "in 4 days") is held by a given line of the same subject:
+/// - a wait the line says itself, led as a wait ("resets in 2 days"; never
+///   "started 7 days ago"): in the same unit the same number, across
+///   units within half the line's unit ("in 47 hours" for "in 2 days");
+/// - a clock on the day its clause gives (today or no day, tomorrow, or a
+///   weekday, counted from the prompt's date; never yesterday or a date)
+///   that long after the prompt's now: a wait in days when the days
+///   match, else within 5 minutes, or 30 of a wait in hours, and an
+///   eighth of it (30 minutes at least) said roughly.
 pub fn wait_held<'a>(
     f: &Figure,
     said: &str,
@@ -277,23 +282,21 @@ pub fn wait_held<'a>(
     lang: BotLang,
 ) -> Option<&'a Line> {
     let g = super::grammar::of(lang);
-    let unit = f.all_after.first()?;
-    let per = g.waits.iter().find(|(w, _)| w == unit).map(|(_, m)| *m)?;
-    let n: f64 = f.value.parse().ok()?;
-    let before: Vec<String> = text::words(said.get(..f.at).unwrap_or(""))
-        .into_iter()
-        .rev()
-        .take(3)
-        .collect();
-    if !before.iter().any(|w| g.wait_lead.contains(&w.as_str())) {
+    if !is_wait(f, said, lang) {
         return None;
     }
-    let rough = before.iter().any(|w| g.rough.contains(&w.as_str()));
-    let now = rec
+    let per = wait_unit(f, g)?;
+    let n: f64 = f.value.parse().ok()?;
+    let rough = lead_words(said, f.at)
         .iter()
-        .filter(|l| l.section == Section::Part("now".to_owned()))
-        .flat_map(|l| given_figures(l, lang))
-        .find_map(|g| clock_minute(&g.value))?;
+        .any(|w| g.rough.contains(&w.as_str()));
+    let now_line = rec
+        .iter()
+        .find(|l| l.section == Section::Part("now".to_owned()))?;
+    let now = given_figures(now_line, lang)
+        .iter()
+        .find_map(|c| clock_minute(&c.value))?;
+    let today = weekday_in(&text::words(&now_line.text.to_lowercase()), g);
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_precision_loss,
@@ -313,42 +316,138 @@ pub fn wait_held<'a>(
         }
         let low = l.text.to_lowercase();
         given_figures(l, lang).iter().any(|c| {
-            // A wait the line says itself ("resets in 2 days"): held
-            // within its own unit.
-            if let Some(per_c) = c
-                .all_after
-                .first()
-                .and_then(|u| g.waits.iter().find(|(w, _)| w == u))
-                .map(|(_, m)| *m)
-            {
+            let found = low.find(&c.text.to_lowercase());
+            let lead = found.map_or("", |i| &low[..i]);
+            if let Some(per_c) = wait_unit(c, g) {
+                // The re-review, point 2: the line's own count is a wait
+                // only when led as one.
+                let led = led(&lead_words(lead, lead.len()), g);
                 let Ok(v) = c.value.parse::<f64>() else {
                     return false;
                 };
+                if !led {
+                    return false;
+                }
+                // Point 1: the same unit, the same number.
+                if per_c == per {
+                    return (v - n).abs() < f64::EPSILON;
+                }
                 #[allow(
                     clippy::cast_possible_truncation,
                     clippy::cast_precision_loss,
                     reason = "minutes of a wait: far inside f64's exact range"
                 )]
                 let line_wait = (v * per_c as f64).round() as i64;
-                return (wait - line_wait).abs() <= per_c.max(tol);
+                return (wait - line_wait).abs() <= per_c / 2;
             }
             let Some(at) = clock_minute(&c.value) else {
                 return false;
             };
-            // Only a reset today, tomorrow or on no day holds a wait:
-            // never yesterday's, nor one on a weekday or a date.
             if c.frames.iter().any(|fr| fr != "today" && fr != "tomorrow") {
                 return false;
             }
-            let lead = low.find(&c.text.to_lowercase()).map_or("", |i| &low[..i]);
-            let lead_words: Vec<String> = text::words(lead).into_iter().rev().take(4).collect();
-            if lead_words.iter().any(|w| g.day_names.contains(&w.as_str())) {
+            // Point 3: the clock's clause, before and after it: a date
+            // never holds a wait; a weekday is that many days on.
+            let clause = found.map_or("", |i| clause_at(&low, i, c.text.len()));
+            let words = text::words(clause);
+            if dated(&words, g) {
                 return false;
             }
-            let day = i64::from(c.frames.iter().any(|fr| fr == "tomorrow"));
+            let day = match weekday_in(&words, g) {
+                Some(on) => {
+                    let Some(today) = today else {
+                        return false;
+                    };
+                    let ahead = (on - today).rem_euclid(7);
+                    if ahead == 0 && at <= now { 7 } else { ahead }
+                }
+                None => i64::from(c.frames.iter().any(|fr| fr == "tomorrow")),
+            };
+            // Point 4: a wait in days is held when the days match.
+            if per >= 24 * 60 {
+                #[allow(
+                    clippy::cast_precision_loss,
+                    reason = "a count of days: far inside f64's exact range"
+                )]
+                return (n - day as f64).abs() < f64::EPSILON;
+            }
             let real = day * 24 * 60 + at - now;
             (wait - real).abs() <= tol
         })
+    })
+}
+
+/// Whether `f`, in `said`, is a wait: a wait unit after it and a wait's
+/// lead before it ("in about 13 hours").
+#[must_use]
+pub fn is_wait(f: &Figure, said: &str, lang: BotLang) -> bool {
+    let g = super::grammar::of(lang);
+    wait_unit(f, g).is_some() && led(&lead_words(said, f.at), g)
+}
+
+/// Whether `lead` (the words before a figure, the nearest first) leads a
+/// wait: a wait's lead, not right after how often ("3 times in").
+fn led(lead: &[String], g: &super::grammar::Grammar) -> bool {
+    lead.iter()
+        .position(|w| g.wait_lead.contains(&w.as_str()))
+        .is_some_and(|at| {
+            lead.get(at + 1)
+                .is_none_or(|w| !g.how_often.contains(&w.as_str()))
+        })
+}
+
+/// Up to four words before `at` in `said`, the nearest first (a lead
+/// and the word before it).
+fn lead_words(said: &str, at: usize) -> Vec<String> {
+    text::words(said.get(..at).unwrap_or(""))
+        .into_iter()
+        .rev()
+        .take(4)
+        .collect()
+}
+
+/// A figure's wait unit in minutes, when the word after it is one.
+fn wait_unit(f: &Figure, g: &super::grammar::Grammar) -> Option<i64> {
+    let unit = f.all_after.first()?;
+    g.waits.iter().find(|(w, _)| w == unit).map(|(_, m)| *m)
+}
+
+/// The clause of `low` around `at..at + len`: from the comma or
+/// semicolon before it to the one after it (a clock's own colon stays).
+fn clause_at(low: &str, at: usize, len: usize) -> &str {
+    let marks = [',', ';'];
+    let start = low
+        .get(..at)
+        .and_then(|t| t.rfind(marks))
+        .map_or(0, |i| i + 1);
+    let end = low
+        .get(at + len..)
+        .and_then(|t| t.find(marks))
+        .map_or(low.len(), |i| at + len + i);
+    low.get(start..end).unwrap_or("")
+}
+
+/// The weekday `words` name (0 Monday … 6 Sunday), if any.
+fn weekday_in(words: &[String], g: &super::grammar::Grammar) -> Option<i64> {
+    words.iter().find_map(|w| {
+        g.day_names
+            .iter()
+            .position(|d| d == w)
+            .and_then(|i| i64::try_from(i).ok())
+    })
+}
+
+/// Whether `words` give a date: a month's name beside a number ("26 Dec",
+/// "December 26").
+fn dated(words: &[String], g: &super::grammar::Grammar) -> bool {
+    let number = |w: Option<&String>| w.is_some_and(|w| w.chars().all(|c| c.is_ascii_digit()));
+    words.iter().enumerate().any(|(i, w)| {
+        let month = g
+            .months
+            .iter()
+            .any(|m| w.starts_with(m) && w.chars().all(char::is_alphabetic));
+        month
+            && (number(words.get(i + 1)) || i.checked_sub(1).is_some_and(|b| number(words.get(b))))
     })
 }
 

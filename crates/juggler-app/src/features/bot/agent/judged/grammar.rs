@@ -181,6 +181,12 @@ pub struct Grammar {
     pub waits: &'static [(&'static str, i64)],
     /// The days of the week, lower case: a clock after one is on that day.
     pub day_names: &'static [&'static str],
+    /// The articles that say one of a wait's unit after a wait's lead
+    /// ("in an hour", "in einer Stunde"): read as 1.
+    pub wait_ones: &'static [&'static str],
+    /// How often, said right before a wait's lead: the lead then counts
+    /// a span ("3 times in 10 minutes", "9 mal in 9 Tagen"), not a wait.
+    pub how_often: &'static [&'static str],
     /// The words that lead a wait ("in").
     pub wait_lead: &'static [&'static str],
     /// The words saying a wait is rough ("about").
@@ -678,6 +684,8 @@ pub static EN: Grammar = Grammar {
         "saturday",
         "sunday",
     ],
+    wait_ones: &["an", "a", "one"],
+    how_often: &["times", "time", "once", "twice"],
     wait_lead: &["in"],
     rough: &[
         "about",
@@ -887,6 +895,8 @@ pub static DE: Grammar = Grammar {
         "samstag",
         "sonntag",
     ],
+    wait_ones: &["eine", "einer", "einen", "einem", "ein"],
+    how_often: &["mal", "einmal", "zweimal"],
     wait_lead: &["in"],
     rough: &["etwa", "ungefähr", "circa", "rund", "knapp", "fast"],
     vague: &["zahlen", "details", "einzelheiten"],

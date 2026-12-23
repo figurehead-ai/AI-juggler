@@ -305,16 +305,33 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
         let all_lines = lines.len() == rec.len();
         let compounded = reader::compounds(&r.text, lang);
         for f in &r.figures {
-            let by_record = holds::figure_held(f, lines.iter().copied(), lang)
+            // The re-review, point 2: a wait said ("in 7 days") is held
+            // only as a wait, never by the same count said otherwise
+            // ("started 7 days ago").
+            let wait = holds::is_wait(f, &compounded, lang);
+            let by_record = (!wait)
+                .then(|| holds::figure_held(f, lines.iter().copied(), lang))
+                .flatten()
                 .or_else(|| {
-                    if all_lines {
+                    if wait || all_lines {
                         None
                     } else {
                         holds::figure_held(f, &rec, lang)
                     }
                 })
-                .or_else(|| holds::derived_held(f, &rec, lang))
+                .or_else(|| {
+                    (!wait)
+                        .then(|| holds::derived_held(f, &rec, lang))
+                        .flatten()
+                })
                 .or_else(|| holds::wait_held(f, &compounded, lines.iter().copied(), &rec, lang))
+                .or_else(|| {
+                    // A wait is held by any given line, as a figure is
+                    // when its subject's lines don't.
+                    (wait && !all_lines)
+                        .then(|| holds::wait_held(f, &compounded, &rec, &rec, lang))
+                        .flatten()
+                })
                 .map(|l| l.text.clone());
             let by_record = by_record.or_else(|| {
                 let alt = f.alt.as_ref()?;

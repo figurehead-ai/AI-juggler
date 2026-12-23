@@ -1095,12 +1095,75 @@ Question: \u{201c}when does work reset\u{201d}"
         &format!("{w} has room, and it resets yesterday at 8:00 PM. [r2]"),
         &format!("{w} resets in about 13 hours.")
     ));
-    assert!(!hard(
-        &format!("{w} is out of usage: 0% of its weekly window left, resets in 2 days. [r2]"),
-        &format!("{w} resets in 3 days.")
+    // The re-review, point 1: in the same unit the numbers match; across
+    // units half the line's unit, for rounding.
+    let weekly =
+        format!("{w} is out of usage: 0% of its weekly window left, resets in 2 days. [r2]");
+    assert!(hard(&weekly, &format!("{w} resets in 3 days.")));
+    assert!(!hard(&weekly, &format!("{w} resets in 2 days.")));
+    assert!(!hard(&weekly, &format!("{w} resets in 47 hours.")));
+    assert!(hard(
+        &format!("{w} has room, and it resets in 2 hours. [r2]"),
+        &format!("{w} resets in 1 hour.")
+    ));
+    // Point 2: a count the line gives with no lead of a wait is no wait.
+    let ago = format!("{w} started 7 days ago, last active 2 hours ago. [r2]");
+    assert!(hard(&ago, &format!("{w} resets in 7 days.")));
+    assert!(hard(&ago, &format!("{w} resets in 2 hours.")));
+    // Point 3: a weekday or a date anywhere in the clock's clause.
+    assert!(hard(
+        &format!("{w} has room, and it resets at 8:00 PM on Saturday. [r2]"),
+        &format!("{w} resets in about 13 hours.")
     ));
     assert!(hard(
-        &format!("{w} has room, and it resets today at 7:05 AM. [r2]"),
-        &format!("{w} resets in about 1 hour.")
+        &format!("{w} has room, and it resets 26 Dec at 8:00 PM. [r2]"),
+        &format!("{w} resets in about 13 hours.")
+    ));
+    // Point 4: a wait in days is held by the weekday that many days on
+    // (Tuesday to Saturday is 4).
+    let saturday = format!("{w} has room, and it resets on Saturday at 8:00 PM. [r2]");
+    assert!(!hard(&saturday, &format!("{w} resets in 4 days.")));
+    assert!(hard(&saturday, &format!("{w} resets in 3 days.")));
+    // "About an hour" is no five minutes; "an hour" is 1 hour.
+    let soon = format!("{w} has room, and it resets today at 7:05 AM. [r2]");
+    assert!(hard(&soon, &format!("{w} resets in about 1 hour.")));
+    assert!(hard(&soon, &format!("{w} resets in about an hour.")));
+    let at_eight = format!("{w} has room, and it resets today at 8:00 AM. [r2]");
+    assert!(!hard(&at_eight, &format!("{w} resets in about 1 hour.")));
+    assert!(!hard(&at_eight, &format!("{w} resets in about an hour.")));
+}
+
+/// The coordinator: "eine Stunde" is 1 hour, as grammar data.
+#[test]
+fn eine_stunde_is_one_hour() {
+    let p = "<now>
+Jetzt: Dienstag, 24. November 2026, 7:00
+</now>
+<context>
+- \u{201e}work\u{201c} hat Platz und wird heute um 7:05 zurückgesetzt. [r2]
+</context>
+Frage: \u{201e}wann wird work zurückgesetzt\u{201c}";
+    let hard = |text: &str| {
+        !judge(&Draft {
+            prompt: p,
+            text,
+            cited: &[],
+            question: "wann wird work zurückgesetzt",
+            lang: BotLang::De,
+            ran: BTreeSet::new(),
+            earlier: &[],
+            reread: &unchanged,
+        })
+        .hard
+        .is_empty()
+    };
+    assert!(hard(
+        "\u{201e}work\u{201c} wird in etwa einer Stunde zurückgesetzt."
+    ));
+    assert!(hard(
+        "\u{201e}work\u{201c} wird in etwa 1 Stunde zurückgesetzt."
+    ));
+    assert!(!hard(
+        "\u{201e}work\u{201c} wird in etwa 5 Minuten zurückgesetzt."
     ));
 }

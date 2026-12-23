@@ -444,6 +444,39 @@ pub fn compounds(t: &str, lang: BotLang) -> String {
                 }
             }
         }
+        // The coordinator (2026-12-23): "in about an hour" is a wait of
+        // 1 hour; the article is read as 1 only after a wait's lead.
+        for one in g.wait_ones {
+            for (unit, _) in g.waits {
+                let needle = format!("{one} {unit}");
+                let mut from = 0;
+                loop {
+                    let low = lower(&out);
+                    let Some(i) = low
+                        .get(from..)
+                        .and_then(|s| s.find(&needle))
+                        .map(|i| from + i)
+                    else {
+                        break;
+                    };
+                    let e = i + needle.len();
+                    let led = words(&low[..i])
+                        .iter()
+                        .rev()
+                        .take(3)
+                        .any(|w| g.wait_lead.contains(&w.as_str()));
+                    if led
+                        && before(&low, i).is_none_or(|c| !is_word(c))
+                        && at(&low, e).is_none_or(|c| !is_word(c))
+                    {
+                        out.replace_range(i..i + one.len(), "1");
+                        from = i + 1;
+                    } else {
+                        from = e;
+                    }
+                }
+            }
+        }
         for suffix in g.times_suffix {
             let mut from = 0;
             while let Some(i) = out

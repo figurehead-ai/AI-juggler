@@ -336,6 +336,12 @@ fn a_condition_or_the_future_is_no_state_now() {
             Q,
             "\u{201c}work\u{201d} will have usage left once it resets.",
         );
+        // The re-review, point 5: a curly apostrophe too.
+        ships(
+            &work(used, 90, None),
+            Q,
+            "The \u{201c}work\u{201d} account\u{2019}ll have usage left once it resets.",
+        );
     }
     let (steps, _, _) = told(
         &work(100, 90, None),
