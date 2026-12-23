@@ -11,7 +11,7 @@
 
 use super::budget::RunKind;
 use super::judged::record::{Line, Section};
-use super::tests::{ask, ask_waited, goal};
+use super::tests::{ask, ask_waited, ask_waited_in, goal};
 use super::{Outcome, RunEnd, StepKind};
 use crate::features::ai::tools::RefKind;
 use crate::features::bot::fake::{Fake, ScriptStep};
@@ -353,4 +353,30 @@ fn at_the_wall_a_kept_draft_ships_under_sixty_seconds() {
     let end = ask_waited(&goal("what's open?"), &fake, 39_000);
     assert!(fake.calls.get() <= 2, "{:#?}", end.steps);
     assert!(end.used.ms < 60_000, "{} ms", end.used.ms);
+}
+
+/// The reviewer (2026-12-23): the capability card at the run's start
+/// (9 s cold on the last dry run) counts toward the wall too. Here it
+/// takes 1.5 s: 32 s waited, the card, then one 7 s step reach the 40 s
+/// wall, so the kept draft ships after one step.
+#[test]
+fn the_runs_own_start_counts_toward_the_wall() {
+    let fixture = crate::features::bot::tools::tests::Fixture::new();
+    fixture
+        .first_world_ms
+        .store(1_500, std::sync::atomic::Ordering::Relaxed);
+    let mut fake = Fake::steps(vec![
+        says("You have 2 sessions (1)."),
+        says("You have 2 sessions."),
+    ]);
+    fake.step_ms = 7_000;
+    let end = ask_waited_in(&fixture, &goal("what's open?"), &fake, 32_000);
+    assert_eq!(
+        fake.calls.get(),
+        1,
+        "the card's time counted: {:#?}",
+        end.steps
+    );
+    assert_eq!(shown(&end), "You have 2 sessions (1).");
+    assert!(end.used.ms >= 40_000, "{} ms", end.used.ms);
 }

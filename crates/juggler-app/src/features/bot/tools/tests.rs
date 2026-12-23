@@ -110,6 +110,9 @@ pub(crate) struct Fixture {
     pub posts: Vec<FeedItemInfo>,
     /// The memories the user gave (none unless a test adds some).
     pub memories: Vec<BotRowInfo>,
+    /// How long its first world read takes (the wall's tests: a slow
+    /// capability card at a run's start).
+    pub first_world_ms: std::sync::atomic::AtomicU64,
 }
 
 impl Fixture {
@@ -122,12 +125,19 @@ impl Fixture {
                 post("l:20", "finished", "docs", 60 * 30),
             ],
             memories: Vec::new(),
+            first_world_ms: std::sync::atomic::AtomicU64::new(0),
         }
     }
 }
 
 impl Reads for Fixture {
     fn world(&self) -> Result<Arc<World>, ToolError> {
+        let wait = self
+            .first_world_ms
+            .swap(0, std::sync::atomic::Ordering::Relaxed);
+        if wait > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(wait));
+        }
         Ok(Arc::clone(&self.world))
     }
 

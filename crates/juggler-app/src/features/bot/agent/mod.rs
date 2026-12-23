@@ -537,6 +537,10 @@ pub fn run_from(
     carried: Carried,
     slice: Option<Slice>,
 ) -> RunEnd {
+    // The reviewer (2026-12-23): everything between the send and the
+    // first step counts once, the capability card (9 s cold) and the
+    // smart context included.
+    let started = Instant::now();
     let window = model.status().context_tokens.unwrap_or(0);
     let Ok(row) = context::row_for(&BOT_STEP, window) else {
         return RunEnd::without_row(carried, cx.now_ms, goal.lang);
@@ -627,16 +631,15 @@ pub fn run_from(
         };
         run.card.push(format!("Bot runs on: {name}{on}."));
     }
-    let gathering = Instant::now();
     run.gather(sink);
     // The coordinator (2026-12-23): a chat turn's wall counts from the
-    // user's send, its smart context included.
+    // user's send: what came before the run, then all of its setup.
     if cx.kind == RunKind::Turn {
         run.used.ms = run
             .used
             .ms
             .saturating_add(cx.waited_ms)
-            .saturating_add(elapsed_ms(gathering));
+            .saturating_add(elapsed_ms(started));
     }
     crate::features::bot::debug_log::note("context", || run.debug_context());
     let outcome = run.go(sink);

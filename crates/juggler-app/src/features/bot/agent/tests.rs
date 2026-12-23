@@ -138,13 +138,17 @@ pub(super) fn ask_in(
 /// As [`ask`], a chat turn the user had waited `waited_ms` for when its
 /// run started (the wall counts from the send).
 pub(super) fn ask_waited(goal: &Goal, fake: &Fake, waited_ms: u64) -> RunEnd {
-    let fixture = Fixture::new();
+    ask_waited_in(&Fixture::new(), goal, fake, waited_ms)
+}
+
+/// As [`ask_waited`], over `fixture`.
+pub(super) fn ask_waited_in(fixture: &Fixture, goal: &Goal, fake: &Fake, waited_ms: u64) -> RunEnd {
     let registry = register_all().unwrap();
     let stop = stop();
     let mut kept = Kept::default();
     let cx = RunCx {
         waited_ms,
-        ..cx(&fixture, &registry, &stop, RunKind::Turn)
+        ..cx(fixture, &registry, &stop, RunKind::Turn)
     };
     run(&cx, goal, fake, &mut kept)
 }
