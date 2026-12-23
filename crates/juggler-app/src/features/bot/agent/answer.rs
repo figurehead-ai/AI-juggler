@@ -1118,7 +1118,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // 0.5.9 (AJ-E3873): a greeting, a thanks or a name is answered as
     // what it is. The model decides whether to read; with nothing read, a
     // count of records said to it goes back once (a tone check).
-    if cx.judge.tone
+    if !cx.tiers
+        && cx.judge.tone
         && cx.memory_drafted
         && cx.nothing_read
         && parts.iter().any(|p| states_a_count(&p.text))
