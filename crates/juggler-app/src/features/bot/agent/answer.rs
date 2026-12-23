@@ -1422,15 +1422,6 @@ pub(super) fn tidied_with(
         // 0.5.7 (D-184): a sentence about Bot's own steps (a refused read,
         // its arguments, "the records mention") is never the user's
         // answer; with nothing else left the draft goes back.
-        if super::fields::speaks_of_the_pipeline(&text) {
-            let Some(result) = super::fields::result_after_a_read(&text) else {
-                edited("pipeline_talk", &text, "");
-                dropped = true;
-                continue;
-            };
-            edited("pipeline_talk", &text, &result);
-            text = result;
-        }
         // 0.5.10 (run 12): a fragment that starts inside a quote ("No
         // reports before 9.” This means …") was cut from a sentence; it
         // never shows.
