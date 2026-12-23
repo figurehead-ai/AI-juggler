@@ -770,7 +770,9 @@ fn the_persona_bank_on_the_real_engine() {
 /// topic on the Bot page (on `install_old`, in its old conversation) and
 /// asked twice in a row, on the real engine: `AIJ_BANK_ASK` holds them, split by `|`;
 /// `AIJ_BANK_PERSONA` the fixtures. Prints each reply as one JSON line
-/// (`asked:`), for a person or a scorer to read.
+/// (`asked:`), for a person or a scorer to read. 0.5.11:
+/// `AIJ_BANK_DEBUG_LOG` writes every turn's Bot debug log to the run's own
+/// file, as the gate does; each line names its turn (`debug_turn`).
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; questions of one's own"]
 fn questions_of_ones_own_on_the_real_engine() {
@@ -785,6 +787,10 @@ fn questions_of_ones_own_on_the_real_engine() {
     if let Some(requests) = std::env::var_os("AIJ_BANK_REQUESTS") {
         crate::features::ai::engines::record::start(std::path::Path::new(&requests), false);
     }
+    if let Some(file) = std::env::var_os("AIJ_BANK_DEBUG_LOG").map(std::path::PathBuf::from) {
+        let _ = std::fs::remove_file(&file);
+        crate::features::bot::debug_log::run_file::set(Some(file));
+    }
     for persona in listed("AIJ_BANK_PERSONA") {
         for question in &asked {
             let fx = super::fixture(&persona).unwrap();
@@ -794,11 +800,17 @@ fn questions_of_ones_own_on_the_real_engine() {
             ));
             // Each asked twice in a row, as the maintainer asked.
             for turn in 1..=2 {
+                crate::features::bot::debug_log::run_file::set_case(Some(format!(
+                    "asked \u{b7} {persona} \u{b7} {question:?} \u{b7} turn {turn}"
+                )));
+                let before = crate::features::bot::debug_log::run_file::last_turn();
                 let (review, kept) = ask(&fx, &service, &here, question, turn > 1);
                 let reply = kept.as_ref().map(|(kept, _)| kept.words.clone());
+                let debug_turn = crate::features::bot::debug_log::run_file::last_turn()
+                    .filter(|id| before.as_ref() != Some(id));
                 println!(
                     "asked: {}",
-                    serde_json::json!({"fixture": persona, "question": question, "turn": turn, "reply": reply, "review": review})
+                    serde_json::json!({"fixture": persona, "question": question, "turn": turn, "reply": reply, "review": review, "debug_turn": debug_turn})
                 );
             }
         }
