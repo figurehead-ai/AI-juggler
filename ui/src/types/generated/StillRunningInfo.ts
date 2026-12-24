@@ -11,11 +11,16 @@ export type StillRunningInfo = {
  */
 at_work: boolean, 
 /**
+ * Its own subagents at work.
+ */
+subagents: number, 
+/**
  * Commands at work.
  */
 commands: number, 
 /**
- * Servers, and commands on for so long that they read as left on.
+ * Servers, and commands and subagents on for so long that they read
+ * as left on.
  */
 servers: number, 
 /**

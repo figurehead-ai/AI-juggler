@@ -34,6 +34,7 @@ use juggler_core::model::{HarnessId, ProfileId};
 use super::started::{Links, SessionKey, open_now};
 use super::{Entry, Key, Readers};
 use crate::features::conversations::dto::ConversationInfo;
+use crate::features::conversations::live::Live;
 use crate::features::sessions::dto::InstanceInfo;
 use crate::state::AppState;
 
@@ -152,6 +153,21 @@ pub fn counted_conversations(
         row.started_work = started.get(&(row.tool.clone(), row.id.clone())).copied();
     }
     rows
+}
+
+/// When each session's running subagents started, as the last pass read
+/// them (a session with none is left out).
+#[must_use]
+pub(crate) fn running_since(state: &AppState) -> HashMap<Live, super::Since> {
+    let since = state.subagents.since.lock();
+    since.map(|since| since.clone()).unwrap_or_default()
+}
+
+/// A test's running subagents of a session, by when each started.
+#[cfg(test)]
+pub(crate) fn publish_since_for_test(state: &AppState, session: Live, since: &[Option<i64>]) {
+    let mut published = state.subagents.since.lock().unwrap();
+    published.insert(session, since.into());
 }
 
 /// A test's count for `row`, as a pass would publish it.
@@ -376,7 +392,13 @@ pub(crate) fn pass(
         .lock()
         .map(|counts| counts.clone())
         .unwrap_or_default();
+    let since_before = readers
+        .since
+        .lock()
+        .map(|since| since.clone())
+        .unwrap_or_default();
     let mut counts: HashMap<Row, u64> = HashMap::with_capacity(followed.len());
+    let mut since = HashMap::new();
     let mut live: HashMap<Row, Arc<Entry>> = HashMap::with_capacity(followed.len());
     for one in followed {
         let kept = readers.find(&one.key).or_else(|| {
@@ -394,14 +416,21 @@ pub(crate) fn pass(
         let Some(entry) = kept else {
             continue;
         };
+        let session = (one.key.0.clone(), one.tool.clone(), one.key.1.clone());
         match entry.count() {
             Some((Ok(true), running)) => {
-                counts.insert(one.row.clone(), running);
+                counts.insert(one.row.clone(), running.len() as u64);
+                if !running.is_empty() {
+                    since.insert(session, running);
+                }
             }
             // Still catching up: the last count stands until it has.
             Some((Ok(false), _)) => {
                 if let Some(&last) = before.get(&one.row) {
                     counts.insert(one.row.clone(), last);
+                }
+                if let Some(last) = since_before.get(&session) {
+                    since.insert(session, Arc::clone(last));
                 }
             }
             // No record yet, or not readable now: not counted.
@@ -415,6 +444,9 @@ pub(crate) fn pass(
     let changed = changed(&before, &counts);
     if let Ok(mut published) = readers.counts.lock() {
         *published = counts;
+    }
+    if let Ok(mut published) = readers.since.lock() {
+        *published = since;
     }
     changed
 }
@@ -576,9 +608,9 @@ mod tests {
             }]
         }
 
-        fn running(&self) -> u64 {
+        fn running_since(&self) -> Vec<Option<i64>> {
             self.asked.lock().unwrap().running += 1;
-            1
+            vec![None]
         }
 
         fn checkpoint(&self, _: &juggler_adapter::subagents::TextFilter<'_>) -> Option<Vec<u8>> {

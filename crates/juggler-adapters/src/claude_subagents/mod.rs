@@ -56,7 +56,7 @@ use std::time::{Duration, Instant};
 use juggler_adapter::subagents::{
     DetailSource, DetailSources, FILES_MAX, Subagent, SubagentConversations, SubagentDetails,
     SubagentReader, SubagentScope, SubagentStatus, SubagentSupport, SubagentTokens, TextFilter,
-    TokensCounted,
+    TokensCounted, running_since,
 };
 use serde::{Deserialize, Serialize};
 
@@ -206,7 +206,8 @@ struct Standing {
 /// What the count found.
 #[derive(Clone, Debug, Default)]
 struct Counted {
-    running: u64,
+    /// When each running one started.
+    running: Vec<Option<i64>>,
     /// The agents with a meta that haven't ended: their metas are looked
     /// at on every refresh.
     open: Vec<String>,
@@ -425,10 +426,7 @@ impl ClaudeSubagents {
         }
         let agents = self.listed(false);
         let counted = Counted {
-            running: agents
-                .iter()
-                .filter(|agent| agent.status == SubagentStatus::Running)
-                .count() as u64,
+            running: running_since(&agents),
             open: agents
                 .iter()
                 .filter(|agent| !agent.status.is_final() && self.read.metas.contains_key(&agent.id))
@@ -528,14 +526,10 @@ impl SubagentReader for ClaudeSubagents {
         self.listed(true)
     }
 
-    fn running(&self) -> u64 {
+    fn running_since(&self) -> Vec<Option<i64>> {
         match &self.counted {
-            Some((_, counted)) => counted.running,
-            None => self
-                .listed(false)
-                .iter()
-                .filter(|agent| agent.status == SubagentStatus::Running)
-                .count() as u64,
+            Some((_, counted)) => counted.running.clone(),
+            None => running_since(&self.listed(false)),
         }
     }
 

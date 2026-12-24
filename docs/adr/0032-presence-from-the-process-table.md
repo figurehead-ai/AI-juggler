@@ -307,7 +307,7 @@ says nothing of any one of them.
   says "Idle · server on". The role guess of the Processes page isn't
   used: it matches words anywhere in the line, so `vitest` was "vite" and
   `gh pr checks --watch`, a real wait, was a file watcher.
-- A command on for more than 12 hours: whatever it is, it reads as left
+- A command or a subagent on for more than 12 hours: whatever it is, it reads as left
   on. A night's build or test run fits inside 12 hours.
 
 **Cost (ADR-0033 §7).** No loop of its own. The live view's look asks at
@@ -315,8 +315,15 @@ most every 5 s, only while a session is between turns, and takes the
 process table presence read in the last 5 s. The look that sees a turn end
 reads the table at once, so the session never says Idle first.
 
-**Not covered.** Work a tool runs inside its own process (Claude Code's
-subagents, a scheduled wake-up) has no process to see.
+**Its own subagents.** They run inside the tool's process, so no process
+says them. They are the ones the subagents count has running
+(`subagents::count`), from the tool's records of a session that is open,
+and they count as work like a command: "3 subagents and 1 command still
+running". The sessions it started don't: each has a state of its own. The
+12-hour limit holds here too, since an end that was never recorded would
+say work for ever; one whose start isn't recorded says nothing.
+
+**Not covered.** A scheduled wake-up: it has no process and no subagent.
 
 ## Consequences
 

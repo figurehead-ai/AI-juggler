@@ -243,7 +243,8 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
   // 0.5.16: at work beside Done, review it, as the App's header counts
   // what works (a live dot and how many), so the title keeps its room; a
   // server left on after Idle, in words.
-  const working = still?.at_work ? (
+  // Its subagents have their own mark beside it (`agents`).
+  const working = still?.at_work && still.commands > 0 ? (
     <span aria-hidden="true" className="flex shrink-0 items-center gap-1 text-label tabular-nums text-muted" data-testid="row-still" title={still.hint}>
       <span className={"size-1.5 rounded-full " + STATE_TONE.working_background.dot} />
       {still.commands}

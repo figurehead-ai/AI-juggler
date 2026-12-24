@@ -112,19 +112,21 @@ When a state is worked out rather than read from the app, it says
 ### Working in background
 
 A session can finish its reply and leave something running: a script that
-watches a release, a long build, a test run. It isn't idle then, so it says
-**Working in background** (**In background** where the row is narrow).
-Point at it to see how many commands still run. The session's page and
+watches a release, a long build, a test run, or its own subagents. It isn't
+idle then, so it says **Working in background** (**In background** where the
+row is narrow). Point at it to see what still runs, such as "3 subagents and
+1 command still running". The session's page and
 every list say the same word.
 
 - **Done (review it)** stays until you've looked, with what still runs said
   beside it.
-- When the last command ends, the session goes to **Idle** within a few
-  seconds.
+- When the last command or subagent ends, the session goes to **Idle**
+  within a few seconds.
+- Only its own subagents count. A session it started has a state of its own.
 - A server it left on, such as a dev server or a database, runs until
   someone stops it, so it doesn't count as work: the session says **Idle**,
-  with "server running" beside it. A command that has run for more than 12
-  hours is said the same way.
+  with "server running" beside it. A command or a subagent that has run
+  for more than 12 hours is said the same way.
 - The tool's own helpers, such as MCP servers and Git status checks, are
   never counted.
 

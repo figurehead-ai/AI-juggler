@@ -21,8 +21,9 @@ import { SessionRow } from "./row/SessionRow";
 
 const NOW = new Date(2026, 11, 24, 12, 0, 0).getTime();
 const CLI = cliApp("claude-code", "a1", "Work");
-const COMMAND: StillRunningInfo = { at_work: true, commands: 1, servers: 0, short: "1 running", note: "1 command still running", hint: "It finished its reply, and 1 command it started is still running." };
-const SERVER: StillRunningInfo = { at_work: false, commands: 0, servers: 1, short: "server on", note: "server running", hint: "It finished its reply. A server it started is still running." };
+const COMMAND: StillRunningInfo = { at_work: true, subagents: 0, commands: 1, servers: 0, short: "1 running", note: "1 command still running", hint: "It finished its reply, and 1 command it started is still running." };
+const AGENTS: StillRunningInfo = { at_work: true, subagents: 3, commands: 0, servers: 0, short: "3 running", note: "3 subagents still running", hint: "It finished its reply, and 3 subagents it started are still running." };
+const SERVER: StillRunningInfo = { at_work: false, subagents: 0, commands: 0, servers: 1, short: "server on", note: "server running", hint: "It finished its reply. A server it started is still running." };
 
 function talk(state: string, still: StillRunningInfo | undefined): ConversationInfo {
   return open("c", CLI, { title: "Talk", started_ms: NOW - 600_000, last_activity_ms: NOW - 60_000, state, still_running: still });
@@ -53,6 +54,16 @@ describe("the rail and the header, together", () => {
     cleanup();
     markSeen("a1", "c", NOW);
     expect(both(c)).toMatchObject({ row: "In background", beside: null, header: "Working in background", note: "1 command still running" });
+  });
+
+  // The maintainer's case: "Idle" with "3" beside it.
+  it("say Working in background with only its subagents running; beside Done, its agents' own mark counts them", () => {
+    const c = { ...talk("working_background", AGENTS), subtask_count: 3 };
+    expect(both(c)).toMatchObject({ row: "In background", beside: null, header: "Working in background", note: "3 subagents still running", hint: AGENTS.hint });
+    cleanup();
+    const done = both({ ...c, state: "done_review" });
+    expect(done).toMatchObject({ row: "Done, review it", beside: null, note: "3 subagents still running" });
+    expect(done.name).toContain('data-testid="row-subagents"');
   });
 
   it("say Idle, looked at, with nothing running", () => {

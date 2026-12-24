@@ -744,3 +744,80 @@ fn a_started_session_stands_where_its_rail_row_says() {
     needs::refresh_from(&state, &sources, now + 1);
     assert_eq!(of(&tab(), "stuck"), (None, Standing::Finished));
 }
+
+/// From the records to the word: a started session whose reply ended with a
+/// subagent running works in the background, in its row and its place in
+/// the tree; the session that started it is idle, since a session it
+/// started isn't its own work. The subagent ends, and it goes Idle by
+/// itself.
+#[test]
+fn a_session_with_only_its_subagents_running_works_in_the_background() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path().canonicalize().unwrap();
+    let now = jiff::Timestamp::now().to_string();
+    let line = |id: &str, kind: &str, content: serde_json::Value| {
+        serde_json::json!({"type": kind, "sessionId": id, "timestamp": now,
+            "cwd": root.join("Dev/app"), "message": {"role": kind, "content": content}})
+        .to_string()
+            + "\n"
+    };
+    let state = crate::test_support::claude_repo(&root, &["plan", "side"], &|id, _| {
+        let mut text = line(id, "user", id.into());
+        if id == "side" {
+            text += &line(
+                id,
+                "assistant",
+                serde_json::json!([{"type": "tool_use", "id": "t1", "name": "Agent",
+                    "input": {"description": "Map the parsers", "prompt": "p", "subagent_type": "worker"}}]),
+            );
+        }
+        text
+    });
+    crate::features::conversations::tick(&state).unwrap();
+    let conversation = state
+        .conversations
+        .all()
+        .unwrap()
+        .into_iter()
+        .find(|one| one.summary.id == "side")
+        .unwrap();
+    let account = conversation.account_id.clone();
+    // Followed once it is seen open, then read by the next look.
+    let looked = || {
+        look(&state, &account, Some(State::Idle));
+        count::tick(&state);
+        look(&state, &account, Some(State::Idle));
+        count::tick(&state);
+        let rows = crate::features::conversations::commands::list_impl(&state).unwrap();
+        let rows = count::counted_conversations(&state, rows);
+        let of = |id: &str| rows.iter().find(|row| row.id == id).unwrap().clone();
+        let page = PageRequest::first(50);
+        let info =
+            super::list_impl(&state, &account, "plan", &SubagentsQuery::default(), &page).unwrap();
+        let side = row(&info, "s:side").session.clone().unwrap();
+        (of("plan"), of("side"), side, info.summary)
+    };
+    let (plan, side, row, summary) = looked();
+    assert_eq!(side.state.as_deref(), Some("working_background"));
+    assert_eq!(side.still_running.unwrap().note, "1 subagent still running");
+    assert_eq!(plan.state.as_deref(), Some("idle"));
+    assert!(plan.still_running.is_none());
+    assert_eq!(row.standing, Standing::Working);
+    let started = plan.started_work.unwrap();
+    assert_eq!((started.sessions, started.subagents), (1, 1));
+    assert_eq!(summary.working, 2, "as the rail's 0 + 1 + 1");
+
+    let ended = line(
+        "side",
+        "user",
+        serde_json::json!([{"type": "tool_result", "tool_use_id": "t1", "content": "Mapped"}]),
+    );
+    let path = &conversation.path;
+    std::fs::write(path, std::fs::read_to_string(path).unwrap() + &ended).unwrap();
+    let (plan, side, row, summary) = looked();
+    assert_eq!(side.state.as_deref(), Some("idle"));
+    assert!(side.still_running.is_none());
+    assert_eq!(row.standing, Standing::Finished);
+    assert!(plan.started_work.is_none());
+    assert_eq!(summary.working, 0);
+}

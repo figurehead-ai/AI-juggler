@@ -16,8 +16,8 @@ import { T0, session } from "./typed-conversation-page";
 
 const DIR = process.env.AIJ_GALLERY_DIR ?? resolve(process.cwd(), "../docs/qa/evidence/_gallery/99-still-running");
 
-const COMMAND = { at_work: true, commands: 1, servers: 0, short: "1 running", note: "1 command still running", hint: "It finished its reply, and 1 command it started is still running." };
-const SERVER = { at_work: false, commands: 0, servers: 1, short: "server on", note: "server running", hint: "It finished its reply. A server it started is still running." };
+const COMMAND = { at_work: true, subagents: 0, commands: 1, servers: 0, short: "1 running", note: "1 command still running", hint: "It finished its reply, and 1 command it started is still running." };
+const SERVER = { at_work: false, subagents: 0, commands: 0, servers: 1, short: "server on", note: "server running", hint: "It finished its reply. A server it started is still running." };
 
 /** Each state: what the backend says, and the words both places show. */
 const STATES = [

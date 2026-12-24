@@ -19,8 +19,8 @@ const NOW = new Date(2026, 10, 4, 12, 0, 0).getTime();
 function still(c: { at_work?: boolean }): StillRunningInfo | null {
   if (c.at_work === undefined) return null;
   return c.at_work
-    ? { at_work: true, commands: 1, servers: 0, short: "1 running", note: "1 command still running", hint: "It finished its reply, and 1 command it started is still running." }
-    : { at_work: false, commands: 0, servers: 1, short: "server on", note: "server running", hint: "It finished its reply. A server it started is still running." };
+    ? { at_work: true, subagents: 0, commands: 1, servers: 0, short: "1 running", note: "1 command still running", hint: "It finished its reply, and 1 command it started is still running." }
+    : { at_work: false, subagents: 0, commands: 0, servers: 1, short: "server on", note: "server running", hint: "It finished its reply. A server it started is still running." };
 }
 
 function own(c: (typeof cases.own)[number]): InstanceInfo {
