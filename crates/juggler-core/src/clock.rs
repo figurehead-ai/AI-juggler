@@ -89,8 +89,10 @@ pub fn is_pinned() -> bool {
 /// a thread whose clock is pinned (never in a build).
 #[must_use]
 pub fn patient(wait: Duration) -> Duration {
+    // A measured run (`AIJ_REAL_WAITS`, the reviewer's 2026-12-23
+    // timings) keeps every wait as a build has it, its clock pinned or not.
     #[cfg(any(test, feature = "pinned-clock"))]
-    if pinned::is_pinned() {
+    if pinned::is_pinned() && std::env::var_os("AIJ_REAL_WAITS").is_none() {
         return wait.max(PINNED_WAIT);
     }
     wait
