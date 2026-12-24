@@ -96,7 +96,7 @@ describe("AJ-E1554 R2/R6 an App header's counts", () => {
     expect(nextOf([working, working2], "w2")).toBe(working);
     expect(nextOf([], "w1")).toBeNull();
     expect(idOf(working)).toBe("w1");
-    expect(countWords({ kind: "subagents", items: [working, idle], n: 6 })).toBe("6 subagents running in 2 sessions: opens each one's Subagents tab");
+    expect(countWords({ kind: "subagents", items: [working, idle], n: 6 })).toBe("6 subagents working in 2 sessions: opens each one's Subagents tab");
   });
 
   it("the header draws its counts in place of the bare count", () => {

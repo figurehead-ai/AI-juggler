@@ -73,11 +73,20 @@ export function rememberedPage<T>(key: string): Entry<T> | undefined {
   return memory.get(key) as Entry<T> | undefined;
 }
 
+const alsoForgotten = new Set<() => void>();
+
+/** What a module keeps from these lists (counts read with a page), to be
+ * forgotten with them. */
+export function forgetWithPaged(forget: () => void): void {
+  alsoForgotten.add(forget);
+}
+
 /** Forgets every remembered list (tests; a sign-out). */
 export function forgetPaged(): void {
   memory.clear();
   asked.clear();
   landed.clear();
+  for (const forget of alsoForgotten) forget();
 }
 
 /** Reads `key`'s first page into memory now, if it isn't there: call it

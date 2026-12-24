@@ -29,11 +29,12 @@ export function openSubagents(item: RailItem, open: () => void): void {
   showTab("subagents");
 }
 
-/** AJ-E1520: a row's subagent count, its own way in: the session's page
- * on its Subagents tab. AJ-E1554 R3: a mark and the number, quiet
+/** AJ-E1520: how many work for a row's session now, its own way in: the
+ * session's page on its Subagents tab, whose "Working now" is this count
+ * (its subagents, the sessions it started that work, and theirs). AJ-E1554 R3: a mark and the number, quiet
  * (muted, tabular), what it counts in its tooltip and name; AJ-E1557: the
  * mark is a cluster of helpers (a branch read as git). */
-export function RowSubagents({ item, words, onSelect }: { item: RailItem; words: string; onSelect: (id: string) => void }): JSX.Element {
+export function RowSubagents({ item, words, count, onSelect }: { item: RailItem; words: string; count: number; onSelect: (id: string) => void }): JSX.Element {
   const primary = usePrimary(item, onSelect);
   return (
     <button
@@ -48,7 +49,7 @@ export function RowSubagents({ item, words, onSelect }: { item: RailItem; words:
       className="pointer-events-auto relative z-10 flex h-6 shrink-0 items-center gap-0.5 rounded px-1 text-label tabular-nums text-muted outline-none hover:bg-hover hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60"
     >
       <IconHelpers width={12} height={12} aria-hidden="true" />
-      {item.subagents}
+      {count}
     </button>
   );
 }

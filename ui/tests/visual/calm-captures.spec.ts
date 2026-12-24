@@ -211,7 +211,7 @@ const SCENES: Scene[] = [
     open: async (page, theme, size) => {
       await openSession(page, theme, size, { instance: "sess-2" }, "Subagents");
       await page.getByRole("radio", { name: "All" }).click();
-      await expect(page.getByTestId("subagent-group").first()).toBeVisible();
+      await expect(page.getByTestId("tree-day").first()).toBeVisible();
     },
   },
   // AJ-E3607 — Accounts, an Account's page, an App's page.

@@ -1,14 +1,16 @@
 /**
- * AJ-E1520 gallery: a session that started subagents. 0.2: the status
- * row's count and the session page's one quiet line to its tab. 0.3: the
- * tab answers what's running, what failed and what it cost first — the
- * summary line, the views (opening on Running), groups under the message
- * that started them with real tree lines, a search that keeps a match's
- * parent, most tokens first, nothing matching; a subagent's own page
- * (running with its processes, done with its result and files, failed
- * with its reason) and its conversation; the Usage tab's line to them;
- * a session of 437. Both themes, 1280×800 and 1024×700, axe 0
- * critical/serious on each.
+ * AJ-E1520 gallery: who works for a session. The tab: one line of counts,
+ * the session at the root, what works now (its subagents and the sessions
+ * it started, theirs under them), what finished by day; a search, most
+ * tokens first, nothing matching; a subagent's own page (working with its
+ * processes, done with its result and files, failed with its reason) and
+ * its conversation; the Usage tab's line to them; a session of 437.
+ *
+ * Then the Overview's list beside the same tab, in the five states the
+ * 2026-12-24 complaint asked for (a started session at work, nothing
+ * working, 374 finished, one failed, none at all), each checked to say one
+ * number on the tab, the Overview, the header's line and the rail's row.
+ * Both themes, 1280×800 and 1024×700, axe 0 critical/serious on each.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { type Page } from "@playwright/test";
@@ -101,24 +103,24 @@ async function openTab(page: Page, folded = false) {
 }
 
 for (const theme of ["dark", "light"] as const) {
-  test(`the Subagents tab: running first, all grouped, a search, most tokens, none matching — ${theme}`, gate("88-subagents"), async ({ page }) => {
+  test(`the Subagents tab: what works first, then the days, a search, most tokens, none matching — ${theme}`, gate("88-subagents"), async ({ page }) => {
     await seed(page, theme);
     await openTab(page);
     const tab = page.getByTestId("session-subagents");
-    await expect(page.getByRole("radio", { name: "Running 3" })).toHaveAttribute("aria-checked", "true");
-    await expect(tab.getByTestId("subagents-summary")).toContainText("10 subagents");
-    await expect(tab.getByTestId("subagent-row")).toHaveCount(3);
-    await shoot(page, "tab-running", theme);
-    await page.getByRole("radio", { name: "All" }).click();
-    await expect(tab.getByTestId("subagent-group")).toHaveCount(3);
-    await expect(tab.getByTestId("subagent-row").first()).toBeVisible();
-    await shoot(page, "tab-all-grouped", theme);
+    await expect(tab.getByTestId("subagents-summary")).toHaveText("3 working now·10 subagents");
+    await expect(tab.getByTestId("tree-root")).toContainText("This session");
+    await expect(tab.getByTestId("tree-heading")).toHaveText(["Working now3", "Finished7"]);
+    await expect(tab.getByTestId("tree-day").first()).toHaveAttribute("data-open", "true");
+    await shoot(page, "tab-tree", theme);
     await tab.getByTestId("subagents-search").fill("file:tax.ts");
     await expect(tab.getByTestId("subagent-row")).toHaveCount(1);
     await shoot(page, "tab-search", theme);
     await tab.getByTestId("subagents-search").fill("");
     await tab.getByTestId("subagents-sort").click();
     await page.getByRole("menuitemradio", { name: /Most tokens/ }).click();
+    // One list, the most first: no days.
+    await expect(tab.getByTestId("subagent-row")).not.toHaveCount(1);
+    await expect(tab.getByTestId("tree-day")).toHaveCount(0);
     await shoot(page, "tab-most-tokens", theme);
     await page.getByRole("radio", { name: /Needs attention/ }).click();
     await tab.getByTestId("subagents-search").fill("nothing like this");
@@ -129,8 +131,7 @@ for (const theme of ["dark", "light"] as const) {
   test(`a subagent's page: running with its processes, done with its result, failed, its conversation — ${theme}`, async ({ page }) => {
     await seed(page, theme);
     await openTab(page);
-    await page.getByRole("radio", { name: "All" }).click();
-    await page.getByTestId("subagent-row").filter({ hasText: "Run the full test suite" }).click();
+    await page.getByTestId("subagent-task").filter({ hasText: "Run the full test suite" }).click();
     await expect(page.getByTestId("subagent-title")).toHaveText("Run the full test suite and report failures");
     await expect(page.getByTestId("subagent-process")).toBeVisible();
     await shoot(page, "detail-running", theme);
@@ -145,7 +146,7 @@ for (const theme of ["dark", "light"] as const) {
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("subagent-title")).toHaveText("Run the full test suite and report failures");
     await page.keyboard.press("Escape");
-    await page.getByTestId("subagent-row").filter({ hasText: "Review how parse errors" }).click();
+    await page.getByTestId("subagent-task").filter({ hasText: "Review how parse errors" }).click();
     await expect(page.getByTestId("subagent-failure")).toBeVisible();
     await shoot(page, "detail-failed", theme);
     await page.keyboard.press("Escape");
@@ -155,9 +156,8 @@ for (const theme of ["dark", "light"] as const) {
   test(`the narrower window, the Usage tab's line, and the session's line — ${theme}`, async ({ page }) => {
     await seed(page, theme, { width: 1024, height: 700 });
     await openTab(page, true);
-    await page.getByRole("radio", { name: "All" }).click();
-    await shoot(page, "tab-all-grouped", theme, "1024x700");
-    await page.getByTestId("subagent-row").filter({ hasText: "Run the full test suite" }).click();
+    await shoot(page, "tab-tree", theme, "1024x700");
+    await page.getByTestId("subagent-task").filter({ hasText: "Run the full test suite" }).click();
     await shoot(page, "detail-running", theme, "1024x700");
     await page.keyboard.press("Escape");
     await page.getByRole("tab", { name: "Usage" }).click();
@@ -169,10 +169,10 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByTestId("subagents-sort")).toHaveAttribute("data-value", "tokens");
   });
 
-  test(`the session's row says three subagents run, and its page's line opens their tab — ${theme}`, async ({ page }) => {
+  test(`the session's row says three subagents work, and its page's line opens their tab — ${theme}`, async ({ page }) => {
     await seed(page, theme);
     // AJ-E1554: the row's mark is "3", its name says it whole.
-    const count = page.getByRole("button", { name: "Open its subagents: 3 subagents running" });
+    const count = page.getByRole("button", { name: "Open its subagents: 3 subagents working" });
     await expect(count).toBeVisible();
     // The rail settled first: Needs you arriving later pushes rows down.
     await expect(page.getByTestId("rail-needs-you")).toContainText(/Needs you\s*5/);
@@ -185,37 +185,111 @@ for (const theme of ["dark", "light"] as const) {
     await page.locator(`[data-instance-id="${SESSION}"]`).first().click({ position: { x: 24, y: 14 } });
     await page.getByRole("tab", { name: "Overview" }).click();
     const line = page.getByTestId("session-subagents-line");
-    await expect(line).toContainText("10 subagents · 3 running");
+    await expect(line).toContainText("3 working now · 10 subagents");
     await line.getByRole("button").click();
     await expect(page.getByTestId("session-subagents")).toBeVisible();
   });
 
-  test(`a session of 437 subagents opens grouped and windowed — ${theme}`, async ({ page }) => {
+  test(`a session of 437 subagents opens by day and windowed — ${theme}`, async ({ page }) => {
     const big = { ...FIXTURE, subagents: { ...FIXTURE.subagents, [CONVERSATION]: FIXTURE.subagents.big } };
     await seed(page, theme, { width: 1280, height: 800 }, big);
     await openTab(page);
-    await page.getByRole("radio", { name: "All" }).click();
     await expect(page.getByTestId("subagents-summary")).toContainText("437 subagents");
-    await expect(page.getByTestId("subagent-group").first()).toHaveAttribute("data-open", "true");
+    await expect(page.getByTestId("tree-day").first()).toHaveAttribute("data-open", "true");
     await shoot(page, "tab-437", theme);
   });
 }
 
-/** 0.3.4: a session it started (the Claude app's own record), for the
- * Overview's switcher. */
-const STARTED = { [CONVERSATION]: [{ tool: "claude-code", conversation_id: "started-1", title: "Nightly: skip docs-only changes", last_activity_ms: T0 - 4 * MIN }] };
+const DAY = 24 * 60 * MIN;
+
+/** `n` finished on the day `days` ago, the first `failed` of them failed. */
+const finished = (days: number, n: number, tokens: number, failed = 0) =>
+  Array.from({ length: n }, (_, i) =>
+    agent(`d${days}-${i}`, {
+      task: ["Read the tax tables", "Review the parser's errors", "Check the rounding helper", "Write the missing tests", "Map the checkout's callers"][i % 5],
+      status: i < failed ? "failed" : "done",
+      started_ms: T0 - days * DAY - (i + 1) * 4 * MIN - 5 * MIN,
+      ended_ms: T0 - days * DAY - (i + 1) * 4 * MIN,
+      duration_ms: 5 * MIN,
+      own_tokens: Math.round(tokens / n),
+      model: "claude-opus-5-6",
+    }),
+  );
+
+const HISTORY = [...finished(0, 1, 3_200_000), ...finished(4, 2, 46_000_000, 1), ...finished(6, 11, 344_000_000)];
+const KID = "started-1";
+
+type Case = { name: string; items: unknown[]; started?: Record<string, unknown>[]; subtasks: number; work?: { sessions: number; subagents: number }; counts: string | null; working: number };
+
+const CASES: Case[] = [
+  {
+    name: "started-working",
+    items: HISTORY,
+    started: [{ conversation_id: KID, title: "Finish the batch of checkout fixes", state: "working", live: true, last_activity_ms: T0 - MIN, tokens: 18_400_000 }],
+    subtasks: 0,
+    work: { sessions: 1, subagents: 2 },
+    counts: "3 working now · 14 subagents · 1 session it started",
+    working: 3,
+  },
+  { name: "nothing-working", items: HISTORY, subtasks: 0, counts: "14 subagents", working: 0 },
+  { name: "finished-374", items: [...finished(0, 9, 21_000_000), ...finished(1, 48, 120_000_000), ...finished(2, 130, 410_000_000, 3), ...finished(5, 187, 640_000_000)], subtasks: 0, counts: "374 subagents", working: 0 },
+  { name: "one-failed", items: finished(0, 1, 1_100_000, 1), subtasks: 0, counts: "1 subagent", working: 0 },
+  { name: "none", items: [], subtasks: 0, counts: null, working: 0 },
+];
+
+const KID_ITEMS = [
+  agent("k1", { task: "Check the build after the merge", status: "running", started_ms: T0 - 3 * MIN, ended_ms: null, duration_ms: 3 * MIN, own_tokens: 410_000, model: "claude-opus-5-6" }),
+  agent("k2", { kind: "Explore", task: "Find every caller of the old totals", status: "running", started_ms: T0 - 2 * MIN, ended_ms: null, duration_ms: 2 * MIN, own_tokens: 96_000, model: "claude-haiku-4-5" }),
+];
+
+const world = (one: Case) => ({
+  ...allStatuses,
+  sessions: allStatuses.sessions.map((session) => (session.id === SESSION ? { ...session, subtask_count: one.subtasks, ...(one.work ? { started_work: one.work } : {}) } : session)),
+  subagents: {
+    [CONVERSATION]: { live: true, session_tokens: 900_000_000, items: one.items, started: one.started ?? [] },
+    [KID]: { live: true, title: "Finish the batch of checkout fixes", items: KID_ITEMS },
+  },
+});
 
 for (const theme of ["dark", "light"] as const) {
+  for (const one of CASES) {
+    test(`who works for it, the Overview beside the tab: ${one.name} — ${theme}`, async ({ page }) => {
+      await seed(page, theme, { width: 1280, height: 800 }, world(one));
+      await expect(page.getByTestId("rail-needs-you")).toContainText(/Needs you\s*5/);
+      const row = page.locator(`[data-instance-id="${SESSION}"]`).first();
+      await row.click({ position: { x: 24, y: 14 } });
+      await page.getByRole("tab", { name: "Overview" }).click();
+      const mark = page.locator("[data-rail-row]").filter({ has: page.locator(`[data-instance-id="${SESSION}"]`) }).first().getByTestId("row-subagents");
+      if (one.working > 0) await expect(mark).toHaveText(String(one.working));
+      else await expect(mark).toHaveCount(0);
+      if (one.counts === null) {
+        await expect(page.getByTestId("session-subagents-line")).toHaveCount(0);
+        await expect(page.getByRole("tab", { name: "Subagents" })).toHaveCount(0);
+        await expect(page.getByTestId("switcher-list")).toHaveCount(0);
+        await shoot(page, `overview-${one.name}`, theme);
+        return;
+      }
+      await expect(page.getByTestId("session-subagents-line")).toContainText(one.counts);
+      const list = page.getByTestId("switcher-list");
+      if (one.working > 0) await expect(list.getByTestId("switcher-working").getByRole("heading")).toHaveText(`Working now · ${one.working}`);
+      else await expect(list.getByTestId("switcher-working")).toHaveCount(0);
+      await shoot(page, `overview-${one.name}`, theme);
+      await page.getByRole("tab", { name: "Subagents" }).click();
+      const tab = page.getByTestId("session-subagents");
+      await expect(tab.getByTestId("subagents-summary")).toHaveText(one.counts.replaceAll(" · ", "·"));
+      if (one.working > 0) await expect(tab.getByTestId("tree-heading").first()).toHaveText(`Working now${one.working}`);
+      await shoot(page, `tab-${one.name}`, theme);
+    });
+  }
+
   test(`0.3.4: the Overview switches its conversation to a subagent's, in place, and back — ${theme}`, async ({ page }) => {
-    await page.addInitScript((started) => void ((window as unknown as Record<string, unknown>).__AIJ_STARTED__ = started), STARTED);
     await seed(page, theme);
     await page.locator(`[data-instance-id="${SESSION}"]`).first().click();
     const list = page.getByTestId("switcher-list");
     await expect(list).toBeVisible();
     await expect(page.getByTestId("switcher-own")).toHaveAttribute("aria-current", "true");
-    await expect(page.getByTestId("switcher-running").getByTestId("switcher-subagent")).toHaveCount(3);
-    await expect(page.getByTestId("switcher-started").getByTestId("switcher-started-session")).toHaveCount(1);
-    await expect(page.getByTestId("switcher-done-toggle")).toContainText("Finished subagents · 7");
+    await expect(page.getByTestId("switcher-working").getByTestId("switcher-subagent")).toHaveCount(3);
+    await expect(page.getByTestId("switcher-done-toggle")).toContainText("Finished · 7");
     await shoot(page, "switcher-own", theme);
     await page.getByTestId("switcher-done-toggle").click();
     await page.getByTestId("switcher-subagent").filter({ hasText: "Find where the suite's fixtures are written" }).click();

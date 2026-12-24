@@ -166,7 +166,8 @@ function Head({ detail, agent, onConversation, now }: { detail: SubagentDetailIn
   const status = statusOf(agent.status);
   const Icon = status.icon;
   const parent = detail.chain[detail.chain.length - 1];
-  const facts = [kindWords(agent.kind), modelWords(agent.model), parent ? `started by ${parent.title ?? "another subagent"}` : "started by the session", detail.branch ? `branch ${detail.branch}` : null].filter(Boolean);
+  const starter = parent ? `started by ${parent.title ?? "another subagent"}` : agent.parent_unrecorded ? "started by a subagent, which one isn't recorded" : "started by the main agent";
+  const facts = [kindWords(agent.kind), modelWords(agent.model), starter, detail.branch ? `branch ${detail.branch}` : null].filter(Boolean);
   return (
     <header className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

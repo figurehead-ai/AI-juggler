@@ -2,6 +2,7 @@
 import type { PausedInfo } from "./PausedInfo";
 import type { PlaceInfo } from "./PlaceInfo";
 import type { ResumeRefusalInfo } from "./ResumeRefusalInfo";
+import type { StartedWorkInfo } from "./StartedWorkInfo";
 import type { TokenCountsInfo } from "./TokenCountsInfo";
 
 /**
@@ -139,6 +140,12 @@ app_unlisted?: boolean,
  * session is (its session's row has it) — never a guessed count.
  */
 subtask_count: number | null, 
+/**
+ * What works now in the sessions it started, at any depth
+ * (`features::subagents::count`): with `subtask_count`, all its page's
+ * "Working now" counts. Left out when nothing does.
+ */
+started_work?: StartedWorkInfo, 
 /**
  * rc21: why its tool won't resume it by its id (a copy an older AI
  * Juggler made), with the way out (`features::launch::resume_gate`);

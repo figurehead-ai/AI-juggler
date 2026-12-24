@@ -18,3 +18,4 @@ ui/src/pages/tasks/PoolTasks.tsx:asks  # bounded: a pool's task asks (tasks_need
 ui/src/screens/processes/GroupCleanupSheet.tsx:lines  # bounded: one session's processes to stop, one page of 200
 ui/src/screens/settings/ScheduledWorkSection.tsx:rows  # bounded: the app's scheduled work, its first page of 50 (A8)
 ui/src/screens/tasks/TaskBoard.tsx:pools  # bounded: one plan a pool (the pools there are); each plan's tree is windowed (J20 W10)
+ui/src/pages/subagents/SubagentsView.tsx:parts  # bounded: the line of counts, at most four parts (lib/subagents.ts countParts)

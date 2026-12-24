@@ -6,7 +6,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as ipc from "../../lib/ipc/subagents";
+import { countWords, workingWords } from "../../lib/subagents";
 import { forgetPaged } from "../../lib/paged";
+import type { SubagentsInfo, SubagentsQuery } from "../../lib/ipc/subagents";
 import { previewList, type Seeded } from "../../preview/subagents";
 import { takeSubagentsAsk } from "../../lib/subagent-links";
 import { NameCell } from "../../screens/processes/cells";
@@ -14,7 +16,7 @@ import type { ProcessGraphRowInfo } from "../../lib/ipc/processes";
 import { useHasSubagents } from "../session/useSubagents";
 import { ProjectSubagentsView as ProjectSubagents } from "./ProjectSubagentsView";
 import { SubagentsShareLine } from "./ShareLine";
-import { kindWords, modelWords, shareWords, tokenWords, treeLines } from "./words";
+import { kindWords, modelWords, shareWords, tokenWords, dayCounts } from "./words";
 
 afterEach(() => {
   cleanup();
@@ -38,7 +40,7 @@ const SEEDED: Seeded = {
 };
 
 describe("AJ-E1520 (0.3) the Subagents words", () => {
-  it("says types, models, counts, shares and tree lines plainly", () => {
+  it("says types, models, counts, shares and a day plainly", () => {
     expect(kindWords("general-purpose")).toBe("General purpose");
     expect(kindWords("Explore")).toBe("Explore");
     expect(modelWords("claude-opus-4-1-20250805")).toBe("Opus 4.1");
@@ -50,31 +52,37 @@ describe("AJ-E1520 (0.3) the Subagents words", () => {
     expect(shareWords(41.2)).toBe("41%");
     expect(shareWords(0.62)).toBe("0.6%");
     expect(shareWords(0.01)).toBe("<0.1%");
-    // The first level (started by the message) has no lines; below it,
-    // who started whom.
-    expect(treeLines([], false)).toBe("");
-    expect(treeLines([], true)).toBe("");
-    expect(treeLines([true], false)).toBe("├ ");
-    expect(treeLines([true, false], true)).toBe("  └ ");
-    expect(treeLines([true, true], true)).toBe("│ └ ");
+    expect(dayCounts({ count: 11, sessions: 0, done: 11, failed: 0 })).toEqual({ failed: null, rest: "11 done" });
+    expect(dayCounts({ count: 2, sessions: 0, done: 1, failed: 1 })).toEqual({ failed: "1 failed", rest: "of 2" });
+    // Neither done nor failed (stopped, no recorded end): said as a part.
+    expect(dayCounts({ count: 4, sessions: 1, done: 2, failed: 0 })).toEqual({ failed: null, rest: "2 of 3 done · 1 session" });
+    expect(dayCounts({ count: 1, sessions: 1, done: 0, failed: 0 })).toEqual({ failed: null, rest: "1 session" });
   });
 
-  it("the preview answers as the backend: newest group open, a tree with its lines, a filter keeps the parent", () => {
-    const all = previewList("c", { view: null, search: null, kind: null, sort: null, open: [], closed: [] }, { cursor: null, limit: 50 });
+  it("every place counts in one set of words, zeros left out", () => {
+    expect(countWords({ working: 3, total: 374, sessions: 1, sessions_further: 0 })).toBe("3 working now · 374 subagents · 1 session it started");
+    expect(countWords({ working: 0, total: 1, sessions: 0, sessions_further: 0 })).toBe("1 subagent");
+    expect(countWords({ working: 0, total: 0, sessions: 2, sessions_further: 3 })).toBe("2 sessions it started · 3 more those started");
+    expect(countWords({ working: 0, total: 0, sessions: 0, sessions_further: 0 })).toBe("");
+    expect(workingWords({ subagents: 3, sessions: 0 })).toBe("3 subagents working");
+    expect(workingWords({ subagents: 2, sessions: 1 })).toBe("3 working now: 1 session it started, 2 subagents");
+    expect(workingWords({ subagents: 0, sessions: 0 })).toBe("");
+  });
+
+  it("the preview answers as the backend: working first, then the days, the newest open, a filter keeps who started a match", () => {
+    const ask = (query: Partial<SubagentsQuery> = {}) => previewList("c", { view: null, search: null, kind: null, sort: null, open: [], closed: [], ...query }, { cursor: null, limit: 50 });
+    expect(ask().page.items).toEqual([]);
     (window as unknown as { __AIJ_FIXTURE__: unknown }).__AIJ_FIXTURE__ = { subagents: { c: SEEDED } };
-    const rows = previewList("c", { view: null, search: null, kind: null, sort: null, open: [], closed: [] }, { cursor: null, limit: 50 });
-    expect(all.page.items).toEqual([]);
-    expect(rows.page.items.map((r) => r.key)).toEqual(["g:p:fix the totals", "a:a2", "a:a1", "a:n1", "g:p:plan it"]);
-    expect(rows.summary.share_pct).toBeCloseTo(45.95, 1);
-    const a1 = rows.page.items[2]!;
-    expect(a1.agent?.tokens).toBe(500);
-    expect(rows.page.items[3]!.guides).toEqual([false]);
-    const found = previewList("c", { view: null, search: "file:tax", kind: null, sort: null, open: [], closed: [] }, { cursor: null, limit: 50 });
-    expect(found.page.items.map((r) => [r.key, r.context])).toEqual([
-      ["g:p:fix the totals", false],
-      ["a:a1", true],
-      ["a:n1", false],
-    ]);
+    const keys = (info: SubagentsInfo) => info.page.items.map((r) => r.key.replace(/day:\d{4}-\d\d-\d\d/, "day"));
+    const all = ask();
+    // The finished one whose parent still works is under Finished, and
+    // says who started it; under what works there is only what works.
+    expect(keys(all)).toEqual(["g:working", "a:a1", "g:finished", "g:day", "a:a2", "a:n1", "a:a0"]);
+    expect(all.page.items[5]!.by).toBe("Audit the cart");
+    expect(all.summary.share_pct).toBeCloseTo(45.95, 1);
+    expect(all.page.items[1]!.agent?.tokens).toBe(500);
+    expect(keys(ask({ search: "file:tax" }))).toEqual(["g:finished", "g:day", "a:n1"]);
+    expect(keys(ask({ view: "attention" }))).toEqual(["g:finished", "g:day", "a:a2"]);
   });
 });
 
@@ -84,7 +92,7 @@ describe("AJ-E1520 (0.3) the links to the Subagents tab", () => {
       state: "listed",
       reason: null,
       page: { items: [], next_cursor: null, total: 0 },
-      summary: { total: 437, running: 3, failed: 2, stopped: 0, unknown: 0, attention: 2, tokens: 9_000_000, share_pct: 41, counted: "in_session" },
+      summary: { total: 437, running: 3, failed: 2, stopped: 0, unknown: 0, attention: 2, tokens: 9_000_000, share_pct: 41, counted: "in_session", working: 3, sessions: 0, sessions_further: 0, sessions_working: 0, sessions_waiting: 0 },
       kinds: [],
       matched: 0,
       running: 3,
@@ -156,16 +164,25 @@ describe("AJ-E1520 (0.3) the links to the Subagents tab", () => {
 });
 
 describe("AJ-E1520 (0.3) a project's subagents", () => {
-  it("is the same view over its sessions, each group saying its session", async () => {
+  it("is the same view over its sessions: each a row, what it started under it, one started by another nested once", async () => {
     (window as unknown as { __AIJ_FIXTURE__: unknown }).__AIJ_FIXTURE__ = {
-      subagents: { c: { ...SEEDED, items: SEEDED.items.map((item) => ({ ...item, session: { account_id: "work", conversation_id: "c", title: "Fix the cart totals" } })) } },
-      projectSubagents: { p1: ["c"] },
+      subagents: {
+        c: { ...SEEDED, title: "Fix the cart totals", started: [{ conversation_id: "d", title: "Split the checkout", state: "working", last_activity_ms: T0 }] },
+        d: { live: true, title: "Split the checkout", items: [{ id: "x1", task: "Move the summary", status: "running", started_ms: T0 - MIN }] },
+      },
+      projectSubagents: { p1: ["c", "d"] },
     };
     const project = vi.spyOn(ipc, "subagentsProject");
     render(<ProjectSubagents projectId="p1" now={T0} />);
-    expect((await screen.findAllByTestId("subagent-group"))[0]!.textContent).toContain("in Fix the cart totals");
+    const rows = await screen.findAllByTestId("session-row");
     expect(project).toHaveBeenCalled();
-    expect(screen.getByTestId("subagents-summary").textContent).toContain("of these sessions' tokens");
+    // "Split the checkout" is one of the project's own, once, under the
+    // one that started it.
+    expect(rows.filter((row) => row.textContent?.includes("Split the checkout"))).toHaveLength(1);
+    expect(rows[0]!.textContent).toContain("Fix the cart totals");
+    expect(screen.getByTestId("subagents-summary").textContent).toBe("3 working now·5 subagents·1 session they started");
+    expect(screen.getByTestId("subagents-share").textContent).toContain("of these sessions' tokens");
+    expect(screen.queryByTestId("tree-root")).toBeNull();
   });
 
   it("a read that fails says so with Try again, never an empty table (the E28 walk)", async () => {

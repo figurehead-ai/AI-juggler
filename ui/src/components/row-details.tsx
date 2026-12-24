@@ -17,7 +17,8 @@ import {
 } from "./indicator";
 import { quotaTierTag } from "./primitives";
 import { sessionState } from "../lib/rail-items";
-import { subagentsRunning } from "../lib/subagents";
+import { workingWords } from "../lib/subagents";
+import { workingForSession } from "../lib/working-for";
 import { memorySize } from "../lib/compact";
 
 /** Full field text for `aria-label`: every number reachable as text. */
@@ -31,15 +32,7 @@ export function ariaSummary(session: InstanceInfo, nowMs: number = Date.now()): 
     // AJ-E2104 Req.3: the rail's words for its state.
     sessionState(session).word,
   ];
-  const quota = quotaWords(session);
-  if (quota) parts.push(quota);
-  const tokens = tokenSummary(session.tokens);
-  if (tokens) parts.push(tokens);
-  if (session.cpu_pct !== null && session.rss_bytes !== null) {
-    parts.push(`cpu ${Math.round(session.cpu_pct)}%, ram ${memorySize(session.rss_bytes)}`);
-  }
-  if (session.child_count) parts.push(`${session.child_count} children`);
-  if (session.subtask_count) parts.push(subagentsRunning(session.subtask_count));
+  parts.push(...usedWords(session));
   if (session.git_branch) parts.push(gitWords(session));
   parts.push(ageSummary(session.started_at_ms, session.last_activity_ms, nowMs));
   const suffix = attentionSuffix(session, nowMs);
@@ -47,6 +40,18 @@ export function ariaSummary(session: InstanceInfo, nowMs: number = Date.now()): 
   const reason = attentionTooltip(session);
   if (reason) parts.push(reason);
   return parts.join(", ");
+}
+
+/** What it uses and what works for it now. */
+function usedWords(session: InstanceInfo): string[] {
+  const measured = session.cpu_pct !== null && session.rss_bytes !== null;
+  return [
+    quotaWords(session),
+    tokenSummary(session.tokens),
+    measured ? `cpu ${Math.round(session.cpu_pct ?? 0)}%, ram ${memorySize(session.rss_bytes ?? 0)}` : null,
+    session.child_count ? `${session.child_count} children` : null,
+    workingWords(workingForSession(session)),
+  ].filter((words): words is string => !!words);
 }
 
 /** A row's quota in words: a live session's account left, with its
@@ -64,15 +69,7 @@ function quotaWords(session: InstanceInfo): string | null {
  */
 export function ariaDetails(session: InstanceInfo, nowMs: number = Date.now()): string {
   const parts: string[] = [];
-  const quota = quotaWords(session);
-  if (quota) parts.push(quota);
-  const tokens = tokenSummary(session.tokens);
-  if (tokens) parts.push(tokens);
-  if (session.cpu_pct !== null && session.rss_bytes !== null) {
-    parts.push(`cpu ${Math.round(session.cpu_pct)}%, ram ${memorySize(session.rss_bytes)}`);
-  }
-  if (session.child_count) parts.push(`${session.child_count} children`);
-  if (session.subtask_count) parts.push(subagentsRunning(session.subtask_count));
+  parts.push(...usedWords(session));
   parts.push(ageSummary(session.started_at_ms, session.last_activity_ms, nowMs));
   const reason = attentionTooltip(session);
   if (reason) parts.push(reason);

@@ -1,29 +1,41 @@
 /**
  * AJ-E1520 (0.3) — the Subagents views' words: a status as an icon and a
  * word (never colour alone), a type and a model in plain words, times
- * and token counts in a few characters, and the tree's lines.
+ * and token counts in a few characters.
  */
 import type { ComponentType, SVGProps } from "react";
-import { IconStateFailed, IconStateFinished, IconStateRunning, IconStateStopped, IconStateUnknown } from "../../components/icons";
+import { IconStateFailed, IconStateFinished, IconStateRunning, IconStateStopped, IconStateUnknown, IconStateWaiting } from "../../components/icons";
 import { formatDuration } from "../../components/indicator";
 import { compactCount } from "../../lib/compact";
 import type { SubagentInfo } from "../../lib/ipc/subagents";
+import type { SubagentSectionInfo } from "../../types/generated/SubagentSectionInfo";
+import { sessionWorks, standingWord, type Stood } from "../../lib/session-standing";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
-/** AJ-E3611 (D-117): a status is one neutral tag; its hue is on its glyph
- * alone (`mark`), never a tint behind the word. A subagent's end is part
- * of its session's work (the session goes on), so even Failed is a note
- * here, not a broken session: its ✕ in red, its word calm. */
-export const STATUS: Record<string, { word: string; mark: string; icon: Icon; hint: string }> = {
-  running: { word: "Running", mark: "text-live", icon: IconStateRunning, hint: "Still working: nothing in its records says it ended." },
-  done: { word: "Done", mark: "text-success", icon: IconStateFinished, hint: "It finished." },
-  failed: { word: "Failed", mark: "text-danger", icon: IconStateFailed, hint: "It ended with an error." },
-  stopped: { word: "Stopped", mark: "text-muted", icon: IconStateStopped, hint: "It was stopped before it finished." },
-  unknown: { word: "Unknown", mark: "text-muted", icon: IconStateUnknown, hint: "Its records don't say how it ended (its session has ended)." },
+/** How a state looks: a word and a glyph, never colour alone. The hues
+ * are few (D-117): what works in the live colour, what finished in green,
+ * only a failure in red, a session waiting on you in amber on its glyph. */
+export type StateLook = { word: string; mark: string; text: string; icon: Icon; hint: string };
+
+export const STATUS: Record<string, StateLook> = {
+  running: { word: "Working", mark: "text-live", text: "text-live", icon: IconStateRunning, hint: "Still working: nothing in its records says it ended." },
+  done: { word: "Done", mark: "text-success", text: "text-success", icon: IconStateFinished, hint: "It finished." },
+  failed: { word: "Failed", mark: "text-danger", text: "text-danger", icon: IconStateFailed, hint: "It ended with an error." },
+  stopped: { word: "Stopped", mark: "text-muted", text: "text-muted", icon: IconStateStopped, hint: "It was stopped before it finished." },
+  unknown: { word: "Unknown", mark: "text-muted", text: "text-muted", icon: IconStateUnknown, hint: "Its records don't say how it ended (its session has ended)." },
 };
 
-export function statusOf(word: string): (typeof STATUS)[string] {
+/** A session's, in the rail's words (`lib/session-standing`). */
+export function sessionLook(session: Stood & { account_id?: string | null }): StateLook {
+  const word = standingWord(session);
+  if (session.account_id === null) return { ...STATUS.unknown!, hint: "It isn't in this computer's list of conversations yet." };
+  if (sessionWorks(session)) return { ...STATUS.running!, word, hint: "It is working now." };
+  if (session.live && session.state === "asks_you") return { word, mark: "text-warning", text: "text-ink-2", icon: IconStateWaiting, hint: "It waits for you: open it to answer." };
+  return { word, mark: "text-muted", text: "text-muted", icon: IconStateStopped, hint: session.live ? "It is open, with no turn running now." : "It isn't running now." };
+}
+
+export function statusOf(word: string): StateLook {
   return STATUS[word] ?? STATUS.unknown!;
 }
 
@@ -64,16 +76,13 @@ export function titleOf(agent: Pick<SubagentInfo, "task" | "kind">): string {
   return agent.task ?? (agent.kind ? `A ${kindWords(agent.kind)?.toLowerCase()} subagent` : "A subagent");
 }
 
-/** The tree's lines before a row: `│ ├ `. Lines show who a subagent
- * started; one the message started (the group's own, the first level)
- * has none — its group's header already says who asked, and a column of
- * "├" beside a flat list of 437 read as noise (the 0.3 re-render). */
-export function treeLines(guides: readonly boolean[], last: boolean): string {
-  if (guides.length === 0) return "";
-  return guides
-    .slice(1)
-    .map((down) => (down ? "│ " : "  "))
-    .join("") + (last ? "└ " : "├ ");
+/** What a day's row says of what finished on it: "11 done", "1 failed of
+ * 2" (its failures apart: they are drawn in red), its sessions named. */
+export function dayCounts({ count, sessions, done, failed }: Pick<SubagentSectionInfo, "count" | "sessions" | "done" | "failed">): { failed: string | null; rest: string } {
+  const agents = count - sessions;
+  const also = sessions > 0 ? `${sessions} ${sessions === 1 ? "session" : "sessions"}` : null;
+  const said = agents === 0 ? null : failed > 0 ? `of ${agents}` : done === agents ? `${done} done` : `${done} of ${agents} done`;
+  return { failed: failed > 0 ? `${failed} failed` : null, rest: [said, also].filter(Boolean).join(" · ") };
 }
 
 /** A share, 0–100, as words: "41%", "0.6%", "<0.1%". */

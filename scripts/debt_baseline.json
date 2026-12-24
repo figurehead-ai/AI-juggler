@@ -65,9 +65,6 @@
  "crates/components/charts/Timeline.tsx": {
   "jscpd:lines": 10
  },
- "crates/components/row-details.tsx": {
-  "jscpd:lines": 20
- },
  "crates/juggler-account/src/vault.rs": {
   "jscpd:lines": 14
  },
@@ -1012,18 +1009,6 @@
   "knip:exports": 2
  },
  "ui/src/pages/session/useStickToBottom.ts": {
-  "knip:exports": 1
- },
- "ui/src/pages/session/useSubagents.ts": {
-  "knip:exports": 1
- },
- "ui/src/pages/subagents/SubagentTree.tsx": {
-  "knip:exports": 3
- },
- "ui/src/pages/subagents/SubagentsView.tsx": {
-  "knip:exports": 1
- },
- "ui/src/pages/subagents/useSubagentRows.ts": {
   "knip:exports": 1
  },
  "ui/src/pages/tasks/words.ts": {

@@ -690,7 +690,7 @@ for (const theme of ["dark", "light"] as const) {
         await openSession(page, theme, size, scene.pick, scene.tab, true);
         if (scene.tab === "Subagents") {
           await page.getByRole("radio", { name: "All" }).click();
-          await expect(page.getByTestId("subagent-group").first()).toBeVisible();
+          await expect(page.getByTestId("tree-day").first()).toBeVisible();
         }
         const panel = await page.locator(shownPanel).first().getAttribute("data-testid");
         const body = `[data-testid='${panel}']`;
@@ -722,7 +722,11 @@ for (const theme of ["dark", "light"] as const) {
         await expect(page.getByTestId("session-state-chip")).toHaveAttribute("data-level", String(level));
         // (i)–(iii) per area: the head, the shown tab.
         await budgetHolds(page, "head", HEAD);
-        await budgetHolds(page, "tab", body);
+        // The Subagents tree says a failure in red, and nothing else loud
+        // (the approved drawing, 2026-12-24): apart from the needs.
+        const failures = `${body} [data-testid='tree-day-counts'], ${body} [data-testid='subagent-status']`;
+        await budgetHolds(page, "tab", body, false, scene.tab === "Subagents" ? failures : null);
+        if (scene.tab === "Subagents") for (const words of await loudWords(page, body)) expect(words, "a loud word in the tree that is no failure").toMatch(/failed/i);
         const headLoud = await loudWords(page, HEAD);
         expect(headLoud.length, `the head's loud words ${JSON.stringify(headLoud)}`).toBeLessThanOrEqual(level >= 2 ? 1 + (await page.locator(`${HEAD} [data-testid='session-resources'][data-level='2']`).count()) : 0);
         // A chip or tag is never tinted with a status hue.

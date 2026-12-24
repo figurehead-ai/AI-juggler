@@ -1,79 +1,69 @@
 /**
- * AJ-E1551 — the conversation switcher's lists, kept by session so a page
- * opened again draws them (and reserves the tree's column) from its first
- * frame, and the column's loading state (AJ-E1552's LoadingState) while
- * they're read: a skeleton at the list's final width.
+ * AJ-E1551 — the Overview's list of who works for the session: the rows
+ * of the page's one shared read (`useSubagentRows`), the same the
+ * Subagents tab draws, and the column's loading state (AJ-E1552's
+ * LoadingState) while they're read: a skeleton at the list's final width.
  */
-import { useCallback, useEffect, useState, type JSX, type ReactNode } from "react";
+import { useMemo, type JSX, type ReactNode } from "react";
 import { LoadingState } from "../../components/LoadingState";
-import { conversationsStarted, type StartedSessionInfo } from "../../lib/ipc/conversations";
-import { subagentsList, type SubagentInfo } from "../../lib/ipc/subagents";
+import type { SubagentRowInfo } from "../../lib/ipc/subagents";
 import { useLoadDeadline } from "../../lib/loading";
+import { BASE, useSubagentRows, type SubagentsMeta } from "../subagents/useSubagentRows";
 import type { SessionModel } from "./model";
-import { useHeardSubagentCounts } from "./useSubagents";
+import { useSessionSource } from "./useSubagents";
 import { Bone } from "../../components/skeleton";
 
-/** How many ended subagents the folded list shows. */
+/** How many finished ones the folded list shows. */
 const DONE_SHOWN = 8;
-/** AJ-E3106 R5: the running subagents listed here; more open the tab. */
-const RUNNING_SHOWN = 30;
-/** How often the lists are read again while the session runs. */
-const EVERY_MS = 15_000;
+/** AJ-E3106 R5: the rows of what works listed here; more open the tab. */
+const WORKING_SHOWN = 30;
 
-type Lists = { running: SubagentInfo[]; done: SubagentInfo[]; started: StartedSessionInfo[] };
-const NO_LISTS: Lists = { running: [], done: [], started: [] };
+export type SwitcherLists = {
+  /** What works now, as the tab's tree has it, and how many in all. */
+  working: SubagentRowInfo[];
+  workingTotal: number;
+  /** The started sessions waiting for the user. */
+  waiting: SubagentRowInfo[];
+  /** The latest that finished, and how many in all. */
+  finished: SubagentRowInfo[];
+  finishedTotal: number;
+  summary: SubagentsMeta["summary"] | null;
+  known: boolean;
+  refresh: () => void;
+};
 
-/** AJ-E1551: the lists last read, by session, so a page opened again
- * draws them (and reserves their column) from its first frame. */
-const listsSeen = new Map<string, Lists>();
-
-/** The session's subagents running now and the latest ended, and the
- * sessions it started; `known` once they were read (now or before). */
-export function useSwitcherLists(model: SessionModel, visible: boolean, round: number): Lists & { total: number; runningTotal: number; known: boolean } {
-  const counts = useHeardSubagentCounts(model.profileId, model.conversationId);
-  const conversationId = model.conversationId;
-  const key = conversationId ? `${model.profileId ?? ""}\u0000${conversationId}` : null;
-  const [lastRead, setLastRead] = useState<{ key: string | null; lists: Lists | null }>(() => ({ key, lists: key ? (listsSeen.get(key) ?? null) : null }));
-  const seen = lastRead.key === key ? lastRead.lists : key ? (listsSeen.get(key) ?? null) : null;
-  const lists = seen ?? NO_LISTS;
-  const setLists = useCallback(
-    (found: Lists) => {
-      if (key) listsSeen.set(key, found);
-      setLastRead({ key, lists: found });
-    },
-    [key],
-  );
-  const total = counts?.total ?? 0;
-  useEffect(() => {
-    if (!visible || !conversationId) return undefined;
-    // A Retry (the loading state's, past its deadline) reads afresh.
-    if (round > 0 && key) listsSeen.delete(key);
-    let alive = true;
-    const agents = (rows: { agent: SubagentInfo | null; context: boolean }[]) => rows.flatMap((row) => (row.agent && !row.context ? [row.agent] : []));
-    const read = () => {
-      const subagents =
-        total > 0
-          ? Promise.all([
-              subagentsList(model.profileId, conversationId, { cursor: null, limit: RUNNING_SHOWN }, { view: "running", search: null, kind: null, sort: "newest", open: [], closed: [] }),
-              subagentsList(model.profileId, conversationId, { cursor: null, limit: DONE_SHOWN }, { view: "done", search: null, kind: null, sort: "newest", open: [], closed: [] }),
-            ]).then(([running, done]) => ({ running: agents(running.page.items), done: agents(done.page.items) }))
-          : Promise.resolve({ running: [], done: [] });
-      void Promise.all([subagents, conversationsStarted(model.tool, conversationId).catch(() => [])]).then(
-        ([found, started]) => alive && setLists({ ...found, started }),
-        () => undefined,
-      );
-    };
-    read();
-    const timer = model.live ? window.setInterval(read, EVERY_MS) : null;
-    return () => {
-      alive = false;
-      if (timer !== null) window.clearInterval(timer);
-    };
-  }, [visible, conversationId, model.profileId, model.tool, model.live, total, setLists, round, key]);
-  return { ...lists, total, runningTotal: counts?.running ?? lists.running.length, known: seen !== null };
+/** The base read's rows by heading. */
+function byHeading(rows: readonly SubagentRowInfo[]): Pick<SwitcherLists, "working" | "waiting" | "finished"> {
+  const out: Record<string, SubagentRowInfo[]> = { working: [], waiting: [], finished: [] };
+  let what = "finished";
+  for (const row of rows) {
+    if (row.section) what = row.section.what === "day" ? "finished" : row.section.what;
+    // What finished is a plain list here: its latest, not the tree.
+    else if (what !== "finished" || !row.context) out[what]?.push(row);
+  }
+  return { working: out.working!, waiting: out.waiting!, finished: out.finished! };
 }
 
-/** AJ-E1551: the tree's column while its lists are read (AJ-E1552's one
+export function useSwitcherLists(model: SessionModel, visible: boolean): SwitcherLists {
+  const source = useSessionSource(model.profileId, model.conversationId);
+  const { list, rows, meta, known } = useSubagentRows(source, BASE, visible, model.live);
+  const lists = useMemo(() => byHeading(rows), [rows]);
+  const counts = meta?.summary ?? null;
+  const all = counts ? counts.total + counts.sessions + counts.sessions_further : 0;
+  const section = (what: string) => rows.find((row) => row.section?.what === what)?.section?.count ?? 0;
+  return {
+    working: lists.working.slice(0, WORKING_SHOWN),
+    workingTotal: counts?.working ?? 0,
+    waiting: lists.waiting.slice(0, WORKING_SHOWN),
+    finished: lists.finished.slice(0, DONE_SHOWN),
+    finishedTotal: section("finished"),
+    summary: all > 0 ? counts : null,
+    known: rows.length > 0 || (known && list.error === null),
+    refresh: list.refresh,
+  };
+}
+
+/** AJ-E1551: the tree's column while its list is read (AJ-E1552's one
  * loading state): the root and a few branch lines at the list's own width
  * and place, "Still loading…" when slow, Retry past its deadline. */
 export function SwitcherLoading({ listed, round, onRetry, children }: { listed: boolean; round: number; onRetry: () => void; children: ReactNode }): JSX.Element {
@@ -93,4 +83,3 @@ export function SwitcherLoading({ listed, round, onRetry, children }: { listed: 
     </LoadingState>
   );
 }
-

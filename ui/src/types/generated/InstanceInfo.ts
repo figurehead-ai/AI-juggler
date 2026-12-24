@@ -6,6 +6,7 @@ import type { NeedsAttention } from "./NeedsAttention";
 import type { QuotaSnapshotInfo } from "./QuotaSnapshotInfo";
 import type { ResumeRefusalInfo } from "./ResumeRefusalInfo";
 import type { RuntimeInfo } from "./RuntimeInfo";
+import type { StartedWorkInfo } from "./StartedWorkInfo";
 import type { TokenCountsInfo } from "./TokenCountsInfo";
 
 /**
@@ -91,6 +92,12 @@ child_count: number | null,
  * AI Juggler reads, or not read yet) — never a guessed count.
  */
 subtask_count: number | null, 
+/**
+ * What works now in the sessions it started, at any depth
+ * (`features::subagents::count`): with `subtask_count`, all its page's
+ * "Working now" counts. Left out when nothing does.
+ */
+started_work?: StartedWorkInfo, 
 /**
  * I-09: git branch of the working directory, parsed from
  * `.git/HEAD` (no subprocess); `null` for non-git or detached.

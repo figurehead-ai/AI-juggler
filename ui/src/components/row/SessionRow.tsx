@@ -42,6 +42,8 @@ import type { AppRef } from "../../lib/app-of";
 import { RowShell } from "./RowShell";
 import { needWait } from "../../lib/waiting";
 import { PlaceLine, RowSubagents, appWords } from "./RowParts";
+import { workingWords } from "../../lib/subagents";
+import { useWorkingFor } from "../../lib/working-for";
 import { TwoPlacesNote, twoPlacesWords } from "./TwoPlacesNote";
 import { OUT_NAME, OUT_WORDS } from "../out-of-usage";
 
@@ -144,7 +146,9 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
   const two = item.twoPlaces ?? null;
   const also = two ? twoPlacesWords(two) : item.alsoIn.length > 0 ? `also open in ${item.alsoIn.join(" and ")}` : null;
   // AJ-E1554 R3: said on every row that runs some (the View's switch no longer hides it).
-  const helpers = item.subagents > 0 ? `${item.subagents} ${item.subagents === 1 ? "subagent" : "subagents"} running` : null;
+  const works = useWorkingFor(item);
+  const worksCount = works.subagents + works.sessions;
+  const helpers = workingWords(works);
   // AJ-E1502: a pinned row says so, as the Project lens's row does.
   const pinned = item.pinned;
   // AI Juggler's own session: the account it runs on too (its place is
@@ -232,8 +236,8 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
       {state.word}
     </span>
   );
-  // R3: its running subagents, a way to its Subagents tab, always beside it.
-  const agents = item.subagents > 0 ? <RowSubagents item={item} words={helpers ?? ""} onSelect={props.onSelect} /> : null;
+  // R3: what works for it, a way to its Subagents tab, always beside it.
+  const agents = helpers ? <RowSubagents item={item} words={helpers} count={worksCount} onSelect={props.onSelect} /> : null;
   if (density === "compact") {
     // One line: the state's dot, the title, then an exception (low
     // runway, heavy load) or when, and the state word (AJ-E403: the

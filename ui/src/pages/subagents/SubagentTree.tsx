@@ -1,62 +1,36 @@
 /**
- * AJ-E1520 (0.3) — the Subagents tree table: each group (the message
- * that started them) and, under an open one, its subagents with real
- * tree lines (├ └ │) — who started whom. Columns: Subagent (its task and
- * type), State (an icon and a word), Time, Tokens (with its children's;
- * its own on hover), Model.
+ * AJ-E1520 (0.3) — who works for a session, as one tree table: the session
+ * itself (the main agent) at its root, then what is working now, then what
+ * has finished, a row a day. Lines say who started whom, at every level:
+ * its subagents, theirs, the sessions it started and those sessions' own
+ * subagents. Columns: name (its kind as a tag), State (a glyph and a
+ * word), Time, Tokens (with its children's; its own on hover), Model.
  *
  * The Processes tree's patterns (ProcessTree.tsx): a WAI-ARIA treegrid
  * (one row takes Tab; ↑ ↓ move, → opens or goes in, ← closes or goes up,
- * Home, End; Enter opens a subagent's page or folds a group), rows of
- * one height windowed (at most 60 in the page however many there are),
- * the next page read as the end comes near. A group folds through the
- * query (the backend leaves its rows out); a subagent with children
- * folds here.
+ * Home, End; Enter opens a subagent's page, a session's page, or folds a
+ * day), rows of one height windowed (at most 60 in the page however many
+ * there are), the next page read as the end comes near. A day folds
+ * through the query (the backend leaves its rows out), and so do a
+ * started session's finished subagents; a row with children folds here.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from "react";
-import { Pill } from "../../components/Pill";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type JSX, type KeyboardEvent } from "react";
 import { IconChevronRight } from "../../components/icons-controls";
 import type { SubagentRowInfo } from "../../lib/ipc/subagents";
-import { treeKey, windowRows, type TreeRowLike } from "../../lib/tree-grid";
-import { dayWords, clock } from "../../lib/time-words";
-import { kindWords, modelWords, statusOf, timeWords, titleOf, tokenWords, treeLines } from "./words";
+import { treeKey, windowRows } from "../../lib/tree-grid";
+import { agoWords, dayWords } from "../../lib/time-words";
+import { Elbows, factsOf, KindMark, KindTag, StateWords } from "./TreeParts";
+import { foldKey, hasNested, treeRows, type RootRow, type Row } from "./tree-rows";
+import { dayCounts, modelWords, timeWords, tokenWords } from "./words";
 
-export const ROW_HEIGHT = 44;
+const ROW_HEIGHT = 44;
 
-export const COLUMNS = "grid-cols-[minmax(0,1fr)_7.5rem_4rem_4.5rem_6.5rem]";
-
-type Row = SubagentRowInfo & TreeRowLike;
-
-/** The rows as a tree the keys walk: a group at depth 0, a subagent
- * under its parent (or its group). */
-export function treeRows(rows: readonly SubagentRowInfo[], folded: ReadonlySet<string>): Row[] {
-  const out: Row[] = [];
-  let group: string | null = null;
-  let hideBelow: number | null = null;
-  rows.forEach((row, index) => {
-    if (row.group) {
-      group = row.key;
-      hideBelow = null;
-      out.push({ ...row, depth: 0, parent_key: null, has_children: row.group.count > 0 });
-      return;
-    }
-    const agent = row.agent!;
-    const depth = row.guides.length + 1;
-    if (hideBelow !== null) {
-      if (depth > hideBelow) return;
-      hideBelow = null;
-    }
-    // Only the ones it started that are listed here make it a parent.
-    const next = rows[index + 1];
-    const parent = !!next?.agent && next.guides.length + 1 > depth;
-    out.push({ ...row, depth, parent_key: agent.parent && depth > 1 ? `a:${agent.parent}` : group, has_children: parent });
-    if (parent && folded.has(row.key)) hideBelow = depth;
-  });
-  return out;
-}
+const COLUMN_NAMES = [["Who", ""], ["State", ""], ["Time", "text-right"], ["Tokens", "text-right"], ["Model", ""]] as const;
+const COLUMNS = "grid-cols-[minmax(0,1fr)_7.5rem_5.5rem_4.5rem_6.5rem]";
 
 export function SubagentTree({
   rows,
+  root,
   label,
   now,
   onOpen,
@@ -67,11 +41,14 @@ export function SubagentTree({
   keep,
 }: {
   rows: readonly SubagentRowInfo[];
+  /** The session everything hangs from (`null`: a project's, whose own
+   * sessions are rows). */
+  root: RootRow | null;
   label: string;
   now: number;
-  /** A subagent's page. */
+  /** A subagent's or a session's page. */
   onOpen: (row: SubagentRowInfo) => void;
-  /** A group opened or folded. */
+  /** A day, or a started session's finished subagents, opened or folded. */
   onGroup: (key: string, open: boolean) => void;
   hasMore: boolean;
   onNearEnd: () => void;
@@ -80,7 +57,7 @@ export function SubagentTree({
   keep: { current: number };
 }): JSX.Element {
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
-  const shown = useMemo(() => treeRows(rows, folded), [rows, folded]);
+  const shown = useMemo(() => treeRows(rows, folded, root), [rows, folded, root]);
   const scroller = useRef<HTMLDivElement | null>(null);
   const [scroll, setScroll] = useState({ top: keep.current, height: 600 });
   const [focus, setFocus] = useState(0);
@@ -102,16 +79,17 @@ export function SubagentTree({
     if (hasMore && end >= shown.length - 20) onNearEnd();
   }, [end, shown.length, hasMore, onNearEnd]);
 
-  const isOpen = useCallback((row: Row) => (row.group ? row.group.open : !folded.has(row.key)), [folded]);
+  const isOpen = useCallback((row: Row) => (row.section ? row.section.open : row.open === false ? hasNested(rows, row.key) && !folded.has(row.key) : !folded.has(row.key)), [folded, rows]);
   const toggle = (row: Row, open: boolean) => {
-    if (row.group) onGroup(row.group.key, open);
-    else
-      setFolded((now) => {
-        const next = new Set(now);
-        if (open) next.delete(row.key);
-        else next.add(row.key);
-        return next;
-      });
+    if (row.section) return onGroup(row.section.key, open);
+    // A started session's finished subagents are read when asked for.
+    if (row.open !== null && (open ? !row.open && !hasNested(rows, row.key) : row.open)) return onGroup(foldKey(row), open);
+    setFolded((now) => {
+      const next = new Set(now);
+      if (open) next.delete(row.key);
+      else next.add(row.key);
+      return next;
+    });
   };
   const focusRow = (index: number) => {
     setFocus(index);
@@ -127,8 +105,8 @@ export function SubagentTree({
     if (!row) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      if (row.group) toggle(row, !row.group.open);
-      else onOpen(row);
+      if (row.section && row.has_children) toggle(row, !isOpen(row));
+      else if (row.agent || row.session) onOpen(row);
       return;
     }
     const move = treeKey(shown, at, event.key, isOpen);
@@ -142,11 +120,11 @@ export function SubagentTree({
     <div className="@container flex min-h-0 flex-col overflow-hidden rounded-card border border-frame bg-surface" data-testid="subagent-tree">
       <div role="treegrid" aria-label={label} aria-rowcount={shown.length + 1} className="flex min-h-0 flex-col" onKeyDown={onKey}>
         <div role="row" aria-rowindex={1} className={`grid ${COLUMNS} items-center gap-3 border-b border-transparent bg-surface-2 px-3 py-2 text-meta font-medium text-muted`}>
-          <div role="columnheader">Subagent</div>
-          <div role="columnheader">State</div>
-          <div role="columnheader" className="text-right">Time</div>
-          <div role="columnheader" className="text-right">Tokens</div>
-          <div role="columnheader">Model</div>
+          {COLUMN_NAMES.map(([name, side]) => (
+            <div key={name} role="columnheader" className={side}>
+              {name}
+            </div>
+          ))}
         </div>
         <div
           ref={scroller}
@@ -172,11 +150,10 @@ export function SubagentTree({
                 onFocus: () => setFocus(index),
                 style: { top: index * ROW_HEIGHT, height: ROW_HEIGHT },
               } as const;
-              return row.group ? (
-                <GroupRow key={row.key} row={row} now={now} common={common} onToggle={() => toggle(row, !row.group!.open)} />
-              ) : (
-                <AgentRow key={row.key} row={row} open={isOpen(row)} common={common} onOpen={() => onOpen(row)} onFold={() => toggle(row, !isOpen(row))} />
-              );
+              if (row.root) return <MainRow key={row.key} root={row.root} common={common} />;
+              if (row.section?.what === "day") return <DayRow key={row.key} row={row} now={now} common={common} onToggle={() => toggle(row, !row.section!.open)} />;
+              if (row.section) return <HeadingRow key={row.key} row={row} common={common} />;
+              return <WorkRow key={row.key} row={row} now={now} open={isOpen(row)} common={common} onOpen={() => onOpen(row)} onFold={() => toggle(row, !isOpen(row))} onFinished={row.open === false && hasNested(rows, row.key) ? () => onGroup(foldKey(row), true) : null} />;
             })}
           </div>
         </div>
@@ -191,85 +168,199 @@ type Common = Record<string, unknown> & { style: { top: number; height: number }
 // transparent edge) and hover or focus is their fill.
 const ROW = "absolute inset-x-0 grid items-center gap-3 border-b border-transparent px-3 outline-none focus-visible:bg-accent-soft/40 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60";
 
-function GroupRow({ row, now, common, onToggle }: { row: Row; now: number; common: Common; onToggle: () => void }): JSX.Element {
-  const group = row.group!;
-  const when = group.at_ms === null ? null : dayWords(group.at_ms, now) === "Today" ? clock(group.at_ms) : dayWords(group.at_ms, now);
-  const counts = [`${group.count} ${group.count === 1 ? "subagent" : "subagents"}`, group.running > 0 ? `${group.running} running` : null, group.failed > 0 ? `${group.failed} failed` : null, group.tokens ? tokenWords(group.tokens) : null].filter(Boolean).join(" · ");
+function Cell(props: ComponentPropsWithoutRef<"div">): JSX.Element {
+  return <div role="gridcell" {...props} />;
+}
+
+/** A row a click opens; the keys are the table's own (`onKey`). */
+function OpenRow({ quiet = false, ...rest }: ComponentPropsWithoutRef<"div"> & { quiet?: boolean }): JSX.Element {
+  return <div {...rest} className={`${ROW} ${COLUMNS} cursor-pointer hover:bg-surface-2/50 ${quiet ? "opacity-60" : ""}`} />;
+}
+
+/** The session itself. */
+function MainRow({ root, common }: { root: RootRow; common: Common }): JSX.Element {
   return (
-    <div {...common} data-testid="subagent-group" data-open={group.open} onClick={onToggle} className={`${ROW} cursor-pointer grid-cols-[minmax(0,1fr)_auto] bg-surface-2/60 hover:bg-surface-2`}>
-      <div role="gridcell" aria-colspan={4} className="flex min-w-0 items-center gap-2">
-        <IconChevronRight aria-hidden="true" width={14} height={14} strokeWidth={2.2} className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${group.open ? "rotate-90" : ""}`} />
-        <span className="shrink-0 text-meta font-medium text-muted">{group.asked ? "You asked:" : "Started"}</span>
-        <span className="min-w-0 truncate text-body text-ink" title={group.asked ?? undefined}>
-          {group.asked ? `“${group.asked}”` : "without a message on record"}
-          {group.session?.title && <span className="text-muted"> · in {group.session.title}</span>}
-        </span>
-        {when && <span className="shrink-0 text-meta text-muted">· {when}</span>}
-      </div>
-      <div role="gridcell" className="text-meta tabular-nums text-muted" data-testid="subagent-group-counts">
-        {counts}
-      </div>
+    <div {...common} data-testid="tree-root" className={`${ROW} ${COLUMNS}`}>
+      <Cell className="flex min-w-0 items-center gap-2">
+        <KindMark kind="main" works={root.works} />
+        <span className="min-w-0 truncate text-body font-semibold text-ink">This session</span>
+        <KindTag kind="main" />
+      </Cell>
+      <Cell>
+        <StateWords look={root.look} />
+      </Cell>
     </div>
   );
 }
 
-function AgentRow({ row, open, common, onOpen, onFold }: { row: Row; open: boolean; common: Common; onOpen: () => void; onFold: () => void }): JSX.Element {
-  const agent = row.agent!;
-  const status = statusOf(agent.status);
-  const Icon = status.icon;
-  const kind = kindWords(agent.kind);
-  const own = agent.children > 0 && agent.own_tokens !== null ? `Its own: ${agent.own_tokens.toLocaleString()} · with the ${agent.children} it started: ${agent.tokens?.toLocaleString() ?? "—"}` : agent.tokens?.toLocaleString();
+const HEADINGS: Record<string, string> = { working: "Working now", waiting: "Waiting for you", finished: "Finished" };
+
+/** A quiet heading, its count at the end. */
+function HeadingRow({ row, common }: { row: Row; common: Common }): JSX.Element {
+  const section = row.section!;
   return (
-    <div
+    <div {...common} data-testid="tree-heading" data-what={section.what} className={`${ROW} grid-cols-[minmax(0,1fr)_auto] items-end pb-1.5`}>
+      <Cell aria-colspan={4} className="text-meta font-medium text-muted">
+        {HEADINGS[section.what] ?? section.what}
+      </Cell>
+      <Cell className="text-meta tabular-nums text-muted" data-testid="tree-heading-count">
+        {section.count.toLocaleString()}
+      </Cell>
+    </div>
+  );
+}
+
+/** A day of what finished: its count, its failures and its tokens. */
+function DayRow({ row, now, common, onToggle }: { row: Row; now: number; common: Common; onToggle: () => void }): JSX.Element {
+  const section = row.section!;
+  const counts = dayCounts(section);
+  return (
+    <OpenRow {...common} data-testid="tree-day" data-open={section.open} onClick={onToggle}>
+      <Cell className="flex min-w-0 items-center gap-2">
+        <Chevron open={section.open} />
+        <span className="min-w-0 truncate text-body font-medium text-ink">{section.at_ms === null ? "No time recorded" : dayWords(section.at_ms, now)}</span>
+      </Cell>
+      <Cell aria-colspan={2} className="col-span-2 truncate text-label text-muted" data-testid="tree-day-counts">
+        {counts.failed && <span className="font-medium text-danger">{counts.failed}</span>} {counts.rest}
+      </Cell>
+      <Cell className="text-right text-body tabular-nums text-muted" title={section.tokens === null ? undefined : `${section.tokens.toLocaleString()} tokens used by its subagents`}>
+        {section.tokens === null ? "" : tokenWords(section.tokens)}
+      </Cell>
+      <Cell />
+    </OpenRow>
+  );
+}
+
+function Chevron({ open }: { open: boolean }): JSX.Element {
+  return <IconChevronRight aria-hidden="true" width={14} height={14} strokeWidth={2.2} className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`} />;
+}
+
+/** What a row says beside its name of who started it, when the tree above
+ * it doesn't show it. */
+function startedBy(row: Row): string | null {
+  if (row.agent?.parent_unrecorded) return "started by a subagent, which one isn't recorded";
+  return row.by ? `started by ${row.by}` : null;
+}
+
+type WorkProps = { row: Row; now: number; open: boolean; common: Common; onOpen: () => void; onFold: () => void; onFinished: (() => void) | null };
+
+/** A subagent or a session. */
+function WorkRow({ row, now, open, common, onOpen, onFold, onFinished }: WorkProps): JSX.Element {
+  const { agent, session } = row;
+  const facts = factsOf(row)!;
+  return (
+    <OpenRow
       {...common}
-      data-testid="subagent-row"
-      data-status={agent.status}
+      data-testid={agent ? "subagent-row" : "session-row"}
+      data-status={agent ? agent.status : (session?.state ?? "")}
       data-depth={row.depth}
       onClick={onOpen}
-      onKeyDown={undefined}
-      className={`${ROW} ${COLUMNS} cursor-pointer hover:bg-surface-2/50 ${row.context ? "opacity-60" : ""}`}
+      quiet={row.context}
     >
-      <div role="gridcell" className="flex min-w-0 items-center gap-1.5">
-        <span aria-hidden="true" className="shrink-0 whitespace-pre font-mono text-meta leading-none text-muted/70">
-          {treeLines(row.guides, row.last)}
+      <NameCell row={row} facts={facts} open={open} onFold={onFold} onFinished={onFinished} />
+      <Cell className="min-w-0">
+        <StateWords look={facts.look} testId={agent ? "subagent-status" : "session-state"} />
+      </Cell>
+      {agent && <AgentCells agent={agent} />}
+      {session && <SessionCells session={session} name={facts.name} now={now} onOpen={onOpen} />}
+    </OpenRow>
+  );
+}
+
+function NameCell({ row, facts, open, onFold, onFinished }: { facts: NonNullable<ReturnType<typeof factsOf>> } & Pick<WorkProps, "row" | "open" | "onFold" | "onFinished">): JSX.Element {
+  const from = startedBy(row);
+  return (
+    <Cell className="flex min-w-0 items-center gap-2 self-stretch">
+      <Elbows guides={row.guides} last={row.last} at={ROW_HEIGHT / 2} long={!row.has_children} />
+      {row.has_children && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={open ? "Fold the ones it started" : "Show the ones it started"}
+          onClick={(event) => {
+            event.stopPropagation();
+            onFold();
+          }}
+          className="-mx-1 flex size-5 shrink-0 items-center justify-center rounded text-muted hover:bg-surface-3 hover:text-ink"
+        >
+          <Chevron open={open} />
+        </button>
+      )}
+      <KindMark kind={facts.kind} works={facts.works} />
+      <span className="min-w-0 truncate text-body font-medium text-ink" title={row.agent?.task ?? facts.name} data-testid="subagent-task">
+        {facts.name}
+      </span>
+      <KindTag kind={facts.kind} type={facts.type} />
+      {from && (
+        <span className="min-w-0 shrink-[2] truncate text-label text-muted" title={from} data-testid="row-started-by">
+          {from}
         </span>
-        {row.has_children && (
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={open ? "Fold the ones it started" : "Show the ones it started"}
-            onClick={(event) => {
-              event.stopPropagation();
-              onFold();
-            }}
-            className="-ml-1 flex size-5 shrink-0 items-center justify-center rounded text-muted hover:bg-surface-3 hover:text-ink"
-          >
-            <IconChevronRight aria-hidden="true" width={12} height={12} strokeWidth={2.4} className={open ? "rotate-90" : ""} />
-          </button>
-        )}
-        <span className="min-w-0 truncate text-body font-medium text-ink" title={agent.task ?? undefined} data-testid="subagent-task">
-          {titleOf(agent)}
-        </span>
-        {kind && <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-px text-label text-muted">{kind}</span>}
-        {row.context && <span className="sr-only">(shown for the one it started)</span>}
-      </div>
-      <div role="gridcell" title={status.hint}>
-        <Pill tone="neutral" testId="subagent-status">
-          <Icon aria-hidden="true" width={11} height={11} className={"mr-1 " + status.mark} />
-          {status.word}
-        </Pill>
-      </div>
-      <div role="gridcell" className="text-right text-body tabular-nums text-ink">
-        {timeWords(agent)}
-      </div>
-      <div role="gridcell" className="text-right text-body tabular-nums text-ink" title={own}>
+      )}
+      {onFinished && (
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={(event) => {
+            event.stopPropagation();
+            onFinished();
+          }}
+          className="min-h-6 shrink-0 rounded px-1 text-label text-muted hover:bg-surface-3 hover:text-ink hover:underline"
+          data-testid="row-show-finished"
+        >
+          show its finished
+        </button>
+      )}
+      {row.context && <span className="sr-only">(shown for the one it started)</span>}
+    </Cell>
+  );
+}
+
+/** A subagent's time, tokens (its own and what it started) and model. */
+function AgentCells({ agent }: { agent: NonNullable<Row["agent"]> }): JSX.Element {
+  const both = agent.children > 0 && agent.own_tokens !== null;
+  const own = both ? `Its own: ${agent.own_tokens?.toLocaleString()} · with the ${agent.children} it started: ${agent.tokens?.toLocaleString() ?? "—"}` : agent.tokens?.toLocaleString();
+  return (
+    <>
+      <Cell className="truncate text-right text-body tabular-nums text-ink">{timeWords(agent)}</Cell>
+      <Cell className="text-right text-body tabular-nums text-ink" title={own}>
         {tokenWords(agent.tokens)}
         {/* AJ-E2810 R5: its own share heard too, not only on hover */}
-        {agent.children > 0 && agent.own_tokens !== null && <span className="sr-only">, its own {tokenWords(agent.own_tokens)}</span>}
-      </div>
-      <div role="gridcell" className="truncate text-meta text-muted" title={agent.model ?? undefined}>
+        {both && <span className="sr-only">, its own {tokenWords(agent.own_tokens)}</span>}
+      </Cell>
+      <Cell className="truncate text-meta text-muted" title={agent.model ?? undefined}>
         {modelWords(agent.model) ?? "—"}
-      </div>
-    </div>
+      </Cell>
+    </>
+  );
+}
+
+/** A session's last activity, its own tokens (quiet: they aren't counted
+ * here) and the way to its page. */
+function SessionCells({ session, name, now, onOpen }: { session: NonNullable<Row["session"]>; name: string; now: number; onOpen: () => void }): JSX.Element {
+  const { tokens } = session;
+  return (
+    <>
+      <Cell className="truncate text-right text-body tabular-nums text-muted" title="Its last activity">
+        {session.last_activity_ms ? agoWords(session.last_activity_ms, now) : "—"}
+      </Cell>
+      <Cell className="text-right text-body tabular-nums text-muted" title={tokens === null ? undefined : `${tokens.toLocaleString()} tokens of its own, not counted in this session's`}>
+        {tokenWords(tokens)}
+      </Cell>
+      <Cell className="text-right">
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={`Open ${name}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpen();
+          }}
+          className="min-h-6 rounded px-1 text-meta text-accent-hi underline-offset-2 hover:underline"
+          data-testid="session-open"
+        >
+          Open ›
+        </button>
+      </Cell>
+    </>
   );
 }

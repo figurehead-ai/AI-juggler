@@ -13,22 +13,19 @@ import { ConversationSubagents } from "../../components/SessionNotes";
 import { ConversationSwitcher } from "./ConversationSwitcher";
 import { SubagentsTab } from "./SubagentsTab";
 import type { SessionModel } from "./model";
+import { model as aModel } from "./subagents.test-kit";
 import { useHasSubagents } from "./useSubagents";
 import { clearSeams, setSeam } from "../../test/fixtures";
 
 const NOW = Date.now();
 const MIN = 60_000;
 
-const model = {
-  tool: "claude-code", profileId: "work", profileLabel: "Work", conversationId: "main", switchSource: "conversation:work:main", sessionId: null, live: true,
-  state: { words: "Idle", tone: "neutral", asks: false, working: false, since: NOW }, places: [], viewedMs: null, cwd: "/w/app", model: null,
-} as unknown as SessionModel;
+const model: SessionModel = { ...aModel, conversationId: "main", switchSource: "conversation:work:main", live: true, state: { ...aModel.state, words: "Idle", working: false } };
 
 afterEach(() => {
   cleanup();
   forgetPaged();
   clearSeams("__AIJ_FIXTURE__");
-  clearSeams("__AIJ_STARTED__");
 });
 
 /** The session's two places side by side, as its page mounts them. */
@@ -51,8 +48,7 @@ function Page() {
 describe("a started session at work, and no subagent of its own running", () => {
   it("shows in the tab as in the Overview, with the same count (it said nothing was running)", async () => {
     const started = [{ tool: "claude-code", conversation_id: "kid", title: "Finish the batch", last_activity_ms: NOW - 4 * MIN, state: "working", live: true }];
-    setSeam("__AIJ_STARTED__", { main: started });
-    const seeded = { live: true, items: [{ id: "d1", task: "Plan the split", status: "done", started_ms: NOW - 20 * MIN, ended_ms: NOW - 10 * MIN }], started } as unknown as Seeded;
+    const seeded: Seeded = { live: true, items: [{ id: "d1", task: "Plan the split", status: "done", started_ms: NOW - 20 * MIN, ended_ms: NOW - 10 * MIN }], started };
     setSeam("__AIJ_FIXTURE__", { subagents: { main: seeded } });
     render(<Page />);
     const tab = screen.getByTestId("tab");

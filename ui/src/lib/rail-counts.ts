@@ -53,7 +53,7 @@ export function countWords(count: HeadCount): string {
     working: `${n} working here: ${each}`,
     needs: `${n} here ${n === 1 ? "needs" : "need"} you: ${each}`,
     review: `${n} done, to review: ${each}`,
-    subagents: `${n} ${n === 1 ? "subagent" : "subagents"} running${items.length > 1 ? ` in ${items.length} sessions` : ""}: opens ${items.length === 1 ? "its" : "each one's"} Subagents tab`,
+    subagents: `${n} ${n === 1 ? "subagent" : "subagents"} working${items.length > 1 ? ` in ${items.length} sessions` : ""}: opens ${items.length === 1 ? "its" : "each one's"} Subagents tab`,
   };
   return words[kind];
 }
