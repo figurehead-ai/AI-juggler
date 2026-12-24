@@ -197,6 +197,12 @@ pub(crate) fn listing_took(key: &str, ms: u64) {
     });
 }
 
+/// Forgets every listing's time (this test thread's).
+#[cfg(test)]
+pub(crate) fn forget_listings() {
+    LISTINGS.with(|all| all.iter().for_each(|slot| slot.set(u64::MAX)));
+}
+
 /// How long `key`'s last listing took; `None`: never timed.
 fn listing_ms(key: &str) -> Option<u64> {
     let at = place(key)?;
@@ -209,19 +215,101 @@ fn listing_ms(key: &str) -> Option<u64> {
     ms.filter(|ms| *ms != u64::MAX)
 }
 
+/// The kinds the card reads by listing whose listing was never timed.
+#[must_use]
+pub fn untimed() -> Vec<Of> {
+    crate::features::ai::kinds::KINDS
+        .iter()
+        .map(|spec| (spec, Of::of_kind(spec.kind)))
+        .filter(|(spec, of)| {
+            of.kinds_read().is_none()
+                && !matches!(of, Of::Projects | Of::Pools)
+                && listing_ms(spec.key).is_none()
+        })
+        .map(|(_, of)| of)
+        .collect()
+}
+
+/// Times each untimed kind's listing, one at a time, off the turn (the
+/// coordinator, 2026-12-23: turns that all start past the gathering limit
+/// never time one, so it stays "not read yet" for good). Before each,
+/// `give_way` is asked; true (another question started) ends it at once.
+/// Each listing holds what it reads only while it reads. How many were
+/// timed.
+pub fn time_untimed(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    give_way: &dyn Fn() -> bool,
+) -> usize {
+    let mut timed = 0;
+    for of in untimed() {
+        if give_way() {
+            break;
+        }
+        let Some(spec) = crate::features::ai::kinds::KINDS
+            .iter()
+            .find(|s| Of::of_kind(s.kind) == of)
+        else {
+            continue;
+        };
+        let read = std::time::Instant::now();
+        let _ = reads.listed(of);
+        listing_took(
+            spec.key,
+            u64::try_from(read.elapsed().as_millis()).unwrap_or(u64::MAX),
+        );
+        timed += 1;
+    }
+    timed
+}
+
+/// Questions being answered now ([`asking`]).
+static ASKING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// While it lives, a question is being answered: the listing timer gives
+/// way ([`time_untimed`], [`asking_now`]).
+#[must_use]
+pub fn asking() -> Asking {
+    ASKING.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    Asking(())
+}
+
+/// [`asking`]'s guard.
+pub struct Asking(());
+
+impl Drop for Asking {
+    fn drop(&mut self) {
+        ASKING.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+    }
+}
+
+/// Whether a question is being answered now.
+#[must_use]
+pub fn asking_now() -> bool {
+    ASKING.load(std::sync::atomic::Ordering::Acquire) > 0
+}
+
+/// A kind the card has no count of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unread {
+    /// Its key.
+    pub key: &'static str,
+    /// Left out past the gathering limit (else its read failed).
+    pub by_limit: bool,
+}
+
 /// [`card`], its listings read only until `by` (a chat turn's gathering
 /// limit, the coordinator's ruling of 2026-12-23): past it, a kind whose
 /// listing is known slow or was never timed says "not read yet" on the
-/// card, never a count or none, and is returned by its key; a quick one
-/// is still read.
+/// card, never a count or none; a quick one is still read. Each kind with
+/// no count (left out, or its read failed) is returned.
 #[must_use]
 pub fn card_by(
     reads: &dyn crate::features::ai::tools::reads::Reads,
     lang: crate::features::bot::dto::BotLang,
     by: Option<std::time::Instant>,
-) -> (Vec<String>, Vec<Count>, Vec<&'static str>) {
+) -> (Vec<String>, Vec<Count>, Vec<Unread>) {
     use crate::features::ai::kinds::KINDS;
-    let mut not_read: Vec<&'static str> = Vec::new();
+    let mut not_read: Vec<Unread> = Vec::new();
     // Their names on the card, in one line.
     let mut unread: Vec<String> = Vec::new();
     let world = reads.world().ok().map(|w| (*w).clone());
@@ -248,6 +336,10 @@ pub fn card_by(
         let of = Of::of_kind(spec.kind);
         let Some(mut world) = world.clone() else {
             said.push(format!("{} couldn't read", spec.key));
+            not_read.push(Unread {
+                key: spec.key,
+                by_limit: false,
+            });
             continue;
         };
         if of.kinds_read().is_none() && !matches!(of, Of::Projects | Of::Pools) {
@@ -257,7 +349,10 @@ pub fn card_by(
             if by.is_some_and(|by| std::time::Instant::now() >= by)
                 && listing_ms(spec.key).is_none_or(|ms| ms >= SLOW_LISTING_MS)
             {
-                not_read.push(spec.key);
+                not_read.push(Unread {
+                    key: spec.key,
+                    by_limit: true,
+                });
                 unread.push(key_of(spec));
                 continue;
             }
@@ -274,6 +369,10 @@ pub fn card_by(
         }
         let Some(total) = counted(of, Said::Any, &world) else {
             said.push(format!("{} couldn't read", spec.key));
+            not_read.push(Unread {
+                key: spec.key,
+                by_limit: false,
+            });
             continue;
         };
         // Bot v3 §3.1 (the gate: "how are things" ended on "0 ports, 0

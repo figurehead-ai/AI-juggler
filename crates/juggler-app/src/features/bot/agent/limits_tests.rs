@@ -210,6 +210,31 @@ fn a_none_of_an_unread_kind_is_a_denial() {
     ] {
         assert!(denies_unread(denial, prs, BotLang::En), "{denial}");
     }
+    // The reviewer's second pass (2026-12-23): seeing, finding and showing
+    // never excuse a none, nor a reading verb behind "to" after the noun;
+    // a list's none reaches every kind it names.
+    for denial in [
+        "I don't see any PRs.",
+        "I found no PRs.",
+        "There are no PRs to show.",
+        "You have no PRs to check.",
+        "You have no watches, reminders or PRs.",
+        "No sessions, tasks or open PRs.",
+    ] {
+        assert!(denies_unread(denial, prs, BotLang::En), "{denial}");
+    }
+    for denial in [
+        "Ich finde keine Pull Requests.",
+        "Du hast keine Erinnerungen oder Pull Requests.",
+    ] {
+        assert!(denies_unread(denial, prs, BotLang::De), "{denial}");
+    }
+    for fine in [
+        "I haven't checked any of your PRs yet.",
+        "I haven't been able to load any PRs yet.",
+    ] {
+        assert!(!denies_unread(fine, prs, BotLang::En), "{fine}");
+    }
     // Another kind, by its own names in the pack, and in German.
     let watches = kind_bit(Kind::Watch);
     assert!(denies_unread(
@@ -311,4 +336,79 @@ fn past_the_limit_only_the_slow_kind_is_left_out() {
         .filter(|p| KINDS.iter().any(|s| s.key == p))
         .collect();
     assert_eq!(left, ["prs"], "{notes:#?}");
+}
+
+/// The reviewer (2026-12-23): a count narrowed by a state is no read of
+/// the whole kind: after a 0 of stuck processes, "You have no processes."
+/// still denies what wasn't read.
+#[test]
+fn a_filtered_count_leaves_the_kind_unread() {
+    crate::features::bot::tools::count::forget_listings();
+    let fixture = Fixture::new();
+    fixture
+        .listed_empty
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            serde_json::json!({"action": "count", "kind": "processes", "state": "stuck"}),
+        ),
+        says("You have no processes."),
+        says("None of your processes is stuck."),
+    ]);
+    let (end, _) = asked_in(&fixture, "how many processes are running?", &fake, 26_000);
+    assert_eq!(
+        shown(&end),
+        "None of your processes is stuck.",
+        "{:#?}",
+        end.steps
+    );
+}
+
+/// The reviewer (2026-12-23): a kind the card couldn't read is unread too.
+#[test]
+fn a_kind_the_card_couldnt_read_is_never_none() {
+    // The plain fixture's listings fail: "prs couldn't read".
+    let fake = Fake::steps(vec![
+        says("You have no PRs."),
+        says("I couldn't read your pull requests just now."),
+    ]);
+    let (end, _) = asked("how many PRs do I have?", &fake, 0);
+    let prompt = &fake.requests.borrow()[0].prompt;
+    assert!(prompt.contains("prs couldn't read"), "{prompt}");
+    assert_eq!(
+        shown(&end),
+        "I couldn't read your pull requests just now.",
+        "{:#?}",
+        end.steps
+    );
+}
+
+/// The coordinator (2026-12-23): kinds never timed are timed off the turn,
+/// one at a time, so a later turn past the limit reads the quick ones; the
+/// timer gives way the moment another question starts.
+#[test]
+fn untimed_kinds_are_timed_off_the_turn_and_give_way() {
+    use crate::features::bot::tools::count::{forget_listings, time_untimed, untimed};
+    forget_listings();
+    let fixture = Fixture::new();
+    let all = untimed().len();
+    assert!(all > 1);
+    // Another question starts after the first kind: it stops there.
+    let asked_now = std::cell::Cell::new(false);
+    let timed = time_untimed(&fixture, &|| {
+        let now = asked_now.get();
+        asked_now.set(true);
+        now
+    });
+    assert_eq!(timed, 1);
+    assert_eq!(untimed().len(), all - 1);
+    // Left to run, it times the rest, and a turn past the limit then
+    // reads every one (each quick here).
+    assert_eq!(time_untimed(&fixture, &|| false), all - 1);
+    assert!(untimed().is_empty());
+    let fake = Fake::steps(vec![says("You have 2 sessions.")]);
+    let (_, _) = asked_in(&fixture, "what's open?", &fake, 26_000);
+    let prompt = &fake.requests.borrow()[0].prompt;
+    assert!(!prompt.contains("not read yet"), "{prompt}");
 }

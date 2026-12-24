@@ -82,14 +82,18 @@ impl Run<'_, '_> {
         self.card = card;
         self.counts.extend(counted);
         self.card_counts = self.counts.len();
-        for key in not_read {
+        // A kind with no count, left out or its read failed: a none of it
+        // denies what wasn't read (the reviewer, 2026-12-23).
+        for unread in not_read {
             if let Some(spec) = crate::features::ai::kinds::KINDS
                 .iter()
-                .find(|s| s.key == key)
+                .find(|s| s.key == unread.key)
             {
                 self.unread_kinds |= super::counted::kind_bit(spec.kind);
             }
-            self.left_behind(key, "its listing, past the gathering limit");
+            if unread.by_limit {
+                self.left_behind(unread.key, "its listing, past the gathering limit");
+            }
         }
     }
 

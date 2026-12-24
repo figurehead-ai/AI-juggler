@@ -134,6 +134,9 @@ pub struct Grammar {
     pub any_of: &'static [&'static str],
     /// A none said after a noun ("PRs: none").
     pub none_after: &'static [&'static str],
+    /// Verbs saying a reading itself hasn't happened when negated ("not
+    /// read yet"), apart from `reading` (what can't be seen or given).
+    pub not_read: &'static [&'static str],
     /// The future, said of oneself.
     pub will: &'static [&'static str],
     /// Words that start a clause after a denial's object.
@@ -472,6 +475,7 @@ pub static EN: Grammar = Grammar {
     zero_of: &["no", "0", "zero"],
     any_of: &["any"],
     none_after: &["none", "0", "zero"],
+    not_read: &["read", "check", "load", "fetch", "look"],
     empty: &[
         "none",
         "nothing",
@@ -791,6 +795,7 @@ pub static DE: Grammar = Grammar {
     zero_of: &["kein", "keine", "keinen", "keiner", "keines", "0", "null"],
     any_of: &[],
     none_after: &["keine", "keiner", "0", "null"],
+    not_read: &["gelesen", "geprüft", "geladen", "nachgesehen"],
     empty: &[
         "keine",
         "keinen",

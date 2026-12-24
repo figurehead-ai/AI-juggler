@@ -699,6 +699,19 @@ pub fn same_subject(r: &Read, line: &Line, lang: BotLang, first: bool) -> bool {
     text::shared(&content(&r.text, g), &content(&line.text, g)) >= 2
 }
 
+/// Where in `line` the sentence's first named subject appears (bytes into
+/// its normalized text; `usize::MAX`: not at all): a subject's own line
+/// leads with its name, a line that lists it names it later.
+#[must_use]
+pub fn name_at(r: &Read, line: &Line) -> usize {
+    let lt = norm_name(&line.text).to_lowercase();
+    r.names
+        .iter()
+        .filter_map(|n| lt.find(&norm_name(n).to_lowercase()))
+        .min()
+        .unwrap_or(usize::MAX)
+}
+
 /// Why a figure held in another frame isn't held, naming the line's span
 /// ("the line says 18 times on 18 days between 13 Nov and today, not 18
 /// times in the last 13 days"), with the line; `None` when no line holds

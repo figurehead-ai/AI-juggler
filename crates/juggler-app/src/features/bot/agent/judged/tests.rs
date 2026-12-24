@@ -1368,3 +1368,36 @@ fn every_reset_form_the_app_writes_holds_its_true_wait() {
         );
     }
 }
+
+/// The reviewer (2026-12-23, the reset run): a refused figure's note
+/// quotes the subject's own record line, never a line that merely names
+/// it (the counts line "You have 3 accounts …" was quoted, and the model
+/// wrote the same draft three times).
+#[test]
+fn a_refused_figure_quotes_its_subjects_own_line() {
+    let prompt = "<user>
+- You have 3 accounts (2 Claude and 1 Codex): \u{201c}Work Max\u{201d} (Claude), \u{201c}Personal Max\u{201d} (Claude) and \u{201c}ChatGPT Plus\u{201d} (Codex).
+</user>
+Question: \u{201c}When do my accounts reset?\u{201d}
+<context> (read just now, a record with a handle here is already read)
+- Account \u{201c}ChatGPT Plus\u{201d} [r2], 45% left of its weekly window now (55% used), resets in 3 days, its five-hour window 90% left (10% used)
+</context>";
+    let v = on(
+        prompt,
+        "\u{201c}ChatGPT Plus\u{201d}: in 3 days, its five-hour window in 10% (10 days).",
+    );
+    assert!(v.hard.iter().any(|f| f.class == Class::Figure), "{v:#?}");
+    let figure = v.hard.iter().find(|f| f.class == Class::Figure).unwrap();
+    assert!(
+        figure
+            .detail
+            .contains("Account \u{201c}ChatGPT Plus\u{201d} [r2]"),
+        "{}",
+        figure.detail
+    );
+    assert!(
+        !figure.detail.contains("You have 3 accounts"),
+        "{}",
+        figure.detail
+    );
+}

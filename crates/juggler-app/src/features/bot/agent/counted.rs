@@ -222,9 +222,10 @@ fn kind_named(word: &str) -> Option<crate::features::ai::kinds::Kind> {
 /// no other kind's noun between: a zero form before it (`zero_of`: "no
 /// PRs", "keine Erinnerungen"), "any" after a negation (`any_of`: "You
 /// don't have any PRs"), or a none after it (`none_after`: "PRs: none").
-/// A clause whose verb is reading or looking (`reading`: "I haven't read
-/// any of your PRs yet", "noch keine Pull Requests gelesen") says it
-/// wasn't read, and is never a denial.
+/// A clause that is nothing but a kind's noun (one describing word at
+/// most) takes the none of the list it ends ("no watches, reminders or
+/// PRs"). A clause saying the reading itself hasn't happened
+/// ([`unread_said`]) is never a denial.
 #[must_use]
 pub fn denies_unread(text: &str, unread: u32, lang: crate::features::bot::dto::BotLang) -> bool {
     if unread == 0 {
@@ -246,32 +247,85 @@ pub fn denies_unread(text: &str, unread: u32, lang: crate::features::bot::dto::B
             return true;
         }
     }
-    clauses(text, g).iter().any(|clause| {
-        if clause.iter().any(|w| reads(w, g)) {
-            return false;
-        }
-        clause.iter().enumerate().any(|(at, w)| {
-            if !unread_noun(w) {
-                return false;
+    // Whether the list running into the next clause says none of its kinds.
+    let mut listed_none = false;
+    for clause in clauses(text, g) {
+        // Nothing but a kind's noun: the list's none is its own.
+        if let Some(noun) = bare_kind(&clause, g) {
+            if listed_none && unread_noun(noun) {
+                return true;
             }
-            let negated = |upto: usize| {
-                clause[..upto]
-                    .iter()
-                    .any(|w| g.negation.contains(&w.as_str()) || w.ends_with("n't"))
-            };
-            let before = (at.saturating_sub(3)..at)
-                .rev()
-                .take_while(|&k| kind_named(&clause[k]).is_none())
-                .any(|k| {
-                    let b = clause[k].as_str();
-                    g.zero_of.contains(&b) || (g.any_of.contains(&b) && negated(k))
-                });
-            let after = clause[at + 1..clause.len().min(at + 4)]
+            continue;
+        }
+        listed_none = false;
+        for (at, w) in clause.iter().enumerate() {
+            if kind_named(w).is_none() {
+                continue;
+            }
+            let none = none_of(&clause, at, g);
+            if none && unread_noun(w) && !unread_said(&clause, at, g) {
+                return true;
+            }
+            listed_none = none && at + 1 == clause.len();
+        }
+    }
+    false
+}
+
+/// Whether the none of `clause`'s kind noun at `at` is said: a zero form
+/// before it, "any" after a negation, or a none after it, with no other
+/// kind's noun between.
+fn none_of(clause: &[String], at: usize, g: &super::judged::grammar::Grammar) -> bool {
+    let negated = |upto: usize| clause[..upto].iter().any(|w| negation(w, g));
+    let before = (at.saturating_sub(3)..at)
+        .rev()
+        .take_while(|&k| kind_named(&clause[k]).is_none())
+        .any(|k| {
+            let b = clause[k].as_str();
+            g.zero_of.contains(&b) || (g.any_of.contains(&b) && negated(k))
+        });
+    let after = clause[at + 1..clause.len().min(at + 4)]
+        .iter()
+        .take_while(|a| kind_named(a).is_none())
+        .any(|a| g.none_after.contains(&a.as_str()));
+    before || after
+}
+
+/// A negation of the grammar's.
+fn negation(word: &str, g: &super::judged::grammar::Grammar) -> bool {
+    g.negation.contains(&word) || word.ends_with("n't")
+}
+
+/// The kind noun a clause is nothing but ("PRs", "open PRs"): one
+/// describing word at most before it.
+fn bare_kind<'c>(clause: &'c [String], g: &super::judged::grammar::Grammar) -> Option<&'c str> {
+    let (noun, before) = clause.split_last()?;
+    kind_named(noun)?;
+    let describing =
+        |w: &String| kind_named(w).is_none() && !g.zero_of.contains(&w.as_str()) && !negation(w, g);
+    (before.is_empty() || (before.len() == 1 && before.iter().all(describing)))
+        .then_some(noun.as_str())
+}
+
+/// Whether `clause` says the reading of its kind at `at` hasn't happened
+/// (the reviewer, 2026-12-23): a verb of the grammar's `not_read` ("read",
+/// "check", "load", "gelesen") that is the thing negated (a negation
+/// before it: "haven't read", "not read yet", "noch keine … gelesen"),
+/// never one after the noun behind "to" or "zu" ("no PRs to check": the
+/// none is the kind's).
+fn unread_said(clause: &[String], at: usize, g: &super::judged::grammar::Grammar) -> bool {
+    use super::judged::text::stem;
+    let is_not_read = |w: &str| {
+        g.not_read
+            .iter()
+            .any(|r| *r == w || stem(r, g) == stem(w, g))
+    };
+    clause.iter().enumerate().any(|(j, w)| {
+        is_not_read(w)
+            && clause[..j]
                 .iter()
-                .take_while(|a| kind_named(a).is_none())
-                .any(|a| g.none_after.contains(&a.as_str()));
-            before || after
-        })
+                .any(|n| negation(n, g) || g.zero_of.contains(&n.as_str()))
+            && !(j > at && g.to.contains(&clause[j - 1].as_str()))
     })
 }
 
@@ -295,17 +349,6 @@ fn clauses(text: &str, g: &super::judged::grammar::Grammar) -> Vec<Vec<String>> 
     }
     out.retain(|c| !c.is_empty());
     out
-}
-
-/// Whether `word` is a reading or looking verb of the grammar's (its stem,
-/// or a German participle's: "gelesen", "gesehen").
-fn reads(word: &str, g: &super::judged::grammar::Grammar) -> bool {
-    use super::judged::text::stem;
-    let of = |w: &str| g.reading.iter().any(|r| stem(r, g) == stem(w, g));
-    of(word)
-        || word
-            .strip_prefix("ge")
-            .is_some_and(|rest| rest.chars().count() >= 4 && of(rest))
 }
 
 /// Whether a draft claims a none it doesn't rest on (0.5.7, fact checks,

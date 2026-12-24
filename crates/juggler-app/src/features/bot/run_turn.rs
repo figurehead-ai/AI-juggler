@@ -373,6 +373,8 @@ pub fn answer(
     ask: Ask<'_>,
 ) -> AppResult<BotTurnInfo> {
     let now = ask.world.now_ms;
+    // The listing timer gives way while a question is answered.
+    let asking = super::tools::count::asking();
     let status = model.status();
     let mut chips: Vec<_> = ask.refs.iter().map(BotRef::issued).collect();
     // 0.5.6: the screen first; its records are chips a tool may open.
@@ -500,7 +502,28 @@ pub fn answer(
     info.written = shown.written;
     info.general = shown.general;
     info.live = true;
+    drop(asking);
+    time_listings_later(state, now);
     Ok(info)
+}
+
+/// After the answer, off the turn: the card's kinds whose listing was
+/// never timed (every turn started past the gathering limit) are timed,
+/// one at a time, giving way as soon as another question starts, so the
+/// next turn knows which are quick.
+fn time_listings_later(state: &Arc<AppState>, now: i64) {
+    // A test's listing times are its thread's own; its app state goes
+    // when it ends.
+    if cfg!(test) || super::tools::count::untimed().is_empty() {
+        return;
+    }
+    let state = Arc::clone(state);
+    let _ = std::thread::Builder::new()
+        .name("bot-listing-times".to_owned())
+        .spawn(move || {
+            let reads = super::tools::app_reads::AppReads::new(&state, now);
+            super::tools::count::time_untimed(&reads, &super::tools::count::asking_now);
+        });
 }
 
 /// The key the memory this turn keeps goes under, named before it is

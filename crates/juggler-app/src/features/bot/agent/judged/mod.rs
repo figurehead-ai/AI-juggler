@@ -459,9 +459,15 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
                     let named = lines.len() < rec.len();
                     // Old-3 (live): with no name, the line of the kind the
                     // figure counts ("two projects": the projects line).
+                    // The subject's own line first (its name leading it),
+                    // a line that merely names it last (the reviewer,
+                    // 2026-12-23: the note quoted "You have 3 accounts …"
+                    // for an account's figure, and the model wrote the
+                    // same draft three times).
                     lines
                         .iter()
-                        .find(|l| named && l.section.is_record())
+                        .filter(|l| named && l.section.is_record())
+                        .min_by_key(|l| holds::name_at(r, l))
                         .copied()
                         .or_else(|| holds::kind_line(f, &rec, lang))
                         .map_or_else(String::new, |l| {
