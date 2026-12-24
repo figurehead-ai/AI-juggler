@@ -150,6 +150,16 @@ impl ConversationInfo {
             }
     }
 
+    /// 0.5.16: its pause as every list reads it (the window's `pausedOf`):
+    /// none while it works or asks (a newer turn went on), else its stop at
+    /// a usage limit. A turn that stopped there isn't done to review.
+    #[must_use]
+    pub fn pause(&self) -> Option<&crate::features::sessions::paused::PausedInfo> {
+        self.paused
+            .as_ref()
+            .filter(|_| !matches!(self.state.as_deref(), Some("working" | "asks_you")))
+    }
+
     /// ADR-0032: the App it belongs to, as the list decided it
     /// ([`Self::app`]); a row made without one (a test's) by `app_of`.
     #[must_use]

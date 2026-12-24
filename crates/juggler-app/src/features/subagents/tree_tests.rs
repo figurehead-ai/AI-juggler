@@ -696,7 +696,8 @@ fn a_started_session_stands_where_its_rail_row_says() {
         of(&info, "asks"),
         (Some("asks".to_owned()), Standing::Waiting, false)
     );
-    assert_eq!(of(&info, "paused").1, Standing::Paused);
+    // Its turn ended at the limit: nothing in it is done to review.
+    assert_eq!(of(&info, "paused"), (None, Standing::Paused, false));
     let paused = row(&info, "s:paused").session.clone().unwrap();
     assert!(paused.conversation.unwrap().paused.is_some());
 

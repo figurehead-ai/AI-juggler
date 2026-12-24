@@ -432,7 +432,7 @@ fn info(
     // What its rail row says, from the row that one is made from.
     let (need, works, paused) = match (&instance, &theirs) {
         (Some(row), _) => (needs.own(row), own_works(row), row.parked.is_some()),
-        (None, Some(row)) => (needs.theirs(row), row.at_work(), row.paused.is_some()),
+        (None, Some(row)) => (needs.theirs(row), row.at_work(), row.pause().is_some()),
         (None, None) => (
             Need::of_state(entry.as_ref()),
             entry.as_ref().is_some_and(standing::works),

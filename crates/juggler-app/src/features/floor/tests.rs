@@ -159,6 +159,22 @@ fn sessions_sit_in_their_apps_live_first_then_by_start() {
     assert_eq!(snap.waiting().len(), 1);
 }
 
+/// Its turn ended at a usage limit: paused, as the rail says it, never
+/// done to review.
+#[test]
+fn a_session_stopped_at_its_limit_is_paused_never_done() {
+    let mut paused = talk("t1", "done_review", NOW - 5);
+    paused.paused = Some(crate::features::sessions::paused::PausedInfo::default());
+    let mut i = inputs();
+    i.other = vec![(paused, "app:host:/x/b-work".into())];
+    let snap = assemble(&i, NOW, &mut BTreeMap::new());
+    let seat = &by_id(&snap, "app:host:/x/b-work").sessions[0];
+    assert_eq!(
+        (seat.state, seat.word.as_str()),
+        (FloorState::Idle, "Paused: out of usage")
+    );
+}
+
 /// AJ-E2312 item 7: a session that stopped at its limit, its limit reset
 /// since (`limit_reset`), read "Room again" in its header, the rail, Home
 /// and the bell, and sat idle on the Floor. It reads the same there: up
