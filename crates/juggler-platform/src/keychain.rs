@@ -210,6 +210,7 @@ fn item_on_system(service: &str, account: Option<&str>) -> Item {
         match child.try_wait() {
             Ok(Some(status)) => break Ran::Exited(status.code()),
             Ok(None) if std::time::Instant::now() < deadline => {
+                // poll: waits for `security` to answer, bounded by WAIT (5 s).
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
             Ok(None) | Err(_) => {
