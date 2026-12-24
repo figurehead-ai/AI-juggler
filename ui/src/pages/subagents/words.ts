@@ -4,12 +4,15 @@
  * and token counts in a few characters.
  */
 import type { ComponentType, SVGProps } from "react";
-import { IconStateFailed, IconStateFinished, IconStateRunning, IconStateStopped, IconStateUnknown, IconStateWaiting } from "../../components/icons";
+import { IconStateFailed, IconStateFinished, IconStateQuota, IconStateRunning, IconStateStopped, IconStateStuck, IconStateUnknown, IconStateWaiting } from "../../components/icons";
+import { IconPause } from "../../components/icons-controls";
 import { formatDuration } from "../../components/indicator";
 import { compactCount } from "../../lib/compact";
 import type { SubagentInfo } from "../../lib/ipc/subagents";
 import type { SubagentSectionInfo } from "../../types/generated/SubagentSectionInfo";
-import { sessionWorks, standingWord, type Stood } from "../../lib/session-standing";
+import { rowState } from "../../components/row/SessionRow";
+import { railItemOf, sessionWorks, standingWord } from "../../lib/session-standing";
+import type { StartedSessionInfo } from "../../types/generated/StartedSessionInfo";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -26,13 +29,30 @@ export const STATUS: Record<string, StateLook> = {
   unknown: { word: "Unknown", mark: "text-muted", text: "text-muted", icon: IconStateUnknown, hint: "Its records don't say how it ended (its session has ended)." },
 };
 
-/** A session's, in the rail's words (`lib/session-standing`). */
-export function sessionLook(session: Stood & { account_id?: string | null }): StateLook {
-  const word = standingWord(session);
+/** What needs you, by the rail's need: its glyph and what to do. */
+const NEEDS: Record<string, { icon: Icon; hint: string }> = {
+  asks: { icon: IconStateWaiting, hint: "It waits for you: open it to answer." },
+  limit: { icon: IconStateQuota, hint: "Its account is out of usage: open it to carry on elsewhere or wait." },
+  resume: { icon: IconStateQuota, hint: "Its limit has reset: open it to carry on." },
+  stuck: { icon: IconStateStuck, hint: "Nothing has come from it for a while: open it to look." },
+};
+
+/** A session's, in its rail row's words and level (`lib/session-standing`). */
+export function sessionLook(session: StartedSessionInfo, now: number = Date.now()): StateLook {
   if (session.account_id === null && !session.live) return { ...STATUS.unknown!, hint: "It isn't in this computer's list of conversations yet." };
+  const item = railItemOf(session);
+  const { word, level } = item ? rowState(item, now) : { word: standingWord(session), level: session.standing === "waiting" ? 2 : 0 };
   if (sessionWorks(session)) return { ...STATUS.running!, word, hint: "It is working now." };
-  if (session.live && session.state === "asks_you") return { word, mark: "text-warning", text: "text-ink-2", icon: IconStateWaiting, hint: "It waits for you: open it to answer." };
+  if (level === 3) return { ...STATUS.failed!, word, hint: "It stopped with an error: open it to see why." };
+  if (level === 2) return { word, mark: "text-warning", text: "text-ink-2", ...(NEEDS[item?.need ?? "asks"] ?? NEEDS.asks!) };
+  if (session.standing === "paused") return { word, mark: "text-muted", text: "text-muted", icon: IconPause, hint: `${word}. It stopped partway and can carry on after the reset.` };
+  if (item?.need === "review") return { word, mark: "text-success", text: "text-muted", icon: IconStateFinished, hint: "It finished something you haven't looked at yet." };
   return { word, mark: "text-muted", text: "text-muted", icon: IconStateStopped, hint: session.live ? "It is open, with no turn running now." : "It isn't running now." };
+}
+
+/** What a session is called: its rail row's name. */
+export function sessionName(session: StartedSessionInfo): string {
+  return railItemOf(session)?.title || session.title || "A session";
 }
 
 export function statusOf(word: string): StateLook {

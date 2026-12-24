@@ -4,7 +4,9 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::features::sessions::dto::TokenCountsInfo;
+use super::standing::Standing;
+use crate::features::conversations::dto::ConversationInfo;
+use crate::features::sessions::dto::{InstanceInfo, TokenCountsInfo};
 use crate::paging::Page;
 
 /// What the tab asks for: a view, a search, a type, an order, and what the
@@ -36,7 +38,7 @@ pub struct SubagentsQuery {
 
 /// A session's subagents (or a project's), a page of rows at a time, or
 /// why there are none.
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[derive(Clone, Debug, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct SubagentsInfo {
     /// `listed`; `unsupported` (its tool keeps no record AI Juggler
@@ -119,7 +121,7 @@ pub struct SubagentKindInfo {
 }
 
 /// One row of the tree: a heading, a subagent or a session.
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[derive(Clone, Debug, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct SubagentRowInfo {
     /// Unique in the list (`g:…` a heading, `a:…` a subagent, `s:…` a
@@ -151,14 +153,15 @@ pub struct SubagentRowInfo {
 }
 
 /// A heading of the tree and the rows under it: what is working now, the
-/// sessions waiting on the user, what has finished, or one day of it.
+/// sessions waiting on the user, the paused ones, what has finished, or one
+/// day of it.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct SubagentSectionInfo {
-    /// What `open` and `closed` name: `working`, `waiting`, `finished`,
+    /// What `open` and `closed` name: `working`, `waiting`, `paused`, `finished`,
     /// `day:<yyyy-mm-dd>` (`day:none`: no time recorded).
     pub key: String,
-    /// `working`, `waiting`, `finished` or `day`.
+    /// `working`, `waiting`, `paused`, `finished` or `day`.
     pub what: String,
     /// A moment of the day, on a day (`null`: no time recorded), epoch ms.
     #[ts(type = "number | null")]
@@ -182,7 +185,7 @@ pub struct SubagentSectionInfo {
 
 /// One session in the tree: one that another session started, as its app
 /// records it, or (a project's page) one of the project's own.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Debug, Default, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 #[expect(
     clippy::struct_excessive_bools,
@@ -220,6 +223,23 @@ pub struct StartedSessionInfo {
     /// Its own tokens: never added to the session's that started it.
     #[ts(type = "number | null")]
     pub tokens: Option<u64>,
+    /// Where it stands in the tree, by what its rail row says.
+    pub standing: Standing,
+    /// Why it needs the user, in Needs you's word (`asks`, `limit`, …), a
+    /// snoozed one left out; `null` when it doesn't.
+    pub need: Option<String>,
+    /// That need was worked out, not reported.
+    pub need_probably: bool,
+    /// The row its rail row is made from, when a session of AI Juggler's
+    /// list is on it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub instance: Option<Box<InstanceInfo>>,
+    /// Else its conversation's; neither: not in this Mac's list of
+    /// conversations yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub conversation: Option<Box<ConversationInfo>>,
 }
 
 /// What works now in the sessions a session started, at any depth.

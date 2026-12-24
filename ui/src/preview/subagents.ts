@@ -91,7 +91,7 @@ type Item = {
   agent: (SubagentInfo & SeedAgent) | null;
   parent: Item | null;
   kids: Item[];
-  section: "working" | "waiting" | "finished" | null;
+  section: StartedSessionInfo["standing"] | null;
   at: number | null;
   /** A started session's finished subagent: listed under it on asking. */
   tucked: boolean;
@@ -104,7 +104,10 @@ const NO_KIND = "-";
 const SESSION_KIND = "+session";
 
 function sessionOf(seed: SeedStarted, started: boolean): StartedSessionInfo {
-  return { tool: "claude-code", account_id: "work", title: null, duration_ms: null, last_activity_ms: null, state: null, probably: false, live: seed.state != null, inactive: false, tokens: null, ...seed, started };
+  const live = seed.live ?? seed.state != null;
+  // As the backend's for one with no rail row (`standing.rs`).
+  const standing = live && seed.state === "working" ? "working" : live && seed.state === "asks_you" ? "waiting" : "finished";
+  return { tool: "claude-code", account_id: "work", title: null, duration_ms: null, last_activity_ms: null, state: null, probably: false, live, inactive: false, tokens: null, standing, need: null, need_probably: false, ...seed, started };
 }
 
 /** The roots, then every session they started, each after its parent. */
@@ -129,7 +132,7 @@ function partsOf(roots: { session: StartedSessionInfo; seeded: Seeded | undefine
 function matches(item: Item, parts: Part[], query: SubagentsQuery): boolean {
   const { agent } = item;
   const session = parts[item.part]!.session;
-  const attention = agent ? ["failed", "stopped", "unknown"].includes(agent.status) : session.state === "asks_you";
+  const attention = agent ? ["failed", "stopped", "unknown"].includes(agent.status) : session.standing === "waiting";
   // Another session's failures need attention on its own page.
   if (query.view === "attention" && (!attention || item.tucked)) return false;
   const kind = agent ? (agent.kind ?? NO_KIND) : SESSION_KIND;
@@ -150,7 +153,7 @@ function itemsOf(parts: Part[], query: SubagentsQuery): Item[] {
     const { session, seeded } = part;
     let head: Item | null = null;
     if (!part.own) {
-      const section = !session.started ? null : session.live && session.state === "working" ? "working" : session.live && session.state === "asks_you" ? "waiting" : "finished";
+      const section = session.started ? session.standing : null;
       head = { part: at, agent: null, parent: part.parent === null ? null : heads[part.parent]!, kids: [], section, at: session.last_activity_ms, tucked: false, matched: false, key: `s:${session.conversation_id}` };
       items.push(head);
     }
@@ -239,7 +242,7 @@ function rowsOf(parts: Part[], items: Item[], query: SubagentsQuery, active: boo
       });
     walk(kids.get(null) ?? [], []);
   };
-  for (const what of ["working", "waiting"] as const) {
+  for (const what of ["working", "waiting", "paused"] as const) {
     const members = items.filter((item) => item.section === what);
     if (members.some(isListed) && heading(what, what, members, true)) forest(members, what, true);
   }

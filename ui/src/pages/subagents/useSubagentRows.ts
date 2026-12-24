@@ -10,13 +10,16 @@
  * the newest read of any query, so two places can't say two numbers.
  * Followed on one timer per list however many places show it: every 4 s
  * while something works (or a long session is still being read), every
- * 15 s while the session is open.
+ * 15 s while the session is open; at once when Needs you moves for a
+ * session it lists.
  *
  * The rows already shown stay while a changed query (a day opened, a
  * search typed) is read, so nothing blinks.
  */
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { forgetWithPaged, refreshPaged, usePagedList, type PagedList } from "../../lib/paged";
+import { useBackendNeeds } from "../../lib/needs-you";
+import { railKeyOf } from "../../lib/session-standing";
 import { subagentsList, subagentsProject, type SubagentRowInfo, type SubagentsInfo, type SubagentsQuery } from "../../lib/ipc/subagents";
 import type { PageRequest } from "../../types/generated/PageRequest";
 
@@ -155,7 +158,27 @@ export function useSubagentRows(
   const ms = !key || !visible ? 0 : meta && (meta.summary.working > 0 || meta.reading) ? FOLLOW_MS : live || meta?.live ? CHECK_MS : 0;
   const who = useRef({});
   useEffect(() => (key && ms > 0 ? follow(key, who.current, ms) : undefined), [key, ms]);
+  useNeedsMoved(rows, key);
   return { list, rows, meta, known: !list.loading };
+}
+
+/** The rail hears of a need at once: when Needs you says another need than
+ * a session's row here, the list is read again then, not at its next turn
+ * (once for each difference: a session the rail doesn't list keeps one). */
+function useNeedsMoved(rows: readonly SubagentRowInfo[], key: string | null): void {
+  const { needOf, loading } = useBackendNeeds();
+  const moved = loading
+    ? ""
+    : rows
+        .flatMap(({ session }) => {
+          const of = session && railKeyOf(session);
+          const need = of ? (needOf.get(of) ?? null) : null;
+          return of && need !== session.need ? [`${of}=${need}`] : [];
+        })
+        .join();
+  useEffect(() => {
+    if (key && moved) refreshPaged(key);
+  }, [key, moved]);
 }
 
 type Shown = { source: SubagentsSource | null; rows: SubagentRowInfo[] };

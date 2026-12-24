@@ -11,14 +11,21 @@
 use std::sync::Arc;
 
 use juggler_adapter::subagents::SubagentStatus;
+use juggler_core::model::{ConversationId, SessionStatus, Timestamp};
 
 use super::count;
 use super::dto::{SubagentRowInfo, SubagentsInfo, SubagentsQuery};
+use super::standing::Standing;
 use super::tests::{alone, at, found_for, found_turns, info, keys, listed, rows_for, session};
 use super::tree::{NO_KIND, Part, SESSION_KIND};
 use crate::features::conversations::scan::{LiveEntry, LiveModel, StartedLink, State};
+use crate::features::notifications::{
+    centre::{self, Snooze},
+    needs,
+};
 use crate::paging::PageRequest;
 use crate::state::AppState;
+use crate::test_support::{instance, launch_settings};
 
 /// The day every fixture's subagents ended on.
 const DAY: &str = "day:2026-10-27";
@@ -215,23 +222,24 @@ fn a_session_waiting_on_the_user_and_a_closed_one_have_their_own_places() {
     let mut parts = four(&dir);
     parts.push(started("asks", Some("asks_you"), 0));
     parts.push(started("shut", None, 0));
-    let mut stale = started("stale", Some("working"), 0);
-    stale.session.live = false;
-    parts.push(stale);
+    let mut paused = started("paused", Some("idle"), 0);
+    paused.session.standing = Standing::Paused;
+    parts.push(paused);
     let (rows, info) = ask(&parts, SubagentsQuery::default());
     let place = |key: &str| rows.iter().position(|row| row == key).unwrap();
     assert!(place("g:working") < place("g:waiting") && place("g:waiting") < place("g:finished"));
     assert_eq!(rows[place("g:waiting") + 1], "s:asks");
     assert!(place("s:shut") > place("g:finished"));
-    assert!(
-        place("s:stale") > place("g:finished"),
-        "not open: it doesn't work"
-    );
+    assert_eq!(rows[place("g:paused") + 1], "s:paused");
+    assert!(place("g:waiting") < place("g:paused") && place("g:paused") < place("g:finished"));
     assert_eq!(
         (info.summary.sessions, info.summary.sessions_waiting),
         (3, 1)
     );
-    assert_eq!(info.summary.attention, 2, "a2 failed, one session waits");
+    assert_eq!(
+        info.summary.attention, 2,
+        "a2 failed, one session waits, the paused one is calm"
+    );
 }
 
 #[test]
@@ -484,6 +492,12 @@ fn lab(root: &std::path::Path) -> (Arc<AppState>, String) {
 
 /// A live look with `plan` idle and `side` in `side`'s state.
 fn look(state: &Arc<AppState>, account: &str, side: Option<State>) {
+    look_at(state, account, &[("side", side)]);
+}
+
+/// A live look with `plan` idle and each session it started in its state
+/// (`None`: not open in an app).
+fn look_at(state: &Arc<AppState>, account: &str, started: &[(&str, Option<State>)]) {
     let entry = |id: &str, state| LiveEntry {
         tool: "claude-code".into(),
         account_id: Some(account.to_owned()),
@@ -497,15 +511,22 @@ fn look(state: &Arc<AppState>, account: &str, side: Option<State>) {
     };
     let model = LiveModel {
         entries: std::iter::once(entry("plan", State::Idle))
-            .chain(side.map(|side| entry("side", side)))
+            .chain(
+                started
+                    .iter()
+                    .filter_map(|(id, state)| Some(entry(id, (*state)?))),
+            )
             .collect(),
-        started: vec![StartedLink {
-            tool: "claude-code".into(),
-            parent: "plan".into(),
-            session_id: "side".into(),
-            title: Some("Fix the totals".into()),
-            last_activity_ms: None,
-        }],
+        started: started
+            .iter()
+            .map(|(id, _)| StartedLink {
+                tool: "claude-code".into(),
+                parent: "plan".into(),
+                session_id: (*id).into(),
+                title: Some("Fix the totals".into()),
+                last_activity_ms: None,
+            })
+            .collect(),
         ..LiveModel::default()
     };
     crate::features::conversations::ConversationIndex::look_for_test(state, model).unwrap();
@@ -544,7 +565,7 @@ fn the_rail_and_the_tab_count_a_started_session_the_same() {
     assert_eq!(rows.len(), 3, "its running subagent under it: {rows:?}");
     assert_eq!(info.summary.working, 2, "as the rail's 0 + 1 + 1");
     let side = row(&info, "s:side").session.as_ref().unwrap();
-    assert_eq!(side.title.as_deref(), Some("Fix the totals"));
+    assert_eq!(side.title.as_deref(), Some("side"), "its name in the rail");
     let start = juggler_core::time::timestamp_ms(&at(1)).unwrap();
     let ran = side.duration_ms.unwrap();
     let now = crate::commands::now_millis();
@@ -570,4 +591,159 @@ fn the_rail_and_the_tab_count_a_started_session_the_same() {
     let info = tab();
     assert_eq!((info.summary.working, info.summary.sessions), (0, 1));
     assert_eq!(keys(&info.page.items)[0], "g:finished");
+}
+
+/// A started session says and stands as its rail row does: a session at
+/// its limit read Idle under Finished while the rail said "Limit reached".
+#[test]
+fn a_started_session_stands_where_its_rail_row_says() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path().canonicalize().unwrap();
+    // Each own session, how it is, its need and where it stands.
+    let own = [
+        (
+            "limit",
+            SessionStatus::QuotaBlocked,
+            Some("limit"),
+            Standing::Waiting,
+        ),
+        (
+            "stuck",
+            SessionStatus::Stuck,
+            Some("stuck"),
+            Standing::Waiting,
+        ),
+        (
+            "broke",
+            SessionStatus::Failed,
+            Some("failed"),
+            Standing::Waiting,
+        ),
+        ("runs", SessionStatus::Running, None, Standing::Working),
+        ("ended", SessionStatus::Finished, None, Standing::Finished),
+    ];
+    let ids: Vec<&str> = own
+        .iter()
+        .map(|(id, ..)| *id)
+        .chain(["plan", "paused", "asks"])
+        .collect();
+    let state = crate::test_support::claude_repo(&root, &ids, &|id, repo| {
+        let mut text =
+            serde_json::json!({"type": "user", "sessionId": id, "cwd": repo, "timestamp": at(1),
+            "message": {"role": "user", "content": id}})
+            .to_string()
+                + "\n";
+        if id == "paused" {
+            text += &serde_json::json!({"type": "assistant", "sessionId": id, "timestamp": at(9),
+                "message": {"role": "assistant", "content": [{"type": "text", "text": "Stopped"}]},
+                "error": "rate_limit", "isApiErrorMessage": true,
+                "quotaLimits": {"status": "rejected", "rateLimitType": "five_hour", "resetsAt": 4_102_444_800_i64}})
+            .to_string();
+            text += "\n";
+        }
+        text
+    });
+    crate::features::conversations::tick(&state).unwrap();
+    let account = state.conversations.all().unwrap()[0].account_id.clone();
+    let now = crate::commands::now_millis();
+    let project = {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .profiles()
+            .insert(&launch_settings("rec", "Main", &account))
+            .unwrap();
+        for (id, status, ..) in own {
+            let mut record = instance(&format!("own-{id}"), "rec", status, root.join("Dev/app"));
+            record.conversation = Some(ConversationId::new(id));
+            record.last_activity = Some(Timestamp::from_millis(now));
+            storage.sessions().insert(&record).unwrap();
+        }
+        let project = storage.projects().ensure(&root.join("Dev/app")).unwrap();
+        project.id.to_string()
+    };
+    look_at(
+        &state,
+        &account,
+        &ids.iter()
+            .filter(|id| **id != "plan")
+            .map(|id| {
+                let open = match *id {
+                    "paused" => Some(State::DoneReview),
+                    "asks" => Some(State::AsksYou),
+                    _ => None,
+                };
+                (*id, open)
+            })
+            .collect::<Vec<_>>(),
+    );
+    let mut sources = needs::read_sources(&state, now);
+    needs::refresh_from(&state, &sources, now);
+    let page = PageRequest::first(100);
+    let query = SubagentsQuery::default();
+    let tab = || super::list_impl(&state, &account, "plan", &query, &page).unwrap();
+    let info = tab();
+    let of = |info: &SubagentsInfo, id: &str| {
+        let session = row(info, &format!("s:{id}")).session.clone().unwrap();
+        (session.need, session.standing)
+    };
+    let on_project = super::project::project_impl(&state, &project, &query, &page).unwrap();
+    for (id, _, need, standing) in own {
+        let wanted = (need.map(str::to_owned), standing);
+        assert_eq!(of(&info, id), wanted, "{id} in the tab");
+        assert_eq!(of(&on_project, id), wanted, "{id} on the project page");
+        let session = row(&info, &format!("s:{id}")).session.clone().unwrap();
+        assert_eq!(session.instance.unwrap().id, format!("own-{id}"));
+        assert!(session.conversation.is_none(), "one row, its session's");
+    }
+    assert_eq!(
+        of(&info, "asks"),
+        (Some("asks".to_owned()), Standing::Waiting)
+    );
+    assert_eq!(of(&info, "paused").1, Standing::Paused);
+    let paused = row(&info, "s:paused").session.clone().unwrap();
+    assert!(paused.conversation.unwrap().paused.is_some());
+
+    let headings: Vec<&str> = info
+        .page
+        .items
+        .iter()
+        .filter_map(|row| Some(row.section.as_ref()?.what.as_str()))
+        .collect();
+    assert_eq!(
+        headings,
+        ["working", "waiting", "paused", "finished", "day"]
+    );
+    assert_eq!(
+        info.summary.sessions_waiting, 4,
+        "limit, stuck, broke, asks"
+    );
+    assert_eq!(info.summary.attention, 4, "the paused one is calm");
+    let attention = SubagentsQuery {
+        view: Some("attention".to_owned()),
+        ..SubagentsQuery::default()
+    };
+    let asked = super::list_impl(&state, &account, "plan", &attention, &page).unwrap();
+    assert_eq!(asked.matched, 4);
+
+    // The rail counts the one that runs, as the tab does.
+    count::tick(&state);
+    let rows = crate::features::conversations::commands::list_impl(&state).unwrap();
+    let plan = rows.into_iter().find(|row| row.id == "plan").unwrap();
+    let started = plan.started_work.unwrap_or_default();
+    assert_eq!((started.sessions, info.summary.sessions_working), (1, 1));
+
+    // Snoozed, it waits for nobody, as in the rail.
+    centre::snooze(
+        &state.storage.lock().unwrap(),
+        "s:own-limit",
+        Snooze::Until(now + 600_000),
+        now,
+    )
+    .unwrap();
+    assert_eq!(of(&tab(), "limit"), (None, Standing::Finished));
+
+    // Its need ended: it leaves with it.
+    sources.sessions.retain(|row| row.id != "own-stuck");
+    needs::refresh_from(&state, &sources, now + 1);
+    assert_eq!(of(&tab(), "stuck"), (None, Standing::Finished));
 }

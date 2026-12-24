@@ -8,7 +8,7 @@ import type { JSX } from "react";
 import { IconSessions, IconSubtasks } from "../../components/icons";
 import type { SubagentRowInfo } from "../../lib/ipc/subagents";
 import { sessionWorks } from "../../lib/session-standing";
-import { kindWords, sessionLook, statusOf, titleOf, type StateLook } from "./words";
+import { kindWords, sessionLook, sessionName, statusOf, titleOf, type StateLook } from "./words";
 
 export type Kind = "main" | "agent" | "session";
 
@@ -25,7 +25,7 @@ export type RowFacts = { kind: Kind; name: string; look: StateLook; works: boole
 export function factsOf(row: SubagentRowInfo): RowFacts | null {
   if (row.agent) return { kind: "agent", name: titleOf(row.agent), look: statusOf(row.agent.status), works: row.agent.status === "running", type: kindWords(row.agent.kind) };
   if (!row.session) return null;
-  return { kind: "session", name: row.session.title || "A session", look: sessionLook(row.session), works: sessionWorks(row.session), type: null };
+  return { kind: "session", name: sessionName(row.session), look: sessionLook(row.session), works: sessionWorks(row.session), type: null };
 }
 
 /** Its kind's mark, in the live colour while it works. */
@@ -45,9 +45,9 @@ export function KindTag({ kind, type = null }: { kind: Kind; type?: string | nul
 export function StateWords({ look, testId = "row-state" }: { look: Pick<StateLook, "word" | "mark" | "text" | "icon" | "hint">; testId?: string }): JSX.Element {
   const Icon = look.icon;
   return (
-    <span className={"inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap text-label font-medium " + look.text} title={look.hint} data-testid={testId}>
+    <span className={"inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap text-label font-medium " + look.text} title={look.hint} data-testid={testId}>
       <Icon aria-hidden="true" width={11} height={11} className={"shrink-0 " + look.mark} />
-      {look.word}
+      <span className="truncate">{look.word}</span>
     </span>
   );
 }

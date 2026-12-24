@@ -214,7 +214,14 @@ fn started_moved(state: &Arc<AppState>, rows: &[(SessionKey, Row)]) -> bool {
         let most = running.entry(key).or_default();
         *most = count.max(*most);
     }
-    let work = Links::new(&model.started).work(&open_now(state, &model), &|key| {
+    let own: Vec<(&SessionKey, &str)> = rows
+        .iter()
+        .filter_map(|(key, row)| match row {
+            Row::Session(session) => Some((key, session.as_str())),
+            Row::Conversation(..) => None,
+        })
+        .collect();
+    let work = Links::new(&model.started).work(&open_now(state, &model, &own), &|key| {
         running.get(key).copied().unwrap_or(0)
     });
     let Ok(mut published) = readers.started.lock() else {

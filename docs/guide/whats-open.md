@@ -199,7 +199,10 @@ started".
 
 - **Working now**: every subagent and every such session at work,
   together.
-- **Waiting for you**: the sessions in the tree that need you.
+- **Waiting for you**: the sessions in the tree that need you, each with
+  the word its row in the list has, such as **Limit reached**.
+- **Paused**: the ones that stopped partway because their account ran out
+  of usage. They are not counted as needing you.
 - **Finished**, by day. The newest day is open; click another to open it.
 
 The newest come first, and a subagent that another subagent started sits

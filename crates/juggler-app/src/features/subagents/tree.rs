@@ -1,7 +1,7 @@
 //! Who works for a session, as one tree's rows: its subagents, the
 //! sessions it started and theirs, at any depth, for one query. What works
-//! now comes first, then the sessions waiting on the user, then what has
-//! finished, a day at a time (the newest open). A project's page is the
+//! now comes first, then the sessions waiting on the user, then the paused
+//! ones, then what has finished, a day at a time (the newest open). A project's page is the
 //! same over its own sessions, each a row.
 //!
 //! Pure: it takes what the readers and the app's records found
@@ -32,7 +32,7 @@ use super::dto::{
     StartedSessionInfo, SubagentKindInfo, SubagentRowInfo, SubagentSectionInfo,
     SubagentSessionInfo, SubagentsInfo, SubagentsQuery, SubagentsSummaryInfo,
 };
-use super::standing;
+use super::standing::Standing;
 use super::view::{Found, Node, Tree, counted_word, share};
 use crate::error::AppResult;
 use crate::paging::{PageRequest, SortKey};
@@ -59,24 +59,6 @@ pub struct Part {
     pub counted: bool,
 }
 
-/// Where a row stands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Section {
-    Working,
-    Waiting,
-    Finished,
-}
-
-impl Section {
-    fn word(self) -> &'static str {
-        match self {
-            Self::Working => "working",
-            Self::Waiting => "waiting",
-            Self::Finished => "finished",
-        }
-    }
-}
-
 /// A subagent or a session of the tree.
 struct Item {
     part: usize,
@@ -86,7 +68,7 @@ struct Item {
     parent: Option<usize>,
     kids: Vec<usize>,
     /// `None`: one of a project's own sessions, only what others hang from.
-    section: Option<Section>,
+    section: Option<Standing>,
     /// When it ended, else its last activity, else its start.
     at: Option<i64>,
     /// A started session's finished subagent: under it, on asking.
@@ -143,7 +125,7 @@ impl<'a> Filter<'a> {
     }
 
     fn session(&self, session: &StartedSessionInfo) -> bool {
-        if self.attention && !standing::waits(session.state.as_deref()) {
+        if self.attention && session.standing != Standing::Waiting {
             return false;
         }
         let title = session.title.as_deref().unwrap_or_default().to_lowercase();
@@ -208,16 +190,7 @@ impl<'a> Forest<'a> {
         let mut heads: Vec<Option<usize>> = Vec::with_capacity(parts.len());
         for (at, part) in parts.iter().enumerate() {
             let head = (!part.own).then(|| {
-                let state = part.session.state.as_deref().filter(|_| part.session.live);
-                let section = part.session.started.then(|| {
-                    if standing::works(state) {
-                        Section::Working
-                    } else if standing::waits(state) {
-                        Section::Waiting
-                    } else {
-                        Section::Finished
-                    }
-                });
+                let section = part.session.started.then_some(part.session.standing);
                 items.push(Item {
                     part: at,
                     node: None,
@@ -239,12 +212,12 @@ impl<'a> Forest<'a> {
                 let running = node.status == "running";
                 let tucked = !running && !part.counted;
                 let section = if running {
-                    Some(Section::Working)
+                    Some(Standing::Working)
                 } else if tucked {
                     // Where its session is.
                     head.and_then(|head| items[head].section)
                 } else {
-                    Some(Section::Finished)
+                    Some(Standing::Finished)
                 };
                 items.push(Item {
                     part: at,
@@ -348,7 +321,7 @@ impl Rows<'_, '_> {
             }
             .unwrap_or(-1),
             // What works: the sessions first, then the latest started.
-            Sort::Newest if item.section == Some(Section::Working) => {
+            Sort::Newest if item.section == Some(Standing::Working) => {
                 node.map_or(i64::MAX, |node| node.agent.started_ms.unwrap_or(i64::MIN))
             }
             Sort::Newest => item.at.unwrap_or(i64::MIN),
@@ -516,13 +489,13 @@ impl Rows<'_, '_> {
     /// Every row of the query.
     fn all(mut self, zone: &TimeZone) -> Vec<SubagentRowInfo> {
         let forest = self.forest;
-        let of = |section: Section| -> Vec<usize> {
+        let of = |section: Standing| -> Vec<usize> {
             (0..forest.items.len())
                 .filter(|n| forest.items[*n].section == Some(section))
                 .collect()
         };
-        let finished = of(Section::Finished);
-        for section in [Section::Working, Section::Waiting] {
+        let finished = of(Standing::Finished);
+        for section in [Standing::Working, Standing::Waiting, Standing::Paused] {
             let members = of(section);
             let word = section.word();
             if members.iter().any(|n| self.listed(*n))
@@ -531,7 +504,7 @@ impl Rows<'_, '_> {
                 self.trees(&members, word, true);
             }
         }
-        let word = Section::Finished.word();
+        let word = Standing::Finished.word();
         if !finished.iter().any(|n| self.listed(*n))
             || !self.heading(word, word, &finished, true, None)
         {
@@ -634,7 +607,7 @@ fn summary(forest: &Forest<'_>) -> SubagentsSummaryInfo {
             .filter(|item| item.node.is_none() && forest.parts[item.part].session.started)
     };
     let with = |word: &str| count(own().filter(|node| node.status == word));
-    let stand = |section: Section| count(started().filter(|item| item.section == Some(section)));
+    let stand = |section: Standing| count(started().filter(|item| item.section == Some(section)));
     let counted = || {
         forest
             .parts
@@ -659,7 +632,7 @@ fn summary(forest: &Forest<'_>) -> SubagentsSummaryInfo {
             .is_some_and(|parent| forest.parts[parent].parent.is_none())
     }));
     let (failed, stopped, unknown) = (with("failed"), with("stopped"), with("unknown"));
-    let waiting = stand(Section::Waiting);
+    let waiting = stand(Standing::Waiting);
     SubagentsSummaryInfo {
         total: count(own()),
         running: with("running"),
@@ -676,11 +649,11 @@ fn summary(forest: &Forest<'_>) -> SubagentsSummaryInfo {
             forest
                 .items
                 .iter()
-                .filter(|item| item.section == Some(Section::Working) && !item.tucked),
+                .filter(|item| item.section == Some(Standing::Working) && !item.tucked),
         ),
         sessions: direct,
         sessions_further: count(started()) - direct,
-        sessions_working: stand(Section::Working),
+        sessions_working: stand(Standing::Working),
         sessions_waiting: waiting,
     }
 }

@@ -8,6 +8,7 @@
  * - **Working now**: its subagents and the sessions it started that work
  *   now, theirs nested under them, each opening its conversation here;
  * - **Waiting for you**: the sessions it started that wait for you;
+ * - **Paused**: the ones that stopped partway, out of usage;
  * - **Finished**: the latest, folded while something works, then the
  *   Subagents tab for all of them.
  *
@@ -103,10 +104,10 @@ function nameOf(picked: Picked): string {
 }
 
 function SwitcherList({ model, ownWords, picked, onPick, lists }: { model: SessionModel; ownWords: string; picked: Picked; onPick: (next: Picked) => void; lists: SwitcherLists }): JSX.Element {
-  const { working, workingTotal, waiting, finished, finishedTotal } = lists;
+  const { working, workingTotal, waiting, paused, finished, finishedTotal } = lists;
   // Folded while something works; with nothing working it is what there is
   // to see, so it opens on it. Decided once: it never opens by itself.
-  const [doneOpen, setDoneOpen] = useState(() => working.length + waiting.length === 0);
+  const [doneOpen, setDoneOpen] = useState(() => working.length + waiting.length + paused.length === 0);
   const current = nameOf(picked);
   const leaf = (row: SubagentRowInfo, flat = false) => {
     const pick = pickOf(row);
@@ -122,10 +123,12 @@ function SwitcherList({ model, ownWords, picked, onPick, lists }: { model: Sessi
           {workingTotal > shownWorking && <MoreLine words={`All ${workingTotal.toLocaleString()} working in Subagents ›`} testId="switcher-working-all" />}
         </Heading>
       )}
-      {waiting.length > 0 && (
-        <Heading words="Waiting for you" count={waiting.filter((row) => !row.context).length} testId="switcher-waiting">
-          {waiting.map((row) => leaf(row))}
-        </Heading>
+      {([["Waiting for you", waiting, "switcher-waiting"], ["Paused", paused, "switcher-paused"]] as const).map(([words, rows, testId]) =>
+        rows.length === 0 ? null : (
+          <Heading key={testId} words={words} count={rows.filter((row) => !row.context).length} testId={testId}>
+            {rows.map((row) => leaf(row))}
+          </Heading>
+        ),
       )}
       {finishedTotal > 0 && (
         <section className="flex flex-col gap-0.5 pt-2" data-testid="switcher-done">

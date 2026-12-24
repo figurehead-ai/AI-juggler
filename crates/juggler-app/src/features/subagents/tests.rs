@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use juggler_adapter::subagents::{SubagentScope, SubagentStatus};
 
 use super::dto::{StartedSessionInfo, SubagentInfo, SubagentsInfo, SubagentsQuery};
+use super::standing::Standing;
 use super::*;
 
 fn write(path: &Path, text: &str) {
@@ -130,11 +131,13 @@ pub(super) fn info(id: &str, state: Option<&str>) -> StartedSessionInfo {
         duration_ms: Some(60_000),
         last_activity_ms: juggler_core::time::timestamp_ms(&at(150)),
         state: state.map(str::to_owned),
-        probably: false,
         live: state.is_some(),
-        inactive: false,
-        started: false,
-        tokens: None,
+        standing: match state {
+            Some("working") => Standing::Working,
+            Some("asks_you") => Standing::Waiting,
+            _ => Standing::Finished,
+        },
+        ..StartedSessionInfo::default()
     }
 }
 

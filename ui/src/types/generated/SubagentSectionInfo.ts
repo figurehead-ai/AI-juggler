@@ -2,16 +2,17 @@
 
 /**
  * A heading of the tree and the rows under it: what is working now, the
- * sessions waiting on the user, what has finished, or one day of it.
+ * sessions waiting on the user, the paused ones, what has finished, or one
+ * day of it.
  */
 export type SubagentSectionInfo = { 
 /**
- * What `open` and `closed` name: `working`, `waiting`, `finished`,
+ * What `open` and `closed` name: `working`, `waiting`, `paused`, `finished`,
  * `day:<yyyy-mm-dd>` (`day:none`: no time recorded).
  */
 key: string, 
 /**
- * `working`, `waiting`, `finished` or `day`.
+ * `working`, `waiting`, `paused`, `finished` or `day`.
  */
 what: string, 
 /**

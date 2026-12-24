@@ -280,7 +280,7 @@ fn worked_out(kind: &str) -> bool {
 
 /// Another app's session's need: it asks, or it finished something not
 /// looked at since.
-fn conversation_kind(c: &ConversationInfo, seen: Option<i64>) -> Option<&'static str> {
+pub(crate) fn conversation_kind(c: &ConversationInfo, seen: Option<i64>) -> Option<&'static str> {
     if !c.live || c.session_id.is_some() {
         return None;
     }

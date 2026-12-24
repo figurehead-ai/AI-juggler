@@ -1,25 +1,38 @@
 /**
- * How a session stands, for every place that lists the sessions another
- * one started (the Subagents tree, the Overview's list, the rail's count).
- * The one place its state field is read for them: the state itself is the
- * backend's, its words the rail's, nothing is worked out here.
+ * How a session of a tree of who works for whom stands and reads (the
+ * Subagents tab, the Overview's list, a project's page). Nothing is
+ * decided here: the backend puts on each the row its rail row is made
+ * from and its need in Needs you, and the rail's own rules (`itemsOf`)
+ * read them, so a session never says one thing there and another here.
  */
+import type { StartedSessionInfo } from "../types/generated/StartedSessionInfo";
+import { itemsOf, type Need, type RailItem } from "./rail-items";
 import { isRailState, stateWord } from "./rail-state-words";
 
-/** The states that count as working now. A session whose reply ended but
- * whose command or watcher still runs ("Working in background") counts
- * too: its state is one more word in this list. */
-const WORKING_STATES: ReadonlySet<string> = new Set(["working"]);
+type OfRail = Pick<StartedSessionInfo, "instance" | "conversation">;
 
-export type Stood = { state: string | null; live: boolean; probably?: boolean; inactive?: boolean };
-
-/** Whether it is working now. */
-export function sessionWorks(session: Pick<Stood, "state" | "live">): boolean {
-  return session.live && session.state !== null && WORKING_STATES.has(session.state);
+/** Its key in the rail and in Needs you; `null`: not in this computer's
+ * list of conversations yet. */
+export function railKeyOf({ instance, conversation }: OfRail): string | null {
+  return instance ? `s:${instance.id}` : conversation ? `c:${conversation.account_id}/${conversation.id}` : null;
 }
 
-/** Its state in the rail's words. */
-export function standingWord({ state, live, probably = false, inactive = false }: Stood): string {
+/** Its rail row, as the rail makes it; `null` when there is none to make. */
+export function railItemOf(session: OfRail & Pick<StartedSessionInfo, "need" | "need_probably">): RailItem | null {
+  const key = railKeyOf(session);
+  if (key === null) return null;
+  const { instance, conversation, need, need_probably } = session;
+  const needOf = Object.assign(new Map<string, Need>(need ? [[key, need as Need]] : []), { probably: new Set(need_probably ? [key] : []) });
+  return itemsOf({ sessions: instance ? [instance] : [], conversations: conversation ? [conversation] : [], projects: [], seen: {}, needOf }).find((item) => item.key === key) ?? null;
+}
+
+/** Whether it is working now. */
+export function sessionWorks(session: Pick<StartedSessionInfo, "standing">): boolean {
+  return session.standing === "working";
+}
+
+/** The state of one with no rail row to read, in the rail's words. */
+export function standingWord({ state, live, probably, inactive }: Pick<StartedSessionInfo, "state" | "live" | "probably" | "inactive">): string {
   if (!live) return inactive ? "Inactive" : "Ended";
   return state !== null && isRailState(state) ? stateWord(state, probably) : stateWord("idle");
 }

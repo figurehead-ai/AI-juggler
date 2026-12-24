@@ -11,11 +11,15 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use super::dto::{StartedSessionInfo, StartedWorkInfo};
-use super::standing;
+use super::standing::{self, Need, Needs, Standing, own_works};
 use crate::error::AppResult;
 use crate::features::conversations::Conversation;
+use crate::features::conversations::dto::ConversationInfo;
 use crate::features::conversations::scan::{LiveEntry, LiveModel, StartedLink, State};
+use crate::features::sessions::dto::InstanceInfo;
 use crate::state::AppState;
+
+use juggler_core::model::SessionId;
 
 /// AJ-E3106 R5: the most started sessions one page lists.
 pub const STARTED_MAX: usize = 100;
@@ -151,11 +155,15 @@ impl<'a> Links<'a> {
     }
 }
 
-/// Every session open now and whether it works: the states the rows show
-/// (`Conversations::live_entry`), and the apps' own for one on no account
-/// this Mac knows.
+/// Every session open now and whether it works, as its row in the tree
+/// says it ([`Standing::Working`]). `own`: AI Juggler's sessions that
+/// haven't ended, by the conversation each is on.
 #[must_use]
-pub fn open_now(state: &AppState, model: &LiveModel) -> HashMap<SessionKey, bool> {
+pub fn open_now(
+    state: &Arc<AppState>,
+    model: &LiveModel,
+    own: &[(&SessionKey, &str)],
+) -> HashMap<SessionKey, bool> {
     let works = |entry: &LiveEntry| standing::works(entry.state.map(State::word));
     let mut open: HashMap<SessionKey, bool> = HashMap::new();
     for (account, tool, id) in state.conversations.live_keys() {
@@ -167,7 +175,84 @@ pub fn open_now(state: &AppState, model: &LiveModel) -> HashMap<SessionKey, bool
         open.entry((entry.tool.clone(), entry.session_id.clone()))
             .or_insert_with(|| works(entry));
     }
+    // Only one another session started is asked about: the rest have no
+    // place in any count of started ones.
+    let started: HashSet<(&str, &str)> = model
+        .started
+        .iter()
+        .map(|link| (link.tool.as_str(), link.session_id.as_str()))
+        .collect();
+    let own: HashMap<&str, &SessionKey> = own
+        .iter()
+        .filter(|(key, _)| started.contains(&(key.0.as_str(), key.1.as_str())))
+        .map(|(key, session)| (*session, *key))
+        .collect();
+    if own.is_empty() {
+        return open;
+    }
+    let ids: Vec<String> = own.keys().map(|id| (*id).to_owned()).collect();
+    let needs = Needs::read(state);
+    for row in own_rows(state, &ids).unwrap_or_default() {
+        if let Some(key) = own.get(row.id.as_str()) {
+            let standing = Standing::of(needs.own(&row).as_ref(), own_works(&row), false);
+            open.insert((*key).clone(), standing == Standing::Working);
+        }
+    }
     open
+}
+
+/// The rows of these sessions of AI Juggler's list.
+fn own_rows(state: &Arc<AppState>, ids: &[String]) -> AppResult<Vec<InstanceInfo>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let records = {
+        let storage = crate::commands::lock_storage_arc(state)?;
+        ids.iter()
+            .filter_map(|id| storage.sessions().get(&SessionId::new(id.as_str())).ok())
+            .collect()
+    };
+    crate::features::sessions::list::instances_of(state, records)
+}
+
+/// The row a session's rail row is made from.
+enum RailRow {
+    /// A session of AI Juggler's list.
+    Own(InstanceInfo),
+    /// A conversation another app runs.
+    Theirs(ConversationInfo),
+}
+
+/// Each of `wanted`'s (its account, and which session) as the rail has it.
+fn rail_rows(
+    state: &Arc<AppState>,
+    wanted: &[(String, SessionKey)],
+) -> AppResult<HashMap<(String, SessionKey), RailRow>> {
+    let keys: Vec<(String, String)> = wanted
+        .iter()
+        .map(|(account, key)| (account.clone(), key.1.clone()))
+        .collect();
+    let mut rows = crate::features::conversations::commands::rows_by_key(state, &keys)?;
+    crate::features::sessions::paused::attach(state, &mut rows);
+    let ids: Vec<String> = rows
+        .iter()
+        .filter_map(|row| row.session_id.clone())
+        .collect();
+    let mut own: HashMap<String, InstanceInfo> = own_rows(state, &ids)?
+        .into_iter()
+        .map(|row| (row.id.clone(), row))
+        .collect();
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let key = (row.account_id.clone(), (row.tool.clone(), row.id.clone()));
+            let instance = row.session_id.as_deref().and_then(|id| own.remove(id));
+            (
+                key,
+                instance.map_or_else(|| RailRow::Theirs(row), RailRow::Own),
+            )
+        })
+        .collect())
 }
 
 /// One of a page's own sessions.
@@ -210,32 +295,47 @@ pub fn sessions(
                 .push(one);
         }
     }
-    let mut out: Vec<(Place, StartedSessionInfo)> = Vec::with_capacity(places.len());
-    for place in places {
-        let link = place.link.map(|n| &model.started[n]);
-        let info = if let Some(root) = place.root.map(|n| &roots[n]) {
-            info(
-                state,
-                &model,
-                &place.key,
-                Some(root.account.clone()),
-                root.conversation.as_ref(),
-                link,
-            )
+    // Each one's account and what the index knows of it: a started one's
+    // goes by the account of the one that started it.
+    let mut found: Vec<(Option<String>, Option<&Conversation>)> = Vec::with_capacity(places.len());
+    for place in &places {
+        found.push(if let Some(root) = place.root.map(|n| &roots[n]) {
+            (Some(root.account.clone()), root.conversation.as_ref())
         } else {
-            let above = place
-                .parent
-                .and_then(|parent| out[parent].1.account_id.as_deref());
-            let found = known.get(&place.key).map_or(&[][..], Vec::as_slice);
-            let conversation = on_account(state, found, above);
+            let above = place.parent.and_then(|parent| found[parent].0.as_deref());
+            let among = known.get(&place.key).map_or(&[][..], Vec::as_slice);
+            let conversation = on_account(state, among, above);
             let account = conversation
                 .map(|c| c.account_id.clone())
                 .or_else(|| open_on(&model, &place.key));
-            info(state, &model, &place.key, account, conversation, link)
-        };
-        out.push((place, info));
+            (account, conversation)
+        });
     }
-    Ok(out)
+    let wanted: Vec<(String, SessionKey)> = places
+        .iter()
+        .zip(&found)
+        .filter_map(|(place, (account, _))| Some((account.clone()?, place.key.clone())))
+        .collect();
+    let mut rows = rail_rows(state, &wanted)?;
+    let needs = Needs::read(state);
+    Ok(places
+        .into_iter()
+        .zip(found)
+        .map(|(place, (account, conversation))| {
+            let link = place.link.map(|n| &model.started[n]);
+            let row = account
+                .clone()
+                .and_then(|account| rows.remove(&(account, place.key.clone())));
+            let known = Known {
+                account,
+                conversation,
+                link,
+                row,
+            };
+            let info = info(state, &model, &needs, &place.key, known);
+            (place, info)
+        })
+        .collect())
 }
 
 /// Which of the conversations with one id a link names: on the account of
@@ -279,15 +379,28 @@ fn open_on(model: &LiveModel, key: &SessionKey) -> Option<String> {
     on.all(|other| other == first).then_some(first)
 }
 
+/// What is known of a session.
+struct Known<'a> {
+    account: Option<String>,
+    conversation: Option<&'a Conversation>,
+    link: Option<&'a StartedLink>,
+    row: Option<RailRow>,
+}
+
 fn info(
     state: &Arc<AppState>,
     model: &LiveModel,
+    needs: &Needs,
     key: &SessionKey,
-    account: Option<String>,
-    conversation: Option<&Conversation>,
-    link: Option<&StartedLink>,
+    known: Known<'_>,
 ) -> StartedSessionInfo {
     let (tool, id) = key;
+    let Known {
+        account,
+        conversation,
+        link,
+        row,
+    } = known;
     let entry = match account.as_deref() {
         Some(account) => state.conversations.live_entry(account, tool, id),
         // On no account this Mac knows: as open as the app says it is.
@@ -298,30 +411,52 @@ fn info(
             .cloned(),
     };
     let summary = conversation.map(|c| &c.summary);
-    let last_activity_ms = link
-        .and_then(|link| link.last_activity_ms)
-        .max(summary.and_then(|summary| summary.last_ms));
     let word = entry
         .as_ref()
         .and_then(|entry| entry.state)
         .map(State::word);
-    let until = if standing::works(word) {
+    let probably = entry.as_ref().is_some_and(|entry| entry.probably);
+    let (instance, theirs) = match row {
+        Some(RailRow::Own(row)) => (Some(Box::new(row)), None),
+        Some(RailRow::Theirs(row)) => (None, Some(Box::new(row))),
+        None => (None, None),
+    };
+    // What its rail row says, from the row that one is made from.
+    let (need, works, paused) = match (&instance, &theirs) {
+        (Some(row), _) => (needs.own(row), own_works(row), row.parked.is_some()),
+        (None, Some(row)) => (
+            needs.theirs(row),
+            standing::works(word),
+            row.paused.is_some(),
+        ),
+        (None, None) => (Need::asking(word, probably), standing::works(word), false),
+    };
+    let last_activity_ms = link
+        .and_then(|link| link.last_activity_ms)
+        .max(summary.and_then(|summary| summary.last_ms));
+    let until = if works {
         Some(crate::commands::now_millis())
     } else {
         last_activity_ms
     };
+    // Its name in the rail, else the one its app has for it.
+    let title = match (&instance, &theirs) {
+        (Some(row), _) => row.label.clone().or_else(|| row.title.clone()),
+        (None, Some(row)) => row.title.clone(),
+        (None, None) => None,
+    };
     StartedSessionInfo {
         tool: tool.clone(),
         conversation_id: id.clone(),
-        title: link
-            .and_then(|link| link.title.clone())
+        title: title
+            .or_else(|| link.and_then(|link| link.title.clone()))
             .or_else(|| entry.as_ref().and_then(|entry| entry.app_title.clone()))
             .or_else(|| summary.and_then(|summary| summary.title.clone())),
         duration_ms: ran(summary.and_then(|summary| summary.started_ms), until),
         last_activity_ms,
         state: word.map(str::to_owned),
-        probably: entry.as_ref().is_some_and(|entry| entry.probably),
-        live: entry.is_some(),
+        probably,
+        live: entry.is_some() || instance.as_ref().is_some_and(|row| row.open),
         inactive: account
             .as_deref()
             .is_some_and(|account| state.conversations.is_inactive(account, tool, id)),
@@ -333,6 +468,11 @@ fn info(
             })
             .filter(|tokens| *tokens > 0),
         account_id: account,
+        standing: Standing::of(need.as_ref(), works, paused),
+        need_probably: need.as_ref().is_some_and(|need| need.probably),
+        need: need.map(|need| need.kind),
+        instance,
+        conversation: theirs,
     }
 }
 

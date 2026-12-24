@@ -24,6 +24,8 @@ export type SwitcherLists = {
   workingTotal: number;
   /** The started sessions waiting for the user. */
   waiting: SubagentRowInfo[];
+  /** The ones that stopped partway, out of usage. */
+  paused: SubagentRowInfo[];
   /** The latest that finished, and how many in all. */
   finished: SubagentRowInfo[];
   finishedTotal: number;
@@ -33,15 +35,15 @@ export type SwitcherLists = {
 };
 
 /** The base read's rows by heading. */
-function byHeading(rows: readonly SubagentRowInfo[]): Pick<SwitcherLists, "working" | "waiting" | "finished"> {
-  const out: Record<string, SubagentRowInfo[]> = { working: [], waiting: [], finished: [] };
+function byHeading(rows: readonly SubagentRowInfo[]): Pick<SwitcherLists, "working" | "waiting" | "paused" | "finished"> {
+  const out: Record<string, SubagentRowInfo[]> = { working: [], waiting: [], paused: [], finished: [] };
   let what = "finished";
   for (const row of rows) {
     if (row.section) what = row.section.what === "day" ? "finished" : row.section.what;
     // What finished is a plain list here: its latest, not the tree.
     else if (what !== "finished" || !row.context) out[what]?.push(row);
   }
-  return { working: out.working!, waiting: out.waiting!, finished: out.finished! };
+  return { working: out.working!, waiting: out.waiting!, paused: out.paused!, finished: out.finished! };
 }
 
 export function useSwitcherLists(model: SessionModel, visible: boolean): SwitcherLists {
@@ -55,6 +57,7 @@ export function useSwitcherLists(model: SessionModel, visible: boolean): Switche
     working: lists.working.slice(0, WORKING_SHOWN),
     workingTotal: counts?.working ?? 0,
     waiting: lists.waiting.slice(0, WORKING_SHOWN),
+    paused: lists.paused.slice(0, WORKING_SHOWN),
     finished: lists.finished.slice(0, DONE_SHOWN),
     finishedTotal: section("finished"),
     summary: all > 0 ? counts : null,

@@ -26,7 +26,7 @@ import { dayCounts, modelWords, timeWords, tokenWords } from "./words";
 const ROW_HEIGHT = 44;
 
 const COLUMN_NAMES = [["Who", ""], ["State", ""], ["Time", "text-right"], ["Tokens", "text-right"], ["Model", ""]] as const;
-const COLUMNS = "grid-cols-[minmax(0,1fr)_7.5rem_5.5rem_4.5rem_6.5rem]";
+const COLUMNS = "grid-cols-[minmax(0,1fr)_10rem_5.5rem_4.5rem_6.5rem]";
 
 export function SubagentTree({
   rows,
@@ -193,7 +193,7 @@ function MainRow({ root, common }: { root: RootRow; common: Common }): JSX.Eleme
   );
 }
 
-const HEADINGS: Record<string, string> = { working: "Working now", waiting: "Waiting for you", finished: "Finished" };
+const HEADINGS: Record<string, string> = { working: "Working now", waiting: "Waiting for you", paused: "Paused", finished: "Finished" };
 
 /** A quiet heading, its count at the end. */
 function HeadingRow({ row, common }: { row: Row; common: Common }): JSX.Element {
