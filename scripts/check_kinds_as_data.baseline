@@ -8,7 +8,7 @@ crates/juggler-app/src/features/ai/world/resolve.rs compare 1  # consumers (§10
 crates/juggler-app/src/features/bot/about.rs arm 1  # consumers (§10a): about counts per sort
 crates/juggler-app/src/features/bot/about.rs compare 3  # consumers (§10a): about counts per sort
 crates/juggler-app/src/features/bot/agent/counted.rs arm 6  # consumers (§10a Bot tools): tools and checks read the registry
-crates/juggler-app/src/features/bot/agent/counted.rs matches 2  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/agent/counted.rs matches 1  # consumers (§10a Bot tools): tools and checks read the registry
 crates/juggler-app/src/features/bot/background.rs arm 1  # consumers (§10a Bot tools): tools and checks read the registry
 crates/juggler-app/src/features/bot/check.rs table 1  # consumers (§10a Bot tools): tools and checks read the registry
 crates/juggler-app/src/features/bot/clause.rs table 2  # consumers (§10a Bot tools): tools and checks read the registry

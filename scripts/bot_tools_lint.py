@@ -239,6 +239,23 @@ ALLOWED = (
     # a turn is recorded (a no-op otherwise); nothing in the loop writes:
     # the file is written by `run_turn` once the turn has ended.
     "crate::features::bot::debug_log::note",
+    # 0.5.10 (bot-v3 §3.6, the tiers): the kind pack's rows the judge
+    # reads (kinds are data), each a lookup of constant rows.
+    "crate::features::ai::world::pack::kinds",
+    "crate::features::ai::world::pack::kind",
+    "crate::features::ai::world::pack::NodeKind",
+    "crate::features::ai::world::pack::ActForms",
+    # The denial check's route words for a feature of Bot's own (a constant).
+    "crate::features::bot::features::BY_TELLING_ME",
+    # A draft's language by its own words (pure text).
+    "crate::features::bot::reply_lang::mostly_english",
+    # Bot v3 §3.6: an earlier turn's given lines, as the run reads them
+    # back (types and a pure lead of a line). Only `run_turn` keeps them,
+    # after the turn ends; the loop never writes.
+    "crate::features::bot::given_before::GivenBefore",
+    "crate::features::bot::given_before::Source",
+    "crate::features::bot::given_before::lead",
+    "crate::features::bot::given_before::LINES_KEPT",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",

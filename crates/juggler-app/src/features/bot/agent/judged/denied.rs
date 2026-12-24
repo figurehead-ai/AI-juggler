@@ -15,7 +15,7 @@ use super::holds;
 use super::reader::{self, Read};
 use super::record::{Line, Section};
 use super::text::{self, at, before, content, is_word, lower, stem, words};
-use crate::features::ai::world::pack as kinds;
+use crate::features::ai::world::pack::{kind as pack_kind, kinds as pack_kinds};
 use crate::features::bot::abilities::{BOT_DOES, ROW_OPENS, USER_DOES};
 use crate::features::bot::dto::BotLang;
 use crate::features::bot::features::BY_TELLING_ME;
@@ -408,7 +408,7 @@ const fn code(lang: BotLang) -> &'static str {
 /// The nouns that name the user's node as a whole, as its kind declares
 /// them (the answer's language, and English).
 fn whole_nouns(lang: BotLang, g: &Grammar) -> BTreeSet<String> {
-    let Some(user) = kinds::kind("user") else {
+    let Some(user) = pack_kind("user") else {
         return BTreeSet::new();
     };
     user.whole
@@ -441,7 +441,7 @@ pub(super) fn kind_nouns(l: &Line, lang: BotLang) -> Vec<&'static str> {
                 .is_some_and(|r| r.chars().next().is_none_or(|c| !is_word(c)))
     };
     let mut out = Vec::new();
-    for k in kinds::kinds().iter().filter(|k| !k.nouns.is_empty()) {
+    for k in pack_kinds().iter().filter(|k| !k.nouns.is_empty()) {
         if [k.word, k.plural]
             .iter()
             .any(|w| led(&l.text, w) || led(&l.parent, w))
@@ -584,7 +584,7 @@ fn feature_field(r: &Read, rec: &[Line], lang: BotLang) -> Option<Denial> {
 /// `text` with the user kind's third-person names ("the user") said as
 /// "you", or `None` when it has none.
 fn as_you(text: &str, lang: BotLang) -> Option<String> {
-    let user = kinds::kind("user")?;
+    let user = pack_kind("user")?;
     let you = grammar::of(lang).you.first().copied().unwrap_or("you");
     let mut out = text.to_owned();
     let mut any = false;

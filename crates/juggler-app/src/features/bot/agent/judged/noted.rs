@@ -618,7 +618,7 @@ fn asked_back(r: &Read, rec: &[Line], lang: BotLang, asked: &str) -> Option<Stri
 /// user's records (a kind with a row), by the grammar's forms; "I have
 /// found" and "I've opened" hold nothing.
 fn holdings(r: &Read, lang: BotLang) -> Option<String> {
-    use crate::features::ai::world::pack;
+    use crate::features::ai::world::pack::kinds;
     let low = lower(&text::plain(&text::mask_quotes(&r.text)));
     let said = words(&low);
     // The user's words said back ("You told me that web is my main
@@ -632,7 +632,7 @@ fn holdings(r: &Read, lang: BotLang) -> Option<String> {
     if reported {
         return None;
     }
-    let nouns: Vec<String> = pack::kinds()
+    let nouns: Vec<String> = kinds()
         .iter()
         .filter(|k| k.row.is_some())
         .flat_map(|k| [lower(k.word), lower(k.plural)])

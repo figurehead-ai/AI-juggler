@@ -145,13 +145,10 @@ pub fn claimed(
 /// the feature nodes it names (by their name's words), in `lang` and
 /// English.
 pub(super) fn act_forms(low: &str, lang: BotLang) -> Vec<ActForms> {
-    use crate::features::ai::world::pack;
+    use crate::features::ai::world::pack::{NodeKind, kinds};
     let langs = [code(lang), "en"];
-    let with: Vec<&pack::NodeKind> = pack::kinds()
-        .iter()
-        .filter(|k| !k.acts.is_empty())
-        .collect();
-    let named: Vec<&pack::NodeKind> = with
+    let with: Vec<&NodeKind> = kinds().iter().filter(|k| !k.acts.is_empty()).collect();
+    let named: Vec<&NodeKind> = with
         .iter()
         .copied()
         .filter(|k| {

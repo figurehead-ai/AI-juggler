@@ -42,7 +42,7 @@ use super::{Checked, Next, Outcome, Refusal, Run, RunSink, StepKind, answer, ver
 use crate::features::bot::agent::judged::record::{self, Line, Section};
 use crate::features::bot::agent::judged::{self, Draft, Fault, Now, Verdict};
 use crate::features::bot::debug_log::note;
-use crate::features::bot::given_before::{self, GivenBefore, Source};
+use crate::features::bot::given_before::{GivenBefore, LINES_KEPT, Source, lead as lead_of};
 
 /// The redrafts one chat turn may ask for, in all.
 pub(in crate::features::bot::agent) const REDRAFTS: u8 = 2;
@@ -182,7 +182,7 @@ impl Run<'_, '_> {
             Source::You { nodes, lead } => self
                 .you
                 .iter()
-                .find(|l| l.nodes == *nodes && given_before::lead(&l.text) == *lead)
+                .find(|l| l.nodes == *nodes && lead_of(&l.text) == *lead)
                 .map_or(Now::Unreadable, |l| same(&l.text)),
             Source::Line { lead } => self
                 .world
@@ -190,7 +190,7 @@ impl Run<'_, '_> {
                 .chain(&self.facts_read)
                 .chain(&self.card)
                 .chain(&self.now_facts)
-                .find(|l| given_before::lead(l) == *lead)
+                .find(|l| lead_of(l) == *lead)
                 .map_or(Now::Unreadable, |l| same(l)),
         }
     }
@@ -214,7 +214,7 @@ impl Run<'_, '_> {
                 source: self.source_of(&line.text),
                 line,
             })
-            .take(given_before::LINES_KEPT)
+            .take(LINES_KEPT)
             .collect()
     }
 
@@ -228,7 +228,7 @@ impl Run<'_, '_> {
                 id: row.id.clone(),
             };
         }
-        let lead = given_before::lead(text);
+        let lead = lead_of(text);
         match self
             .you
             .iter()
@@ -236,7 +236,7 @@ impl Run<'_, '_> {
         {
             Some(l) => Source::You {
                 nodes: l.nodes.clone(),
-                lead: given_before::lead(&l.text),
+                lead: lead_of(&l.text),
             },
             None => Source::Line { lead },
         }
