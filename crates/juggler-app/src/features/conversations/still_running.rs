@@ -312,7 +312,7 @@ pub fn read<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
 /// still at work, works in the background. Asking, a turn running, and
 /// "done, review it" stay (what still runs is said beside the last one);
 /// a turn nobody knows stays unknown ([`LiveEntry::word`] says the rest). After the tails' word on each
-/// ([`super::asks::apply`]).
+/// (`asks::apply`).
 pub fn decide<S: std::hash::BuildHasher>(live: &mut HashMap<Live, LiveEntry, S>) {
     for entry in live.values_mut() {
         if entry.state == Some(State::Working) {
