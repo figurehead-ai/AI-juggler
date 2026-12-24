@@ -128,6 +128,12 @@ pub struct Grammar {
     pub conj_keep: &'static [(&'static str, &'static [&'static str])],
     /// Forms that say a given line holds nothing.
     pub empty: &'static [&'static str],
+    /// A quantity of none said before a noun ("no PRs", "0 PRs").
+    pub zero_of: &'static [&'static str],
+    /// "Any", a none after a negation ("don't have any PRs").
+    pub any_of: &'static [&'static str],
+    /// A none said after a noun ("PRs: none").
+    pub none_after: &'static [&'static str],
     /// The future, said of oneself.
     pub will: &'static [&'static str],
     /// Words that start a clause after a denial's object.
@@ -463,6 +469,9 @@ pub static EN: Grammar = Grammar {
     partitive: &["of them", "of which"],
     conj: &["and", "or", "but", "while"],
     conj_keep: &[("or", &["more", "less", "fewer", "so"])],
+    zero_of: &["no", "0", "zero"],
+    any_of: &["any"],
+    none_after: &["none", "0", "zero"],
     empty: &[
         "none",
         "nothing",
@@ -779,6 +788,9 @@ pub static DE: Grammar = Grammar {
     partitive: &["davon"],
     conj: &["und", "oder", "aber", "während"],
     conj_keep: &[("oder", &["mehr", "weniger"])],
+    zero_of: &["kein", "keine", "keinen", "keiner", "keines", "0", "null"],
+    any_of: &[],
+    none_after: &["keine", "keiner", "0", "null"],
     empty: &[
         "keine",
         "keinen",

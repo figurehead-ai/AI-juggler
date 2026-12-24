@@ -47,12 +47,15 @@ pub mod run_on;
 mod seeded;
 mod usage_said;
 use seeded::ranked_text;
+mod limits;
 pub mod sense;
 mod skipped;
 mod subs;
 mod took;
 pub use seeded::Place;
 
+#[cfg(test)]
+mod limits_tests;
 #[cfg(test)]
 mod memory_request_tests;
 #[cfg(test)]
@@ -503,6 +506,16 @@ struct Run<'a, 'm> {
     /// 0.5.11 (no keyword routing): the kinds and states the model's own
     /// tool calls asked for ([`queried::of_call`]).
     queried_kinds: Vec<queried::Queried>,
+    /// How long each part of the run's start took, in order (Bot debug
+    /// log's `gather_parts`: where a slow start's time went).
+    parts: Vec<(&'static str, u64)>,
+    /// The user's send, and the gathering limit after it ([`limits`]).
+    sent: Instant,
+    gather_by: Option<Instant>,
+    /// This run's slowest model step, in milliseconds.
+    slowest_ms: u64,
+    /// The kinds the card left unread ([`counted::Grounds::unread_kinds`]).
+    unread_kinds: u32,
 }
 
 /// Bot v3 §3.6: what a step cut off at the output cap is told.
@@ -557,11 +570,15 @@ pub fn run_from(
     let Ok(row) = context::row_for(&BOT_STEP, window) else {
         return RunEnd::without_row(carried, cx.now_ms, goal.lang);
     };
+    let budget = cx.budget.unwrap_or_else(|| Budget::of(cx.kind)).held();
+    let sent = started
+        .checked_sub(std::time::Duration::from_millis(cx.waited_ms))
+        .unwrap_or(started);
     let mut run = Run {
         cx,
         model,
         goal,
-        budget: cx.budget.unwrap_or_else(|| Budget::of(cx.kind)).held(),
+        budget,
         window,
         row,
         refs: carried.refs,
@@ -625,13 +642,16 @@ pub fn run_from(
         waiting: carried.waiting,
         queried_kinds: Vec::new(),
         aside: false,
+        parts: Vec::new(),
+        sent,
+        gather_by: (cx.kind == RunKind::Turn && budget.gather_ms > 0)
+            .then(|| sent + std::time::Duration::from_millis(budget.gather_ms)),
+        slowest_ms: 0,
+        unread_kinds: 0,
     };
     // 0.5.5 J22 §2.2: the capability card, counted once by code at the
     // start; its counts are checked as `count`'s are.
-    let (card, counted) = crate::features::bot::tools::count::card(cx.reads, goal.lang);
-    run.card = card;
-    run.counts.extend(counted);
-    run.card_counts = run.counts.len();
+    run.read_card(goal.lang);
     // 0.5.6: the model Bot runs on now is a given fact ("which model are
     // you" is answered from it, never guessed).
     run.engine_name = model.status().model_name.filter(|n| !n.trim().is_empty());
@@ -653,19 +673,16 @@ pub fn run_from(
             .saturating_add(cx.waited_ms)
             .saturating_add(elapsed_ms(started));
     }
-    crate::features::bot::debug_log::note("context", || run.debug_context());
-    let outcome = run.go(sink);
-    // The wall's own count at the end, beside the real time since the
-    // run began, so a log reader can check the two agree (the reviewer,
-    // 2026-12-23).
-    crate::features::bot::debug_log::note("run_used", || {
+    crate::features::bot::debug_log::note("gather_parts", || {
         serde_json::json!({
-            "used_ms": run.used.ms,
-            "waited_ms": cx.waited_ms,
+            "parts": run.parts.iter().map(|(k, ms)| serde_json::json!({"part": k, "ms": ms})).collect::<Vec<_>>(),
             "run_ms": elapsed_ms(started),
-            "wall_ms": run.budget.wall_ms,
+            "waited_ms": cx.waited_ms,
         })
     });
+    crate::features::bot::debug_log::note("context", || run.debug_context());
+    let outcome = run.go(sink);
+    run.ended_noted(started);
     let offset_hours = run.offset_with(cx.reads.world().ok().as_deref());
     let given = run.given_lines();
     RunEnd {
@@ -703,30 +720,27 @@ impl Run<'_, '_> {
     /// and Bot's own topics bring in, and the screen's summary if none did.
     fn gather(&mut self, sink: &mut dyn RunSink) {
         let (cx, goal) = (self.cx, self.goal);
-        if cx.kind != RunKind::Sub {
-            self.meaning = crate::features::bot::meaning::of(
-                self.model,
-                &crate::features::bot::seed::sections(),
-                &ranked_text(goal),
-                goal.lang,
-            );
-        }
+        let mut part = Instant::now();
+        let mut lap = |parts: &mut Vec<(&'static str, u64)>, name: &'static str| {
+            parts.push((name, elapsed_ms(part)));
+            part = Instant::now();
+        };
+        // The gathering limit's slow parts end by it ([`limits`]).
+        let _by = crate::features::bot::model::embeds_by(self.gather_by);
+        self.read_meaning();
+        lap(&mut self.parts, "meaning");
         if self.given_only() {
             return;
         }
         self.card_counts();
         self.give_you(sink);
+        lap(&mut self.parts, "you");
         if cx.kind != RunKind::Sub {
             self.now_facts = cx.reads.now_facts();
         }
-        // Bot v3 §3.4: a question whose meaning (embeddings, never a word
-        // list) is about the user seeds their own node at full weight.
-        let about_user =
-            cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
-        // 0.5.11: only the request's order and one data line follow it.
-        self.aside = cx.kind != RunKind::Sub
-            && !about_user
-            && sense::clearly_aside(self.model, &goal.question, goal.lang);
+        lap(&mut self.parts, "now_facts");
+        let about_user = self.read_senses();
+        lap(&mut self.parts, "senses");
         self.world = if goal.context.is_empty() {
             let lines = seeded::smart_context(
                 cx,
@@ -739,6 +753,7 @@ impl Run<'_, '_> {
         } else {
             goal.context.clone()
         };
+        lap(&mut self.parts, "walk");
         self.give_thread();
         self.give_needs(sink);
         let before = self.world.len();
@@ -750,6 +765,7 @@ impl Run<'_, '_> {
         self.give_floor(sink);
         self.passage_up(&ready);
         self.you_beside_memory();
+        lap(&mut self.parts, "rest");
     }
 
     fn go(&mut self, sink: &mut dyn RunSink) -> Outcome {
@@ -1140,6 +1156,7 @@ impl Run<'_, '_> {
             .saturating_add(tokens_in)
             .saturating_add(tokens_out);
         self.used.ms = self.used.ms.saturating_add(generated.ms);
+        self.step_took(generated.ms);
         self.noted_draft(&generated, (tokens_in, tokens_out));
         // Bot v3 §3.6: a chat turn's step cut off at the output cap is
         // never read as it stands: it goes back to be said shorter, one of
@@ -1164,7 +1181,7 @@ impl Run<'_, '_> {
                     ..StepRecord::default()
                 },
             );
-            let again = self.redrafts_left > 0;
+            let again = self.redrafts_left > 0 && self.step_fits("redraft");
             self.redrafts_left = self.redrafts_left.saturating_sub(1);
             crate::features::bot::debug_log::note("cut", || {
                 serde_json::json!({

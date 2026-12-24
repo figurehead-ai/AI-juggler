@@ -170,6 +170,8 @@ fn a_pinned_turn_waits_for_the_machine() {
     assert_eq!(
         Budget {
             wall_ms: turn.wall_ms,
+            gather_ms: turn.gather_ms,
+            bar_ms: turn.bar_ms,
             ..held
         },
         turn

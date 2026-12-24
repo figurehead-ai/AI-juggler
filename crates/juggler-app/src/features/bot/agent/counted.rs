@@ -182,6 +182,73 @@ pub struct Grounds {
     /// refused count) a read was refused and none came back empty, so a
     /// zero claimed rests on nothing read.
     pub zero_unread: bool,
+    /// The kinds the capability card left unread (bits by their place in
+    /// `KINDS`): a none of one is a false denial (the reviewer's third
+    /// condition, 2026-12-23).
+    pub unread_kinds: u32,
+}
+
+/// The bit of `kind` in [`Grounds::unread_kinds`].
+#[must_use]
+pub fn kind_bit(kind: crate::features::ai::kinds::Kind) -> u32 {
+    crate::features::ai::kinds::KINDS
+        .iter()
+        .position(|s| s.kind == kind)
+        .and_then(|at| u32::try_from(at).ok())
+        .and_then(|at| 1_u32.checked_shl(at))
+        .unwrap_or(0)
+}
+
+/// The kind `word` names: one of its words in the pack, or its English or
+/// German noun ([`crate::features::ai::kinds::KindSpec`]).
+fn kind_named(word: &str) -> Option<crate::features::ai::kinds::Kind> {
+    crate::features::ai::kinds::of_word(word).or_else(|| {
+        crate::features::ai::kinds::KINDS
+            .iter()
+            .find(|s| {
+                [s.en.0, s.en.1, s.de.0, s.de.1]
+                    .iter()
+                    .any(|noun| noun.to_lowercase() == word)
+            })
+            .map(|s| s.kind)
+    })
+}
+
+/// Whether `text` says there is none of a kind in `unread` (bits as
+/// [`Grounds::unread_kinds`]). The kind is read from the pack's own names
+/// for it ([`kind_named`]); the none from the grammar of `lang`: a
+/// zero form before its noun (`zero_of`: "no PRs", "keine
+/// Erinnerungen"), "any" after a negation (`any_of`, `negation`: "You
+/// don't have any PRs"), or a none after it (`none_after`: "PRs:
+/// none"). Saying it wasn't read ("I haven't read your PRs yet") is no
+/// denial: the negation there is the reading's, not a quantity of the
+/// kind.
+#[must_use]
+pub fn denies_unread(text: &str, unread: u32, lang: crate::features::bot::dto::BotLang) -> bool {
+    if unread == 0 {
+        return false;
+    }
+    let g = super::judged::grammar::of(lang);
+    let words = crate::features::ai::kinds::joined(&crate::features::bot::check::words(text));
+    let is = |list: &[&str], w: &str| list.contains(&w);
+    words.iter().enumerate().any(|(at, w)| {
+        let Some(kind) = kind_named(w) else {
+            return false;
+        };
+        if kind_bit(kind) & unread == 0 {
+            return false;
+        }
+        let before = &words[at.saturating_sub(3)..at];
+        let negated = |upto: usize| {
+            words[..upto]
+                .iter()
+                .any(|w| is(g.negation, w) || w.ends_with("n't"))
+        };
+        let after = &words[at + 1..words.len().min(at + 4)];
+        before.iter().enumerate().any(|(k, b)| {
+            is(g.zero_of, b) || (is(g.any_of, b) && negated(at.saturating_sub(3) + k))
+        }) || after.iter().any(|a| is(g.none_after, a))
+    })
 }
 
 /// Whether a draft claims a none it doesn't rest on (0.5.7, fact checks,
@@ -201,6 +268,9 @@ pub(super) fn none_unread(
             && sentences
                 .iter()
                 .any(|(t, _)| claims_zero(&crate::features::bot::check::words(t))))
+        || sentences
+            .iter()
+            .any(|(t, _)| denies_unread(t, cx.grounds.unread_kinds, cx.lang))
 }
 
 /// Class C (sam, on Bot: "You have 3 pools." sent back, and the run

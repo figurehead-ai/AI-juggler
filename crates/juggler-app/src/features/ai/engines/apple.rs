@@ -565,9 +565,9 @@ impl AiEngine for Apple {
                 "seed": seed,
             });
         }
-        let answer = match helper.ask(&line, stop) {
-            Ok(answer) if answer["id"].as_u64() == Some(id) => answer,
-            Ok(_) | Err(EngineError::Crashed) => {
+        let answer = match answer_to(helper, &line, id, stop) {
+            Ok(answer) => answer,
+            Err(EngineError::Crashed) => {
                 *slot = None;
                 self.health.failed();
                 return Err(EngineError::Crashed);
@@ -658,9 +658,10 @@ impl Apple {
     ///
     /// # Errors
     ///
-    /// [`EngineError::TimedOut`] while the helper is busy,
-    /// [`EngineError::Unsupported`] on an older helper, or why it couldn't
-    /// start or answer.
+    /// [`EngineError::TimedOut`] while the helper is busy or hasn't
+    /// answered by `stop` (the helper then kept, its answer read past
+    /// later), [`EngineError::Unsupported`] on an older helper, or why it
+    /// couldn't start or answer.
     fn quick(
         &self,
         since: u64,
@@ -693,12 +694,14 @@ impl Apple {
             let Some(helper) = slot.as_mut() else {
                 return Err(EngineError::Crashed);
             };
-            match helper.ask(&line, stop) {
-                Ok(answer) if answer["id"].as_u64() == Some(id) => answers.push(answer),
-                Ok(_) | Err(EngineError::Crashed) => {
-                    *slot = None;
-                    return Err(EngineError::Crashed);
-                }
+            match answer_to(helper, &line, id, stop) {
+                Ok(answer) => answers.push(answer),
+                // The coordinator's ruling (2026-12-23): a quick read the
+                // caller stopped waiting for is left behind, not stopped.
+                // The helper goes on (starting, loading its embeddings)
+                // and its late answer is read past by id, so the next
+                // question finds it warm.
+                Err(EngineError::TimedOut) => return Err(EngineError::TimedOut),
                 Err(error) => {
                     *slot = None;
                     return Err(error);
@@ -707,6 +710,32 @@ impl Apple {
         }
         self.touch();
         Ok(answers)
+    }
+}
+
+/// The helper's answer to the line `id`, sent now. A late answer to a
+/// quick read left behind earlier (a lower id) is read past.
+///
+/// # Errors
+///
+/// As [`Helper::ask`]; [`EngineError::Crashed`] for an answer to no line
+/// asked.
+fn answer_to(
+    helper: &mut Helper,
+    line: &serde_json::Value,
+    id: u64,
+    stop: &Stop,
+) -> Result<serde_json::Value, EngineError> {
+    let mut answer = helper.ask(line, stop)?;
+    loop {
+        match answer["id"].as_u64() {
+            Some(got) if got == id => return Ok(answer),
+            Some(got) if got < id => {
+                answer = serde_json::from_str(&helper.next_answer(stop)?)
+                    .map_err(|_| EngineError::Crashed)?;
+            }
+            _ => return Err(EngineError::Crashed),
+        }
     }
 }
 

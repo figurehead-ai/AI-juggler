@@ -291,7 +291,7 @@ impl Run<'_, '_> {
         };
         let route = if !open {
             Route::Pass
-        } else if may_redraft && budget_left > 0 {
+        } else if may_redraft && budget_left > 0 && self.step_fits("redraft") {
             Route::Redraft
         } else {
             Route::Settle

@@ -154,7 +154,24 @@ pub fn card(
     reads: &dyn crate::features::ai::tools::reads::Reads,
     lang: crate::features::bot::dto::BotLang,
 ) -> (Vec<String>, Vec<Count>) {
+    let (lines, counts, _) = card_by(reads, lang, None);
+    (lines, counts)
+}
+
+/// [`card`], its listings read only until `by` (a chat turn's gathering
+/// limit, the coordinator's ruling of 2026-12-23): a kind whose listing
+/// would start past it says "not read yet" on the card, never a count or
+/// none, and is returned by its key.
+#[must_use]
+pub fn card_by(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    lang: crate::features::bot::dto::BotLang,
+    by: Option<std::time::Instant>,
+) -> (Vec<String>, Vec<Count>, Vec<&'static str>) {
     use crate::features::ai::kinds::KINDS;
+    let mut not_read: Vec<&'static str> = Vec::new();
+    // Their names on the card, in one line.
+    let mut unread: Vec<String> = Vec::new();
     let world = reads.world().ok().map(|w| (*w).clone());
     let mut said: Vec<String> = Vec::new();
     let mut counts: Vec<Count> = Vec::new();
@@ -182,7 +199,20 @@ pub fn card(
             continue;
         };
         if of.kinds_read().is_none() && !matches!(of, Of::Projects | Of::Pools) {
+            if by.is_some_and(|by| std::time::Instant::now() >= by) {
+                not_read.push(spec.key);
+                unread.push(key_of(spec));
+                continue;
+            }
+            let read = std::time::Instant::now();
             world.listed = reads.listed(of).ok();
+            let ms = read.elapsed().as_millis();
+            if ms >= 100 {
+                crate::features::bot::debug_log::note(
+                    "card_slow",
+                    || serde_json::json!({ "kind": spec.key, "ms": u64::try_from(ms).unwrap_or(u64::MAX) }),
+                );
+            }
         }
         let Some(total) = counted(of, Said::Any, &world) else {
             said.push(format!("{} couldn't read", spec.key));
@@ -217,7 +247,10 @@ pub fn card(
     if !none.is_empty() {
         lines.push(format!("none: {}", none.join(", ")));
     }
-    (lines, counts)
+    if !unread.is_empty() {
+        lines.push(format!("not read yet: {}", unread.join(", ")));
+    }
+    (lines, counts, not_read)
 }
 
 /// The most projects the card names.

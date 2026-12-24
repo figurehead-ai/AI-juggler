@@ -750,6 +750,7 @@ impl Run<'_, '_> {
             grounds: super::counted::Grounds {
                 spend: self.spend_read,
                 zero_unread: self.read_refused && !self.read_empty,
+                unread_kinds: self.unread_kinds,
             },
             reports: reports.as_ref(),
             told: self.cx.reads.told_count(),
@@ -812,6 +813,11 @@ impl Run<'_, '_> {
                 },
             );
             return Outcome::OfferJob;
+        }
+        // The bar ([`super::limits`]): a chat turn's forced last step runs
+        // only if it can end under it; otherwise the turn ends at once.
+        if self.cx.kind == RunKind::Turn && !self.step_fits("forced") {
+            return self.turn_settled(sink);
         }
         let holds = Holds {
             window: self.window,

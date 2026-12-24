@@ -153,6 +153,41 @@ pub struct Live<'a> {
 /// included (the step after it would start the helper anyway).
 const EMBED_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
 
+thread_local! {
+    /// When this thread's embeddings must end by ([`embeds_by`]).
+    static EMBEDS_BY: Cell<Option<std::time::Instant>> = const { Cell::new(None) };
+}
+
+/// While it lives, the embeddings and language reads asked on this thread
+/// end by `by` at the latest: the smart context's gathering limit (the
+/// coordinator's ruling, 2026-12-23), so a slow embedding never holds a
+/// chat turn past it. One already past it isn't asked.
+#[must_use]
+pub(crate) fn embeds_by(by: Option<std::time::Instant>) -> EmbedsBy {
+    EmbedsBy(EMBEDS_BY.replace(by))
+}
+
+/// [`embeds_by`]'s guard: the limit before it comes back when it drops.
+pub(crate) struct EmbedsBy(Option<std::time::Instant>);
+
+impl Drop for EmbedsBy {
+    fn drop(&mut self) {
+        EMBEDS_BY.set(self.0);
+    }
+}
+
+/// An embedding's or a language read's stop: [`EMBED_WAIT`] from now,
+/// patient on a test's pinned clock, and never past [`embeds_by`]'s limit.
+pub(crate) fn embed_stop() -> Result<Stop, String> {
+    let now = std::time::Instant::now();
+    let wait = now + juggler_core::clock::patient(EMBED_WAIT);
+    match EMBEDS_BY.get() {
+        Some(by) if by <= now => Err("the smart context's gathering limit was reached".to_owned()),
+        Some(by) => Ok(Stop::at(wait.min(by))),
+        None => Ok(Stop::at(wait)),
+    }
+}
+
 /// Each question's owner key.
 static QUESTIONS: AtomicU64 = AtomicU64::new(1);
 
@@ -204,7 +239,7 @@ impl BotModel for Live<'_> {
             language,
             // 0.5.11 (D-200): patient on a test's pinned clock, so the
             // gate's turn never ranks by words because the machine was slow.
-            &Stop::at(std::time::Instant::now() + juggler_core::clock::patient(EMBED_WAIT)),
+            &embed_stop()?,
         )
         .map_err(|(why, engine)| format!("{why:?} on {engine:?}"))
     }
@@ -219,7 +254,7 @@ impl BotModel for Live<'_> {
             self.state,
             AiJob::Bot.job(),
             texts,
-            &Stop::at(std::time::Instant::now() + juggler_core::clock::patient(EMBED_WAIT)),
+            &embed_stop()?,
         )
         .map_err(|(why, engine)| format!("{why:?} on {engine:?}"))
     }
