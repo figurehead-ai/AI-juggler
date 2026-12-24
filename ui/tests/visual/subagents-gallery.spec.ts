@@ -8,7 +8,8 @@
  *
  * Then the Overview's list beside the same tab, in the five states the
  * 2026-12-24 complaint asked for (a started session at work, nothing
- * working, 374 finished, one failed, none at all), each checked to say one
+ * working, 374 finished, one failed, none at all) and with started
+ * sessions in every state a rail row has, each checked to say one
  * number on the tab, the Overview, the header's line and the rail's row.
  * Both themes, 1280×800 and 1024×700, axe 0 critical/serious on each.
  */
@@ -18,6 +19,7 @@ import { expect, gate, test } from "./axe-gallery";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { allStatuses, expectRail } from "./fixtures";
+import { session as THEIRS } from "./typed-conversation-page";
 import { agent, RUNNING_CONVERSATION, SESSION_T0, SUBAGENT_ITEMS as ITEMS } from "./fixtures/session-calm";
 
 const OUT = resolve(process.cwd(), "../docs/qa/evidence/_gallery/88-subagents");
@@ -221,6 +223,12 @@ const KID = "started-1";
 
 type Case = { name: string; items: unknown[]; started?: Record<string, unknown>[]; subtasks: number; work?: { sessions: number; subagents: number }; counts: string | null; working: number };
 
+/** A session it started, with the conversation its rail row is made from. */
+const theirs = (id: string, title: string, minutes: number, row: Record<string, unknown>, says: Record<string, unknown>) => {
+  const last_activity_ms = T0 - 9 * MIN;
+  return { conversation_id: id, title, state: says.state, live: true, duration_ms: minutes * MIN, last_activity_ms, tokens: minutes * 210_000, ...row, conversation: { ...THEIRS, id, title, viewed_ms: null, last_activity_ms, ...says } };
+};
+
 const CASES: Case[] = [
   {
     name: "started-working",
@@ -230,6 +238,22 @@ const CASES: Case[] = [
     work: { sessions: 1, subagents: 2 },
     counts: "3 working now · 14 subagents · 1 session it started",
     working: 3,
+  },
+  {
+    name: "started-states",
+    items: HISTORY,
+    started: [
+      theirs("st-background", "Run the long checks", 40, { standing: "working" }, { state: "working_background", still_running: { at_work: true, subagents: 2, commands: 1, servers: 0, short: "3 running", note: "2 subagents and 1 command still running", hint: "It finished its reply, and 2 subagents and 1 command it started are still running." } }),
+      theirs("st-asks", "Pick the release name", 12, { standing: "waiting", need: "asks" }, { state: "asks_you" }),
+      theirs("st-snoozed", "Choose the new icon", 55, { standing: "waiting", need: "asks", snoozed: true }, { state: "asks_you" }),
+      theirs("st-paused", "Port the old reports", 80, { standing: "paused" }, { state: "done_review", paused: { at_ms: T0 - 9 * MIN, resets_at_ms: null } }),
+      theirs("st-review", "Watch the nightly build", 25, { standing: "finished", need: "review" }, { state: "done_review" }),
+      theirs("st-idle", "Tidy the changelog", 8, { standing: "finished" }, { state: "idle" }),
+    ],
+    subtasks: 0,
+    work: { sessions: 1, subagents: 0 },
+    counts: "1 working now · 14 subagents · 6 sessions it started",
+    working: 1,
   },
   { name: "nothing-working", items: HISTORY, subtasks: 0, counts: "14 subagents", working: 0 },
   { name: "finished-374", items: [...finished(0, 9, 21_000_000), ...finished(1, 48, 120_000_000), ...finished(2, 130, 410_000_000, 3), ...finished(5, 187, 640_000_000)], subtasks: 0, counts: "374 subagents", working: 0 },
@@ -273,6 +297,12 @@ for (const theme of ["dark", "light"] as const) {
       const list = page.getByTestId("switcher-list");
       if (one.working > 0) await expect(list.getByTestId("switcher-working").getByRole("heading")).toHaveText(`Working now · ${one.working}`);
       else await expect(list.getByTestId("switcher-working")).toHaveCount(0);
+      // The narrow list has the rail's short word, its hint the whole one.
+      if (one.name === "started-states") {
+        const state = list.getByTestId("switcher-working").getByTestId("row-state");
+        await expect(state).toHaveText("In background");
+        await expect(state).toHaveAttribute("title", /^Working in background\. .*2 subagents and 1 command/);
+      }
       await shoot(page, `overview-${one.name}`, theme);
       await page.getByRole("tab", { name: "Subagents" }).click();
       const tab = page.getByTestId("session-subagents");

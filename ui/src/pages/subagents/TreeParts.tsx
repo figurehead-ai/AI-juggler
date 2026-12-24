@@ -7,6 +7,7 @@
 import type { JSX } from "react";
 import { IconSessions, IconSubtasks } from "../../components/icons";
 import type { SubagentRowInfo } from "../../lib/ipc/subagents";
+import { shortStateWord } from "../../lib/rail-state-words";
 import { sessionWorks } from "../../lib/session-standing";
 import { kindWords, sessionLook, sessionName, statusOf, titleOf, type StateLook } from "./words";
 
@@ -42,12 +43,14 @@ export function KindTag({ kind, type = null }: { kind: Kind; type?: string | nul
   );
 }
 
-export function StateWords({ look, testId = "row-state" }: { look: Pick<StateLook, "word" | "mark" | "text" | "icon" | "hint">; testId?: string }): JSX.Element {
+/** Its state; `narrow`: the rail's short word where the row has no room
+ * for the whole one, which its hint then says. */
+export function StateWords({ look, testId = "row-state", narrow = false }: { look: Pick<StateLook, "word" | "mark" | "text" | "icon" | "hint">; testId?: string; narrow?: boolean }): JSX.Element {
   const Icon = look.icon;
   return (
-    <span className={"inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap text-label font-medium " + look.text} title={look.hint} data-testid={testId}>
+    <span className={"inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap text-label font-medium " + look.text} title={narrow && !look.hint.startsWith(look.word) ? `${look.word}. ${look.hint}` : look.hint} data-testid={testId}>
       <Icon aria-hidden="true" width={11} height={11} className={"shrink-0 " + look.mark} />
-      <span className="truncate">{look.word}</span>
+      <span className="truncate">{narrow ? shortStateWord(look.word) : look.word}</span>
     </span>
   );
 }

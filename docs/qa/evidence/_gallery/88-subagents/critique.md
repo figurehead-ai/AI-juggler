@@ -1,4 +1,4 @@
-<!-- captures: 8966a9f20e03 -->
+<!-- captures: 06d3731c93e5 -->
 # 88-subagents: a session's Subagents tab and a subagent's page
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -151,11 +151,14 @@ The maintainer on Nightly 0.5.15: the tab was "a wall of information which looks
 | Lines | An elbow at every level, unbroken between rows; a started session's subagents sit one level under it. |
 | Colour | Working in the live colour, Done green, only a failure red. |
 | Plain words | "Main agent", "Subagent", "Session"; "1 failed of 2"; "started by …" only where the tree above doesn't already show it. No "You asked". |
+| States | A started session says its rail row's word and stands where that belongs (`started-states`): Working in background under "Working now"; Asks you under "Waiting for you", in grey and in no count once snoozed; "Paused: out of usage" under "Paused"; Done, review it and Idle under "Finished". The State column holds the longest of them whole. |
 | Counts | Each `overview-*` and `tab-*` pair says one number, and so do the page's line and the rail's row; the spec checks all four. |
 | Both themes | Every capture opened by eye, dark and light; axe clean. |
 
-Retired: `tab-running-*` and `tab-all-grouped-*` (there is no Running view and no "You asked" group to show). New: `tab-tree-*` and the five states `started-working`, `nothing-working`, `finished-374`, `one-failed`, `none`, each on the Overview and the tab (`none` has no tab: only the Overview).
+Retired: `tab-running-*` and `tab-all-grouped-*` (there is no Running view and no "You asked" group to show). New: `tab-tree-*` and the six states `started-working`, `started-states`, `nothing-working`, `finished-374`, `one-failed`, `none`, each on the Overview and the tab (`none` has no tab: only the Overview).
 
 Weak:
 - In the Overview's narrow column a row two levels deep puts its state under its kind instead of beside it.
 - The Type filter is dimmed when every subagent is one type, as before.
+- In that column "Working in background" is the rail's "In background", and "Paused: out of usage" is cut; pointing at either says it whole.
+- A snoozed "Asks you" differs from an open one only by its grey and its hint.

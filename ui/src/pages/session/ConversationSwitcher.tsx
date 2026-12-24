@@ -201,7 +201,7 @@ function Root({ model, picked, onClick, meta }: { model: SessionModel; picked: b
         <span className="line-clamp-2 break-words text-meta font-semibold leading-[1.35] text-ink">This session</span>
         <span className="flex flex-wrap items-center gap-x-1.5">
           <KindTag kind="main" />
-          <StateWords look={look} />
+          <StateWords look={look} narrow />
         </span>
         <span className="text-label font-normal text-muted">{meta}</span>
       </span>
@@ -235,7 +235,7 @@ function Leaf({ row, flat, picked, onClick }: { row: SubagentRowInfo; flat: bool
           <span className="line-clamp-2 break-words text-meta font-medium leading-[1.35]">{facts.name}</span>
           <span className="flex flex-wrap items-center gap-x-1.5">
             <KindTag kind={facts.kind} type={facts.type} />
-            <StateWords look={facts.look} />
+            <StateWords look={facts.look} narrow />
           </span>
         </span>
       </button>

@@ -17,6 +17,7 @@ import { T0, session } from "./typed-conversation-page";
 const DIR = process.env.AIJ_GALLERY_DIR ?? resolve(process.cwd(), "../docs/qa/evidence/_gallery/99-still-running");
 
 const COMMAND = { at_work: true, subagents: 0, commands: 1, servers: 0, short: "1 running", note: "1 command still running", hint: "It finished its reply, and 1 command it started is still running." };
+const AGENTS = { at_work: true, subagents: 3, commands: 0, servers: 0, short: "3 running", note: "3 subagents still running", hint: "It finished its reply, and 3 subagents it started are still running." };
 const SERVER = { at_work: false, subagents: 0, commands: 0, servers: 1, short: "server on", note: "server running", hint: "It finished its reply. A server it started is still running." };
 
 /** Each state: what the backend says, and the words both places show. */
@@ -25,6 +26,7 @@ const STATES = [
   { id: "working", title: "Fix the checkout total", state: "working", still: COMMAND, row: "Working", header: /^Working$/ },
   { id: "done", title: "Watch the nightly build", state: "done_review", still: COMMAND, row: "Done, review it", header: /Done, review it/, after: { row: "In background", header: /^Working in background$/ } },
   { id: "background", title: "Run the long checks", state: "working_background", still: COMMAND, row: "In background", header: /^Working in background$/ },
+  { id: "agents", title: "Map the parsers", state: "working_background", still: AGENTS, row: "In background", header: /^Working in background$/ },
   { id: "server", title: "Try the new settings page", state: "idle", still: SERVER, row: "Idle · server on", header: /^Idle$/ },
   { id: "idle", title: "Tidy the changelog", state: "idle", still: undefined, row: "Idle", header: /^Idle$/ },
 ];
