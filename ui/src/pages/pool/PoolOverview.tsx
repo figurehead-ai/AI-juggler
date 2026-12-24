@@ -30,6 +30,7 @@ import type { SetupRow } from "../../lib/pool-setup";
 import type { PoolRules } from "../../lib/pool-rules";
 import { nextSessionWords, ownMay, pickedCount, type SETUP_STEPS } from "../../lib/pool-words";
 import { sessionState } from "../../lib/rail-items";
+import { atWork } from "../../lib/rail-state-words";
 import { toolsLeftLine, type ToolsPlace } from "../../lib/team-tools";
 import { agoWords } from "../../lib/time-words";
 import type { Selection } from "./Canvas";
@@ -122,7 +123,7 @@ export function SetupView(props: OverviewProps): JSX.Element {
 function nowWords(open: readonly InstanceInfo[]): string {
   const states = open.map((session) => sessionState(session));
   const count = (n: number, words: string) => (n > 0 ? `${n} ${words}` : null);
-  const parts = [count(states.filter((one) => one.state === "working" && !one.needs).length, "working"), count(states.filter((one) => one.needs).length, "asks you"), count(states.filter((one) => one.state === "idle" && !one.needs).length, "idle")].filter(Boolean);
+  const parts = [count(states.filter((one) => atWork(one.state) && !one.needs).length, "working"), count(states.filter((one) => one.needs).length, "asks you"), count(states.filter((one) => one.state === "idle" && !one.needs).length, "idle")].filter(Boolean);
   return parts.join(" · ") || "No sessions now";
 }
 

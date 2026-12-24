@@ -332,6 +332,7 @@ const LEGEND_STATES: { state: RailState; probably?: boolean; meaning: string }[]
   { state: "asks_you", meaning: "waits on you: a question, a permission, its limit" },
   { state: "asks_you", probably: true, meaning: "looks like it waits on you (worked out, not said)" },
   { state: "working", meaning: "doing something now" },
+  { state: "working_background", meaning: "its turn ended, and something it started is still running" },
   { state: "idle", meaning: "open, nothing happening" },
   { state: "done_review", meaning: "finished something for you to look at" },
   { state: "ended", meaning: "closed; History has it" },

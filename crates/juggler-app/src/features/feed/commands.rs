@@ -35,7 +35,7 @@ pub fn feed_page_impl(
         let rows = crate::features::sessions::list::instances_shared_snapshot(state)?;
         let others = seen::outside_open(state)
             .into_iter()
-            .filter(|row| row.state.as_deref() == Some("working"))
+            .filter(crate::features::conversations::dto::ConversationInfo::at_work)
             .map(|row| seen::key_of(&row));
         ask = ask.with_running(
             // 0.5.2 G73: working as the rail reads it, never by status alone.

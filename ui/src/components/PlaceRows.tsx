@@ -39,6 +39,7 @@ export { usePrimary } from "./row/RowShell";
 export { RowProject } from "./row/RowParts";
 import { placeWords, type RailItem } from "../lib/rail-items";
 import { needWord } from "../lib/rail-items";
+import { stillBeside } from "../lib/rail-state-words";
 export { needWord } from "../lib/rail-items";
 
 /** Where it is, in words: "project · Claude Code · Work · in Terminal". */
@@ -73,6 +74,8 @@ interface RowProps {
 export function NeedRow({ compact = false, ...props }: RowProps): JSX.Element {
   const { item } = props;
   const word = needWord(item);
+  const still = stillBeside(item);
+  const said = still ? `${word}, ${still.note}` : word;
   const where = whereWords(item);
   const level = itemLevel(item);
   // AJ-E3603 R5: one quiet mark per need, on every page: the level's
@@ -85,6 +88,7 @@ export function NeedRow({ compact = false, ...props }: RowProps): JSX.Element {
       {level >= 2 && <span aria-hidden="true" className="level-mark" data-level={level} data-probably={level === 2 && item.probably ? "true" : undefined} />}
       {level < 2 && item.need === "review" && <span aria-hidden="true" className="shrink-0 text-success">✓</span>}
       <span className="truncate">{word}</span>
+      {still && <span className="shrink-0 whitespace-nowrap" data-testid="need-still" title={still.hint}>· {still.short}</span>}
       {/* Compact has no place line: its App, named after why. */}
       {compact && item.place.app && <span className="truncate font-normal text-muted">· {item.place.app}</span>}
     </span>
@@ -101,7 +105,7 @@ export function NeedRow({ compact = false, ...props }: RowProps): JSX.Element {
   if (compact) {
     // Two lines: what, and why it needs you (where is in its name).
     return (
-      <RowShell {...props} data={data} label={`${word}, ${item.title}, ${where}`} shape="rounded-lg" className="h-[44px] items-center gap-1.5 pl-0.5" toolsInline>
+      <RowShell {...props} data={data} label={`${said}, ${item.title}, ${where}`} shape="rounded-lg" className="h-[44px] items-center gap-1.5 pl-0.5" toolsInline>
         <span className="flex min-w-0 flex-1 flex-col">
           <span aria-hidden="true" className="truncate text-meta font-semibold leading-[18px] text-ink">
             {item.title}
@@ -112,7 +116,7 @@ export function NeedRow({ compact = false, ...props }: RowProps): JSX.Element {
     );
   }
   return (
-    <RowShell {...props} data={data} label={`${word}, ${item.title}, ${where}`} shape="rounded-lg" className="h-[62px] items-start gap-1.5 pb-2.5 pl-0.5 pt-2" toolsInline>
+    <RowShell {...props} data={data} label={`${said}, ${item.title}, ${where}`} shape="rounded-lg" className="h-[62px] items-start gap-1.5 pb-2.5 pl-0.5 pt-2" toolsInline>
       {/* Three lines, each its own width (the review of 0.1.4: the state
           beside the place cut both to "ai-jug… · T…"): what, why it
           needs you, where. */}

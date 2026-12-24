@@ -174,6 +174,11 @@ pub fn heard(state: &Arc<AppState>, observations: &[Observation]) {
             let Some(session) = obs.subject.session.as_deref() else {
                 continue;
             };
+            // 0.5.16: background work starting or stopping is a watch's to
+            // hear (`idle_for`); a report tells the turns around it.
+            if matches!(obs.event, Observed::BackgroundWork { .. }) {
+                continue;
+            }
             inner
                 .scheduler
                 .heard(session, heard_as(&obs.event), obs.at_ms);
@@ -415,7 +420,7 @@ fn outside_state(word: Option<&str>) -> Observed {
     let state = match word {
         Some("asks_you") => SessionState::AsksYou,
         Some("done_review") => SessionState::Finished,
-        Some("idle") => SessionState::Idle,
+        Some("idle" | "working_background") => SessionState::Idle,
         Some("working") => SessionState::Working,
         _ => {
             return Observed::Ended {

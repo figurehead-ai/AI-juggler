@@ -59,6 +59,7 @@ fn talk(id: &str, state: &str, last: i64) -> ConversationInfo {
         live: true,
         state: Some(state.into()),
         subtask_count: Some(2),
+        still_running: None,
         ..crate::test_support::conversation(id)
     }
 }

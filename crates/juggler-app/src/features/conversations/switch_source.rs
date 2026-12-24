@@ -213,10 +213,7 @@ mod tests {
                     app_session: None,
                 }],
                 state: Some(super::super::scan::State::Idle),
-                probably: false,
-                viewed_ms: None,
-                app_title: None,
-                background: false,
+                ..super::super::scan::LiveEntry::default()
             },
         );
         (state, work, home_recipe)

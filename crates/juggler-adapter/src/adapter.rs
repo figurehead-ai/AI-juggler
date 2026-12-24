@@ -1326,6 +1326,11 @@ pub trait ToolLive: ToolIdentity {
         let _ = (exe, args);
         false
     }
+    /// 0.5.16: whether a session's child process is a command its agent ran.
+    #[must_use]
+    fn runs_command(&self, _exe: Option<&Path>, _args: &[String]) -> bool {
+        false
+    }
     /// AJ-E2107: what the tail of an open session's transcript says it
     /// waits on (`tail`: at most its last 64 KB, cut at a line start), for
     /// a session whose tool records no such word itself. Default: nothing.

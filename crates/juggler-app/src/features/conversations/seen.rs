@@ -38,13 +38,47 @@ use crate::features::observe::{EndKind, Observed, SessionState};
 use crate::state::AppState;
 
 /// A state as a watch condition reads it; "done, review it" is idle (its
-/// turn ended).
+/// turn ended), and so is one at work in the background: that is told on
+/// its own ([`Observed::BackgroundWork`]).
 const fn observed(state: State) -> SessionState {
     match state {
         State::Working => SessionState::Working,
         State::AsksYou => SessionState::AsksYou,
-        State::Idle | State::DoneReview => SessionState::Idle,
+        State::Idle | State::Background | State::DoneReview => SessionState::Idle,
     }
+}
+
+/// Whether something it started is at work while no turn runs.
+fn works_behind(entry: &LiveEntry) -> bool {
+    entry.state != Some(State::Working) && entry.still.at_work()
+}
+
+/// 0.5.16: what already runs in the background, at the first look over the
+/// whole index: told alone (nothing opened or moved), in key order.
+#[must_use]
+pub fn at_work<S: std::hash::BuildHasher>(now: &HashMap<Live, LiveEntry, S>) -> Vec<Moved> {
+    let mut out: Vec<Moved> = now
+        .iter()
+        .filter(|(_, entry)| !entry.background && works_behind(entry))
+        .map(|(key, _)| Moved {
+            key: key.clone(),
+            events: vec![Observed::BackgroundWork { running: true }],
+            closed_between_turns: None,
+        })
+        .collect();
+    out.sort_by(|a, b| a.key.cmp(&b.key));
+    out
+}
+
+/// [`at_work`], told now: a watch just set or resumed hears it.
+pub fn tell_background(state: &Arc<AppState>) {
+    let running = state
+        .conversations
+        .live
+        .lock()
+        .map(|live| at_work(&live))
+        .unwrap_or_default();
+    tell(state, running, crate::commands::now_millis());
 }
 
 /// What one conversation did from one look to the next.
@@ -81,13 +115,29 @@ pub fn transitions<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
                 if let Some(state @ (SessionState::Working | SessionState::AsksYou)) = state {
                     events.push(Observed::StateEntered { state });
                 }
+                if works_behind(entry) {
+                    events.push(Observed::BackgroundWork { running: true });
+                }
                 out.push(moved(key, events));
             }
             Some(before) => {
+                let mut events = Vec::new();
                 if let Some(state) = state
                     && before.state.map(observed) != Some(state)
                 {
-                    out.push(moved(key, vec![Observed::StateEntered { state }]));
+                    events.push(Observed::StateEntered { state });
+                }
+                // Said again after a move (whatever the session does
+                // restarts an idle timer), and when it stops; a turn that
+                // starts says the rest.
+                let (was, works) = (works_behind(before), works_behind(entry));
+                if works && (!was || !events.is_empty()) {
+                    events.push(Observed::BackgroundWork { running: true });
+                } else if was && !works && entry.state != Some(State::Working) {
+                    events.push(Observed::BackgroundWork { running: false });
+                }
+                if !events.is_empty() {
+                    out.push(moved(key, events));
                 }
             }
         }
@@ -97,7 +147,7 @@ pub fn transitions<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
             out.push(Moved {
                 closed_between_turns: Some(matches!(
                     before.state,
-                    Some(State::Idle | State::DoneReview)
+                    Some(State::Idle | State::Background | State::DoneReview)
                 )),
                 ..moved(
                     key,
@@ -219,7 +269,14 @@ pub fn tell(state: &Arc<AppState>, mut changes: Vec<Moved>, at_ms: i64) {
             crate::features::switch::rest::on_opened(state, &account, &id);
         }
         let run = links.get(&(account.clone(), id.clone()));
-        if super::commands::stands_for(run, live.as_ref()).is_some() {
+        if let Some(session) = super::commands::stands_for(run, live.as_ref()) {
+            // Its own record tells its states; what it left running in the
+            // background only this look sees (0.5.16).
+            let behind: Vec<Observed> = events
+                .into_iter()
+                .filter(|event| matches!(event, Observed::BackgroundWork { .. }))
+                .collect();
+            crate::features::observe::publish_for_session(state, &session, behind, at_ms);
             continue;
         }
         let key = super::switch_source::source_key(&account, &id);
@@ -244,10 +301,7 @@ mod tests {
             session_id: "c-1".into(),
             places: Vec::new(),
             state,
-            probably: false,
-            viewed_ms: None,
-            app_title: None,
-            background: false,
+            ..LiveEntry::default()
         }
     }
 
@@ -330,5 +384,48 @@ mod tests {
         headless.get_mut(&key()).unwrap().background = true;
         assert!(transitions(&HashMap::new(), &headless).is_empty());
         assert!(transitions(&headless, &HashMap::new()).is_empty());
+    }
+
+    fn behind(state: State) -> HashMap<Live, LiveEntry> {
+        let mut look = look(Some(state));
+        look.get_mut(&key()).unwrap().still.commands = 1;
+        look
+    }
+
+    /// 0.5.16: background work is told on its own: when it starts, after
+    /// each move meanwhile, and when it stops; a turn's end is told all the
+    /// same, and a turn starting says the rest.
+    #[test]
+    fn background_work_is_told_when_it_starts_and_when_it_stops() {
+        let idle = Observed::StateEntered {
+            state: SessionState::Idle,
+        };
+        let on = Observed::BackgroundWork { running: true };
+        let off = Observed::BackgroundWork { running: false };
+        let working = look(Some(State::Working));
+        let back = behind(State::Background);
+        assert_eq!(
+            events(&transitions(&working, &back)),
+            [idle.clone(), on.clone()]
+        );
+        assert!(transitions(&back, &back).is_empty());
+        assert_eq!(events(&transitions(&back, &look(Some(State::Idle)))), [off]);
+        // Done, review it: the turn ended, and the work goes on beside it.
+        assert_eq!(
+            events(&transitions(&working, &behind(State::DoneReview))),
+            [idle, on.clone()]
+        );
+        assert_eq!(
+            events(&transitions(&back, &working)),
+            [Observed::StateEntered {
+                state: SessionState::Working
+            }]
+        );
+        assert_eq!(events(&at_work(&back)), [on]);
+        assert!(at_work(&look(Some(State::Idle))).is_empty());
+        assert_eq!(
+            transitions(&back, &HashMap::new())[0].closed_between_turns,
+            Some(true)
+        );
     }
 }

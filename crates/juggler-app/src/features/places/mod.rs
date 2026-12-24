@@ -1001,17 +1001,17 @@ impl Default for QuitWait {
     }
 }
 
-/// How many sessions are working (a turn running) in the app whose main
+/// How many sessions are at work (a turn running, or something it started
+/// in the background, which a restart would end too) in the app whose main
 /// process is `pid`, as the live view saw them last (read only for an
 /// app that lost its window).
 pub(crate) fn working_in(state: &Arc<AppState>, pid: u32) -> usize {
-    use crate::features::conversations::scan::State;
     state
         .conversations
         .live_model()
         .entries
         .iter()
-        .filter(|entry| entry.state == Some(State::Working))
+        .filter(|entry| entry.at_work())
         .filter(|entry| {
             entry
                 .places

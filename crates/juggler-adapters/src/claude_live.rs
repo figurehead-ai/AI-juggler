@@ -44,6 +44,26 @@ struct PidFile {
     name: Option<String>,
 }
 
+/// 0.5.16: whether a process a session started runs a command its agent
+/// asked for (the Bash tool, in front or in the background, and what it
+/// watches with a script).
+///
+/// Claude Code runs each in a shell of its own that first reads the
+/// snapshot it took of the user's shell, `<shell> -c "source
+/// <profile>/shell-snapshots/snapshot-<shell>-….sh …"`. Its own calls (git
+/// for its status line, hooks, MCP servers) never do, and one of those can
+/// run as long as a command, so its age can't tell them apart. Making the
+/// snapshot names the file too, without reading it, so the read is asked
+/// for. Seen on 2.1.355; undocumented: another shape is no command.
+#[must_use]
+pub fn runs_command(args: &[String]) -> bool {
+    args.iter().any(|script| {
+        script
+            .find("/shell-snapshots/snapshot-")
+            .is_some_and(|at| script[..at].trim_start().starts_with("source "))
+    })
+}
+
 /// The pid files' folder in a profile.
 #[must_use]
 pub fn sessions_dir(profile_dir: &Path) -> PathBuf {
@@ -250,6 +270,30 @@ mod tests {
     use super::*;
 
     const SECRET: &str = "SUMMARY-TEXT-NEVER-KEPT";
+
+    /// 0.5.16: a command its agent ran reads the shell snapshot first; its
+    /// own calls, its MCP servers and the snapshot's making don't.
+    #[test]
+    fn a_command_is_a_shell_that_reads_the_snapshot() {
+        let runs = |args: &[&str]| {
+            let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+            runs_command(&args)
+        };
+        assert!(runs(&[
+            "/bin/zsh",
+            "-c",
+            "source /Users/you/.claude/shell-snapshots/snapshot-zsh-1-a.sh 2>/dev/null || true && eval './watch.sh' < /dev/null && pwd -P >| /tmp/claude-1-cwd",
+        ]));
+        assert!(!runs(&["/bin/sh", "-c", "git status --porcelain"]));
+        assert!(!runs(&["node", "/opt/files-mcp/index.js"]));
+        assert!(!runs(&["caffeinate", "-i", "-t", "300"]));
+        assert!(!runs(&[
+            "/bin/zsh",
+            "-c",
+            "-l",
+            "SNAPSHOT_FILE=/Users/you/.claude/shell-snapshots/snapshot-zsh-1-a.sh; echo > $SNAPSHOT_FILE",
+        ]));
+    }
 
     /// `body` written at `path`, its folders made.
     fn written(path: PathBuf, body: &str) -> PathBuf {

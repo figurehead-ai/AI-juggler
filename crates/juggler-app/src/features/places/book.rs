@@ -421,10 +421,7 @@ mod tests {
                 app_session: None,
             }],
             state: None,
-            probably: false,
-            viewed_ms: None,
-            app_title: None,
-            background: false,
+            ..LiveEntry::default()
         }
     }
 

@@ -16,6 +16,7 @@
  * "+n quiet".
  */
 import { OWN_PLACE, SOME_APP, type RailItem, type RailPlace } from "./rail-items";
+import { atWork } from "./rail-state-words";
 
 export type GroupBy = "place" | "project" | "account" | "pool";
 
@@ -120,7 +121,7 @@ export function pinned(item: RailItem): boolean {
 
 /** Nothing in it is working, needs you or is pinned. */
 export function isQuiet(group: RailGroup): boolean {
-  return group.items.every((item) => item.state !== "working" && item.need === null && !pinned(item));
+  return group.items.every((item) => !atWork(item.state) && item.need === null && !pinned(item));
 }
 
 /** A folded place in words: "Work · 4 idle", "Work · 1 working · 2 idle".
@@ -128,9 +129,9 @@ export function isQuiet(group: RailGroup): boolean {
 export function quietWords(group: RailGroup): string {
   const name = group.place?.profile ?? group.label;
   const count = (test: (item: RailItem) => boolean) => group.items.filter(test).length;
-  const working = count((item) => item.state === "working" && item.need === null);
+  const working = count((item) => atWork(item.state) && item.need === null);
   const review = count((item) => item.state === "done_review");
-  const asks = count((item) => item.state === "asks_you" || (item.need !== null && item.state !== "done_review" && item.state !== "working"));
+  const asks = count((item) => item.state === "asks_you" || (item.need !== null && item.state !== "done_review" && !atWork(item.state)));
   const idle = group.items.length - working - review - asks;
   const parts = [working > 0 ? `${working} working` : null, idle > 0 ? `${idle} idle` : null, review > 0 ? `${review} to review` : null].filter(Boolean);
   // ADR-0032: an App that runs with no session in it says so (H12: never "open").
@@ -144,8 +145,8 @@ export function quietWords(group: RailGroup): string {
 export function foldGroup(group: RailGroup, showQuiet: boolean): { shown: RailItem[]; quiet: number } {
   const recent = (a: RailItem, b: RailItem) => b.lastMs - a.lastMs || a.key.localeCompare(b.key);
   const lead = group.items.filter(pinned).sort(recent);
-  const working = group.items.filter((item) => !pinned(item) && item.state === "working").sort(recent);
-  const others = group.items.filter((item) => !pinned(item) && item.state !== "working").sort(recent);
+  const working = group.items.filter((item) => !pinned(item) && atWork(item.state)).sort(recent);
+  const others = group.items.filter((item) => !pinned(item) && !atWork(item.state)).sort(recent);
   if (showQuiet) return { shown: [...lead, ...working, ...others], quiet: 0 };
   return { shown: [...lead, ...working, ...others.slice(0, RECENT_SHOWN)], quiet: Math.max(0, others.length - RECENT_SHOWN) };
 }

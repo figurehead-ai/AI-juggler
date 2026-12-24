@@ -597,10 +597,7 @@ fn keep_alive_leaves_a_lost_place_while_locked_or_while_a_session_works_in_it() 
                 app_session: None,
             }],
             state: Some(State::Working),
-            probably: false,
-            viewed_ms: None,
-            app_title: None,
-            background: false,
+            ..LiveEntry::default()
         }],
         ..LiveModel::default()
     });

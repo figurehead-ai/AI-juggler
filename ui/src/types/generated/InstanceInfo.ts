@@ -6,6 +6,7 @@ import type { NeedsAttention } from "./NeedsAttention";
 import type { QuotaSnapshotInfo } from "./QuotaSnapshotInfo";
 import type { ResumeRefusalInfo } from "./ResumeRefusalInfo";
 import type { RuntimeInfo } from "./RuntimeInfo";
+import type { StillRunningInfo } from "./StillRunningInfo";
 import type { TokenCountsInfo } from "./TokenCountsInfo";
 
 /**
@@ -91,6 +92,13 @@ child_count: number | null,
  * AI Juggler reads, or not read yet) — never a guessed count.
  */
 subtask_count: number | null, 
+/**
+ * 0.5.16: what the session started that still runs in the background
+ * (its commands), or a server it left on; left out when
+ * nothing does, or it can't be known. The state words read it, and
+ * nothing else works it out.
+ */
+still_running?: StillRunningInfo, 
 /**
  * I-09: git branch of the working directory, parsed from
  * `.git/HEAD` (no subprocess); `null` for non-git or detached.

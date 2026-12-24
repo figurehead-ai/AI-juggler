@@ -20,7 +20,9 @@ label: string | null,
 beta: boolean, 
 /**
  * The exact state: `working`, `idle`, `asks_you` or `ended`, as the
- * tool reported it (never a guess); `null` when not known.
+ * tool reported it (never a guess); on a session's row, also
+ * `working_background` (0.5.16: idle, with something it started still
+ * at work); `null` when not known.
  */
 state: string | null, 
 /**

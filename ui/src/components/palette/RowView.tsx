@@ -11,6 +11,7 @@ import { highlight, type Range } from "../../lib/palette-match";
 import { homeRelative } from "../../lib/project-words";
 import { appOfConversation, appOfSession, appOfTool, type AppRef } from "../../lib/app-of";
 import { conversationItem, placeWords, sessionItem } from "../../lib/rail-items";
+import { seenAt } from "../../lib/seen";
 import { ownersOf } from "../../lib/rail-apps";
 import { useKnownPlaces } from "../../lib/places";
 import type { KnownPlaceInfo } from "../../types/generated/KnownPlaceInfo";
@@ -60,7 +61,7 @@ export function rowApp(entry: Extract<PaletteRow, { where: "local" | "outside" |
  * conversation reads as that profile's here too; `known`: the remembered
  * desktop Apps, once read. */
 export function placeLine(entry: Extract<PaletteRow, { where: "local" | "outside" }>, known: readonly KnownPlaceInfo[] | null = null): string {
-  const item = entry.where === "outside" ? conversationItem(entry.conversation, () => null, null) : sessionItem(entry.row, () => null, false);
+  const item = entry.where === "outside" ? conversationItem(entry.conversation, () => null, seenAt(entry.conversation)) : sessionItem(entry.row, () => null, false);
   return placeWords((known ? ownersOf(known).theirs(item) : item).place).join(" · ");
 }
 

@@ -311,7 +311,13 @@ fn own_seat(row: &OwnRow, inputs: &Inputs) -> FloorSession {
 fn other_seat(c: &ConversationInfo, inputs: &Inputs, now: i64) -> FloorSession {
     let last = c.last_activity_ms.unwrap_or(0);
     let looked = c.viewed_ms.unwrap_or(0) >= last;
-    let seen = other_session(c.live, c.state.as_deref(), c.probably, looked);
+    let seen = other_session(
+        c.live,
+        c.state.as_deref(),
+        c.probably,
+        looked,
+        RailState::resting(c.still_running.as_ref().is_some_and(|still| still.at_work)),
+    );
     let folder = folder_of(c.cwd.as_deref().unwrap_or_default());
     // Its own title whole, as the rail shows one (never cut to its first words).
     let title = c.title.clone().unwrap_or_else(|| {

@@ -25,11 +25,11 @@ import { waitingSince, type NeedRow } from "./waiting";
 import { endedWord } from "./ended-how";
 import { pausedOf, pausedWord } from "./left-behind";
 import { attentionLevel, itemLevel, levelTone, stuckWord } from "./attention";
-import { isRailState, stateWord } from "./rail-state-words";
+import { isRailState, restState, stateWord } from "./rail-state-words";
 import { withEveryPlace, type TwoPlaces } from "./two-places";
 export { goToWhere } from "./go-to-where"; // moved out, so this list stays within its size
 
-export type RailState = "asks_you" | "working" | "idle" | "done_review" | "ended";
+export type RailState = "asks_you" | "working" | "working_background" | "idle" | "done_review" | "ended";
 
 /** Why an item is in Needs you (`resume`: its limit reset since it stopped there, AJ-E2312 1). */
 export type Need = "asks" | "limit" | "resume" | "stuck" | "failed" | "review" | "cut_off";
@@ -116,6 +116,7 @@ export interface RailItem {
   viewedMs: number | null;
   live: boolean;
   background: boolean;
+  still?: ConversationInfo["still_running"] | null; // 0.5.16: what it started that still runs (`stillBeside`)
   inactive: boolean;
   archived: boolean;
   /** Sub-agents it runs now, when read (AJ-E1520: its tool's subagent
@@ -163,6 +164,7 @@ export function needWord(item: Pick<RailItem, "need" | "state" | "probably"> & P
 export const STATE_TONE: Record<RailState, { text: string; dot: string }> = {
   asks_you: { text: "text-warning", dot: "bg-warning" },
   working: { text: "text-muted", dot: "bg-live" },
+  working_background: { text: "text-muted", dot: "bg-live" },
   idle: { text: "text-muted", dot: "bg-faint" },
   done_review: { text: "text-muted", dot: "bg-success" },
   ended: { text: "text-muted", dot: "bg-faint" },
@@ -223,7 +225,7 @@ export function sessionItem(row: InstanceInfo, projectName: (id: string | null) 
     lastMs: row.last_activity_ms ?? row.started_at_ms,
     viewedMs: null,
     live: ACTIVE.has(row.status) || attention !== null || (parked && row.attention?.rule === "limit_hit" /* its tool still open */),
-    background: false,
+    background: false, still: ended ? null : row.still_running,
     inactive: false,
     archived: row.lifecycle === "archived",
     subagents: row.subtask_count ?? 0,
@@ -269,7 +271,7 @@ export function conversationItem(c: ConversationInfo, projectName: (id: string |
         ? "working"
         : raw === "done_review" && looked < last && !paused
           ? "done_review"
-          : "idle";
+          : restState(c.still_running);
   return {
     key: `c:${c.account_id}/${c.id}`,
     session: null,
@@ -293,7 +295,7 @@ export function conversationItem(c: ConversationInfo, projectName: (id: string |
     // viewed: "viewed NaN d ago" in the 0.2.0 re-render's replica rows.
     viewedMs: c.viewed_ms ?? null,
     live: c.live,
-    background: c.live && c.background,
+    background: c.live && c.background, still: c.live ? c.still_running : null,
     inactive: !c.live && c.inactive,
     // rc7 walk: archived in its app, or here (0.4.1), or (0.4.3) its App's
     // records no longer list it: left out as AI Juggler's archived ones are.
@@ -345,7 +347,7 @@ const NEED_ORDER: Need[] = ["failed", "asks", "limit", "resume", "stuck", "revie
 /** With no need, a need's state (Asks you, Done) gives way to what it is doing. */
 function calmState(item: RailItem): RailState {
   if (item.state !== "asks_you" && item.state !== "done_review") return item.state;
-  return item.session ? (ENDED.has(item.session.status) ? "ended" : ACTIVE.has(item.session.status) ? "working" : "idle") : item.live ? "idle" : "ended";
+  return item.session ? (ENDED.has(item.session.status) ? "ended" : ACTIVE.has(item.session.status) ? "working" : "idle") : item.live ? restState(item.still) : "ended";
 }
 
 /** The state a need says, as `sessionItem` reads a session's (a failure keeps its own). */

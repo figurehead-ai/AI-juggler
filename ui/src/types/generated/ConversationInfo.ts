@@ -2,6 +2,7 @@
 import type { PausedInfo } from "./PausedInfo";
 import type { PlaceInfo } from "./PlaceInfo";
 import type { ResumeRefusalInfo } from "./ResumeRefusalInfo";
+import type { StillRunningInfo } from "./StillRunningInfo";
 import type { TokenCountsInfo } from "./TokenCountsInfo";
 
 /**
@@ -91,8 +92,8 @@ places: Array<PlaceInfo>,
  */
 pid: number | null, 
 /**
- * Its state in E21's words: `asks_you`, `working`, `idle` or
- * `done_review`; `None` when it isn't open or the tool doesn't say.
+ * Its state in E21's words: `asks_you`, `working`,
+ * `working_background`, `idle` or `done_review`; `None` when it isn't open or the tool doesn't say.
  */
 state: string | null, 
 /**
@@ -139,6 +140,13 @@ app_unlisted?: boolean,
  * session is (its session's row has it) — never a guessed count.
  */
 subtask_count: number | null, 
+/**
+ * 0.5.16: what the session started that still runs in the background
+ * (its commands), or a server it left on; left out when
+ * nothing does, or it can't be known. The state words read it, and
+ * nothing else works it out.
+ */
+still_running?: StillRunningInfo, 
 /**
  * rc21: why its tool won't resume it by its id (a copy an older AI
  * Juggler made), with the way out (`features::launch::resume_gate`);

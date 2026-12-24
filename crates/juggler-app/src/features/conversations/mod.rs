@@ -27,6 +27,7 @@ pub mod procs;
 pub mod saved;
 pub mod scan;
 pub mod seen;
+pub mod still_running;
 pub mod switch_source;
 mod titles;
 
@@ -666,6 +667,16 @@ impl ConversationIndex {
             .unwrap_or_default()
     }
 
+    /// Every open conversation as last decided (its state in words every
+    /// surface reads, [`still_running::decide`]).
+    #[must_use]
+    pub fn live_entries(&self) -> Vec<scan::LiveEntry> {
+        self.live
+            .lock()
+            .map(|live| live.values().cloned().collect())
+            .unwrap_or_default()
+    }
+
     /// Where `account`'s `(tool, id)` is open now, and its state.
     #[must_use]
     pub fn live_entry(&self, account: &str, tool: &str, id: &str) -> Option<scan::LiveEntry> {
@@ -1093,13 +1104,17 @@ fn update_live(state: &Arc<AppState>) -> AppResult<bool> {
         };
         asks::apply(&mut now, &all, &mut tails, &say, SystemTime::now());
     }
+    // 0.5.16: the one decision of each session's state, now that both the
+    // tools' words and the tails' are in: every reader takes it from here.
+    still_running::decide(&mut now);
     let idle = live::inactive_ids(&all, &model);
     // 0.5.2 G45: what the conversation-index sessions did since the
     // last look, once a look has been made over the whole index.
-    let tells = state.conversations.told.swap(
-        state.conversations.first_pass_done(),
-        std::sync::atomic::Ordering::Relaxed,
-    );
+    let whole = state.conversations.first_pass_done();
+    let tells = state
+        .conversations
+        .told
+        .swap(whole, std::sync::atomic::Ordering::Relaxed);
     let (changed, moved) = {
         let mut live = state
             .conversations
@@ -1108,6 +1123,11 @@ fn update_live(state: &Arc<AppState>) -> AppResult<bool> {
             .map_err(|_| AppError::StatePoisoned)?;
         let moved = if tells {
             seen::transitions(&live, &now)
+        } else if whole {
+            // The first look over the whole index: nothing opened or moved,
+            // but what already runs in the background is told, so an idle
+            // timer kept over a restart doesn't end while it works.
+            seen::at_work(&now)
         } else {
             Vec::new()
         };
@@ -1212,6 +1232,8 @@ pub fn live_tick_on(
                 .collect()
         })
         .unwrap_or_default();
+    // Read before the scanner's lock.
+    let listening = crate::features::processes::observe::picked_ports(state);
     let (model, apps) = {
         let mut scanner = state
             .conversations
@@ -1221,6 +1243,7 @@ pub fn live_tick_on(
         // AJ-E2101 R5: the app's scanner watches the session folders.
         scanner.use_file_events();
         scanner.remember(remembered);
+        scanner.listening(listening);
         scanner.forget(&state.conversations.take_ended());
         let model = scanner.tick(os, &adapters, &profiles, home, std::time::Instant::now());
         (model, scanner.take_apps())
@@ -1524,10 +1547,7 @@ mod tests {
                 app_session: None,
             }],
             state: None,
-            probably: false,
-            viewed_ms: None,
-            app_title: None,
-            background: false,
+            ..scan::LiveEntry::default()
         };
         // A look is running (it holds the scanner) when pid 42 ends.
         let looking = index.scanner.lock().unwrap();

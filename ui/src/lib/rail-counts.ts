@@ -5,6 +5,7 @@
  * opens exactly those, by id, and the number can't disagree with them.
  */
 import type { RailItem } from "./rail-items";
+import { atWork } from "./rail-state-words";
 
 type CountKind = "working" | "needs" | "review" | "subagents";
 
@@ -20,7 +21,7 @@ export interface HeadCount {
  * you (what Needs you counts here), done to review, subagents running. */
 export function headCounts(items: readonly RailItem[], needItems: readonly RailItem[] = []): HeadCount[] {
   const needs = new Set(needItems.map((item) => item.key));
-  const working = items.filter((item) => item.state === "working" && !needs.has(item.key));
+  const working = items.filter((item) => atWork(item.state) && !needs.has(item.key));
   const review = items.filter((item) => item.state === "done_review" && !needs.has(item.key));
   const agents = items.filter((item) => item.subagents > 0);
   const all: HeadCount[] = [

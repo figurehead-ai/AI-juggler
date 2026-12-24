@@ -60,6 +60,11 @@ pub struct InstanceInfo {
     /// AI Juggler reads, or not read yet) — never a guessed count.
     #[ts(type = "number | null")]
     pub subtask_count: Option<u64>,
+    /// 0.5.16: what still runs of what it started, as its conversation's
+    /// row has it (`ConversationInfo::still_running`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub still_running: Option<crate::features::conversations::still_running::StillRunningInfo>,
     /// I-09: git branch of the working directory, parsed from
     /// `.git/HEAD` (no subprocess); `null` for non-git or detached.
     pub git_branch: Option<String>,

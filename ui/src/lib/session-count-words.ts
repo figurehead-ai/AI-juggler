@@ -7,6 +7,7 @@
  * and the App pages.
  */
 import type { RailState } from "./rail-items";
+import { atWork } from "./rail-state-words";
 
 /** "1 session", "3 sessions". */
 export function sessionsCount(count: number): string {
@@ -21,7 +22,7 @@ export function sessionsWords(items: readonly { state: RailState }[], needs = 0)
   const count = items.length;
   if (count === 0) return "No sessions";
   if (needs > 0) return `${sessionsCount(count)} · ${needs} ${needs === 1 ? "needs" : "need"} you`;
-  const working = items.filter((item) => item.state === "working").length;
+  const working = items.filter((item) => atWork(item.state)).length;
   if (working === count) return `${sessionsCount(count)} working`;
   if (working > 0) return `${sessionsCount(count)} · ${working} working`;
   // A session that asks you isn't idle: its row's mark says it.

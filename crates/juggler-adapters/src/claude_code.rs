@@ -813,6 +813,9 @@ impl ToolLive for ClaudeCodeAdapter {
     ) -> Option<juggler_adapter::conversation::SessionProcess> {
         crate::claude_conversations::session_process(exe, args)
     }
+    fn runs_command(&self, _exe: Option<&Path>, args: &[String]) -> bool {
+        crate::claude_live::runs_command(args)
+    }
     fn live_session_files(&self, profile_dir: &Path) -> Vec<PathBuf> {
         crate::claude_live::pid_files(profile_dir)
     }

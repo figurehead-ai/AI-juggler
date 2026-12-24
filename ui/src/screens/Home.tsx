@@ -41,6 +41,7 @@ import { shortName } from "../lib/session-titles";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 import { floodHeading, headCount, needsHeading, needsParts } from "../lib/home-needs";
 import { itemsOf, openNow } from "../lib/rail-items";
+import { atWork } from "../lib/rail-state-words";
 import { useNoticeSummary } from "../lib/notices-store";
 import { homeCounts, runningNow } from "../lib/home-counts";
 import { isSnoozed } from "../lib/railview";
@@ -333,7 +334,7 @@ export function HomeScreen({
     // room is the Account's, so it's named once by it, however many of
     // its folders show it.
     runOut: [...new Set(runway.filter((r) => r.left === 0 && !r.credits).map((r) => accountNameOf(subscriptions, r.account.id, r.account.label)))],
-    running: items.some((item) => item.live && item.state === "working") || items.some(openNow),
+    running: items.some((item) => item.live && atWork(item.state)) || items.some(openNow),
     anything: sessions.length + conversations.length > 0, known: needsNow.known,
   });
   const headline = flood ? `${calmHeadline}: ${flood}` : calmHeadline;

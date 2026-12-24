@@ -31,6 +31,7 @@ use super::places::{
     Host, HostRegistry, RunningApp, host_of, running_apps, running_instances, session_host,
 };
 use super::procs::{Proc, Table};
+use super::still_running::StillRunning;
 
 /// How often the per-session files are looked at.
 pub const TICK: Duration = Duration::from_secs(2);
@@ -61,6 +62,13 @@ pub trait Os {
     fn table(&self) -> Table;
     /// Only these processes (a gone pid is absent).
     fn some(&self, pids: &[u32]) -> Table;
+    /// 0.5.16: a table holding at least everything under `pids` (and them).
+    /// The app's own is the one it read up to `recent` ago, never a read
+    /// of its own while there is one.
+    fn under(&self, pids: &[u32], recent: Duration) -> Table {
+        let _ = (pids, recent);
+        self.table()
+    }
     /// The files a process holds open, when they can be listed.
     fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>>;
     /// 0.5.11: whether a table it gave was no look at what runs (the real
@@ -83,6 +91,10 @@ impl Os for RealOs {
 
     fn some(&self, pids: &[u32]) -> Table {
         super::procs::some(pids)
+    }
+
+    fn under(&self, pids: &[u32], recent: Duration) -> Table {
+        super::procs::under(pids, recent)
     }
 
     fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>> {
@@ -141,6 +153,9 @@ pub enum State {
     AsksYou,
     /// A turn is running.
     Working,
+    /// 0.5.16: its turn ended, and something it started still runs
+    /// ([`super::still_running::decide`], which alone says this).
+    Background,
     /// Waiting for the next thing.
     Idle,
     /// It finished something to look at.
@@ -154,6 +169,7 @@ impl State {
         match self {
             Self::AsksYou => "asks_you",
             Self::Working => "working",
+            Self::Background => super::still_running::WORD,
             Self::Idle => "idle",
             Self::DoneReview => "done_review",
         }
@@ -177,7 +193,7 @@ pub fn state_of(status: LiveStatus, outcome: Option<TurnOutcome>) -> Option<Stat
 }
 
 /// One open conversation.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LiveEntry {
     /// Its tool.
     pub tool: String,
@@ -198,6 +214,28 @@ pub struct LiveEntry {
     pub app_title: Option<String>,
     /// A headless run, not an interactive session.
     pub background: bool,
+    /// 0.5.16: what it started that still runs.
+    pub still: super::still_running::StillRunning,
+}
+
+impl LiveEntry {
+    /// Its state in the word every surface reads ([`State::word`]). One
+    /// whose turn nobody knows says what still runs of it, when that is at
+    /// work; no turn is told ended by it (`state` stays unknown).
+    #[must_use]
+    pub fn word(&self) -> Option<&'static str> {
+        self.state
+            .or_else(|| self.still.at_work().then_some(State::Background))
+            .map(State::word)
+    }
+
+    /// 0.5.16: whether something of it runs now: a turn, or what it started
+    /// in the background, whatever its state says first (a restart of its
+    /// app ends either).
+    #[must_use]
+    pub fn at_work(&self) -> bool {
+        self.state == Some(State::Working) || self.still.at_work()
+    }
 }
 
 /// What is open now.
@@ -359,6 +397,12 @@ pub struct Scanner {
     /// profile ran).
     remembered: Vec<(String, PathBuf)>,
     remembered_files: HashMap<PathBuf, Cached<AppSession>>,
+    /// 0.5.16: what each session between turns left running, by its
+    /// process, until the next read ([`ALIVE_EVERY`]).
+    still: HashMap<(u32, Option<i64>), StillRunning>,
+    still_at: Option<Instant>,
+    /// The processes answering on a port picked for them.
+    listening: HashSet<u32>,
     /// The remembered records as last read, and at which listing.
     remembered_last: Option<(u32, Vec<AppEntry>)>,
 }
@@ -596,7 +640,95 @@ impl Scanner {
             model.started = started_links(&every);
             model.archived = archived_of(&every);
         }
+        self.still_running(os, adapters, &mut model, now);
         model
+    }
+
+    /// 0.5.16: the processes answering on a port picked for them, by the
+    /// resource collector's last look (a server is told by one).
+    pub fn listening(&mut self, pids: HashSet<u32>) {
+        self.listening = pids;
+    }
+
+    /// 0.5.16: what each open session between turns left running, read
+    /// every [`ALIVE_EVERY`], and at once for one whose turn just ended (it
+    /// never reads idle first). A process several sessions share (an app's
+    /// server) says nothing of any one of them. Nothing is read while every
+    /// session works or none is open.
+    fn still_running(
+        &mut self,
+        os: &dyn Os,
+        adapters: &[(String, SharedAdapter)],
+        model: &mut LiveModel,
+        now: Instant,
+    ) {
+        let mut sessions: HashMap<u32, usize> = HashMap::new();
+        for place in model.entries.iter().flat_map(|entry| &entry.places) {
+            *sessions.entry(place.pid).or_default() += 1;
+        }
+        let quiet = |entry: &LiveEntry| entry.state != Some(State::Working);
+        let own: Vec<(u32, Option<i64>)> = model
+            .entries
+            .iter()
+            .filter(|entry| quiet(entry))
+            .flat_map(|entry| &entry.places)
+            .filter(|place| sessions.get(&place.pid) == Some(&1))
+            .map(|place| (place.pid, place.start))
+            .collect();
+        self.still.retain(|key, _| own.contains(key));
+        if own.is_empty() {
+            return;
+        }
+        // A turn that just ended can have started something since the table
+        // was last read: that one look reads it again.
+        let just_ended = own.iter().any(|key| !self.still.contains_key(key));
+        if just_ended || due(self.still_at, ALIVE_EVERY, now) {
+            let recent = if just_ended {
+                Duration::ZERO
+            } else {
+                ALIVE_EVERY
+            };
+            self.still_at = Some(now);
+            let pids: Vec<u32> = own.iter().map(|(pid, _)| *pid).collect();
+            let table = os.under(&pids, recent);
+            let others: HashSet<u32> = sessions.into_keys().collect();
+            let now_secs = crate::commands::now_millis() / 1000;
+            self.still.clear();
+            for entry in model.entries.iter().filter(|entry| quiet(entry)) {
+                let adapter = adapters.iter().find(|(id, _)| *id == entry.tool);
+                for place in &entry.places {
+                    let key = (place.pid, place.start);
+                    if !own.contains(&key) {
+                        continue;
+                    }
+                    // The table's process is the session's, not a reused pid.
+                    let same = table
+                        .get(&place.pid)
+                        .is_some_and(|process| same_start(place.start, process.start));
+                    let found = adapter
+                        .filter(|_| same)
+                        .map(|(_, adapter)| {
+                            super::still_running::read(
+                                &table,
+                                place.pid,
+                                adapter.as_ref(),
+                                &others,
+                                &self.listening,
+                                now_secs,
+                            )
+                        })
+                        .unwrap_or_default();
+                    self.still.insert(key, found);
+                }
+            }
+        }
+        for entry in model.entries.iter_mut().filter(|entry| quiet(entry)) {
+            for place in &entry.places {
+                if let Some(found) = self.still.get(&(place.pid, place.start)) {
+                    entry.still = entry.still.and(*found);
+                }
+            }
+        }
     }
 
     /// The Apps the user has (desktop profiles, running or not) whose
@@ -964,6 +1096,7 @@ fn build(
             viewed_ms: None,
             app_title: None,
             background: found.session.background,
+            still: crate::features::conversations::still_running::StillRunning::default(),
         });
         entry.background &= found.session.background;
         if let Some((_, _, app)) = app {
@@ -984,10 +1117,7 @@ fn build(
                 session_id: id.clone(),
                 places: Vec::new(),
                 state: None,
-                probably: false,
-                viewed_ms: None,
-                app_title: None,
-                background: false,
+                ..LiveEntry::default()
             });
             if !entry.places.iter().any(|place| place.pid == *pid) {
                 entry.places.push(Place {

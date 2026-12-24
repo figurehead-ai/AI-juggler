@@ -948,6 +948,9 @@ impl ToolLive for CodexAdapter {
     ) -> Option<juggler_adapter::conversation::SessionProcess> {
         crate::codex_conversations::session_process(exe, args)
     }
+    fn runs_command(&self, exe: Option<&Path>, args: &[String]) -> bool {
+        crate::codex_live::runs_command(exe, args)
+    }
     fn held_sessions(&self, profile_dir: &Path, open_files: &[PathBuf]) -> Vec<String> {
         crate::codex_live::held_sessions(profile_dir, open_files)
     }
