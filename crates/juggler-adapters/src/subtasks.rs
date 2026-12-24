@@ -87,6 +87,9 @@ pub struct Subtask {
     /// What the tool reported when it ended.
     #[serde(default)]
     pub reported: Reported,
+    /// Which end was heard last ([`SubtaskLog::ended_once_more`]).
+    #[serde(default)]
+    end: u64,
 }
 
 /// AJ-E1520 (0.3): what a tool reported about a subagent when it ended
@@ -317,6 +320,7 @@ impl SubtaskLog {
             result: None,
             failure: None,
             reported: Reported::default(),
+            end: 0,
         });
     }
 
@@ -461,6 +465,26 @@ impl SubtaskLog {
     pub(crate) fn ended(&mut self, agent: &str, state: SubtaskState) {
         if let Some(&index) = self.agents.get(agent) {
             self.set(index, state);
+        }
+    }
+
+    /// A named agent ended, as the word `end` tells it (its hash). One
+    /// that ended before and was sent another message ends again: another
+    /// word than the last one moves its end on. The same word, repeated
+    /// when it is given to the session, says nothing new.
+    pub(crate) fn ended_once_more(&mut self, agent: &str, state: SubtaskState, end: u64) {
+        let Some(&index) = self.agents.get(agent) else {
+            return;
+        };
+        let at = self.at;
+        self.set(index, state);
+        if let Some(item) = self.items.get_mut(index)
+            && item.end != end
+        {
+            item.end = end;
+            item.state = state;
+            item.ended_ms = at.or(item.ended_ms);
+            item.failure = None;
         }
     }
 
