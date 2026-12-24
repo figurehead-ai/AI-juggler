@@ -186,27 +186,43 @@ those conversations aren't kept on your Mac.
 
 ## Subagents
 
-To see a session's subagents (helpers it hands part of the work to),
-open the **Subagents** tab on its page. The tab shows for any session,
-whichever app runs it, once the session has started one. Each row says:
+The **Subagents** tab on a session's page shows who works for it: the
+subagents it handed work to, the sessions it opened to do part of the job,
+and whoever works for those in turn. The tab is there for any session,
+whichever app runs it, once something works for it.
 
-- the subagent's type and what it was asked to do (point at it for the
-  whole task);
-- where it stands: **Running**, **Done**, **Failed**, **Stopped** or
-  **Unknown**;
-- when it started, how long it took, and whether it ran in the background.
+It is one tree. **This session**, the main agent, is at the top, and each
+row hangs from the one that gave it its work. When the records don't say
+which subagent that was, its row says so. The line above the tree counts
+what is in it, such as "3 working now · 374 subagents · 1 session it
+started".
+
+- **Working now**: every subagent and every such session at work,
+  together.
+- **Waiting for you**: the sessions in the tree that need you.
+- **Finished**, by day. The newest day is open; click another to open it.
 
 The newest come first, and a subagent that another subagent started sits
-under it. Click one to read its own conversation, in the same view as the
-session's; **‹ Subagents** (or Esc) brings you back. With **View › Show ›
-sub-agents** on, a session's "+2 agents" in the list (any session open
-now, whichever app runs it, for every tool in the table below) opens this
-tab, and
-on any session's page, the line "6 subagents · 2
-running › Subagents" does too.
+under it.
+
+Each row says whether it is a subagent or a session, what it was asked to
+do, where it stands (**Working**, **Done**, **Failed**, **Stopped** or
+**Unknown** for a subagent), how long it took, and the tokens and model it
+used. A session's tokens are its own: they are never added to those of the
+session it works for.
+
+Click a subagent to read its own conversation, in the same view as the
+session's; **‹ Subagents** (or Esc) brings you back. Click a session's row
+to open that session's page. You can also search, pick a type, change the
+order, or show only what needs attention.
+
+The **Overview** and the project's page show the same rows, and the page's
+header the same counts. With **View › Show › sub-agents** on, a session's
+"+2 agents" in the list counts everything in its **Working now**, and opens
+this tab.
 
 AI Juggler reads all this from the tool's own records on your Mac, only
-reads them, and keeps nothing. "Running" means the records don't say it
+reads them, and keeps nothing. "Working" means the records don't say it
 ended and the session is still open. Once the session has ended, such a
 subagent shows **Unknown**: AI Juggler never guesses.
 
