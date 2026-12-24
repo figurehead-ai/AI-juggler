@@ -341,10 +341,13 @@ fn a_compressed_rollout_travels_decompressed() {
 fn large_rollout(home: &Path) -> PathBuf {
     use std::io::Write as _;
     let path = source_rollout(home);
-    let mut file = std::fs::OpenOptions::new()
-        .append(true)
-        .open(&path)
-        .unwrap();
+    // Buffered: one small write a line took minutes on a busy disk.
+    let mut file = std::io::BufWriter::new(
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap(),
+    );
     let filler = "w".repeat(1000);
     for n in 0..36_000 {
         if n == 18_000 {
@@ -352,6 +355,8 @@ fn large_rollout(home: &Path) -> PathBuf {
         }
         writeln!(file, r#"{{"timestamp":"2026-10-20T09:00:01Z","type":"event_msg","payload":{{"type":"agent_message","message":"{filler} {n} {THREAD}"}}}}"#).unwrap();
     }
+    file.flush().unwrap();
+    drop(file);
     assert!(std::fs::metadata(&path).unwrap().len() > juggler_adapter::handover::INLINE_MAX);
     path
 }
