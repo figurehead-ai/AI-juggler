@@ -86,6 +86,13 @@ impl Budget {
     /// 60 s).
     #[must_use]
     pub fn held(self) -> Self {
+        // The reviewer (2026-12-23): a measured run on the real model
+        // holds the app's own wall, its clock pinned or not. A test's
+        // switch only: no build reads it.
+        #[cfg(test)]
+        if std::env::var_os("AIJ_BOT_REAL_WALL").is_some() {
+            return self;
+        }
         Self {
             wall_ms: u64::try_from(juggler_core::clock::patient(self.wall()).as_millis())
                 .unwrap_or(u64::MAX),

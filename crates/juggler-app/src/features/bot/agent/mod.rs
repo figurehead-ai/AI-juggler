@@ -541,6 +541,17 @@ pub fn run_from(
     // first step counts once, the capability card (9 s cold) and the
     // smart context included.
     let started = Instant::now();
+    // A measured run's slow start (the reviewer, 2026-12-23): a cold
+    // card or context, slept for real, so the wall's count and the real
+    // time both carry it. A test's switch only: no build reads it.
+    #[cfg(test)]
+    if let Some(ms) = std::env::var("AIJ_BOT_SLOW_START_MS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .filter(|_| cx.kind == RunKind::Turn)
+    {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
     let window = model.status().context_tokens.unwrap_or(0);
     let Ok(row) = context::row_for(&BOT_STEP, window) else {
         return RunEnd::without_row(carried, cx.now_ms, goal.lang);
@@ -768,6 +779,10 @@ impl Run<'_, '_> {
                     );
                     return self.turn_settled(sink);
                 }
+                crate::features::bot::debug_log::note(
+                    "budget_reached",
+                    || serde_json::json!({ "reached": format!("{reached:?}"), "ms": self.used.ms, "kept": self.kept.len() }),
+                );
                 return self.forced(sink, Some(reached));
             }
             if self.no_progress >= NO_PROGRESS {
