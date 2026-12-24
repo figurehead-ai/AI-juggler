@@ -301,6 +301,7 @@ StartInfo.size_bytes                               # bytes, < 2^53 is 8 PiB
 StartInfo.total_after_bytes                        # bytes, < 2^53 is 8 PiB
 StartedSessionInfo.last_activity_ms                # ms epoch, < 2^53 until year 287396
 StartedSessionInfo.tokens                          # tokens, < 2^53 is 9e15 tokens
+StartedSessionInfo.duration_ms                     # ms duration, < 2^53 ms is 285,000 years
 StatsInfo.accounts                                 # a count of things on this Mac, far below 2^53
 StatsInfo.active_sessions                          # a count of things on this Mac, far below 2^53
 StatsInfo.profiles                                 # a count of things on this Mac, far below 2^53
