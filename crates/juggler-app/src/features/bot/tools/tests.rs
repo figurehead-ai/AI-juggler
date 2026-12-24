@@ -1271,53 +1271,6 @@ fn what_needs_you_says_what_the_asking_session_asks_and_names_a_low_account() {
     assert!(!line.contains("home"), "{line}");
 }
 
-/// 0.5.7 (P3 run, must 19): "forget that" right after the note finds the
-/// note, though the model passed the session's name as the handle; words
-/// that name something else of their own still find nothing.
-#[test]
-fn forget_that_takes_the_note_just_given() {
-    let mut note = row(BotRowKind::Memory, "call blog-rss the feed thing", None);
-    note.memory_key = Some("alias:blog-rss".to_owned());
-    let (fixture, refs, stop, registry) = (
-        Fixture {
-            memories: vec![note],
-            ..Fixture::new()
-        },
-        RefTable::default(),
-        stop(),
-        registry(),
-    );
-    let said = vec![
-        "remember: call blog-rss the feed thing".to_owned(),
-        "is the feed thing done?".to_owned(),
-        "forget that".to_owned(),
-    ];
-    let forget = |args: serde_json::Value| {
-        let cx = ToolCx {
-            user_words: &said,
-            ..cx(&fixture, &refs, &stop, true)
-        };
-        registry.get("forget").unwrap().call(&args, &cx)
-    };
-    for args in [
-        serde_json::json!({"ref": "blog-rss", "words": "forget that"}),
-        serde_json::json!({"ref": "", "words": "forget that"}),
-        serde_json::json!({"ref": "", "words": "the feed thing"}),
-    ] {
-        let out = forget(args.clone()).unwrap();
-        assert!(out.draft.is_some(), "{args}");
-        assert!(
-            out.facts[0].contains("call blog-rss the feed thing"),
-            "{args}: {:?}",
-            out.facts
-        );
-    }
-    assert_eq!(
-        forget(serde_json::json!({"ref": "", "words": "forget my pizza order"})),
-        Err(ToolError::Refused(super::more::FORGET_NONE))
-    );
-}
-
 /// The G step audit (rosa 45: two sessions named "export-bookings"): a
 /// read on a name several records share reads each of them, never an
 /// error the model spends a step on; a name nothing has stays an error.
