@@ -164,7 +164,10 @@ pub struct Live {
 }
 
 /// A ledger session, as the tick holds it.
-#[allow(clippy::struct_excessive_bools)] // facts of one session, each its own
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "facts of one session, each its own"
+)]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OursInput {
     /// The supervisor's session id.
