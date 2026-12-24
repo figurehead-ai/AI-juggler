@@ -97,7 +97,10 @@ fn within(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+    #![allow(
+        clippy::unwrap_used,
+        reason = "a fixture that fails to build is a failed test"
+    )]
 
     use super::*;
 
