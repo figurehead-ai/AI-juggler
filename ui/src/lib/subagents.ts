@@ -35,10 +35,12 @@ export function countWords(summary: Parameters<typeof countParts>[0], they = fal
 }
 
 /** A rail row's number in words: what works for the session now (nothing
- * said when nothing does). */
-export function workingWords({ subagents, sessions }: { subagents: number; sessions: number }): string {
+ * said when nothing does). `rows`: a group's, over so many of its rows. */
+export function workingWords({ subagents, sessions }: { subagents: number; sessions: number }, rows = 1): string {
   if (subagents + sessions === 0) return "";
-  if (sessions === 0) return subagentsRunning(subagents);
-  const parts = [plural(sessions, "session it started", "sessions it started"), subagents > 0 ? plural(subagents, "subagent", "subagents") : null].filter(Boolean);
-  return `${(subagents + sessions).toLocaleString()} working now: ${parts.join(", ")}`;
+  const where = rows > 1 ? ` in ${rows.toLocaleString()} sessions` : "";
+  if (sessions === 0) return subagentsRunning(subagents) + where;
+  const by = rows > 1 ? "they started" : "it started";
+  const parts = [plural(sessions, `session ${by}`, `sessions ${by}`), subagents > 0 ? plural(subagents, "subagent", "subagents") : null].filter(Boolean);
+  return `${(subagents + sessions).toLocaleString()} working now${where}: ${parts.join(", ")}`;
 }

@@ -61,7 +61,9 @@ function say(key: string, said: Said): void {
   }
 }
 
+let told = 0;
 function tell(): void {
+  told++;
   listeners.forEach((listener) => listener());
 }
 
@@ -82,11 +84,18 @@ export function useSaid(source: SubagentsSource | null): SubagentsMeta | null {
 /** Its counts while a place on screen follows it (its page is open), so
  * the rail's row says the very same number; `null` when nothing does. */
 export function useFollowedSummary(source: SubagentsSource | null): SubagentsMeta["summary"] | null {
-  const key = source ? sourceKey(source) : null;
-  return useSyncExternalStore(subscribe, () => {
-    const said = source && key && followers.has(listKey(source, BASE)) ? saidBy.get(key) : undefined;
-    return said?.meta.state === "listed" ? said.meta.summary : null;
-  });
+  return useSyncExternalStore(subscribe, () => followedSummary(source));
+}
+
+/** The same for several at once: the reader, new whenever a read lands. */
+export function useFollowedSummaries(): (source: SubagentsSource | null) => SubagentsMeta["summary"] | null {
+  useSyncExternalStore(subscribe, () => told);
+  return followedSummary;
+}
+
+function followedSummary(source: SubagentsSource | null): SubagentsMeta["summary"] | null {
+  const said = source && followers.has(listKey(source, BASE)) ? saidBy.get(sourceKey(source)) : undefined;
+  return said?.meta.state === "listed" ? said.meta.summary : null;
 }
 
 /** The same, without a hook. */

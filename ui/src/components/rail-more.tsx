@@ -3,7 +3,8 @@
  * part one click from exactly what it counts:
  *
  * - its header's counts (R2): working, needs you (amber, its level's
- *   mark), done to review, subagents running (helpers); non-zero only,
+ *   mark), done to review, what works for its rows (helpers, the rows' own
+ *   numbers together); non-zero only,
  *   tabular, each named in its tooltip; a click opens the next of exactly
  *   those, by id (R6);
  * - its footer (R4): "+12 more · 3 recent": the open ones not drawn (its
@@ -19,6 +20,7 @@ import { useOpenItem } from "./row/RowShell";
 import { STATE_TONE, type RailItem } from "../lib/rail-items";
 import { countWords, headCounts, nextOf, type HeadCount } from "../lib/rail-counts";
 import { presetListState } from "../lib/list-presets";
+import { useWorkingForEach } from "../lib/working-for";
 import { openAppSessions } from "./rail-group-app";
 import type { Line } from "../lib/rail-lines";
 import type { AttentionLevel } from "../lib/attention";
@@ -29,7 +31,7 @@ const COUNT =
 /** An App header's counts (R2). */
 export function HeadCounts({ items, needItems = [], level, probably, selectedId, onSelect }: { items: readonly RailItem[]; needItems?: readonly RailItem[]; level: AttentionLevel; probably: boolean; selectedId: string | null; onSelect: (id: string) => void }): JSX.Element | null {
   const open = useOpenItem(onSelect);
-  const counts = headCounts(items, needItems);
+  const counts = headCounts(items, needItems, useWorkingForEach());
   if (counts.length === 0) return null;
   const go = (count: HeadCount) => {
     const item = nextOf(count.items, selectedId);
