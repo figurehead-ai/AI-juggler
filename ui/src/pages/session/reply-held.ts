@@ -33,7 +33,7 @@ type HeldFacts = Pick<SessionModel, "desktop" | "startedIn" | "owner" | "places"
 /** Why `model` can't be answered here, with `app` the name of the App it
  * is in ("Claude app") and `record` its App's record when known. */
 export function heldOf(model: HeldFacts, app: string, record: Pick<KnownPlaceInfo, "reach"> | undefined): Held {
-  const continueTip = "Continue here… opens Switch account… with the CLI Apps first: picking one copies the conversation there, where AI Juggler can send your messages. The original stays as it is.";
+  const elsewhereTip = "To go on in another App instead, use Switch account… on this page. In a CLI App, AI Juggler can send your messages.";
   if (heldByDesktopApp(model)) {
     const said = record?.reach?.track_only.find((part) => part.part === "reply")?.why;
     // J32: Go to it's hint, said here once (it was a line of its own above).
@@ -44,7 +44,7 @@ export function heldOf(model: HeldFacts, app: string, record: Pick<KnownPlaceInf
       tips: [
         `${app} takes replies only in its own window. AI Juggler never clicks or types in another app for you, so nothing reaches it from here.`,
         `For example: Go to it copies what you typed and brings ${app} forward on this session, and you paste with ⌘V.${sidebar}`,
-        continueTip,
+        elsewhereTip,
       ],
     };
   }
@@ -55,21 +55,21 @@ export function heldOf(model: HeldFacts, app: string, record: Pick<KnownPlaceInf
       tips: [
         "AI Juggler types only into a terminal shown in its own window, and only while the tool waits at its prompt, so a key never answers something you didn't read.",
         "For example: Go to it brings its terminal forward on this session, with what you typed copied.",
-        continueTip,
+        elsewhereTip,
       ],
     };
   }
   return {
     kind: "ended",
     // With a session id: its tool keeps nothing to resume (else its route
-    // would be Continue here). Without: nothing here can reach it.
+    // would go on here). Without: nothing here can reach it.
     why: model.sessionId ? "It ended, and its tool can't go on with it from here." : "It ended, so nothing here can send to it.",
     tips: [
       model.sessionId
         ? "Its tool has no way to pick this conversation up again from AI Juggler, so a message here would go nowhere."
         : "AI Juggler sends only to a running session that takes a reply from here. This one has stopped.",
-      "For example: Continue here… on a Claude Code session that ended in your own terminal picks it up in a CLI App, with its conversation.",
-      continueTip,
+      "For example: Switch account… on a Claude Code session that ended in your own terminal picks it up in a CLI App, with its conversation.",
+      elsewhereTip,
     ],
   };
 }

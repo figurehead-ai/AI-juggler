@@ -27,51 +27,43 @@ const PENDING_MS = 3_000;
  * for the page's session, and the wrong conversation moved). */
 interface Listener {
   key: string;
-  take: (ask: HandoverAsk) => void;
+  take: () => void;
 }
 
-/** AJ-E3404: what a request asks of the list it opens. `cliFirst`: the
- * reply area's Continue here… (a session AI Juggler can't send to), the
- * CLI Apps listed first, since a CLI App is where the composer then is.
- * Every other way in asks nothing: the list keeps its order by room. */
-export interface HandoverAsk {
-  cliFirst?: boolean;
-}
-const PLAIN: HandoverAsk = {};
 const listeners: Listener[] = [];
 /** The session pages on screen whose switch list is on another of their
  * tabs: asked, they show the body, where the list mounts and takes the
  * request. */
 const pages: Listener[] = [];
-let pending: { key: string; at: number; ask: HandoverAsk } | null = null;
+let pending: { key: string; at: number } | null = null;
 
-function takeFor(key: string, ask: HandoverAsk): boolean {
+function takeFor(key: string): boolean {
   const found = listeners.find((one) => one.key === key);
   if (!found) return false;
   pending = null;
   // Its page shows the body too, where the list's dialog belongs.
-  pages.find((one) => one.key === key)?.take(PLAIN);
-  found.take(ask);
+  pages.find((one) => one.key === key)?.take();
+  found.take();
   return true;
 }
 
 /** Asks a session's switch list for the keyboard: `key`'s, else (⌘⇧H, a
  * page's own button) the page showing now. True when a list took it; a
  * keyed request no list has yet waits for its page to open. */
-export function focusHandover(key?: string, ask: HandoverAsk = PLAIN): boolean {
+export function focusHandover(key?: string): boolean {
   if (key !== undefined) {
-    if (takeFor(key, ask)) return true;
-    pending = { key, at: Date.now(), ask };
+    if (takeFor(key)) return true;
+    pending = { key, at: Date.now() };
     const page = pages.find((one) => one.key === key);
-    page?.take(PLAIN);
+    page?.take();
     return page !== undefined;
   }
   const shown = listeners[listeners.length - 1];
-  if (shown) return takeFor(shown.key, ask);
+  if (shown) return takeFor(shown.key);
   const page = pages[pages.length - 1];
   if (!page) return false;
-  pending = { key: page.key, at: Date.now(), ask };
-  page.take(PLAIN);
+  pending = { key: page.key, at: Date.now() };
+  page.take();
   return true;
 }
 
@@ -99,27 +91,26 @@ export const NO_SESSION_OPEN = "Nothing here to continue in another app: ⌘⇧H
 /** The same, for `key`'s page, which is only opening now (after selecting
  * it): its list takes the request when it mounts, and no other list ever
  * does. */
-export function focusHandoverSoon(key: string, ask: HandoverAsk = PLAIN): void {
-  pending = { key, at: Date.now(), ask };
+export function focusHandoverSoon(key: string): void {
+  pending = { key, at: Date.now() };
   window.setTimeout(() => {
-    if (pending?.key === key) takeFor(key, pending.ask);
+    if (pending?.key === key) takeFor(key);
   }, 0);
 }
 
 /** A switch list for the session `key`: `take` runs when a request names
  * it (or names no one while this page is the one showing), or at mount
  * when its request came a moment before the page opened. */
-export function useHandoverFocus(take: (ask: HandoverAsk) => void, key: string, active = true): void {
+export function useHandoverFocus(take: () => void, key: string, active = true): void {
   const ref = useRef(take);
   ref.current = take;
   useEffect(() => {
     if (!active) return;
-    const listener: Listener = { key, take: (ask) => ref.current(ask) };
+    const listener: Listener = { key, take: () => ref.current() };
     listeners.push(listener);
     if (pending && pending.key === key && Date.now() - pending.at < PENDING_MS) {
-      const ask = pending.ask;
       pending = null;
-      requestAnimationFrame(() => ref.current(ask));
+      requestAnimationFrame(() => ref.current());
     }
     return () => {
       const at = listeners.indexOf(listener);

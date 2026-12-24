@@ -179,18 +179,19 @@ one line says why, with the way to answer:
 
 - **A desktop app holds it** (the Claude app, the Codex app). The app takes
   replies only in its own window, and AI Juggler never clicks or types in
-  another app for you. **Go to Claude app** brings it forward on that
+  another app for you. **Go to it** brings the app forward on that
   session; anything you had typed is copied first, so you paste it there
   with ⌘V.
 - **It runs in another terminal app** (Terminal, iTerm, an editor). **Go to
-  its terminal**
-  brings that window forward.
+  it** brings that window forward.
 - **It ended, and nothing here can go on with it.**
 
-**Continue here…** opens **Switch account…** with your CLI Apps listed
-first. Picking one copies the conversation there, where the message box
-works; the original stays as it is. It's shown only when you have a CLI
-App to continue in.
+While its question shows above, that card has **Go to it**, so nothing more
+is said below it.
+
+To go on in another App instead, use **Switch account…** on the same page.
+Pick a CLI App there and the message box works. [Switching](switching.md)
+says what moves with the session.
 
 ### Claude Code without a terminal (Beta)
 
