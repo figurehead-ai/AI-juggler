@@ -14,7 +14,7 @@ use super::dto::{StartedSessionInfo, StartedWorkInfo};
 use super::standing;
 use crate::error::AppResult;
 use crate::features::conversations::Conversation;
-use crate::features::conversations::scan::{LiveEntry, LiveModel, StartedLink};
+use crate::features::conversations::scan::{LiveEntry, LiveModel, StartedLink, State};
 use crate::state::AppState;
 
 /// AJ-E3106 R5: the most started sessions one page lists.
@@ -156,7 +156,7 @@ impl<'a> Links<'a> {
 /// this Mac knows.
 #[must_use]
 pub fn open_now(state: &AppState, model: &LiveModel) -> HashMap<SessionKey, bool> {
-    let works = |entry: &LiveEntry| standing::works(entry.state.map(|state| state.word()));
+    let works = |entry: &LiveEntry| standing::works(entry.state.map(State::word));
     let mut open: HashMap<SessionKey, bool> = HashMap::new();
     for (account, tool, id) in state.conversations.live_keys() {
         if let Some(entry) = state.conversations.live_entry(&account, &tool, &id) {

@@ -184,6 +184,10 @@ pub struct SubagentSectionInfo {
 /// records it, or (a project's page) one of the project's own.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "a wire row: each says one thing of its own to the UI"
+)]
 pub struct StartedSessionInfo {
     /// Its tool.
     pub tool: String,
