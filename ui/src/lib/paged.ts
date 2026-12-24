@@ -36,6 +36,8 @@ export const PAGE_SIZE = 50;
 
 /** 0.5.5 J20: the most pages a windowed list keeps around its view. */
 export const KEEP_PAGES = 10;
+/** What a read past its deadline names: a list's key is for the log. */
+const LIST = "the list";
 /** The most rows a refresh reads again (a list drawn whole that was
  * scrolled very far), a few reads of `MAX_PAGE`. */
 const REREAD_MAX = 2_000;
@@ -229,7 +231,7 @@ export function usePagedList<T>(key: string | null, fetchPage: FetchPage<T>, opt
       // AJ-E1552: within the read deadline, or it failed (logged): never a
       // skeleton for ever.
       // One page shown (or none yet): one read, as the backend pages it.
-      readSpans(key ?? "a list", fetchRef.current, cursor, want, shownRows <= pageSize).then(
+      readSpans(LIST, fetchRef.current, cursor, want, shownRows <= pageSize).then(
         ({ spans, total }) => {
           if (generation.current !== mine) return;
           // A newer read under the key is shown already: this one is older.
@@ -296,7 +298,7 @@ export function usePagedList<T>(key: string | null, fetchPage: FetchPage<T>, opt
     busyMore.current = true;
     const cursor = entry.nextCursor;
     setState((now) => (now.key === key ? { ...now, loadingMore: true } : now));
-    const read = withDeadline(key ?? "a list", fetchRef.current({ cursor, limit: pageSize })).then((page) => (before: Entry<T>) => {
+    const read = withDeadline(LIST, fetchRef.current({ cursor, limit: pageSize })).then((page) => (before: Entry<T>) => {
       const keyOf = keyOfRef.current;
       const seen = keyOf ? new Set(before.items.map(keyOf)) : null;
       const added = seen && keyOf ? page.items.filter((row) => !seen.has(keyOf(row))) : page.items;
@@ -319,7 +321,7 @@ export function usePagedList<T>(key: string | null, fetchPage: FetchPage<T>, opt
     const meets = spansOf(entry)[0]?.cursor ?? null;
     setState((now) => (now.key === key ? { ...now, loadingBefore: true } : now));
     const keyOf = keyOfRef.current;
-    const read = readBefore(key ?? "a list", fetchRef.current, gone, meets, keyOf ? new Set(entry.items.map(keyOf)) : null, keyOf, pageSize).then(({ rows, next }) => (before: Entry<T>) => {
+    const read = readBefore(LIST, fetchRef.current, gone, meets, keyOf ? new Set(entry.items.map(keyOf)) : null, keyOf, pageSize).then(({ rows, next }) => (before: Entry<T>) => {
       const above = (before.above ?? []).slice(0, -1);
       const spans = [{ cursor: gone.cursor, rows, next }, ...spansOf(before)];
       return trimmed(entryOf(spans, before.total, before.at, above, before.after ?? 0), maxRows, "bottom");
