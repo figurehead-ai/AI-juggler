@@ -1,5 +1,5 @@
 //! The Subagents tab's wire types (AJ-E1520: 0.2, the list; 0.3, the
-//! views, groups, tree and a subagent's own page).
+//! views, tree and a subagent's own page).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -7,13 +7,13 @@ use ts_rs::TS;
 use crate::features::sessions::dto::TokenCountsInfo;
 use crate::paging::Page;
 
-/// What the tab asks for: a view, a search, a type, an order, and which
-/// groups the user opened or folded.
+/// What the tab asks for: a view, a search, a type, an order, and what the
+/// user opened or folded.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct SubagentsQuery {
-    /// `running`, `attention` (failed, stopped, unknown), `done` (every
-    /// one not running) or `all` (the default).
+    /// `attention` (failed, stopped, unknown, a session waiting on the
+    /// user) or `all` (the default).
     #[serde(default)]
     pub view: Option<String>,
     /// Words to find in a subagent's task, prompt, result, type or files;
@@ -26,10 +26,10 @@ pub struct SubagentsQuery {
     /// `newest` (the default), `tokens` (most first) or `longest`.
     #[serde(default)]
     pub sort: Option<String>,
-    /// Groups the user opened (a group's `key`).
+    /// What the user opened (a heading's `key`, a started session's row key).
     #[serde(default)]
     pub open: Vec<String>,
-    /// Groups the user folded.
+    /// What the user folded.
     #[serde(default)]
     pub closed: Vec<String>,
 }
@@ -45,8 +45,8 @@ pub struct SubagentsInfo {
     pub state: String,
     /// Why they aren't listed (`unsupported`, `unreadable`).
     pub reason: Option<String>,
-    /// This page of rows: each group (the message that started them),
-    /// then its subagents as a tree, in the order asked.
+    /// This page of rows: each heading (what works now, what finished, by
+    /// day), then what is under it as a tree, in the order asked.
     pub page: Page<SubagentRowInfo>,
     /// Counts over all of them (whatever the view).
     pub summary: SubagentsSummaryInfo,
@@ -69,7 +69,7 @@ pub struct SubagentsInfo {
     pub tool: String,
 }
 
-/// Counts over all of a session's subagents.
+/// Counts over all of a session's subagents, and the sessions it started.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct SubagentsSummaryInfo {
@@ -83,7 +83,8 @@ pub struct SubagentsSummaryInfo {
     pub stopped: u32,
     /// How it ended isn't on record.
     pub unknown: u32,
-    /// Failed, stopped or unknown: the Needs attention view.
+    /// Failed, stopped or unknown, and the sessions waiting on the user: the
+    /// Needs attention view.
     pub attention: u32,
     /// Their tokens together (`null`: not recorded per subagent).
     #[ts(type = "number | null")]
@@ -94,6 +95,17 @@ pub struct SubagentsSummaryInfo {
     /// `in_session` (part of the session's total: a share, never added
     /// on top), `separate` (apart from the parent's) or `none`.
     pub counted: String,
+    /// Everything working now, at any depth: subagents, sessions started and
+    /// their own subagents.
+    pub working: u32,
+    /// The sessions it started itself.
+    pub sessions: u32,
+    /// The sessions those started, at any depth.
+    pub sessions_further: u32,
+    /// Of all of them, the ones working now.
+    pub sessions_working: u32,
+    /// Of all of them, the ones waiting on the user.
+    pub sessions_waiting: u32,
 }
 
 /// One type of subagent and how many there are.
@@ -106,54 +118,113 @@ pub struct SubagentKindInfo {
     pub count: u32,
 }
 
-/// One row of the tab's tree: a group or a subagent.
+/// One row of the tree: a heading, a subagent or a session.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct SubagentRowInfo {
-    /// Unique in the list (`g:…` a group, `a:…` a subagent).
+    /// Unique in the list (`g:…` a heading, `a:…` a subagent, `s:…` a
+    /// session).
     pub key: String,
-    /// `group` or `agent`.
+    /// `section`, `agent` or `session`.
     pub row: String,
-    /// The group, on a group row.
-    pub group: Option<SubagentGroupInfo>,
+    /// The heading, on a heading's row.
+    pub section: Option<SubagentSectionInfo>,
     /// The subagent, on an agent row.
     pub agent: Option<SubagentInfo>,
+    /// The session, on a session row.
+    pub session: Option<StartedSessionInfo>,
     /// For each level above this row's: whether a line runs down past it
     /// (that ancestor has a later sibling shown): the tree's `│`.
     pub guides: Vec<bool>,
     /// The last of its siblings shown (`└` rather than `├`).
     pub last: bool,
-    /// Shown only because a subagent under it matches (dimmed).
+    /// Shown only for a row under it (dimmed): it isn't one of its
+    /// heading's own.
     pub context: bool,
+    /// Whether it is open, when the query folds it (a heading, a started
+    /// session whose finished subagents are listed on asking); `null`
+    /// otherwise.
+    pub open: Option<bool>,
+    /// What started it, when that isn't the row it hangs from (a finished
+    /// subagent whose parent still works).
+    pub by: Option<String>,
 }
 
-/// The subagents one message started.
+/// A heading of the tree and the rows under it: what is working now, the
+/// sessions waiting on the user, what has finished, or one day of it.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
-pub struct SubagentGroupInfo {
-    /// Stable for the message (what `open` and `closed` name).
+pub struct SubagentSectionInfo {
+    /// What `open` and `closed` name: `working`, `waiting`, `finished`,
+    /// `day:<yyyy-mm-dd>` (`day:none`: no time recorded).
     pub key: String,
-    /// The message's first line, redacted (`null`: not recorded).
-    pub asked: Option<String>,
-    /// When it was sent (else the first subagent's start), epoch ms.
+    /// `working`, `waiting`, `finished` or `day`.
+    pub what: String,
+    /// A moment of the day, on a day (`null`: no time recorded), epoch ms.
     #[ts(type = "number | null")]
     pub at_ms: Option<i64>,
-    /// Its subagents (theirs too).
+    /// Everything under it that counts: subagents and the sessions started,
+    /// at any depth.
     pub count: u32,
-    /// Running now.
-    pub running: u32,
-    /// Failed.
+    /// Of those, the sessions.
+    pub sessions: u32,
+    /// Of those, the subagents that finished.
+    pub done: u32,
+    /// Of those, the subagents that failed.
     pub failed: u32,
-    /// Their tokens together.
+    /// Its subagents' tokens together (a started session's are its own,
+    /// never added here).
     #[ts(type = "number | null")]
     pub tokens: Option<u64>,
-    /// Open (its subagents listed after it).
+    /// Open (its rows listed after it).
     pub open: bool,
-    /// The session it is in (a project's view), else `null`.
-    pub session: Option<SubagentSessionInfo>,
 }
 
-/// The session a subagent is in (a project's view).
+/// One session in the tree: one that another session started, as its app
+/// records it, or (a project's page) one of the project's own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct StartedSessionInfo {
+    /// Its tool.
+    pub tool: String,
+    /// Its conversation.
+    pub conversation_id: String,
+    /// The account it is on (`null`: it isn't in this Mac's list of
+    /// conversations yet).
+    pub account_id: Option<String>,
+    /// Its title.
+    pub title: Option<String>,
+    /// Its last activity, epoch ms.
+    #[ts(type = "number | null")]
+    pub last_activity_ms: Option<i64>,
+    /// Its state in E21's words: `asks_you`, `working`, `idle` or
+    /// `done_review`; `null` when it isn't open or the tool doesn't say.
+    pub state: Option<String>,
+    /// The state was worked out, not recorded by the tool.
+    pub probably: bool,
+    /// Open now.
+    pub live: bool,
+    /// In a running app's sidebar with no process on it.
+    pub inactive: bool,
+    /// Another session of this tree started it (else it is one of the
+    /// project's own sessions).
+    pub started: bool,
+    /// Its own tokens: never added to the session's that started it.
+    #[ts(type = "number | null")]
+    pub tokens: Option<u64>,
+}
+
+/// What works now in the sessions a session started, at any depth.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct StartedWorkInfo {
+    /// Those sessions working now.
+    pub sessions: u32,
+    /// Their own subagents running now.
+    pub subagents: u32,
+}
+
+/// The session a subagent is in, when it isn't the page's own.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct SubagentSessionInfo {
@@ -208,7 +279,10 @@ pub struct SubagentInfo {
     pub model: Option<String>,
     /// How many subagents it started.
     pub children: u32,
-    /// The session it is in (a project's view), else `null`.
+    /// Its records say a subagent started it, not which one.
+    pub parent_unrecorded: bool,
+    /// The session it is in, when that isn't the page's own (a session it
+    /// started, a project's view), else `null`.
     pub session: Option<SubagentSessionInfo>,
 }
 

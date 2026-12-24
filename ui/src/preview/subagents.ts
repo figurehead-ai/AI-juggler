@@ -226,12 +226,15 @@ function rowsOf(parts: Part[], items: Item[], query: SubagentsQuery, active: boo
     const walk = (list: Item[], guides: boolean[]) =>
       order(list).forEach((item, n) => {
         const last = n === list.length - 1;
-        const context = !members.includes(item) || !item.matched;
+        const here = members.includes(item) && item.matched;
+        // One of a project's own sessions is what its rows hang from, not
+        // a row shown for another's sake.
+        const context = !here && item.section !== null;
         const { agent, parent } = item;
         const part = parts[item.part]!;
         const tucks = !agent && part.session.started && !part.counted && (!part.read || item.kids.some((kid) => kid.tucked));
         const row = agent ? (({ asked: _a, asked_ms: _b, prompt: _c, result: _d, failure: _e, files: _f, detail: _g, ...rest }) => rest)(agent) : null;
-        rows.push({ ...blank, key: context ? `${item.key}@${where}` : item.key, row: agent ? "agent" : "session", agent: row, session: agent ? null : part.session, guides, last, context, open: tucks ? isOpen(item.key, false) : null, by: parent?.agent && above(item) !== parent ? (parent.agent.task ?? parent.agent.kind) : null });
+        rows.push({ ...blank, key: here ? item.key : `${item.key}@${where}`, row: agent ? "agent" : "session", agent: row, session: agent ? null : part.session, guides, last, context, open: tucks ? isOpen(item.key, false) : null, by: parent?.agent && above(item) !== parent ? (parent.agent.task ?? parent.agent.kind) : null });
         walk(kids.get(item) ?? [], [...guides, !last]);
       });
     walk(kids.get(null) ?? [], []);

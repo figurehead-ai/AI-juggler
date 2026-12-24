@@ -98,7 +98,6 @@ unbounded conversations_get  # bounded: one conversation (its places: one per pr
 unbounded conversations_keep  # bounded: the page's own follows, at most 64 asked
 unbounded conversations_last_messages  # bounded: at most 60 turns (TURNS_MAX); deprecated for conversations_follow, removed in 0.4.0
 unbounded conversations_list  # bounded: the working set (open, in a sidebar, the newest 200 of the week); History and the Sessions tabs page the rest
-unbounded conversations_started  # bounded: the sessions one session started (its side sessions, a handful)
 unbounded cost_rollups  # TO PAGE: the UI reads only its totals (Prices and details pages cost_rows_page); its rows are still read by the real-account QA harness (qa_real_readonly, real_truth.py)
 unbounded crash_answer  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded crash_info  # bounded: a fixed set (settings, checks, choices or tools)

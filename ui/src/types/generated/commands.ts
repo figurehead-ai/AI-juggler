@@ -259,7 +259,6 @@ import type { SourceHealthInfo } from "./SourceHealthInfo";
 import type { SourceInspectInfo } from "./SourceInspectInfo";
 import type { StagedSwitchInfo } from "./StagedSwitchInfo";
 import type { StartInfo } from "./StartInfo";
-import type { StartedSessionInfo } from "./StartedSessionInfo";
 import type { StatsInfo } from "./StatsInfo";
 import type { StoredAppInfo } from "./StoredAppInfo";
 import type { SubagentDetailInfo } from "./SubagentDetailInfo";
@@ -627,8 +626,6 @@ export interface Commands {
   conversations_open_link: { args: { url: string }; result: void };
   /** Read features::conversations::commands::conversations_resume_command */
   conversations_resume_command: { args: { accountId: string; conversationId: string }; result: string };
-  /** Read features::conversations::commands::conversations_started */
-  conversations_started: { args: { tool: string; conversationId: string }; result: StartedSessionInfo[] };
   /** Write features::conversations::commands::conversations_unfollow */
   conversations_unfollow: { args: { subscription: number }; result: void };
   /** Write features::cost::commands::cost_csv_export */

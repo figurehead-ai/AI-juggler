@@ -11,8 +11,12 @@
 //! is open (D-06: once it has ended, a subagent its records never saw
 //! end is unknown).
 //!
-//! 0.3: what each one was given, used and did (`view.rs`: the views,
-//! groups and tree; `detail.rs`: one subagent's page), and a saved index
+//! The page's rows are one tree of who works for the session (`tree.rs`):
+//! its subagents, the sessions it started (`started.rs`, from their app's
+//! records) and theirs, what works now first, then what finished by day.
+//!
+//! 0.3: what each one was given, used and did (`view.rs`: one session's
+//! subagents as a tree; `detail.rs`: one subagent's page), and a saved index
 //! (`index.rs`): a reader's checkpoint, redacted, so a session with
 //! hundreds of subagents opens at once and reads only what grew. A
 //! project's subagents are its sessions' together (`project.rs`).
@@ -41,6 +45,9 @@ pub mod detail;
 pub mod dto;
 pub mod index;
 pub mod project;
+pub mod standing;
+pub mod started;
+pub mod tree;
 pub mod view;
 
 use std::collections::HashMap;
@@ -360,6 +367,9 @@ pub struct Readers {
     /// What the count last published: each live session's running
     /// subagents, by its rail row.
     counts: Mutex<HashMap<count::Row, u64>>,
+    /// What works now in the sessions each session started, by the session
+    /// that started them (its tool and the tool's id for it).
+    started: Mutex<HashMap<started::SessionKey, dto::StartedWorkInfo>>,
     /// The count's passes so far.
     passes: std::sync::atomic::AtomicU64,
 }
@@ -473,6 +483,18 @@ pub fn found(
     id: &str,
     budget: u64,
 ) -> Result<Found, Missing> {
+    read(state, account, id, budget, true)
+}
+
+/// [`found`]; `keep`: its reader is kept as a page's (a live session's is
+/// already kept by the count).
+fn read(
+    state: &Arc<AppState>,
+    account: &str,
+    id: &str,
+    budget: u64,
+    keep: bool,
+) -> Result<Found, Missing> {
     let conversation = state
         .conversations
         .conversation_of(account, id)
@@ -504,9 +526,11 @@ pub fn found(
                 .ok_or(Missing::None)?,
         ),
     };
-    state
-        .subagents
-        .used(&entry, cache.tier().scale(READERS_KEPT));
+    if keep {
+        state
+            .subagents
+            .used(&entry, cache.tier().scale(READERS_KEPT));
+    }
     let listed = entry.list(budget).ok_or(Missing::Unreadable)?;
     let caught_up = listed.refreshed.map_err(|_| Missing::Unreadable)?;
     let cleans = entry
@@ -526,15 +550,83 @@ pub fn found(
         counted: listed.counted,
         tool: adapter.spec().display_name,
         now_ms: crate::commands::now_millis(),
-        sessions: HashMap::new(),
     })
 }
 
-/// A session's subagents, a page of rows at a time.
+/// The most started sessions whose subagents one ask reads.
+const STARTED_READ: usize = 24;
+
+/// The least of the budget one session gets when a page reads several.
+const LEAST: u64 = 8 * 1024 * 1024;
+
+/// A page's sessions (`roots`) and every session they started, each with
+/// its subagents: a started session's are read while it's open, once the
+/// user opens its row, or when the query looks for something. `own`: the
+/// one root is the page itself. With each root's reason when its subagents
+/// can't be listed.
 ///
 /// # Errors
 ///
-/// A cursor this app didn't make.
+/// The conversation index can't be read.
+fn parts(
+    state: &Arc<AppState>,
+    roots: &[started::Root],
+    query: &SubagentsQuery,
+    own: bool,
+) -> AppResult<(Vec<tree::Part>, Vec<Missing>)> {
+    let sessions = started::sessions(state, roots)?;
+    let seeks = tree::seeks(query);
+    let asked = |info: &dto::StartedSessionInfo| {
+        info.live || seeks || query.open.contains(&format!("s:{}", info.conversation_id))
+    };
+    let to_read: Vec<usize> = sessions
+        .iter()
+        .enumerate()
+        .filter(|(_, (place, info))| place.root.is_none() && asked(info))
+        .map(|(n, _)| n)
+        .take(STARTED_READ)
+        .collect();
+    let count = (to_read.len() + roots.len()).max(1) as u64;
+    let share = (TAB_BUDGET / count).max(LEAST);
+    let mut read_now: HashMap<usize, Found> = HashMap::new();
+    let mut missing = Vec::new();
+    // The page's own last: its readers are the ones kept.
+    for n in to_read
+        .into_iter()
+        .chain((0..sessions.len()).filter(|n| sessions[*n].0.root.is_some()))
+    {
+        let (place, info) = &sessions[n];
+        let Some(account) = info.account_id.as_deref() else {
+            continue;
+        };
+        let keep = place.root.is_some() || !info.live;
+        match read(state, account, &info.conversation_id, share, keep) {
+            Ok(found) => {
+                read_now.insert(n, found);
+            }
+            Err(why) if place.root.is_some() => missing.push(why),
+            Err(_) => {}
+        }
+    }
+    let parts = sessions
+        .into_iter()
+        .enumerate()
+        .map(|(n, (place, session))| tree::Part {
+            session,
+            found: read_now.remove(&n),
+            parent: place.parent,
+            own: own && place.root.is_some(),
+            counted: place.root.is_some(),
+        })
+        .collect();
+    Ok((parts, missing))
+}
+
+/// Who works for a session, a page of rows at a time.
+///
+/// # Errors
+///
+/// A cursor this app didn't make; the conversation index can't be read.
 pub fn list_impl(
     state: &Arc<AppState>,
     account: &str,
@@ -542,10 +634,48 @@ pub fn list_impl(
     query: &SubagentsQuery,
     request: &PageRequest,
 ) -> AppResult<SubagentsInfo> {
-    match found(state, account, id, TAB_BUDGET) {
-        Ok(found) => view::listed(&found, query, request),
-        Err(missing) => Ok(without(missing)),
+    let conversation = state.conversations.conversation_of(account, id);
+    // Open and not in the index yet: its app may already say what it
+    // started.
+    let Some(tool) = conversation
+        .as_ref()
+        .map(|c| c.tool.clone())
+        .or_else(|| open_tool(state, account, id))
+    else {
+        return Ok(without(Missing::None));
+    };
+    let root = started::Root {
+        account: account.to_owned(),
+        key: (tool.clone(), id.to_owned()),
+        conversation,
+    };
+    let (parts, missing) = parts(state, &[root], query, true)?;
+    let missing = missing.first().copied();
+    if let (Some(why), 1) = (missing, parts.len()) {
+        return Ok(without(why));
     }
+    let zone = crate::features::schedule::zone::local();
+    let mut info = tree::listed(&parts, query, request, &zone)?;
+    if let Some(why) = missing {
+        // Its own can't be listed, the sessions it started can: say why.
+        info.conversations_note = without(why).reason;
+    }
+    if info.tool.is_empty()
+        && let Some(adapter) = state.registry.get(&HarnessId::new(tool.as_str()))
+    {
+        info.tool = adapter.spec().display_name;
+    }
+    Ok(info)
+}
+
+/// The tool `account`'s session `id` is open in.
+fn open_tool(state: &Arc<AppState>, account: &str, id: &str) -> Option<String> {
+    state
+        .conversations
+        .live_keys()
+        .into_iter()
+        .find(|(on, _, open)| on == account && open == id)
+        .map(|(_, tool, _)| tool)
 }
 
 /// The answer when nothing can be listed.
@@ -625,3 +755,5 @@ pub fn transcript_of(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tree_tests;

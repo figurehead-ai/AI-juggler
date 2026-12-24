@@ -14,7 +14,10 @@
 //! what its records gained, within the reader's own budget (a very long
 //! transcript is read over several passes). A count is published once
 //! its reader has caught up, and kept while a later pass catches up
-//! again; until the first, it is `null` — never a guessed 0. A session
+//! again; until the first, it is `null` — never a guessed 0. With it goes
+//! what works in the sessions each session started (`started_work`), from
+//! the same links and states the page's tree reads, so a row, its page's
+//! header, its Overview and its Subagents tab say one number. A session
 //! that ends leaves the count (D-06: once it has ended, a subagent its
 //! records never saw end is unknown), and its reader goes with it unless
 //! its tab still keeps it. Rows only read what the tick published: the
@@ -28,6 +31,7 @@ use juggler_adapter::AdapterRegistry;
 use juggler_adapter::subagents::{Subagent, SubagentReader, SubagentScope, SubagentStatus};
 use juggler_core::model::{HarnessId, ProfileId};
 
+use super::started::{Links, SessionKey, open_now};
 use super::{Entry, Key, Readers};
 use crate::features::conversations::dto::ConversationInfo;
 use crate::features::sessions::dto::InstanceInfo;
@@ -103,33 +107,49 @@ pub(crate) struct Followed {
 pub(crate) type MakeReader<'a> =
     &'a dyn Fn(&str, SubagentScope<'_>) -> Option<Box<dyn SubagentReader>>;
 
-/// Each row's running subagents, as the tick last read them.
+/// What the tick last published: a row's running subagents, and what works
+/// in the sessions a session started (each map's few live sessions).
+fn published(
+    state: &AppState,
+) -> (
+    HashMap<Row, u64>,
+    HashMap<SessionKey, super::dto::StartedWorkInfo>,
+) {
+    let readers = &state.subagents;
+    let counts = readers.counts.lock().map(|counts| counts.clone());
+    let started = readers.started.lock().map(|started| started.clone());
+    (counts.unwrap_or_default(), started.unwrap_or_default())
+}
+
+/// Each row's running subagents, and what works in the sessions it
+/// started, as the tick last read them.
 #[must_use]
 pub fn counted(state: &Arc<AppState>, mut rows: Vec<InstanceInfo>) -> Vec<InstanceInfo> {
-    let Ok(counts) = state.subagents.counts.lock() else {
-        return rows;
-    };
+    let (counts, started) = published(state);
     for row in &mut rows {
         row.subtask_count = counts.get(&Row::Session(row.id.clone())).copied();
+        row.started_work = row
+            .conversation_id
+            .as_ref()
+            .and_then(|id| started.get(&(row.provider.clone(), id.clone())))
+            .copied();
     }
     rows
 }
 
-/// Each conversation row's running subagents, as the tick last read
-/// them: the sessions other apps run (AI Juggler's own are counted on
-/// their session's row).
+/// Each conversation row's running subagents, and what works in the
+/// sessions it started, as the tick last read them: the sessions other
+/// apps run (AI Juggler's own are counted on their session's row).
 #[must_use]
 pub fn counted_conversations(
     state: &Arc<AppState>,
     mut rows: Vec<ConversationInfo>,
 ) -> Vec<ConversationInfo> {
-    let Ok(counts) = state.subagents.counts.lock() else {
-        return rows;
-    };
+    let (counts, started) = published(state);
     for row in &mut rows {
-        row.subtask_count = counts
-            .get(&Row::Conversation(row.account_id.clone(), row.id.clone()))
-            .copied();
+        let key = Row::Conversation(row.account_id.clone(), row.id.clone());
+        row.subtask_count = counts.get(&key).copied();
+        row.started_work = started.get(&(row.tool.clone(), row.id.clone())).copied();
     }
     rows
 }
@@ -145,15 +165,26 @@ pub(crate) fn publish_for_test(state: &AppState, row: Row, running: u64) {
 pub fn tick(state: &Arc<AppState>) -> Changed {
     let mut followed = live_sessions(state);
     followed.extend(live_conversations(state, &followed));
+    let rows: Vec<(SessionKey, Row)> = followed
+        .iter()
+        .map(|one| ((one.tool.clone(), one.key.1.clone()), one.row.clone()))
+        .collect();
     let messages = crate::features::conversations::last_messages::enabled(state);
     let dir = super::index_dir(state);
     let cache = state.cache.gate();
-    let changed = pass(
+    let mut changed = pass(
         &state.subagents,
         followed,
         &|tool, scope| reader_for(&state.registry, tool, scope),
         Some((&cache, &dir, messages)),
     );
+    if started_moved(state, &rows) {
+        // Its session's row may be on either list.
+        changed = Changed {
+            sessions: true,
+            conversations: true,
+        };
+    }
     let passes = state
         .subagents
         .passes
@@ -162,6 +193,36 @@ pub fn tick(state: &Arc<AppState>) -> Changed {
         follow_details(&state.subagents, &cache, &dir, messages);
     }
     changed
+}
+
+/// Publishes what works now in the sessions each session started, from the
+/// links and states the live refresher last saw and the counts just
+/// published; whether it differs from before. `rows`: each followed
+/// session's row.
+fn started_moved(state: &Arc<AppState>, rows: &[(SessionKey, Row)]) -> bool {
+    let readers = &state.subagents;
+    let model = state.conversations.live_model();
+    let counts = readers
+        .counts
+        .lock()
+        .map(|counts| counts.clone())
+        .unwrap_or_default();
+    let mut running: HashMap<&SessionKey, u64> = HashMap::new();
+    for (key, row) in rows {
+        let count = counts.get(row).copied().unwrap_or(0);
+        // One session on two accounts is one session.
+        let most = running.entry(key).or_default();
+        *most = count.max(*most);
+    }
+    let work = Links::new(&model.started).work(&open_now(state, &model), &|key| {
+        running.get(key).copied().unwrap_or(0)
+    });
+    let Ok(mut published) = readers.started.lock() else {
+        return false;
+    };
+    let moved = *published != work;
+    *published = work;
+    moved
 }
 
 /// AJ-E1520 (0.3): every this many passes (10 s), a live session's

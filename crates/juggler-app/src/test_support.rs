@@ -151,6 +151,7 @@ pub(crate) fn conversation(id: &str) -> crate::features::conversations::dto::Con
         background: false,
         inactive: false,
         subtask_count: None,
+        started_work: None,
         app_archived: false,
         archived_here: false,
         app_unlisted: false,
@@ -961,4 +962,34 @@ pub(crate) fn graph_of(
         built_ms: now_ms,
         ..Graph::default()
     }
+}
+
+/// A Claude Code account used in place under `root`, with one repo
+/// (`Dev/app`) and these conversations in it, each with the
+/// `transcript` made for its id and the repo's folder.
+pub(crate) fn claude_repo(
+    root: &std::path::Path,
+    sessions: &[&str],
+    transcript: &dyn Fn(&str, &std::path::Path) -> String,
+) -> std::sync::Arc<crate::state::AppState> {
+    let repo = root.join("Dev/app");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    let config = root.join("setup");
+    let dir = config
+        .join("projects")
+        .join(repo.to_string_lossy().replace(['/', '.'], "-"));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(config.join("settings.json"), "{}").unwrap();
+    for id in sessions {
+        std::fs::write(dir.join(format!("{id}.jsonl")), transcript(id, &repo)).unwrap();
+    }
+    let mut registry = juggler_adapter::AdapterRegistry::new();
+    registry.register(std::sync::Arc::new(
+        juggler_adapters::ClaudeCodeAdapter::with_bin("/bin/true"),
+    ));
+    let state = std::sync::Arc::new(
+        crate::state::AppState::init_with_registry(root.join("app-data"), registry).unwrap(),
+    );
+    claude_in_place(&state, &config, "Work");
+    state
 }

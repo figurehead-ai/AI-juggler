@@ -60,6 +60,12 @@ pub struct InstanceInfo {
     /// AI Juggler reads, or not read yet) — never a guessed count.
     #[ts(type = "number | null")]
     pub subtask_count: Option<u64>,
+    /// What works now in the sessions it started, at any depth
+    /// (`features::subagents::count`): with `subtask_count`, all its page's
+    /// "Working now" counts. Left out when nothing does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub started_work: Option<crate::features::subagents::dto::StartedWorkInfo>,
     /// I-09: git branch of the working directory, parsed from
     /// `.git/HEAD` (no subprocess); `null` for non-git or detached.
     pub git_branch: Option<String>,

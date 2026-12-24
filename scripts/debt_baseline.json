@@ -204,7 +204,7 @@
   "jscpd:lines": 38
  },
  "crates/juggler-adapters/src/grok_subagents.rs": {
-  "jscpd:lines": 36
+  "jscpd:lines": 34
  },
  "crates/juggler-adapters/src/inventory_files.rs": {
   "jscpd:lines": 18
@@ -381,7 +381,7 @@
   "jscpd:lines": 9
  },
  "crates/juggler-app/src/features/subagents/tests.rs": {
-  "jscpd:lines": 20
+  "jscpd:lines": 18
  },
  "crates/juggler-app/src/features/switch_cut/mod.rs": {
   "jscpd:lines": 7

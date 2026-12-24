@@ -20,8 +20,8 @@ state: string,
  */
 reason: string | null, 
 /**
- * This page of rows: each group (the message that started them),
- * then its subagents as a tree, in the order asked.
+ * This page of rows: each heading (what works now, what finished, by
+ * day), then what is under it as a tree, in the order asked.
  */
 page: Page<SubagentRowInfo>, 
 /**

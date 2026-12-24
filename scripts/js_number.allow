@@ -300,19 +300,20 @@ StartInfo.needed_bytes                             # bytes, < 2^53 is 8 PiB
 StartInfo.size_bytes                               # bytes, < 2^53 is 8 PiB
 StartInfo.total_after_bytes                        # bytes, < 2^53 is 8 PiB
 StartedSessionInfo.last_activity_ms                # ms epoch, < 2^53 until year 287396
+StartedSessionInfo.tokens                          # tokens, < 2^53 is 9e15 tokens
 StatsInfo.accounts                                 # a count of things on this Mac, far below 2^53
 StatsInfo.active_sessions                          # a count of things on this Mac, far below 2^53
 StatsInfo.profiles                                 # a count of things on this Mac, far below 2^53
 StoredAppInfo.last_seen_ms                         # ms epoch, < 2^53 until year 287396
 StreamLineInfo.at_ms                               # ms epoch, < 2^53 until year 287396
-SubagentGroupInfo.at_ms                            # ms epoch, < 2^53 until year 287396
-SubagentGroupInfo.tokens                           # tokens, < 2^53 is 9e15 tokens
 SubagentInfo.duration_ms                           # ms duration, < 2^53 ms is 285,000 years
 SubagentInfo.ended_ms                              # ms epoch, < 2^53 until year 287396
 SubagentInfo.last_activity_ms                      # ms epoch, < 2^53 until year 287396
 SubagentInfo.own_tokens                            # tokens, < 2^53 is 9e15 tokens
 SubagentInfo.started_ms                            # ms epoch, < 2^53 until year 287396
 SubagentInfo.tokens                                # tokens, < 2^53 is 9e15 tokens
+SubagentSectionInfo.at_ms                          # ms epoch, < 2^53 until year 287396
+SubagentSectionInfo.tokens                         # tokens, < 2^53 is 9e15 tokens
 SubagentLinesInfo.added                            # a count of things on this Mac, far below 2^53
 SubagentLinesInfo.removed                          # a count of things on this Mac, far below 2^53
 SubagentProcessInfo.rss_bytes                      # bytes, < 2^53 is 8 PiB

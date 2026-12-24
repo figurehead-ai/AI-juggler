@@ -95,6 +95,12 @@ pub struct ConversationInfo {
     /// session is (its session's row has it) — never a guessed count.
     #[ts(type = "number | null")]
     pub subtask_count: Option<u64>,
+    /// What works now in the sessions it started, at any depth
+    /// (`features::subagents::count`): with `subtask_count`, all its page's
+    /// "Working now" counts. Left out when nothing does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub started_work: Option<crate::features::subagents::dto::StartedWorkInfo>,
     /// rc21: why its tool won't resume it by its id (a copy an older AI
     /// Juggler made), with the way out (`features::launch::resume_gate`);
     /// left out when it does.
@@ -195,22 +201,6 @@ pub struct PlaceInfo {
     pub app_pid: Option<u32>,
     /// The place in words: `Claude · b-work`, `Terminal`.
     pub label: String,
-}
-
-/// 0.3.4: one session another started, as its app records it (the Claude
-/// app's sidebar nests it under the one it came from).
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
-#[ts(export, export_to = "../../../ui/src/types/generated/")]
-pub struct StartedSessionInfo {
-    /// Its tool.
-    pub tool: String,
-    /// Its conversation.
-    pub conversation_id: String,
-    /// Its title in the app's sidebar.
-    pub title: Option<String>,
-    /// Its last activity, epoch ms.
-    #[ts(type = "number | null")]
-    pub last_activity_ms: Option<i64>,
 }
 
 /// AJ-E2102: what Go to it did, in words, and the step it reached.

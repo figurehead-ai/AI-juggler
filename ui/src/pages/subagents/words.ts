@@ -29,7 +29,7 @@ export const STATUS: Record<string, StateLook> = {
 /** A session's, in the rail's words (`lib/session-standing`). */
 export function sessionLook(session: Stood & { account_id?: string | null }): StateLook {
   const word = standingWord(session);
-  if (session.account_id === null) return { ...STATUS.unknown!, hint: "It isn't in this computer's list of conversations yet." };
+  if (session.account_id === null && !session.live) return { ...STATUS.unknown!, hint: "It isn't in this computer's list of conversations yet." };
   if (sessionWorks(session)) return { ...STATUS.running!, word, hint: "It is working now." };
   if (session.live && session.state === "asks_you") return { word, mark: "text-warning", text: "text-ink-2", icon: IconStateWaiting, hint: "It waits for you: open it to answer." };
   return { word, mark: "text-muted", text: "text-muted", icon: IconStateStopped, hint: session.live ? "It is open, with no turn running now." : "It isn't running now." };

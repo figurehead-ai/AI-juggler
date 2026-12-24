@@ -6,8 +6,8 @@
  */
 export type SubagentsQuery = { 
 /**
- * `working`, `attention` (failed, stopped, unknown, a session waiting on
- * the user) or `all` (the default).
+ * `attention` (failed, stopped, unknown, a session waiting on the
+ * user) or `all` (the default).
  */
 view: string | null, 
 /**

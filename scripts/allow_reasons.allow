@@ -119,7 +119,7 @@
 1 crates/juggler-app/src/features/subagents/detail.rs
 1 crates/juggler-app/src/features/subagents/index.rs
 1 crates/juggler-app/src/features/subagents/tests.rs
-2 crates/juggler-app/src/features/subagents/view.rs
+1 crates/juggler-app/src/features/subagents/view.rs
 1 crates/juggler-app/src/features/switch_fidelity/tests.rs
 1 crates/juggler-app/src/features/tasks/apply.rs
 1 crates/juggler-app/src/features/tools/dto.rs
