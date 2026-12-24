@@ -93,10 +93,8 @@ child_count: number | null,
  */
 subtask_count: number | null, 
 /**
- * 0.5.16: what the session started that still runs in the background
- * (its commands), or a server it left on; left out when
- * nothing does, or it can't be known. The state words read it, and
- * nothing else works it out.
+ * 0.5.16: what still runs of what it started, as its conversation's
+ * row has it (`ConversationInfo::still_running`).
  */
 still_running?: StillRunningInfo, 
 /**
