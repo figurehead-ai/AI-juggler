@@ -110,3 +110,80 @@ fn a_personal_plan_and_a_team_seat_on_one_login_name_their_organisations() {
         Some(("acct-1".to_owned(), Some("org-team".to_owned())))
     );
 }
+
+/// 0.5.11 (the lost Account links): only a definite answer is a sign-out.
+/// A file that can't be read, a folder that isn't there, and a sign-in
+/// that names nothing are "couldn't tell"; a missing file in a folder
+/// that's there, and a readable file with no sign-in, are signed out.
+#[cfg(unix)]
+#[test]
+fn only_a_definite_answer_is_a_sign_out() {
+    use juggler_adapters::claude_code::probe_claude_identity_in;
+    use std::os::unix::fs::PermissionsExt;
+    let unverifiable = |probe: IdentityProbe| matches!(probe, IdentityProbe::Unverifiable { .. });
+    let home = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    // Missing in a folder that's there: signed out.
+    assert_eq!(
+        probe_claude_identity_in(dir.path(), home.path()),
+        IdentityProbe::SignedOut
+    );
+    // A readable file with no sign-in: signed out.
+    let file = dir.path().join(".claude.json");
+    std::fs::write(&file, r#"{"numStartups":1}"#).unwrap();
+    assert_eq!(
+        probe_claude_identity_in(dir.path(), home.path()),
+        IdentityProbe::SignedOut
+    );
+    // A sign-in with no account id and no email: couldn't tell.
+    std::fs::write(&file, r#"{"oauthAccount":{"organizationName":"Acme"}}"#).unwrap();
+    assert!(unverifiable(probe_claude_identity_in(
+        dir.path(),
+        home.path()
+    )));
+    // A file that can't be read: couldn't tell.
+    std::fs::write(
+        &file,
+        r#"{"oauthAccount":{"accountUuid":"subject-a","emailAddress":"you@example.invalid"}}"#,
+    )
+    .unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let probe = probe_claude_identity_in(dir.path(), home.path());
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+    assert!(unverifiable(probe));
+    // A folder that isn't there (a drive not mounted): couldn't tell.
+    assert!(unverifiable(probe_claude_identity_in(
+        &dir.path().join("gone"),
+        home.path()
+    )));
+}
+
+/// 0.5.11: the default folder's sign-in lives in `~/.claude.json`; a home
+/// that can't be looked in is "couldn't tell", never a look at
+/// `~/.claude/.claude.json` that finds nothing and reads a sign-out.
+#[cfg(unix)]
+#[test]
+fn a_default_folder_whose_home_cant_be_looked_in_isnt_signed_out() {
+    use juggler_adapters::claude_code::probe_claude_identity_in;
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let default = home.join(".claude");
+    std::fs::create_dir_all(&default).unwrap();
+    std::fs::write(
+        home.join(".claude.json"),
+        r#"{"oauthAccount":{"accountUuid":"subject-a","emailAddress":"you@example.invalid"}}"#,
+    )
+    .unwrap();
+    assert!(matches!(
+        probe_claude_identity_in(&default, &home),
+        IdentityProbe::SignedIn { .. }
+    ));
+    std::fs::set_permissions(&home, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let probe = probe_claude_identity_in(&default, &home);
+    std::fs::set_permissions(&home, std::fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(
+        matches!(probe, IdentityProbe::Unverifiable { .. }),
+        "{probe:?}"
+    );
+}

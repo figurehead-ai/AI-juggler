@@ -1213,6 +1213,22 @@ pub fn claude_state_file_in(dir: &Path, home: &Path) -> PathBuf {
     dir.join(".claude.json")
 }
 
+/// [`claude_state_file_in`] where "is it there" must be answered for sure
+/// (0.5.11, a sign-in read): the default folder's `~/.claude.json` is
+/// checked with `try_exists`, so a home that can't be looked in is an
+/// error, never "it isn't there" (which would point at the folder's own
+/// file and read a sign-out). Other callers keep [`claude_state_file`].
+///
+/// # Errors
+///
+/// Whether `~/.claude.json` is there couldn't be checked.
+pub fn claude_state_file_checked_in(dir: &Path, home: &Path) -> std::io::Result<PathBuf> {
+    if is_vendor_default_dir_in(dir, home) && home.join(".claude.json").try_exists()? {
+        return Ok(home.join(".claude.json"));
+    }
+    Ok(dir.join(".claude.json"))
+}
+
 /// The user's home folder: the one helper's ([`juggler_adapter::home`]).
 pub(crate) fn home_dir() -> Option<PathBuf> {
     juggler_adapter::home()
@@ -1285,21 +1301,11 @@ fn keychain_item(service: &str) -> juggler_adapter::keychain::Item {
 /// 0.5.11: whether the folder's state file says for sure that no one is
 /// signed in here (Claude Code writes `oauthAccount` there at each
 /// sign-in): the folder is there and its state file isn't, or the file
-/// reads and names no sign-in. A Keychain that couldn't be asked is then
-/// no doubt; a file that can't be read settles nothing.
+/// reads and names no sign-in ([`probe_claude_identity`]'s definite
+/// sign-out). A Keychain that couldn't be asked is then no doubt.
 #[cfg(target_os = "macos")]
 fn names_no_sign_in(state_dir: &Path) -> bool {
-    match std::fs::read(claude_state_file(state_dir)) {
-        Err(error) => {
-            error.kind() == std::io::ErrorKind::NotFound && state_dir.try_exists().unwrap_or(false)
-        }
-        Ok(raw) => serde_json::from_slice::<serde_json::Value>(&raw).is_ok_and(|value| {
-            value
-                .get("oauthAccount")
-                .filter(|v| v.is_object())
-                .is_none()
-        }),
-    }
+    probe_claude_identity(state_dir) == juggler_adapter::IdentityProbe::SignedOut
 }
 
 /// [`keychain_item`] as a yes or no: couldn't tell is no (for a scan that
@@ -1313,9 +1319,48 @@ fn keychain_entry_exists(service: &str) -> bool {
 /// [`ClaudeCodeAdapter::probe_identity`]).
 #[must_use]
 pub fn probe_claude_identity(state_dir: &Path) -> juggler_adapter::IdentityProbe {
+    match home_dir() {
+        Some(home) => probe_claude_identity_in(state_dir, &home),
+        None => probe_claude_state(state_dir, Ok(state_dir.join(".claude.json"))),
+    }
+}
+
+/// [`probe_claude_identity`] for an explicit home folder (pure but for the
+/// files it reads, testable).
+#[must_use]
+pub fn probe_claude_identity_in(state_dir: &Path, home: &Path) -> juggler_adapter::IdentityProbe {
+    probe_claude_state(state_dir, claude_state_file_checked_in(state_dir, home))
+}
+
+/// 0.5.11 (the lost Account links): only a definite answer is a sign-out.
+/// Signed out: the folder is there and its state file isn't, or the file
+/// has no sign-in. A folder that isn't there (a drive not mounted, a
+/// folder moved), a file that can't be read, and a sign-in with nothing
+/// to name it by are "couldn't tell": the folder keeps its Account.
+fn probe_claude_state(
+    state_dir: &Path,
+    file: std::io::Result<PathBuf>,
+) -> juggler_adapter::IdentityProbe {
     use juggler_adapter::IdentityProbe;
-    let Ok(raw) = std::fs::read(claude_state_file(state_dir)) else {
-        return IdentityProbe::SignedOut;
+    let unreadable = || IdentityProbe::Unverifiable {
+        reason: "Claude Code's state file couldn't be read".into(),
+    };
+    let Ok(file) = file else {
+        return unreadable();
+    };
+    let raw = match std::fs::read(&file) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            // Missing in a folder that's there: signed out. The folder
+            // itself gone (or not checkable): couldn't tell.
+            return match state_dir.try_exists() {
+                Ok(true) => IdentityProbe::SignedOut,
+                Ok(false) | Err(_) => IdentityProbe::Unverifiable {
+                    reason: "Claude Code's folder isn't there just now".into(),
+                },
+            };
+        }
+        Err(_) => return unreadable(),
     };
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(&raw) else {
         return IdentityProbe::Unverifiable {
@@ -1333,8 +1378,12 @@ pub fn probe_claude_identity(state_dir: &Path) -> juggler_adapter::IdentityProbe
             .map(str::to_owned)
     };
     let email = text("emailAddress");
+    // A sign-in is there but names nothing to tell it by: couldn't tell
+    // (never a sign-out).
     let Some(subject) = text("accountUuid").or_else(|| email.clone()) else {
-        return IdentityProbe::SignedOut;
+        return IdentityProbe::Unverifiable {
+            reason: "Claude Code's sign-in names no account".into(),
+        };
     };
     let mut label = email.as_deref().map_or_else(
         || "signed in".to_owned(),
