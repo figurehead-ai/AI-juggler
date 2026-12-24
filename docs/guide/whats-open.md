@@ -102,11 +102,35 @@ Each session shows:
 - its title;
 - where it is: project · app · window or tab, for example "shop · Claude
   Code · Work Max · in Terminal";
-- its state, as a dot and a word: **Asks you**, **Working**, **Idle** or
-  **Done (review it)**. Ended sessions are folded under the "Also:" line.
+- its state, as a dot and a word: **Asks you**, **Working**, **Working in
+  background**, **Idle** or **Done (review it)**. Ended sessions are folded
+  under the "Also:" line.
 
 When a state is worked out rather than read from the app, it says
 "probably".
+
+### Working in background
+
+A session can finish its reply and leave something running: a script that
+watches a release, a long build, a test run. It isn't idle then, so it says
+**Working in background** (**In background** where the row is narrow).
+Point at it to see how many commands still run. The session's page and
+every list say the same word.
+
+- **Done (review it)** stays until you've looked, with what still runs said
+  beside it.
+- When the last command ends, the session goes to **Idle** within a few
+  seconds.
+- A server it left on, such as a dev server or a database, runs until
+  someone stops it, so it doesn't count as work: the session says **Idle**,
+  with "server running" beside it. A command that has run for more than 12
+  hours is said the same way.
+- The tool's own helpers, such as MCP servers and Git status checks, are
+  never counted.
+
+AI Juggler knows this for Claude Code and for Codex in a terminal. The
+Codex app runs the commands of all its sessions in one process, so with
+several open it can't tell whose they are, and says nothing.
 
 ## Everything opens here
 

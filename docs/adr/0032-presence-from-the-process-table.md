@@ -263,6 +263,61 @@ its snapshot. Nothing else decides what runs or who owns a session.
   aij-test: 4 and 4), every one run by agents in `~/lab/*` or
   `~/Dev/aij-*`; the profiles' own sessions are `claude-desktop`.
 
+## Amendment (0.5.16, 2026-12-24): what a session left running
+
+The maintainer's Claude session read "Idle" on the rail, "Done, review it"
+in its header and "Live" over its messages, while a watcher script it had
+started was still running. A session's state is now decided once, with
+what it started that still runs, in `conversations/still_running.rs`.
+
+**The order.** Asks you; a turn running (Working); done and not looked at
+(Done, review it, with what still runs said beside it); something it
+started at work (**Working in background**, `working_background`); Idle.
+Every surface reads the state and the words (`still_running`) from there.
+Whether the user has looked is AI Juggler's own mark, kept by the window;
+the header and every list now read it, as the rail did.
+
+**The evidence is the live process, under the session's own process.** A
+tool's transcript says what started, but not that it ended when the tool
+itself is gone, and the start scrolls out of the tail that is read. A
+process says both, so a record nobody closed never reads as work. The
+adapter says which processes are commands the agent ran
+(`ToolLive::runs_command`), by how the tool wraps one:
+
+| Tool | A command is | Seen on |
+| --- | --- | --- |
+| Claude Code | a shell that first reads its `shell-snapshots/snapshot-…` | the maintainer's Mac, 2.1.355 |
+| Codex | `<shell> -lc …`, alone or in its sandbox | from its shape only, not live |
+| Others | not told: nothing is claimed | |
+
+Age can't stand in for this: a Git status call was seen alive for 30
+minutes. A process that several sessions share (the Codex app's server)
+says nothing of any one of them.
+
+**What isn't work, and why.**
+
+- MCP servers, hooks, status calls and other helpers: the adapter never
+  names them.
+- `caffeinate` alone: it does nothing itself.
+- A server: every process the command still runs is one, or was started by
+  one. Told by the program or script it is (`vite`, `next dev`,
+  `postgres`, `python -m http.server`; `roles::stands`), or by answering
+  on a port below 32768 (one the system hands out says nothing). It runs
+  until it's stopped, so the session would read as working for days. It
+  says "Idle · server on". The role guess of the Processes page isn't
+  used: it matches words anywhere in the line, so `vitest` was "vite" and
+  `gh pr checks --watch`, a real wait, was a file watcher.
+- A command on for more than 12 hours: whatever it is, it reads as left
+  on. A night's build or test run fits inside 12 hours.
+
+**Cost (ADR-0033 §7).** No loop of its own. The live view's look asks at
+most every 5 s, only while a session is between turns, and takes the
+process table presence read in the last 5 s. The look that sees a turn end
+reads the table at once, so the session never says Idle first.
+
+**Not covered.** Work a tool runs inside its own process (Claude Code's
+subagents, a scheduled wake-up) has no process to see.
+
 ## Consequences
 
 - One place to fix presence bugs, and its property tests run in CI.

@@ -45,7 +45,9 @@ Nothing starts watching until you press **Watch**.
    - **Looks stuck:** working, but nothing moves.
    - **Fails:** a turn or the session stops with an error.
    - **Ends:** the session closes, however it ended.
-   - **Is idle:** open, but nothing happens, for the minutes you pick.
+   - **Is idle:** open, but nothing happens, for the minutes you pick. The
+     minutes don't count while a command it started still runs in the
+     background.
    - **Hits a usage limit**, **Runs low** (its room drops below a share
      you pick) and **Has room again**.
    - **Leaves processes running:** it ends with processes still running.
