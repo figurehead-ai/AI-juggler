@@ -1,4 +1,4 @@
-<!-- captures: 09a593db9433 -->
+<!-- captures: 8966a9f20e03 -->
 # 88-subagents: a session's Subagents tab and a subagent's page
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -147,7 +147,7 @@ The maintainer on Nightly 0.5.15: the tab was "a wall of information which looks
 | Check | Finding |
 |---|---|
 | Hierarchy | One line of counts, the first part strong; then one card: "This session · Main agent" at the root, "Working now", "Finished" by day. The eye goes to what works. |
-| Grid | Who · State · Time · Tokens · Model. Names on one level start together whether or not a row folds. |
+| Grid | Who · State · Time · Tokens · Model. Names on one level start together whether or not a row folds. Time is one meaning in every row, how long it has run (tab-started-working: the started session 1h35m, its subagents 2m and 3m); when it was last active is the cell's hint. |
 | Lines | An elbow at every level, unbroken between rows; a started session's subagents sit one level under it. |
 | Colour | Working in the live colour, Done green, only a failure red. |
 | Plain words | "Main agent", "Subagent", "Session"; "1 failed of 2"; "started by …" only where the tree above doesn't already show it. No "You asked". |

@@ -261,7 +261,7 @@ function WorkRow({ row, now, open, common, onOpen, onFold, onFinished }: WorkPro
       <Cell className="min-w-0">
         <StateWords look={facts.look} testId={agent ? "subagent-status" : "session-state"} />
       </Cell>
-      {agent && <AgentCells agent={agent} />}
+      {agent && <AgentCells agent={agent} now={now} />}
       {session && <SessionCells session={session} name={facts.name} now={now} onOpen={onOpen} />}
     </OpenRow>
   );
@@ -316,12 +316,12 @@ function NameCell({ row, facts, open, onFold, onFinished }: { facts: NonNullable
 }
 
 /** A subagent's time, tokens (its own and what it started) and model. */
-function AgentCells({ agent }: { agent: NonNullable<Row["agent"]> }): JSX.Element {
+function AgentCells({ agent, now }: { agent: NonNullable<Row["agent"]>; now: number }): JSX.Element {
   const both = agent.children > 0 && agent.own_tokens !== null;
   const own = both ? `Its own: ${agent.own_tokens?.toLocaleString()} · with the ${agent.children} it started: ${agent.tokens?.toLocaleString() ?? "—"}` : agent.tokens?.toLocaleString();
   return (
     <>
-      <Cell className="truncate text-right text-body tabular-nums text-ink">{timeWords(agent)}</Cell>
+      <TimeCell row={agent} now={now} />
       <Cell className="text-right text-body tabular-nums text-ink" title={own}>
         {tokenWords(agent.tokens)}
         {/* AJ-E2810 R5: its own share heard too, not only on hover */}
@@ -334,15 +334,24 @@ function AgentCells({ agent }: { agent: NonNullable<Row["agent"]> }): JSX.Elemen
   );
 }
 
-/** A session's last activity, its own tokens (quiet: they aren't counted
+/** How long a row has run, one meaning for subagents and sessions; when it
+ * was last active is its hint. */
+function TimeCell({ row, now }: { row: Pick<NonNullable<Row["agent"]>, "duration_ms" | "last_activity_ms">; now: number }): JSX.Element {
+  const last = row.last_activity_ms === null ? null : `Last active ${agoWords(row.last_activity_ms, now)}`;
+  return (
+    <Cell className="truncate text-right text-body tabular-nums text-ink" title={["How long it has run", last].filter(Boolean).join(". ")} data-testid="row-time">
+      {timeWords(row)}
+    </Cell>
+  );
+}
+
+/** A session's time, its own tokens (quiet: they aren't counted
  * here) and the way to its page. */
 function SessionCells({ session, name, now, onOpen }: { session: NonNullable<Row["session"]>; name: string; now: number; onOpen: () => void }): JSX.Element {
   const { tokens } = session;
   return (
     <>
-      <Cell className="truncate text-right text-body tabular-nums text-muted" title="Its last activity">
-        {session.last_activity_ms ? agoWords(session.last_activity_ms, now) : "—"}
-      </Cell>
+      <TimeCell row={session} now={now} />
       <Cell className="text-right text-body tabular-nums text-muted" title={tokens === null ? undefined : `${tokens.toLocaleString()} tokens of its own, not counted in this session's`}>
         {tokenWords(tokens)}
       </Cell>

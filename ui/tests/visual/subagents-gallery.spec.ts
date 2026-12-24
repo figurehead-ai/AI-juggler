@@ -225,7 +225,7 @@ const CASES: Case[] = [
   {
     name: "started-working",
     items: HISTORY,
-    started: [{ conversation_id: KID, title: "Finish the batch of checkout fixes", state: "working", live: true, last_activity_ms: T0 - MIN, tokens: 18_400_000 }],
+    started: [{ conversation_id: KID, title: "Finish the batch of checkout fixes", state: "working", live: true, duration_ms: 95 * MIN, last_activity_ms: T0 - MIN, tokens: 18_400_000 }],
     subtasks: 0,
     work: { sessions: 1, subagents: 2 },
     counts: "3 working now · 14 subagents · 1 session it started",

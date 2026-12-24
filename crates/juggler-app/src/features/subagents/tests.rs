@@ -127,6 +127,7 @@ pub(super) fn info(id: &str, state: Option<&str>) -> StartedSessionInfo {
         conversation_id: id.to_owned(),
         account_id: Some("acc".to_owned()),
         title: Some(format!("Session {id}")),
+        duration_ms: Some(60_000),
         last_activity_ms: juggler_core::time::timestamp_ms(&at(150)),
         state: state.map(str::to_owned),
         probably: false,

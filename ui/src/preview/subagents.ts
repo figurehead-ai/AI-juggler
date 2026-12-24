@@ -104,7 +104,7 @@ const NO_KIND = "-";
 const SESSION_KIND = "+session";
 
 function sessionOf(seed: SeedStarted, started: boolean): StartedSessionInfo {
-  return { tool: "claude-code", account_id: "work", title: null, last_activity_ms: null, state: null, probably: false, live: seed.state != null, inactive: false, tokens: null, ...seed, started };
+  return { tool: "claude-code", account_id: "work", title: null, duration_ms: null, last_activity_ms: null, state: null, probably: false, live: seed.state != null, inactive: false, tokens: null, ...seed, started };
 }
 
 /** The roots, then every session they started, each after its parent. */
@@ -189,7 +189,7 @@ function rowsOf(parts: Part[], items: Item[], query: SubagentsQuery, active: boo
   const byTokens = sort === "tokens";
   const rank = (item: Item): number => {
     if (byTokens) return (item.agent ? item.agent.tokens : parts[item.part]!.session.tokens) ?? -1;
-    if (sort === "longest") return item.agent?.duration_ms ?? -1;
+    if (sort === "longest") return (item.agent ?? parts[item.part]!.session).duration_ms ?? -1;
     if (item.section !== "working") return item.at ?? -Infinity;
     // What is working: the sessions first, then the latest started.
     return item.agent ? (item.agent.started_ms ?? -Infinity) : Infinity;

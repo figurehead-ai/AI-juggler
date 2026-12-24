@@ -55,6 +55,7 @@ export const started = (id: string, extra: Partial<StartedSessionInfo> = {}): St
   conversation_id: id,
   account_id: "work",
   title: `Session ${id}`,
+  duration_ms: 600_000,
   last_activity_ms: NOW - 240_000,
   state: "working",
   probably: false,

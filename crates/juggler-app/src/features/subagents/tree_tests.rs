@@ -379,6 +379,34 @@ fn a_subagent_with_no_type_recorded_can_be_picked_by_type() {
 }
 
 #[test]
+fn the_longest_first_ranks_sessions_and_subagents_by_one_time() {
+    let ran = |id: &str, ms| {
+        let mut part = started(id, Some("working"), 0);
+        part.session.duration_ms = ms;
+        part
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let mut parts = four(&dir);
+    parts.extend([
+        ran("unknown", None),
+        ran("short", Some(1)),
+        ran("long", Some(i64::MAX)),
+    ]);
+    let (rows, _) = ask(
+        &parts,
+        SubagentsQuery {
+            sort: Some("longest".to_owned()),
+            ..SubagentsQuery::default()
+        },
+    );
+    let place = |key: &str| rows.iter().position(|row| row == key).unwrap();
+    assert_eq!(place("s:long"), 1, "under its heading: {rows:?}");
+    assert!(place("s:long") < place("a:a1"), "{rows:?}");
+    assert!(place("a:a1") < place("s:short"), "{rows:?}");
+    assert!(place("s:short") < place("s:unknown"), "{rows:?}");
+}
+
+#[test]
 fn a_projects_page_is_its_sessions_together_each_a_row() {
     let (dir, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let own = |id: &str, state, found| Part {
@@ -517,6 +545,13 @@ fn the_rail_and_the_tab_count_a_started_session_the_same() {
     assert_eq!(info.summary.working, 2, "as the rail's 0 + 1 + 1");
     let side = row(&info, "s:side").session.as_ref().unwrap();
     assert_eq!(side.title.as_deref(), Some("Fix the totals"));
+    let start = juggler_core::time::timestamp_ms(&at(1)).unwrap();
+    let ran = side.duration_ms.unwrap();
+    let now = crate::commands::now_millis();
+    assert!(
+        (now - start - 60_000..=now - start).contains(&ran),
+        "it works: from its start to now, {ran}"
+    );
     assert_eq!(
         side.account_id.as_deref(),
         Some(account.as_str()),

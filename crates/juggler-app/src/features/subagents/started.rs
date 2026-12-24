@@ -298,6 +298,18 @@ fn info(
             .cloned(),
     };
     let summary = conversation.map(|c| &c.summary);
+    let last_activity_ms = link
+        .and_then(|link| link.last_activity_ms)
+        .max(summary.and_then(|summary| summary.last_ms));
+    let word = entry
+        .as_ref()
+        .and_then(|entry| entry.state)
+        .map(State::word);
+    let until = if standing::works(word) {
+        Some(crate::commands::now_millis())
+    } else {
+        last_activity_ms
+    };
     StartedSessionInfo {
         tool: tool.clone(),
         conversation_id: id.clone(),
@@ -305,13 +317,9 @@ fn info(
             .and_then(|link| link.title.clone())
             .or_else(|| entry.as_ref().and_then(|entry| entry.app_title.clone()))
             .or_else(|| summary.and_then(|summary| summary.title.clone())),
-        last_activity_ms: link
-            .and_then(|link| link.last_activity_ms)
-            .max(summary.and_then(|summary| summary.last_ms)),
-        state: entry
-            .as_ref()
-            .and_then(|entry| entry.state)
-            .map(|state| state.word().to_owned()),
+        duration_ms: ran(summary.and_then(|summary| summary.started_ms), until),
+        last_activity_ms,
+        state: word.map(str::to_owned),
         probably: entry.as_ref().is_some_and(|entry| entry.probably),
         live: entry.is_some(),
         inactive: account
@@ -328,9 +336,22 @@ fn info(
     }
 }
 
+/// How long something that began at `start` had run by `until`.
+fn ran(start: Option<i64>, until: Option<i64>) -> Option<i64> {
+    Some(until?.saturating_sub(start?).max(0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn how_long_it_ran_needs_both_its_ends() {
+        assert_eq!(ran(Some(1_000), Some(61_000)), Some(60_000));
+        assert_eq!(ran(Some(2_000), Some(1_000)), Some(0), "a clock set back");
+        assert_eq!(ran(None, Some(1_000)), None, "never guessed");
+        assert_eq!(ran(Some(1_000), None), None);
+    }
 
     fn link(parent: &str, id: &str, at: i64) -> StartedLink {
         StartedLink {

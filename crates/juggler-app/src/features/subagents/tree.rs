@@ -342,7 +342,11 @@ impl Rows<'_, '_> {
                 None => self.forest.parts[item.part].session.tokens,
             }
             .map_or(-1, |t| i64::try_from(t).unwrap_or(i64::MAX)),
-            Sort::Longest => node.and_then(|node| node.duration).unwrap_or(-1),
+            Sort::Longest => match node {
+                Some(node) => node.duration,
+                None => self.forest.parts[item.part].session.duration_ms,
+            }
+            .unwrap_or(-1),
             // What works: the sessions first, then the latest started.
             Sort::Newest if item.section == Some(Section::Working) => {
                 node.map_or(i64::MAX, |node| node.agent.started_ms.unwrap_or(i64::MIN))

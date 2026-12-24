@@ -67,7 +67,7 @@ export function tokenWords(n: number | null): string {
 }
 
 /** How long it ran (or has run): "4m", "32s". */
-export function timeWords(agent: SubagentInfo): string {
+export function timeWords(agent: Pick<SubagentInfo, "duration_ms">): string {
   return agent.duration_ms === null ? "—" : formatDuration(agent.duration_ms);
 }
 

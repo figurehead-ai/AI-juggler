@@ -23,6 +23,11 @@ account_id: string | null,
  */
 title: string | null, 
 /**
+ * How long it has run, ms: from its start to now while it works, else
+ * to its last activity (`null`: its start isn't on record).
+ */
+duration_ms: number | null, 
+/**
  * Its last activity, epoch ms.
  */
 last_activity_ms: number | null, 

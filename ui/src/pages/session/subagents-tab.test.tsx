@@ -107,6 +107,22 @@ describe("AJ-E1520 the Subagents tab", () => {
     await waitFor(() => expect(read).toHaveBeenCalledWith("work", "kid", "k1"));
   });
 
+  it("Time is how long each row has run, a session's as a subagent's; when it was last active is in its hint", async () => {
+    const kid = started("kid", { duration_ms: 3 * 3_600_000, last_activity_ms: NOW - 60_000 });
+    vi.spyOn(ipc, "subagentsList").mockResolvedValue(listed([section("working", 2), sessionRow(kid), row(agent("n1", { status: "running", ended_ms: null, duration_ms: 120_000 }), [], true)]));
+    render(<SubagentsTab model={model} title="Fix the cart totals" visible now={NOW} />);
+    const session = await screen.findByTestId("session-row");
+    const time = within(session).getByTestId("row-time");
+    expect(time.textContent).toBe("3h00m");
+    expect(time.getAttribute("title")).toContain("Last active 1 min ago");
+    expect(within(screen.getByTestId("subagent-row")).getByTestId("row-time").textContent).toBe("2m");
+    cleanup();
+    vi.spyOn(ipc, "subagentsList").mockResolvedValue(listed([section("finished", 1), sessionRow(started("old", { duration_ms: null, last_activity_ms: null, state: null, live: false }))]));
+    forgetPaged();
+    render(<SubagentsTab model={model} title="Fix the cart totals" visible now={NOW} />);
+    expect(within(await screen.findByTestId("session-row")).getByTestId("row-time").textContent).toBe("—");
+  });
+
   it("one whose parent isn't on record says so, never a guess", async () => {
     vi.spyOn(ipc, "subagentsList").mockResolvedValue(listed([section("working", 1), row(agent("d2", { status: "running", ended_ms: null, depth: 2, parent_unrecorded: true }), [], true)]));
     render(<SubagentsTab model={model} title="Fix the cart totals" visible now={NOW} />);

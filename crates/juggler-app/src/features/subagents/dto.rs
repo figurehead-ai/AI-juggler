@@ -198,6 +198,10 @@ pub struct StartedSessionInfo {
     pub account_id: Option<String>,
     /// Its title.
     pub title: Option<String>,
+    /// How long it has run, ms: from its start to now while it works, else
+    /// to its last activity (`null`: its start isn't on record).
+    #[ts(type = "number | null")]
+    pub duration_ms: Option<i64>,
     /// Its last activity, epoch ms.
     #[ts(type = "number | null")]
     pub last_activity_ms: Option<i64>,
