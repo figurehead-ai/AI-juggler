@@ -609,7 +609,7 @@ pub(super) fn opened_copy(
     old: &std::path::Path,
 ) -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
     let dir = tempfile::tempdir().unwrap();
-    let status = std::process::Command::new("cp")
+    let status = std::process::Command::new("/bin/cp")
         .arg("-R")
         .arg(format!("{}/.", old.display()))
         .arg(dir.path())
