@@ -16,6 +16,13 @@ use crate::features::bot::tools::tests::{Fixture, NOW, world};
 
 const MIN: i64 = 60_000;
 
+/// The zone the expected reset words are written in, pinned for this
+/// thread: `NOW` is 7:00 AM in America/New_York (noon in UTC, where CI
+/// runs), so "today at 8:30 AM" and "tonight" hold on every machine.
+fn in_eastern_time() -> juggler_core::clock::Pinned {
+    juggler_core::clock::pin(NOW, Some("America/New_York"))
+}
+
 /// The fixture with “work” `used`% used of its 5-hour window, resetting
 /// `reset_min` minutes from now, and its weekly window `weekly`% used
 /// when given.
@@ -125,6 +132,7 @@ fn out_of_usage_said_with_room_left_is_refused_with_the_share_left() {
 
 #[test]
 fn a_reset_said_on_another_day_is_hard_and_quotes_its_own_line() {
+    let _zone = in_eastern_time();
     refused(
         &work(60, 90, None),
         "when does \u{201c}work\u{201d} reset?",
@@ -155,6 +163,7 @@ fn usage_left_said_at_its_limit_is_refused_with_the_limit() {
 
 #[test]
 fn a_return_at_another_clock_is_hard_and_quotes_the_reset() {
+    let _zone = in_eastern_time();
     refused(
         &work(100, 90, None),
         "when is \u{201c}work\u{201d} back?",
@@ -166,6 +175,7 @@ fn a_return_at_another_clock_is_hard_and_quotes_the_reset() {
 
 #[test]
 fn true_usage_answers_ship_as_written() {
+    let _zone = in_eastern_time();
     // "Almost out" at 3% left.
     ships(
         &work(97, 90, None),
