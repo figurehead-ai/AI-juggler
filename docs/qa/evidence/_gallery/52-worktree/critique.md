@@ -1,4 +1,4 @@
-<!-- captures: a8cf9173ca18 -->
+<!-- captures: 9f971590f2d7 -->
 # 52-worktree: a session in its own git worktree, the offer to make one, and removing a worktree with uncommitted files
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -44,3 +44,9 @@ Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every c
 **What changed.** The Remove this worktree dialog ("Discards 2 changed and 1 untracked files", type the id) is unchanged; the panel edge behind it carries "Hide" (cause 1).
 
 Only the backdrop changed; the family's own screen did not. Scores stand.
+
+## The reply area without "Continue here…" (2026-12-24)
+
+The maintainer on Nightly 0.5.15: beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence (an ended session has the sentence and What does this mean? only), nothing moved over anything else, and no picture says "Continue here…" any more.
+
+Scores stand.

@@ -1,4 +1,4 @@
-<!-- captures: 0c5417ef389e -->
+<!-- captures: 4e7ab9ba8ed4 -->
 # 07-inspector-content: a session page's Overview and Usage tabs, its header menu, and an untitled session that has ended
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -70,3 +70,9 @@ Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every c
 **What changed.** The session's "..." menu (session-header-actions) has two more items than HEAD's capture: "Copy the conversation's id" ("It has no conversation yet") and "Replay" ("It's still running: Replay plays a session back once it has ended"); the menu is taller. Nothing else on the page changed. These items are not one of 0.5.8's named causes (flagged for Opus: unattributed).
 
 Scores stand: the new items follow the menu's existing row pattern (icon, label, a disabled reason in plain words).
+
+## The reply area without "Continue here…" (2026-12-24)
+
+The maintainer on Nightly 0.5.15: beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence (an ended session has the sentence and What does this mean? only), nothing moved over anything else, and no picture says "Continue here…" any more.
+
+Scores stand.

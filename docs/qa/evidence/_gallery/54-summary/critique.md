@@ -1,4 +1,4 @@
-<!-- captures: 70cabd5388e9 -->
+<!-- captures: 2ad8722fda24 -->
 # 54-summary: Home's "Since you were away" summary of what crashed, needs you, ran, finished and ended, and a session opened from it
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -86,5 +86,11 @@ Scores stand. The inset framing (J33) this family noted is fixed.
 Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
 
 **What changed.** Home behind the screen has one "Your apps" card in its right column (D-192): each App's row carries its Account's runway (a bar with "58% left · resets at 3:13 AM", or an "Out · resets 4:13 AM" chip that wraps inside the row), and the separate "Runway by account" card is gone, so the column is taller. "While you were away" and its Mark all seen button are as before.
+
+Scores stand.
+
+## The reply area without "Continue here…" (2026-12-24)
+
+The maintainer on Nightly 0.5.15: beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence (an ended session has the sentence and What does this mean? only), nothing moved over anything else, and no picture says "Continue here…" any more.
 
 Scores stand.

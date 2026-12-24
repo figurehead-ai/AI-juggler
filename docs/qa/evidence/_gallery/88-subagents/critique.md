@@ -1,4 +1,4 @@
-<!-- captures: 06d3731c93e5 -->
+<!-- captures: eba6e7624830 -->
 # 88-subagents: a session's Subagents tab and a subagent's page
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -162,3 +162,15 @@ Weak:
 - The Type filter is dimmed when every subagent is one type, as before.
 - In that column "Working in background" is the rail's "In background", and "Paused: out of usage" is cut; pointing at either says it whole.
 - A snoozed "Asks you" differs from an open one only by its grey and its hint.
+
+## One number, and one left running is no work (2026-12-24)
+
+From the review on real data. A group's number in the rail is now its sessions' own numbers added up, in the rows' own words, so a group never says less than a row in it. A subagent with no sign of work for 12 hours is "Left running": in no working count anywhere, with its own section after Working now.
+
+| Check | Finding |
+|---|---|
+| Counts | In every `overview-started-*` and `tab-started-*` the group's number equals its row's (outlined: the one change there). |
+| States | `overview-left-running` and `tab-left-running` are new: "Left running" stands apart from Working now and from Finished, in neither's colour; the row says Idle, and the header says "1 subagent left running". |
+| Both themes | Every changed and new picture opened by eye, dark and light. |
+
+Weak: while the session itself is working, its header doesn't add the left-running note; the tab and the Overview do.

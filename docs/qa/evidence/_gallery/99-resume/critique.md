@@ -1,4 +1,4 @@
-<!-- captures: d42920590fa0 -->
+<!-- captures: 2e4c8481ab00 -->
 <!-- captures: pending -->
 # 99-resume: an ended session's Resume
 
@@ -93,3 +93,9 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | 6 | Areas | 4 | Was 3: one compact reply row (J32 fixed). |
 
 The other lines are as the sections above scored them.
+
+## The reply area without "Continue here…" (2026-12-24)
+
+The maintainer on Nightly 0.5.15: beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence (an ended session has the sentence and What does this mean? only), nothing moved over anything else, and no picture says "Continue here…" any more.
+
+Scores stand.

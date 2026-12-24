@@ -1,4 +1,4 @@
-<!-- captures: e70de97a3caf -->
+<!-- captures: 8d98b7d36c5e -->
 # 99-turn-review: the turn review on a finished turn's feed post and under the session page's last turn
 
 Design critique (D-57, AJ-E2814), AJ-E3820, Opus, 2026-11-26. Captured on the host (`turn-review-gallery.spec.ts`: three finished turns on Home, the first with the Beta's lines opened, a failed one opened, a clean one folded; a command-line session's page with its last turn's review opened, code-only), both themes at 1280; every capture opened. Mock-up: `~/Dev/AIJuggler-design-refs/turn-review/mock-turn-review-{dark,light}.png` (made first, the story-feed mock's style).
@@ -115,5 +115,11 @@ Note: in ended-terminal the "ran 6h · scrollback replayed" line starts at the c
 Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
 
 **What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs. A closed turn review shows Show its words and This is wrong with no model line. In ended-terminal the line over the review starts with a capital ("Ran 6h · scrollback replayed").
+
+Scores stand.
+
+## The reply area without "Continue here…" (2026-12-24)
+
+The maintainer on Nightly 0.5.15: beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence, nothing moved over anything else, and no picture says "Continue here…" any more.
 
 Scores stand.

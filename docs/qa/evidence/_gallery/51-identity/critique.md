@@ -1,4 +1,4 @@
-<!-- captures: b043a28940de -->
+<!-- captures: 7e562ba8fc3e -->
 # 51-identity: a session's identity chip on its page, and the wrong-account dialog that stops a launch
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -50,5 +50,11 @@ Only the backdrop changed. Scores stand.
 Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
 
 **What changed.** The "About this session" panel's slim edge carries a panel icon and "Hide" (cause 1). Where it runs, Account and the "Not signed in yet" line are as before; the header's "Relaunch", "Resume" and "Run in AI Juggler" are unchanged.
+
+Scores stand.
+
+## The reply area without "Continue here…" (2026-12-24)
+
+The maintainer on Nightly 0.5.15: beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence (an ended session has the sentence and What does this mean? only), nothing moved over anything else, and no picture says "Continue here…" any more.
 
 Scores stand.
