@@ -336,15 +336,8 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
                         .flatten()
                 })
                 .map(|l| l.text.clone());
-            let by_record = by_record.or_else(|| {
-                let alt = f.alt.as_ref()?;
-                let other = Figure {
-                    value: alt.clone(),
-                    alt: None,
-                    ..f.clone()
-                };
-                holds::figure_held(&other, &rec, lang).map(|l| l.text.clone())
-            });
+            let by_record =
+                by_record.or_else(|| holds::alt_held(f, &rec, lang).map(|l| l.text.clone()));
             let said_back = by_record.is_none()
                 && (holds::said_back(f, &users_words, lang) || holds::own_list(f, &compounded));
             carries[k] |= by_record.is_some();
@@ -366,15 +359,8 @@ pub fn judge(d: &Draft<'_>) -> Verdict {
                 .iter()
                 .filter(|l| holds::same_subject(r, l, lang, true))
                 .collect();
-            let earlier = holds::figure_held(f, mine.iter().copied(), lang).or_else(|| {
-                let alt = f.alt.as_ref()?;
-                let other = Figure {
-                    value: alt.clone(),
-                    alt: None,
-                    ..f.clone()
-                };
-                holds::figure_held(&other, mine.iter().copied(), lang)
-            });
+            let earlier = holds::figure_held(f, mine.iter().copied(), lang)
+                .or_else(|| holds::alt_held(f, mine.iter().copied(), lang));
             if let Some(line) = earlier {
                 carries[k] = true;
                 match (d.reread)(line) {

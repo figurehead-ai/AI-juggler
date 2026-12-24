@@ -123,7 +123,8 @@ const fn status(used: u32) -> Status {
     }
 }
 
-const fn window_words(window: &str, lang: BotLang) -> &'static str {
+/// A usage window's name in `lang` (`weekly`, else the five-hour one).
+pub(crate) const fn window_words(window: &str, lang: BotLang) -> &'static str {
     match (window.as_bytes(), lang) {
         (b"weekly", BotLang::En) => "weekly window",
         (_, BotLang::En) => "five-hour window",

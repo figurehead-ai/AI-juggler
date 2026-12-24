@@ -201,15 +201,7 @@ impl Run<'_, '_> {
         if self.cx.kind != super::RunKind::Turn {
             return Vec::new();
         }
-        record::record(&self.sent())
-            .into_iter()
-            .filter(|l| {
-                !matches!(
-                    l.section,
-                    Section::Said | Section::BotSaid | Section::Thread
-                )
-            })
-            .filter(|l| l.text.chars().any(|c| c.is_ascii_digit()))
+        record::figure_lines(&self.sent())
             .map(|line| GivenBefore {
                 source: self.source_of(&line.text),
                 line,

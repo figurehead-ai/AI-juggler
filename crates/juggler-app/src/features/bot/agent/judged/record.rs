@@ -178,6 +178,15 @@ fn lead(text: &str) -> Option<&str> {
     None
 }
 
+/// The record lines of `prompt` (never the conversation's) that hold a
+/// figure: what a later turn of the conversation may hold one to.
+pub fn figure_lines(prompt: &str) -> impl Iterator<Item = Line> {
+    record(prompt)
+        .into_iter()
+        .filter(|l| l.section.is_record())
+        .filter(|l| l.text.chars().any(|c| c.is_ascii_digit()))
+}
+
 /// What a step was given, line by line.
 #[must_use]
 #[expect(

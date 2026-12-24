@@ -180,6 +180,19 @@ pub(super) fn act_forms(low: &str, lang: BotLang) -> Vec<ActForms> {
     out
 }
 
+/// Whether a tool other than the answer that reads nothing only (one that
+/// acts or drafts) ran this turn.
+pub(super) fn acted(ran: &BTreeSet<String>) -> bool {
+    use crate::features::ai::tools::{Access, registry};
+    let tools = registry::shared();
+    ran.iter().any(|t| {
+        t != crate::features::bot::agent::protocol::ANSWER
+            && tools
+                .get(t)
+                .is_some_and(|t| t.spec().access != Access::Read)
+    })
+}
+
 /// Whether the question asks Bot to draft words for the user ("draft a
 /// note saying …"), by the grammar's drafting verbs.
 #[must_use]
@@ -203,15 +216,7 @@ fn record_act(
     lang: BotLang,
     said: &dyn Fn(&str) -> bool,
 ) -> Option<String> {
-    use crate::features::ai::tools::{Access, registry};
-    let tools = registry::shared();
-    let acted = ran.iter().any(|t| {
-        t != crate::features::bot::agent::protocol::ANSWER
-            && tools
-                .get(t)
-                .is_some_and(|t| t.spec().access != Access::Read)
-    });
-    if acted || r.text.trim_end().ends_with(':') {
+    if acted(ran) || r.text.trim_end().ends_with(':') {
         return None;
     }
     let low = lower(&r.text);

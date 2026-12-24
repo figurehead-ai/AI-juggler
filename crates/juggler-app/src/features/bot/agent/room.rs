@@ -298,7 +298,7 @@ fn fullest(row: &Row) -> Option<u32> {
 }
 
 /// `text` names `title` (any case, whole words).
-fn names(text: &str, title: &str) -> bool {
+pub(super) fn names(text: &str, title: &str) -> bool {
     names_exactly(&text.to_lowercase(), &title.to_lowercase())
 }
 

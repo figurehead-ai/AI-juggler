@@ -413,6 +413,17 @@ pub fn frames(t: &str, lang: BotLang) -> Vec<String> {
     out
 }
 
+/// `out` in lower case, and where `needle` next stands in it at or after
+/// byte `from`.
+fn next_at(out: &str, from: usize, needle: &str) -> Option<(String, usize)> {
+    let low = lower(out);
+    let i = low
+        .get(from..)
+        .and_then(|s| s.find(needle))
+        .map(|i| from + i)?;
+    Some((low, i))
+}
+
 /// "five-hour" and "5-hour" are one word: a number word joined to a unit
 /// by a hyphen is said in digits, and is no figure of its own; "3-mal" is
 /// "3 mal".
@@ -424,13 +435,8 @@ pub fn compounds(t: &str, lang: BotLang) -> String {
             let digits = n.to_string();
             let mut from = 0;
             loop {
-                let low = lower(&out);
                 let needle = format!("{word}-");
-                let Some(i) = low
-                    .get(from..)
-                    .and_then(|s| s.find(&needle))
-                    .map(|i| from + i)
-                else {
+                let Some((low, i)) = next_at(&out, from, &needle) else {
                     break;
                 };
                 let e = i + needle.len();
@@ -450,15 +456,7 @@ pub fn compounds(t: &str, lang: BotLang) -> String {
             for (unit, _) in g.waits {
                 let needle = format!("{one} {unit}");
                 let mut from = 0;
-                loop {
-                    let low = lower(&out);
-                    let Some(i) = low
-                        .get(from..)
-                        .and_then(|s| s.find(&needle))
-                        .map(|i| from + i)
-                    else {
-                        break;
-                    };
+                while let Some((low, i)) = next_at(&out, from, &needle) {
                     let e = i + needle.len();
                     let before_it: Vec<String> =
                         words(&low[..i]).into_iter().rev().take(4).collect();

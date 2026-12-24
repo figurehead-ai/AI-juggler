@@ -246,6 +246,52 @@ pub struct Grammar {
 
 use Slot::{Mon, N, NDot, Opt, W};
 
+/// English number words from two to twelve: the grammar's and the
+/// reports' check's ([`crate::features::reports`]) one list.
+pub const EN_TWO_TO_TWELVE: [(&str, u32); 11] = [
+    ("two", 2),
+    ("three", 3),
+    ("four", 4),
+    ("five", 5),
+    ("six", 6),
+    ("seven", 7),
+    ("eight", 8),
+    ("nine", 9),
+    ("ten", 10),
+    ("eleven", 11),
+    ("twelve", 12),
+];
+
+/// `a` then `b`, as one array of `N`.
+///
+/// # Panics
+///
+/// When `N` isn't `A` + `B`; in a `const`, that fails the build.
+#[must_use]
+pub const fn joined<const A: usize, const B: usize, const N: usize>(
+    a: [(&'static str, u32); A],
+    b: [(&'static str, u32); B],
+) -> [(&'static str, u32); N] {
+    assert!(A + B == N, "joined: N is A + B");
+    let mut out = [("", 0); N];
+    let mut i = 0;
+    while i < A {
+        out[i] = a[i];
+        i += 1;
+    }
+    while i < N {
+        out[i] = b[i - A];
+        i += 1;
+    }
+    out
+}
+
+/// English's number words: "one" is left out, as an article's word.
+const EN_NUMBERS: [(&str, u32); 13] = joined::<12, 1, 13>(
+    joined::<1, 11, 12>([("zero", 0)], EN_TWO_TO_TWELVE),
+    [("twice", 2)],
+);
+
 const EN_FRAMES: &[Frame] = &[
     Frame {
         pat: &[W(&["today"])],
@@ -567,21 +613,7 @@ pub static EN: Grammar = Grammar {
     to: &["to"],
     pronouns: &["it", "them", "this", "that", "these", "those", "him", "her"],
     owner_of: &["of", "for", "about", "on"],
-    numbers: &[
-        ("zero", 0),
-        ("two", 2),
-        ("three", 3),
-        ("four", 4),
-        ("five", 5),
-        ("six", 6),
-        ("seven", 7),
-        ("eight", 8),
-        ("nine", 9),
-        ("ten", 10),
-        ("eleven", 11),
-        ("twelve", 12),
-        ("twice", 2),
-    ],
+    numbers: &EN_NUMBERS,
     times_suffix: &[],
     frames: EN_FRAMES,
     months: &[

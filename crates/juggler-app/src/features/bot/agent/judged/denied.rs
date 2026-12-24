@@ -86,6 +86,48 @@ fn ends_word(low: &str, e: usize) -> bool {
 }
 
 /// One of `list` at `i`, in the list's order.
+/// A subject of `subjects` at `i`, a space, then one of `verbs` followed
+/// by a space: the verb's start and end.
+fn subject_then_verb(
+    low: &str,
+    i: usize,
+    subjects: &[&str],
+    verbs: &[&str],
+) -> Option<(usize, usize)> {
+    let j = one_of(low, i, subjects)?;
+    let v = ws(low, j);
+    if v == j {
+        return None;
+    }
+    let ve = verbs
+        .iter()
+        .find_map(|w| lit(low, v, w).filter(|e| ws(low, *e) > *e))?;
+    Some((v, ve))
+}
+
+/// The end of one of `negs` standing as whole words at `n`.
+fn neg_end(low: &str, n: usize, negs: &[&str]) -> Option<usize> {
+    negs.iter()
+        .find_map(|w| lit(low, n, w).filter(|e| ends_word(low, *e)))
+}
+
+/// A denial found over `start..end`, its negation at `neg` after the verb
+/// at `v..ve` (never modal).
+fn negated_verb(
+    low: &str,
+    (start, end): (usize, usize),
+    neg: usize,
+    (v, ve): (usize, usize),
+) -> Found {
+    Found {
+        start,
+        end,
+        neg: Some(neg),
+        verb: Some((v, low[v..ve].to_owned())),
+        modal: false,
+    }
+}
+
 fn one_of(low: &str, i: usize, list: &[&str]) -> Option<usize> {
     list.iter().find_map(|p| lit(low, i, p))
 }
@@ -105,10 +147,6 @@ fn past_adverb(low: &str, j: usize) -> usize {
 }
 
 /// The form at `i`, if it matches there.
-#[expect(
-    clippy::many_single_char_names,
-    reason = "a parser's offsets, named as the regular expressions it mirrors name them"
-)]
 #[expect(
     clippy::too_many_lines,
     reason = "one arm per denial form, each read whole"
@@ -166,56 +204,25 @@ fn form_at(low: &str, i: usize, form: &DenyForm) -> Option<Found> {
             verbs,
             negs,
         } => {
-            let j = one_of(low, i, subjects)?;
-            let v = ws(low, j);
-            if v == j {
-                return None;
-            }
-            let ve = verbs
-                .iter()
-                .find_map(|w| lit(low, v, w).filter(|e| ws(low, *e) > *e))?;
+            let (v, ve) = subject_then_verb(low, i, subjects, verbs)?;
             let n = ws(low, ve);
-            let e = negs
-                .iter()
-                .find_map(|w| lit(low, n, w).filter(|e| ends_word(low, *e)))?;
-            Some(Found {
-                start: i,
-                end: e,
-                neg: Some(n),
-                verb: Some((v, low[v..ve].to_owned())),
-                modal: false,
-            })
+            let e = neg_end(low, n, negs)?;
+            Some(negated_verb(low, (i, e), n, (v, ve)))
         }
         DenyForm::VerbThenNeg {
             subjects,
             verbs,
             negs,
         } => {
-            let j = one_of(low, i, subjects)?;
-            let v = ws(low, j);
-            if v == j {
-                return None;
-            }
-            let ve = verbs
-                .iter()
-                .find_map(|w| lit(low, v, w).filter(|e| ws(low, *e) > *e))?;
+            let (v, ve) = subject_then_verb(low, i, subjects, verbs)?;
             let n0 = ws(low, ve);
-            let neg_at = |n: usize| {
-                negs.iter()
-                    .find_map(|w| lit(low, n, w).filter(|e| ends_word(low, *e)))
-            };
+            let neg_at = |n: usize| neg_end(low, n, negs);
             // One word may stand between ("ich habe leider keine").
             let one_more = word_end(low, n0).map(|e| ws(low, e)).filter(|n| *n > n0);
             let (n, e) = one_more
                 .and_then(|n| neg_at(n).map(|e| (n, e)))
                 .or_else(|| neg_at(n0).map(|e| (n0, e)))?;
-            Some(Found {
-                start: i,
-                end: e,
-                neg: Some(n),
-                verb: Some((v, low[v..ve].to_owned())),
-                modal: false,
-            })
+            Some(negated_verb(low, (i, e), n, (v, ve)))
         }
         DenyForm::CanThenNeg {
             subjects,

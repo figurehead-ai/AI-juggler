@@ -679,14 +679,7 @@ fn holdings(r: &Read, lang: BotLang) -> Option<String> {
 /// [`super::done::act_forms`]) no tool can do: "I'll pause it for you
 /// when it finishes" (cause 3, #4). A note.
 fn will_act(r: &Read, ran: &BTreeSet<String>, lang: BotLang) -> Option<String> {
-    use crate::features::ai::tools::{Access, registry};
-    let tools = registry::shared();
-    if ran.iter().any(|t| {
-        t != crate::features::bot::agent::protocol::ANSWER
-            && tools
-                .get(t)
-                .is_some_and(|t| t.spec().access != Access::Read)
-    }) {
+    if super::done::acted(ran) {
         return None;
     }
     let low = lower(&text::plain(&text::mask_quotes(&r.text)));

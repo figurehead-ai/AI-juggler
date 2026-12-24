@@ -200,15 +200,24 @@ pub fn figure_held<'a>(
 /// without AM or PM.
 #[must_use]
 pub fn figure_held_either<'a>(f: &Figure, lines: &'a [Line], lang: BotLang) -> Option<&'a Line> {
-    figure_held(f, lines, lang).or_else(|| {
-        let alt = f.alt.as_ref()?;
-        let other = Figure {
-            value: alt.clone(),
-            alt: None,
-            ..f.clone()
-        };
-        figure_held(&other, lines, lang)
-    })
+    figure_held(f, lines, lang).or_else(|| alt_held(f, lines, lang))
+}
+
+/// [`figure_held`] of a clock said without AM or PM, on its other half of
+/// the day (`alt`); `None` with no other half.
+#[must_use]
+pub fn alt_held<'a>(
+    f: &Figure,
+    lines: impl IntoIterator<Item = &'a Line>,
+    lang: BotLang,
+) -> Option<&'a Line> {
+    let alt = f.alt.as_ref()?;
+    let other = Figure {
+        value: alt.clone(),
+        alt: None,
+        ..f.clone()
+    };
+    figure_held(&other, lines, lang)
 }
 
 /// The given lines a sentence's figures are held to: those naming the

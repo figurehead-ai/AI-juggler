@@ -232,6 +232,25 @@ pub struct StepRecord {
     pub line: StepLine,
 }
 
+impl StepRecord {
+    /// A model step that ended `outcome`, shown as "thinking", with its
+    /// tokens in and out and its time.
+    fn thinking(outcome: String, (tokens_in, tokens_out): (u32, u32), ms: u64) -> Self {
+        Self {
+            kind: Some(StepKind::Model),
+            outcome,
+            tokens_in: Some(tokens_in),
+            tokens_out: Some(tokens_out),
+            ms,
+            line: StepLine {
+                key: "thinking",
+                args: Vec::new(),
+            },
+            ..Self::default()
+        }
+    }
+}
+
 /// Where each step goes as it ends (the store, the window's events).
 pub trait RunSink {
     /// A step ended.
@@ -1168,18 +1187,7 @@ impl Run<'_, '_> {
             self.no_progress = self.no_progress.saturating_add(1);
             self.record(
                 sink,
-                StepRecord {
-                    kind: Some(StepKind::Model),
-                    outcome: "cut".to_owned(),
-                    tokens_in: Some(tokens_in),
-                    tokens_out: Some(tokens_out),
-                    ms: generated.ms,
-                    line: StepLine {
-                        key: "thinking",
-                        args: Vec::new(),
-                    },
-                    ..StepRecord::default()
-                },
+                StepRecord::thinking("cut".to_owned(), (tokens_in, tokens_out), generated.ms),
             );
             let again = self.redrafts_left > 0 && self.step_fits("redraft");
             self.redrafts_left = self.redrafts_left.saturating_sub(1);
@@ -1206,23 +1214,13 @@ impl Run<'_, '_> {
         } else {
             parsed
         };
+        let outcome = match &parsed {
+            Ok(_) => "calls".to_owned(),
+            Err(malformed) => malformed.code().to_owned(),
+        };
         self.record(
             sink,
-            StepRecord {
-                kind: Some(StepKind::Model),
-                outcome: match &parsed {
-                    Ok(_) => "calls".to_owned(),
-                    Err(malformed) => malformed.code().to_owned(),
-                },
-                tokens_in: Some(tokens_in),
-                tokens_out: Some(tokens_out),
-                ms: generated.ms,
-                line: StepLine {
-                    key: "thinking",
-                    args: Vec::new(),
-                },
-                ..StepRecord::default()
-            },
+            StepRecord::thinking(outcome, (tokens_in, tokens_out), generated.ms),
         );
         match parsed {
             Ok(calls) => Ok(calls),

@@ -18,6 +18,9 @@
 
 use crate::features::ai::tools::Row;
 use crate::features::bot::dto::{BotLang, BotRowKind, BotWindow};
+use crate::features::bot::usage::window_words;
+
+use super::room::names;
 
 /// A sentence's claim about one Account that its record contradicts:
 /// the Account's name and the true value, in words.
@@ -155,18 +158,6 @@ fn log_untied(text: &str, why: &str) {
     );
 }
 
-/// `text` names `title` (any case, whole words).
-fn names(text: &str, title: &str) -> bool {
-    let (text, title) = (text.to_lowercase(), title.trim().to_lowercase());
-    !title.is_empty()
-        && text.match_indices(&title).any(|(at, _)| {
-            let before = text[..at].chars().next_back();
-            let after = text[at + title.len()..].chars().next();
-            before.is_none_or(|c| !c.is_alphanumeric())
-                && after.is_none_or(|c| !c.is_alphanumeric())
-        })
-}
-
 /// The one window kind `text` names (`five_hour`, `weekly`), if it names
 /// exactly one.
 #[must_use]
@@ -276,13 +267,4 @@ fn says_left(lower: &str) -> bool {
         ]
         .iter()
         .any(|p| lower.contains(p))
-}
-
-const fn window_words(window: &str, lang: BotLang) -> &'static str {
-    match (window.as_bytes(), lang) {
-        (b"weekly", BotLang::En) => "weekly window",
-        (_, BotLang::En) => "five-hour window",
-        (b"weekly", BotLang::De) => "Wochenfenster",
-        (_, BotLang::De) => "Fünf-Stunden-Fenster",
-    }
 }
