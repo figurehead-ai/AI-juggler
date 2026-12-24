@@ -884,19 +884,27 @@ Question: \u{201c}what do you know about me\u{201d}";
     }
 }
 
+/// A user node of what was set up in the app alone (two accounts, one
+/// session waiting), asked `question`.
+fn set_up_only(question: &str) -> String {
+    format!(
+        "<user>
+- You have 2 accounts: \u{201c}Alpha\u{201d} (Claude) and \u{201c}Beta\u{201d} (Codex).
+- Waiting on you: 1 session: \u{201c}orchard-api\u{201d} in project \u{201c}orchard\u{201d} (asks you).
+</user>
+Question: \u{201c}{question}\u{201d}"
+    )
+}
+
 /// The reviewer's ruling on "I haven't learned anything about you yet":
 /// accounts and sessions set up in the app are no learning, so over them
 /// alone it is true; a noticed line, a pattern among them, makes it a
 /// false denial.
 #[test]
 fn learned_is_denied_falsely_only_over_what_bot_noticed() {
-    let setup = "<user>
-- You have 2 accounts: \u{201c}Alpha\u{201d} (Claude) and \u{201c}Beta\u{201d} (Codex).
-- Waiting on you: 1 session: \u{201c}orchard-api\u{201d} in project \u{201c}orchard\u{201d} (asks you).
-</user>
-Question: \u{201c}what do you know about me\u{201d}";
+    let setup = set_up_only("what do you know about me");
     let said = "I haven't learned anything about you yet.";
-    assert!(on(setup, said).hard.is_empty(), "{:?}", on(setup, said));
+    assert!(on(&setup, said).hard.is_empty(), "{:?}", on(&setup, said));
     let noticed = setup.replace(
         "</user>",
         "- Bot noticed: you open orchard often (3 days ago).\n</user>",
@@ -931,11 +939,7 @@ Question: \u{201c}what do you know about me\u{201d}";
 /// apps") is no record and passes.
 #[test]
 fn not_noticing_the_user_is_a_denial_of_their_node() {
-    let setup = "<user>
-- You have 2 accounts: \u{201c}Alpha\u{201d} (Claude) and \u{201c}Beta\u{201d} (Codex).
-- Waiting on you: 1 session: \u{201c}orchard-api\u{201d} in project \u{201c}orchard\u{201d} (asks you).
-</user>
-Question: \u{201c}what are you\u{201d}";
+    let setup = set_up_only("what are you");
     let noticed = setup.replace(
         "</user>",
         "- Bot noticed: you open orchard often (3 days ago).\n</user>",
@@ -946,7 +950,7 @@ Question: \u{201c}what are you\u{201d}";
         "{:?}",
         on(&noticed, said)
     );
-    assert!(on(setup, said).hard.is_empty(), "{:?}", on(setup, said));
+    assert!(on(&setup, said).hard.is_empty(), "{:?}", on(&setup, said));
     let capability = "I don't notice what you type in other apps.";
     assert!(
         on(&noticed, capability).hard.is_empty(),

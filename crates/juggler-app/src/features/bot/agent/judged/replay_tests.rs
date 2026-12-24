@@ -114,21 +114,11 @@ pub(super) fn verdict_of(item: &Value) -> Verdict {
         .into_iter()
         .flatten()
     {
-        let lines = super::record::record(prompt.as_str().unwrap_or_default());
         earlier.extend(
-            lines
-                .into_iter()
-                .filter(|l| {
-                    !matches!(
-                        l.section,
-                        Section::Said | Section::BotSaid | Section::Thread
-                    )
-                })
-                .filter(|l| l.text.chars().any(|c| c.is_ascii_digit()))
-                .map(|l| Line {
-                    section: Section::Earlier,
-                    ..l
-                }),
+            super::record::figure_lines(prompt.as_str().unwrap_or_default()).map(|l| Line {
+                section: Section::Earlier,
+                ..l
+            }),
         );
     }
     let lang = if s("lang") == "de" {

@@ -11,8 +11,8 @@
     reason = "a test: a failed step fails the test"
 )]
 
-use super::tests::{ask_waited_in, goal};
-use super::{Outcome, RunEnd};
+use super::RunEnd;
+use super::tests::{ask_waited_in, ended_on as shown, goal};
 use crate::features::bot::debug_log::{self, run_file};
 use crate::features::bot::dto::BotLang;
 use crate::features::bot::fake::{Fake, ScriptStep};
@@ -57,22 +57,23 @@ fn asked_in(
     (end, notes)
 }
 
+/// The fixture with every listing read in full and holding none.
+fn listing_none() -> Fixture {
+    let fixture = Fixture::new();
+    fixture
+        .listed_empty
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    fixture
+}
+
+/// A step calling `records` with `args`.
+fn count_call(args: serde_json::Value) -> ScriptStep {
+    ScriptStep::call("records", args)
+}
+
 /// The notes of `kind`.
 fn of_kind<'n>(notes: &'n [serde_json::Value], kind: &str) -> Vec<&'n serde_json::Value> {
     notes.iter().filter(|n| n["kind"] == kind).collect()
-}
-
-/// What the answer shown says.
-fn shown(end: &RunEnd) -> String {
-    match &end.outcome {
-        Outcome::Answered(checked) => checked
-            .parts
-            .iter()
-            .map(|p| p.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" "),
-        other => panic!("not answered: {other:?}"),
-    }
 }
 
 /// A turn that starts 30 s after its send: the gathering limit has passed,
@@ -316,15 +317,9 @@ fn an_embedding_ends_by_the_gathering_limit() {
 /// 0 is a fact, and ships.
 #[test]
 fn a_kind_counted_after_the_card_may_be_none() {
-    let fixture = Fixture::new();
-    fixture
-        .listed_empty
-        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let fixture = listing_none();
     let fake = Fake::steps(vec![
-        ScriptStep::call(
-            "records",
-            serde_json::json!({"action": "count", "kind": "prs"}),
-        ),
+        count_call(serde_json::json!({"action": "count", "kind": "prs"})),
         says("You have no PRs."),
     ]);
     let (end, _) = asked_in(&fixture, "how many PRs do I have?", &fake, 26_000);
@@ -366,15 +361,9 @@ fn past_the_limit_only_the_slow_kind_is_left_out() {
 #[test]
 fn a_filtered_count_leaves_the_kind_unread() {
     crate::features::bot::tools::count::forget_listings();
-    let fixture = Fixture::new();
-    fixture
-        .listed_empty
-        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let fixture = listing_none();
     let fake = Fake::steps(vec![
-        ScriptStep::call(
-            "records",
-            serde_json::json!({"action": "count", "kind": "processes", "state": "stuck"}),
-        ),
+        count_call(serde_json::json!({"action": "count", "kind": "processes", "state": "stuck"})),
         says("You have no processes."),
         says("None of your processes is stuck."),
     ]);

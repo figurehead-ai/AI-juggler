@@ -11,8 +11,8 @@
 
 use super::budget::RunKind;
 use super::judged::record::{Line, Section};
-use super::tests::{ask, ask_waited, ask_waited_in, goal};
-use super::{Outcome, RunEnd, StepKind};
+use super::tests::{ask, ask_waited, ask_waited_in, ended_on as shown, goal};
+use super::{RunEnd, StepKind};
 use crate::features::ai::tools::RefKind;
 use crate::features::bot::fake::{Fake, ScriptStep};
 use crate::features::bot::given_before::{GivenBefore, Source};
@@ -25,19 +25,6 @@ fn answer_steps(end: &RunEnd) -> Vec<&str> {
         .filter(|s| s.kind == Some(StepKind::Answer))
         .map(|s| s.outcome.as_str())
         .collect()
-}
-
-/// What the answer shown says.
-fn shown(end: &RunEnd) -> String {
-    match &end.outcome {
-        Outcome::Answered(checked) => checked
-            .parts
-            .iter()
-            .map(|p| p.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" "),
-        other => panic!("not answered: {other:?}"),
-    }
 }
 
 /// The fixture's Account "team" (42% used of its 5-hour window), as the

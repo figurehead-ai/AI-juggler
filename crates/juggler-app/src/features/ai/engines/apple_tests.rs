@@ -589,6 +589,25 @@ fn the_real_helper_answers_on_this_mac() {
     engine.release();
 }
 
+/// An engine on [`noting_fake`] (its answers `pause` seconds late), its
+/// idle stop after `idle`, probed.
+#[cfg(unix)]
+fn noting_engine(dir: &Path, pids: &Path, pause: &str, idle: Duration) -> Apple {
+    let engine = Apple::with_idle(Some(noting_fake(dir, pids, pause)), idle);
+    engine.probe();
+    engine
+}
+
+/// One embed read on `engine`, stopped after `ms`.
+#[cfg(unix)]
+fn embed_within(engine: &Apple, ms: u64) -> Result<Vec<serde_json::Value>, EngineError> {
+    engine.quick(
+        0,
+        vec![serde_json::json!({ "op": "embed" })],
+        &Stop::at(Instant::now() + Duration::from_millis(ms)),
+    )
+}
+
 /// A fake helper that notes each start in `pids` and answers each request
 /// with its id after `pause` (a sleep(1) argument).
 #[cfg(unix)]
@@ -620,18 +639,8 @@ fn starts(pids: &Path) -> usize {
 fn a_helper_that_never_answers_is_replaced() {
     let dir = tempfile::tempdir().unwrap();
     let pids = dir.path().join("pids");
-    let engine = Apple::with_idle(
-        Some(noting_fake(dir.path(), &pids, "5")),
-        Duration::from_millis(600),
-    );
-    engine.probe();
-    let quick = |ms: u64| {
-        engine.quick(
-            0,
-            vec![serde_json::json!({ "op": "embed" })],
-            &Stop::at(Instant::now() + Duration::from_millis(ms)),
-        )
-    };
+    let engine = noting_engine(dir.path(), &pids, "5", Duration::from_millis(600));
+    let quick = |ms: u64| embed_within(&engine, ms);
     let before = starts(&pids);
     assert_eq!(quick(100), Err(EngineError::TimedOut));
     assert!(engine.running(), "left behind, not stopped");
@@ -655,18 +664,8 @@ fn a_helper_that_never_answers_is_replaced() {
 fn a_helper_answering_late_is_kept() {
     let dir = tempfile::tempdir().unwrap();
     let pids = dir.path().join("pids");
-    let engine = Apple::with_idle(
-        Some(noting_fake(dir.path(), &pids, "1")),
-        Duration::from_millis(2_400),
-    );
-    engine.probe();
-    let quick = |ms: u64| {
-        engine.quick(
-            0,
-            vec![serde_json::json!({ "op": "embed" })],
-            &Stop::at(Instant::now() + Duration::from_millis(ms)),
-        )
-    };
+    let engine = noting_engine(dir.path(), &pids, "1", Duration::from_millis(2_400));
+    let quick = |ms: u64| embed_within(&engine, ms);
     // Started and idle for most of its idle time.
     assert!(quick(3_000).is_ok());
     let before = starts(&pids);

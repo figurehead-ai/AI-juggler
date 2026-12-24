@@ -266,35 +266,23 @@ fn a_sentence_naming_one_account_while_citing_another_is_checked_and_linked_by_i
     // A true one, cited to “team”: shipped, linked to “work”.
     let fx = work(100, 90, None);
     let fake = citing("\u{201c}work\u{201d} is out of usage.", "team");
-    let end = ask_in(&fx, &goal(Q), &fake, RunKind::Turn, true);
-    let Outcome::Answered(checked) = &end.outcome else {
-        panic!("{:?}", end.outcome);
-    };
-    assert_eq!(
-        checked
-            .rows
-            .iter()
-            .map(|r| r.title.as_str())
-            .collect::<Vec<_>>(),
-        ["work"]
-    );
+    assert_eq!(linked_rows(&fx, &fake), ["work"]);
     // Naming both, it keeps its citation.
     let fake = citing(
         "\u{201c}work\u{201d} is out of usage, so use \u{201c}team\u{201d}.",
         "team",
     );
-    let end = ask_in(&fx, &goal(Q), &fake, RunKind::Turn, true);
+    assert_eq!(linked_rows(&fx, &fake), ["team"]);
+}
+
+/// The titles of the rows a turn on `fx` asking [`Q`] links, its draft
+/// `fake`'s.
+fn linked_rows(fx: &Fixture, fake: &Fake) -> Vec<String> {
+    let end = ask_in(fx, &goal(Q), fake, RunKind::Turn, true);
     let Outcome::Answered(checked) = &end.outcome else {
         panic!("{:?}", end.outcome);
     };
-    assert_eq!(
-        checked
-            .rows
-            .iter()
-            .map(|r| r.title.as_str())
-            .collect::<Vec<_>>(),
-        ["team"]
-    );
+    checked.rows.iter().map(|r| r.title.clone()).collect()
 }
 
 /// The reviewer's code review (2026-12-23), point 1: the past is no state
