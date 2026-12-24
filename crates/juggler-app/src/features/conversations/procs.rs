@@ -96,6 +96,43 @@ pub fn table() -> Table {
     table
 }
 
+/// 0.5.16: `pids` and everything under them, from the table as last read
+/// when that is at most `recent` old (presence reads it as often), else
+/// read now. What reads this adds no listing of its own beside presence.
+#[must_use]
+pub fn under(pids: &[u32], recent: std::time::Duration) -> Table {
+    let kept = KEPT.lock().ok().and_then(|kept| {
+        kept.read_at
+            .is_some_and(|at| at.elapsed() <= recent)
+            .then(|| below(pids, &kept.table, |(_, process)| process))
+    });
+    let mut table = kept.unwrap_or_else(|| below(pids, &table(), |process| process));
+    crate::lab_scope::keep(&mut table);
+    table
+}
+
+/// `pids` and everything under them among `all`.
+fn below<T>(pids: &[u32], all: &HashMap<u32, T>, process: impl Fn(&T) -> &Proc) -> Table {
+    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    for one in all.values().map(&process) {
+        if let Some(parent) = one.ppid {
+            children.entry(parent).or_default().push(one.pid);
+        }
+    }
+    let mut out = Table::new();
+    let mut next: Vec<u32> = pids.to_vec();
+    while let Some(pid) = next.pop() {
+        if out.contains_key(&pid) {
+            continue;
+        }
+        if let Some(found) = all.get(&pid) {
+            out.insert(pid, process(found).clone());
+            next.extend(children.get(&pid).into_iter().flatten());
+        }
+    }
+    out
+}
+
 /// Every process read whole (`sysinfo`, a fresh table).
 fn whole() -> Table {
     let mut system = System::new();
@@ -123,6 +160,8 @@ struct Kept {
     table: HashMap<u32, (Identity, Proc)>,
     /// When everything was last read whole.
     whole_at: Option<std::time::Instant>,
+    /// When the table was last read.
+    read_at: Option<std::time::Instant>,
     /// Processes read whole since the start (the tests' measure).
     reads: u64,
 }
@@ -141,6 +180,7 @@ impl Kept {
     ) -> Table {
         let Some(listing) = listing else {
             self.table.clear();
+            self.read_at = None;
             let table = whole();
             self.reads += table.len() as u64;
             return table;
@@ -204,6 +244,7 @@ impl Kept {
             kept.insert(listed.pid, (identity, process));
         }
         self.table = kept;
+        self.read_at = Some(now);
         self.table
             .iter()
             .map(|(pid, (_, process))| (*pid, process.clone()))

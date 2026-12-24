@@ -13,6 +13,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::features::conversations::dto::ConversationInfo;
+use crate::features::conversations::scan::{LiveEntry, State};
 use crate::features::notifications::{centre, needs};
 use crate::features::sessions::dto::InstanceInfo;
 use crate::features::sessions::read_model::working_now;
@@ -47,13 +48,14 @@ impl Standing {
     }
 
     /// Of one that needs `need`, `works` now, or is `paused`: a need the
-    /// rail counts first ("Done, review it" is a note it doesn't), as its
-    /// row says why it needs you over what it is doing.
+    /// rail counts first, as its row says why it needs you over what it is
+    /// doing. "Done, review it" is a note it doesn't count, and its row's
+    /// word whatever still runs behind it (said beside it there).
     #[must_use]
     pub fn of(need: Option<&Need>, works: bool, paused: bool) -> Self {
         if need.is_some_and(Need::counts) {
             Self::Waiting
-        } else if works {
+        } else if works && need.is_none() {
             Self::Working
         } else if paused {
             Self::Paused
@@ -63,20 +65,11 @@ impl Standing {
     }
 }
 
-/// The states that count as working now, in the words the UI reads
-/// (`conversations::scan::State::word`).
-///
-/// "Working in background" (its reply ended, a command or a watcher it
-/// started still runs) belongs here once a session's state can say it.
-const WORKING: &[&str] = &["working"];
-
-/// The state of a session that waits on the user.
-const ASKS_YOU: &str = "asks_you";
-
-/// Whether an open session in `state` works now.
+/// Whether an open session works now, whatever its row says first: a turn
+/// runs, or what it started in the background does; never one that asks.
 #[must_use]
-pub fn works(state: Option<&str>) -> bool {
-    state.is_some_and(|word| WORKING.contains(&word))
+pub fn works(entry: &LiveEntry) -> bool {
+    entry.state != Some(State::AsksYou) && entry.at_work()
 }
 
 /// Whether AI Juggler's own session works now, as the rail reads it: its
@@ -106,10 +99,15 @@ impl Need {
         }
     }
 
-    /// Of a session with no rail row yet, from its state alone.
+    /// Of an open session with no rail row yet, from its state alone.
     #[must_use]
-    pub fn asking(state: Option<&str>, probably: bool) -> Option<Self> {
-        (state == Some(ASKS_YOU)).then(|| Self::new("asks", probably))
+    pub fn of_state(entry: Option<&LiveEntry>) -> Option<Self> {
+        let entry = entry?;
+        match entry.state? {
+            State::AsksYou => Some(Self::new("asks", entry.probably)),
+            State::DoneReview => Some(Self::new("review", false)),
+            _ => None,
+        }
     }
 
     /// Whether the rail counts it (D-117: a note is listed, never counted).
@@ -151,15 +149,20 @@ impl Needs {
         self.0.get(&format!("s:{}", row.id)).cloned()
     }
 
+    /// The one listed about another app's session, by its account and the
+    /// tool's id for it.
+    #[must_use]
+    pub fn about(&self, account: &str, id: &str) -> Option<&Need> {
+        self.0.get(&format!("c:{account}/{id}"))
+    }
+
     /// Another app's session's, by the same rule.
     #[must_use]
     pub fn theirs(&self, row: &ConversationInfo) -> Option<Need> {
         if row.unlisted.is_some() || row.archived_here {
             return needs::conversation_kind(row, None).map(|kind| Need::new(kind, row.probably));
         }
-        self.0
-            .get(&format!("c:{}/{}", row.account_id, row.id))
-            .cloned()
+        self.about(&row.account_id, &row.id).cloned()
     }
 }
 
@@ -181,6 +184,11 @@ mod tests {
         assert_eq!(
             Standing::of(Some(&review), false, false),
             Standing::Finished
+        );
+        assert_eq!(
+            Standing::of(Some(&review), true, false),
+            Standing::Finished,
+            "its row says Done, review it, with what still runs beside it"
         );
         assert_eq!(Standing::of(None, true, false), Standing::Working);
         assert_eq!(Standing::of(None, false, true), Standing::Paused);

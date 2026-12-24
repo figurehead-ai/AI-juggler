@@ -147,6 +147,13 @@ pub enum Observed {
         /// How.
         outcome: TurnOutcome,
     },
+    /// 0.5.16: between turns, something the session started works in the
+    /// background now (`true`: also said after each move it makes
+    /// meanwhile), or the last of it is done (`false`).
+    BackgroundWork {
+        /// Whether it still runs.
+        running: bool,
+    },
     /// An ask opened.
     AskOpened,
     /// An ask was answered or withdrawn.
@@ -204,6 +211,7 @@ impl Observed {
                 SessionState::LimitHit => Observes::LIMIT_HITS,
                 _ => Observes::STATES,
             },
+            Self::BackgroundWork { .. } => Observes::STATES,
             Self::TurnEnded { .. } => Observes::TURN_ENDS,
             Self::AskOpened | Self::AskResolved => Observes::ASKS,
             Self::RunwayLeft { .. } | Self::RunwayReset => Observes::RUNWAY,
@@ -223,6 +231,7 @@ impl Observed {
             Self::Started => "started",
             Self::StateEntered { .. } => "state_entered",
             Self::TurnEnded { .. } => "turn_ended",
+            Self::BackgroundWork { .. } => "background_work",
             Self::AskOpened => "ask_opened",
             Self::AskResolved => "ask_resolved",
             Self::Ended { .. } => "ended",

@@ -7,6 +7,7 @@ import type { QuotaSnapshotInfo } from "./QuotaSnapshotInfo";
 import type { ResumeRefusalInfo } from "./ResumeRefusalInfo";
 import type { RuntimeInfo } from "./RuntimeInfo";
 import type { StartedWorkInfo } from "./StartedWorkInfo";
+import type { StillRunningInfo } from "./StillRunningInfo";
 import type { TokenCountsInfo } from "./TokenCountsInfo";
 
 /**
@@ -98,6 +99,11 @@ subtask_count: number | null,
  * "Working now" counts. Left out when nothing does.
  */
 started_work?: StartedWorkInfo, 
+/**
+ * 0.5.16: what still runs of what it started, as its conversation's
+ * row has it (`ConversationInfo::still_running`).
+ */
+still_running?: StillRunningInfo, 
 /**
  * I-09: git branch of the working directory, parsed from
  * `.git/HEAD` (no subprocess); `null` for non-git or detached.

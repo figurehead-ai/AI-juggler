@@ -13,7 +13,9 @@ import { ASKS_PROBABLY, asksWord, attentionLevel, highest, noticeLevel, stuckWor
 import { isActiveStatus } from "../components/indicator";
 import { appOfConversation, appOfSession } from "./app-of";
 import { liveOutside, outside } from "./conversations";
-import { sessionState } from "./rail-items";
+import { conversationItem, sessionState } from "./rail-items";
+import { atWork } from "./rail-state-words";
+import { seenAt } from "./seen";
 
 /** What waits on you in one project, by kind of need; `levels`: each
  * kind's highest level (D-117, `noticeLevel`: a need read without it
@@ -128,11 +130,11 @@ export function openByProject(sessions: InstanceInfo[], conversations: Conversat
  * agree): a session starting or running with nothing asking, another
  * app's conversation the rail says is working. */
 export function sessionWorking(session: InstanceInfo): boolean {
-  return sessionState(session).state === "working";
+  return atWork(sessionState(session).state);
 }
 
 export function conversationWorking(conversation: ConversationInfo): boolean {
-  return conversation.live && conversation.state === "working";
+  return conversation.live && atWork(conversationItem(conversation, () => null, seenAt(conversation)).state);
 }
 
 /** "3 sessions · 2 working", or "No sessions" (H12: never "open"). */

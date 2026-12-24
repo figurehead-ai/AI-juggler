@@ -5,7 +5,7 @@
  * adapter declares for a desktop app (D-66) arrives the same way, with no
  * branch per app here. AJ-E3404: any other session (`route: null`, or a
  * conversation-index one) gets its choice in this same spot
- * (`ReplyHeld`: why, Go to, Continue here…). AJ-E3405's quick-reply sheet
+ * (`ReplyHeld`: why, and Go to it). AJ-E3405's quick-reply sheet
  * holds this same area: one composer, one answer path.
  *
  * The caps are read again when the session's state changes (its
@@ -15,7 +15,6 @@
 import { useEffect, useState, type JSX } from "react";
 import { onRuntimeChanged } from "../../lib/ipc/runtime";
 import { replyCaps, type ReplyCapsInfo, type ReplySentInfo } from "../../lib/ipc/reply";
-import { focusHandover } from "../../lib/handover-focus";
 import { Composer } from "./Composer";
 import { ReplyHeld } from "./ReplyHeld";
 import type { SessionModel } from "./model";
@@ -60,7 +59,6 @@ export function ReplyArea({
   className = "",
   model,
   onGoTo,
-  onContinue,
   answeredAbove = false,
   focusOnOpen = false,
 }: {
@@ -75,11 +73,8 @@ export function ReplyArea({
   model?: SessionModel;
   /** AJ-E3404: the page's own Go to, by the session's id. */
   onGoTo?: () => void;
-  /** AJ-E3404: Continue here…; by default the page's own Switch account…
-   * (its switch list, by the session's switch key), CLI Apps first. */
-  onContinue?: () => void;
   /** AJ-E3404: the question card above already says where to answer it
-   * and has Go to it: the choice keeps only Continue here…. */
+   * and has Go to it: nothing more is said here. */
   answeredAbove?: boolean;
   /** AJ-E3405: the quick-reply sheet puts the keyboard in the box. */
   focusOnOpen?: boolean;
@@ -95,11 +90,10 @@ export function ReplyArea({
   }
   // Still reading how it can be answered: nothing yet (no flash of the choice).
   if (!model || (sessionId && caps === null)) return null;
-  const switchKey = model.switchSource;
   return (
     // Empty when the choice folds to nothing (the question card above has it all).
     <div className={`${className} empty:hidden`} data-testid="reply-area" data-route="none">
-      <ReplyHeld model={model} draft={draft} onGoTo={onGoTo} answeredAbove={answeredAbove} onContinue={onContinue ?? (() => void focusHandover(switchKey, { cliFirst: true }))} />
+      <ReplyHeld model={model} draft={draft} onGoTo={onGoTo} answeredAbove={answeredAbove} />
     </div>
   );
 }

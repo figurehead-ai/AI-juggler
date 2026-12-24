@@ -56,8 +56,8 @@ pub struct ConversationInfo {
     pub places: Vec<PlaceInfo>,
     /// The first place's process id.
     pub pid: Option<u32>,
-    /// Its state in E21's words: `asks_you`, `working`, `idle` or
-    /// `done_review`; `None` when it isn't open or the tool doesn't say.
+    /// Its state in E21's words: `asks_you`, `working`,
+    /// `working_background`, `idle` or `done_review`; `None` when it isn't open or the tool doesn't say.
     pub state: Option<String>,
     /// AJ-E2107: the state was worked out (from the transcript's tail),
     /// not recorded by the tool: the UI says "probably".
@@ -101,6 +101,13 @@ pub struct ConversationInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub started_work: Option<crate::features::subagents::dto::StartedWorkInfo>,
+    /// 0.5.16: what the session started that still runs in the background
+    /// (its commands), or a server it left on; left out when
+    /// nothing does, or it can't be known. The state words read it, and
+    /// nothing else works it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub still_running: Option<crate::features::conversations::still_running::StillRunningInfo>,
     /// rc21: why its tool won't resume it by its id (a copy an older AI
     /// Juggler made), with the way out (`features::launch::resume_gate`);
     /// left out when it does.
@@ -127,6 +134,22 @@ pub struct ConversationInfo {
 }
 
 impl ConversationInfo {
+    /// 0.5.16: whether something of it runs now: a turn, or what it started
+    /// in the background (once its reply is done, looked at or not). One
+    /// that asks you waits, whatever else runs.
+    #[must_use]
+    pub fn at_work(&self) -> bool {
+        self.live
+            && match self.state.as_deref() {
+                Some("working") => true,
+                Some("asks_you") => false,
+                _ => self
+                    .still_running
+                    .as_ref()
+                    .is_some_and(|still| still.at_work),
+            }
+    }
+
     /// ADR-0032: the App it belongs to, as the list decided it
     /// ([`Self::app`]); a row made without one (a test's) by `app_of`.
     #[must_use]

@@ -43,6 +43,7 @@ import { OpenOriginal } from "./OpenOriginal";
 import { OpenInPlace } from "./OpenInPlace";
 import { WhyButton } from "./WhyTip";
 import { useOwnRoom } from "../lib/own-room-notices";
+import { useSeen } from "../lib/seen";
 import { ownRoomWantsSwitch } from "./SwitchAccountButton";
 import { Bone } from "./skeleton";
 
@@ -136,6 +137,7 @@ export function ConversationPage({
 /** The page's model, the same object while nothing it shows has changed
  * (a list refresh hands over new rows with the same values). */
 function useStableModel(conversation: ConversationInfo): SessionModel {
+  useSeen(); // looked at now: its state here changes with its rail row's
   const next = fromConversation(conversation);
   const json = JSON.stringify(next);
   // eslint-disable-next-line react-hooks/exhaustive-deps

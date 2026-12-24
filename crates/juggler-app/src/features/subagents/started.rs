@@ -164,17 +164,6 @@ pub fn open_now(
     model: &LiveModel,
     own: &[(&SessionKey, &str)],
 ) -> HashMap<SessionKey, bool> {
-    let works = |entry: &LiveEntry| standing::works(entry.state.map(State::word));
-    let mut open: HashMap<SessionKey, bool> = HashMap::new();
-    for (account, tool, id) in state.conversations.live_keys() {
-        if let Some(entry) = state.conversations.live_entry(&account, &tool, &id) {
-            *open.entry((tool, id)).or_default() |= works(&entry);
-        }
-    }
-    for entry in &model.entries {
-        open.entry((entry.tool.clone(), entry.session_id.clone()))
-            .or_insert_with(|| works(entry));
-    }
     // Only one another session started is asked about: the rest have no
     // place in any count of started ones.
     let started: HashSet<(&str, &str)> = model
@@ -182,6 +171,29 @@ pub fn open_now(
         .iter()
         .map(|link| (link.tool.as_str(), link.session_id.as_str()))
         .collect();
+    // Read only when such a one's row can say it needs you over its work.
+    let needs = std::cell::OnceCell::new();
+    let needs = || needs.get_or_init(|| Needs::read(state));
+    let works = |account: Option<&str>, entry: &LiveEntry| {
+        let need = match (account, entry.state) {
+            _ if !standing::works(entry) => return false,
+            (_, Some(State::Working)) => None,
+            _ if !started.contains(&(&entry.tool, &entry.session_id)) => None,
+            (Some(account), _) => needs().about(account, &entry.session_id).cloned(),
+            (None, _) => Need::of_state(Some(entry)),
+        };
+        Standing::of(need.as_ref(), true, false) == Standing::Working
+    };
+    let mut open: HashMap<SessionKey, bool> = HashMap::new();
+    for (account, tool, id) in state.conversations.live_keys() {
+        if let Some(entry) = state.conversations.live_entry(&account, &tool, &id) {
+            *open.entry((tool, id)).or_default() |= works(Some(&account), &entry);
+        }
+    }
+    for entry in &model.entries {
+        open.entry((entry.tool.clone(), entry.session_id.clone()))
+            .or_insert_with(|| works(None, entry));
+    }
     let own: HashMap<&str, &SessionKey> = own
         .iter()
         .filter(|(key, _)| started.contains(&(key.0.as_str(), key.1.as_str())))
@@ -191,10 +203,9 @@ pub fn open_now(
         return open;
     }
     let ids: Vec<String> = own.keys().map(|id| (*id).to_owned()).collect();
-    let needs = Needs::read(state);
     for row in own_rows(state, &ids).unwrap_or_default() {
         if let Some(key) = own.get(row.id.as_str()) {
-            let standing = Standing::of(needs.own(&row).as_ref(), own_works(&row), false);
+            let standing = Standing::of(needs().own(&row).as_ref(), own_works(&row), false);
             open.insert((*key).clone(), standing == Standing::Working);
         }
     }
@@ -411,10 +422,7 @@ fn info(
             .cloned(),
     };
     let summary = conversation.map(|c| &c.summary);
-    let word = entry
-        .as_ref()
-        .and_then(|entry| entry.state)
-        .map(State::word);
+    let word = entry.as_ref().and_then(LiveEntry::word);
     let probably = entry.as_ref().is_some_and(|entry| entry.probably);
     let (instance, theirs) = match row {
         Some(RailRow::Own(row)) => (Some(Box::new(row)), None),
@@ -424,12 +432,12 @@ fn info(
     // What its rail row says, from the row that one is made from.
     let (need, works, paused) = match (&instance, &theirs) {
         (Some(row), _) => (needs.own(row), own_works(row), row.parked.is_some()),
-        (None, Some(row)) => (
-            needs.theirs(row),
-            standing::works(word),
-            row.paused.is_some(),
+        (None, Some(row)) => (needs.theirs(row), row.at_work(), row.paused.is_some()),
+        (None, None) => (
+            Need::of_state(entry.as_ref()),
+            entry.as_ref().is_some_and(standing::works),
+            false,
         ),
-        (None, None) => (Need::asking(word, probably), standing::works(word), false),
     };
     let last_activity_ms = link
         .and_then(|link| link.last_activity_ms)

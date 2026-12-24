@@ -257,6 +257,7 @@ fn rows_of(
                 // AJ-E1520: `features::subagents::count` fills it; null until read.
                 subtask_count: None,
                 started_work: None,
+                still_running: None,
                 app_archived: marks.app_archived(
                     &conversation.account_id,
                     &conversation.tool,
@@ -582,10 +583,11 @@ fn with_live(
         .map(|place| place_info(place, folders))
         .collect();
     info.pid = info.places.first().map(|place| place.pid);
-    info.state = entry.state.map(|state| state.word().to_owned());
+    info.state = entry.word().map(ToOwned::to_owned);
     info.probably = entry.probably && info.state.is_some();
     info.viewed_ms = entry.viewed_ms;
     info.background = entry.background;
+    info.still_running = entry.still.info();
     if let Some(title) = &entry.app_title {
         info.title = Some(title.clone());
     }

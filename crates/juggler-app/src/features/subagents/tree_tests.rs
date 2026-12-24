@@ -504,10 +504,7 @@ fn look_at(state: &Arc<AppState>, account: &str, started: &[(&str, Option<State>
         session_id: id.into(),
         places: Vec::new(),
         state: Some(state),
-        probably: false,
-        viewed_ms: None,
-        app_title: None,
-        background: false,
+        ..LiveEntry::default()
     };
     let model = LiveModel {
         entries: std::iter::once(entry("plan", State::Idle))

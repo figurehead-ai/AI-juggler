@@ -521,10 +521,23 @@ pub fn described(
 ) -> Vec<crate::features::sessions::dto::InstanceInfo> {
     for row in &mut rows {
         row.runtime = state.runtime.info(&row.id);
+        // 0.5.16: the one decision with what it started that still runs
+        // (`still_running`), so a row never reads idle beside it.
+        let still = row
+            .account_id
+            .as_deref()
+            .zip(row.conversation_id.as_deref())
+            .map(|(account, id)| still_running::of(state, account, &row.provider, id))
+            .unwrap_or_default();
+        row.still_running = still.info();
+        if let Some(runtime) = &mut row.runtime {
+            runtime.state = still_running::word_of(runtime.state.take(), still);
+        }
     }
     rows
 }
 
+use crate::features::conversations::still_running;
 use crate::state::AppState;
 
 /// The rc19 walk: a resume that sat in Claude Code's own Resume picker

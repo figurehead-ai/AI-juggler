@@ -42,7 +42,7 @@ describe("F98 Quit…'s confirm", () => {
     render(<RestartAppDialog ask={{ placeId: PLACE.id, name: "Claude app · work", open: 1, working: 1, quit: true, keepAlive: true }} onClose={() => undefined} />);
     const dialog = screen.getByRole("alertdialog", { name: "Quit Claude app · work?" });
     expect(within(dialog).getByTestId("restart-body").textContent).toBe(
-      "1 session is working in it. Its turn stops now; its conversation is kept and can be resumed. AI Juggler quits it and waits for it to close. It stays closed until you start it again; Keep alive won't reopen it.",
+      "1 session is working in it. Its work stops now; its conversation is kept and can be resumed. AI Juggler quits it and waits for it to close. It stays closed until you start it again; Keep alive won't reopen it.",
     );
     expect(within(dialog).getByRole("button", { name: "Quit" })).toBeTruthy();
     expect(document.activeElement?.textContent).toBe("Cancel");

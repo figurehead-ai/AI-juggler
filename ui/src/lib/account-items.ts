@@ -9,6 +9,7 @@ import { cliAppId } from "./app-name";
 import type { AppModel } from "./apps";
 import { appItems, openHere } from "./app-items";
 import type { RailItem } from "./rail-items";
+import { atWork } from "./rail-state-words";
 
 /** The Account's sessions (archived ones left out): open first, then the
  * most recent. */
@@ -166,7 +167,7 @@ function appRows(apps: readonly AppModel[], items: readonly RailItem[], byConver
         app,
         sessions: mine.length,
         open: mine.filter(openHere).length,
-        working: mine.filter((item) => openHere(item) && item.state === "working" && item.need === null).length,
+        working: mine.filter((item) => openHere(item) && atWork(item.state) && item.need === null).length,
         lastMs: Math.max(mine[0]?.lastMs ?? 0, app.place?.seen_ms ?? 0),
         lastCwd: newestCwd(mine),
       };

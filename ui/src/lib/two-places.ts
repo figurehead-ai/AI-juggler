@@ -14,6 +14,7 @@
  * with AI Juggler's session to stop (the other app's process is never
  * touched, D-28).
  */
+import { restState } from "./rail-state-words";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ConversationInfo, PlaceInfo } from "./ipc/conversations";
 
@@ -34,6 +35,7 @@ interface Item {
   session: InstanceInfo | null;
   need: unknown;
   state: string;
+  still?: ConversationInfo["still_running"] | null;
   twoPlaces?: TwoPlaces | null;
 }
 
@@ -67,7 +69,7 @@ export function withEveryPlace<T extends Item>(items: T[], sessions: readonly In
     const row = mirror({ ...c, places, pid: held.app.pid });
     const two = held.two ? { ours: held.ours, alsoIn: ownApp } : null;
     // Calm: what asks or waits for review is said once, on the session's row.
-    const state = row.state === "asks_you" || row.state === "done_review" ? "idle" : row.state;
+    const state = row.state === "asks_you" || row.state === "done_review" ? restState(row.still) : row.state;
     added.push({ ...row, need: null, state, twoPlaces: two, ...(two ? { alsoIn: [] } : {}) });
     if (two) noted.set(`s:${held.ours.id}`, { ours: held.ours, alsoIn: held.app.label || held.app.shown || held.app.app });
   }

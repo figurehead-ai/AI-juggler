@@ -60,6 +60,14 @@ export function useSeen(): Record<string, number> {
   );
 }
 
+/** When the user last looked at `c` in AI Juggler, for a row that works out
+ * its words outside a list of items: the rail, a page's header and every
+ * list read the same mark, so they say the same word (0.5.16). */
+export function seenAt(c: { account_id: string; id: string }): number | null {
+  load();
+  return marks[`c:${c.account_id}/${c.id}`] ?? null;
+}
+
 /** The user opened or went to it now. */
 export function markSeen(accountId: string, conversationId: string, at = Date.now()): void {
   load();

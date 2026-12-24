@@ -6,6 +6,7 @@
  */
 import { showInFeed } from "./feed-state";
 import { sessionState } from "./rail-items";
+import { atWork } from "./rail-state-words";
 import { showInRail } from "./rail-view";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 
@@ -15,7 +16,7 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
  * on the rail) too. The backend's equal is
  * `sessions::read_model::working_now`. */
 export function runningNow(rows: readonly InstanceInfo[]): number {
-  return rows.filter((row) => sessionState(row).state === "working").length;
+  return rows.filter((row) => atWork(sessionState(row).state)).length;
 }
 
 export interface HomeCount {

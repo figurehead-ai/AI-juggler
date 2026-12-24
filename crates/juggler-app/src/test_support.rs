@@ -152,6 +152,7 @@ pub(crate) fn conversation(id: &str) -> crate::features::conversations::dto::Con
         inactive: false,
         subtask_count: None,
         started_work: None,
+        still_running: None,
         app_archived: false,
         archived_here: false,
         app_unlisted: false,
@@ -833,10 +834,7 @@ pub(crate) fn live_look(
                 app_session: None,
             }],
             state: Some(state),
-            probably: false,
-            viewed_ms: None,
-            app_title: None,
-            background: false,
+            ..LiveEntry::default()
         })
         .collect();
     crate::features::conversations::ConversationIndex::look_for_test(

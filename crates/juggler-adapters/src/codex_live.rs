@@ -66,6 +66,21 @@ pub fn is_session_server(exe: Option<&Path>, args: &[String]) -> bool {
     codex && args.iter().skip(1).any(|arg| arg == "app-server")
 }
 
+/// 0.5.16: whether a process a session started runs a command its agent
+/// asked for: Codex runs each as `<shell> -lc <script>`, alone or under its
+/// sandbox. An MCP server can be set up the same way in `config.toml`; one
+/// that says so is none. Another shape (its helpers, a plain `-c`) is no
+/// command: nothing is claimed.
+#[must_use]
+pub fn runs_command(_exe: Option<&Path>, args: &[String]) -> bool {
+    args.windows(3).any(|words| {
+        let shell = Path::new(&words[0]).file_name().and_then(|n| n.to_str());
+        matches!(shell, Some("zsh" | "bash" | "sh" | "fish"))
+            && words[1] == "-lc"
+            && !words[2].contains("mcp")
+    })
+}
+
 /// The Codex app's id in the host registry.
 pub const CODEX_APP_HOST: &str = "codex-app";
 
@@ -85,6 +100,29 @@ mod tests {
 
     const ID: &str = "019a1b2c-3d4e-7f80-9a1b-2c3d4e5f6a7b";
     const OTHER: &str = "019a1b2c-3d4e-7f80-9a1b-2c3d4e5f6a7c";
+
+    /// 0.5.16: a command its agent ran, alone or in the sandbox, never a
+    /// helper, a status call or an MCP server.
+    #[test]
+    fn a_command_is_a_login_shell_running_a_script() {
+        let runs = |args: &[&str]| {
+            let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+            runs_command(None, &args)
+        };
+        assert!(runs(&["/bin/zsh", "-lc", "./watch.sh"]));
+        assert!(runs(&[
+            "/usr/bin/sandbox-exec",
+            "-p",
+            "(version 1)",
+            "--",
+            "/bin/bash",
+            "-lc",
+            "make",
+        ]));
+        assert!(!runs(&["/bin/sh", "-c", "git status"]));
+        assert!(!runs(&["node", "/opt/node_repl.js"]));
+        assert!(!runs(&["/bin/bash", "-lc", "npx docs-mcp-server"]));
+    }
 
     #[test]
     fn held_locks_and_rollouts_name_their_threads_once() {

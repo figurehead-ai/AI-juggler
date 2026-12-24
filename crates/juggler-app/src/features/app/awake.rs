@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use juggler_core::model::SessionStatus;
 use juggler_supervisor::awake::{AwakeKeeper, AwakePlan};
 
+use crate::features::conversations::still_running;
 use crate::settings_policy::SessionPrefsInfo;
 use crate::state::AppState;
 
@@ -56,7 +57,7 @@ pub fn plan(
 /// records, next to the sessions read model's own. A conversation an AI
 /// Juggler session runs is that session's row (`seen::outside_open`
 /// leaves it out), so it counts once.
-fn counts(state: &Arc<AppState>) -> (u32, u32) {
+pub(crate) fn counts(state: &Arc<AppState>) -> (u32, u32) {
     let here = crate::commands::local_machine_id(state);
     // Read before the storage lock: the index takes it for a moment.
     let open = crate::features::sessions::seen::outside_open(state);
@@ -69,13 +70,29 @@ fn counts(state: &Arc<AppState>) -> (u32, u32) {
         .iter()
         .filter(|record| record.machine == here)
         .map(|record| record.status);
-    tally(statuses, open.iter().map(|row| row.state.as_deref()))
+    tally(
+        statuses,
+        open.iter().map(|row| {
+            let behind = row
+                .still_running
+                .as_ref()
+                .is_some_and(|still| still.at_work);
+            // Done or asking, a command it started still runs.
+            if behind && row.state.as_deref() != Some("working") {
+                Some(still_running::WORD)
+            } else {
+                row.state.as_deref()
+            }
+        }),
+    )
 }
 
 /// Pure: (working, supervised) from the sessions read model's statuses
 /// and each open conversation's state. Supervised = open (followed, so no
 /// App Nap); working = running or starting, or a conversation its tool
-/// says is `working` (not waiting for the user, idle or at a limit).
+/// says is `working`, or one with something of its own at work in the
+/// background (0.5.16: the Mac asleep would stop it), never one waiting for
+/// the user, idle or at a limit.
 fn tally<'a>(
     statuses: impl Iterator<Item = SessionStatus>,
     open: impl Iterator<Item = Option<&'a str>>,
@@ -91,7 +108,7 @@ fn tally<'a>(
     }
     for state in open {
         supervised = supervised.saturating_add(1);
-        if state == Some("working") {
+        if matches!(state, Some("working" | still_running::WORD)) {
             working = working.saturating_add(1);
         }
     }

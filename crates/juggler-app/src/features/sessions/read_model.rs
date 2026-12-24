@@ -583,6 +583,7 @@ fn session_info_of(joins: &mut RowJoins<'_>, record: &SessionRecord) -> Instance
         // AJ-E1520: `features::subagents::count::counted` fills it; null until read.
         subtask_count: None,
         started_work: None,
+        still_running: None,
         git_branch: crate::worktree::branch_of(&record.cwd),
         // AJ-E1002: changed + untracked from the cached git status
         // (refreshed in the background, at most every 30 s; live Instances

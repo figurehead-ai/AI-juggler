@@ -17,7 +17,7 @@ legend: the same four levels, in short.
 | **Broken** | Work stopped, or will be lost, and only you can get it going again: a session stopped with an error, a limit reached with no other account that has room, an account out while a session runs on it, a switch that failed. | A red **✕** (or **⊘**) and its words, such as "Stopped with an error". At most one red-tinted block in an area. |
 | **Needs you** | Work waits on your decision. Nothing is lost while it waits: a session asks you something, may be stuck, reached a limit with somewhere to continue, or its app needs you to sign in. | An amber dot and its words, such as "Asks you". A hollow ring when AI Juggler worked it out rather than being told: "Probably asks you", "Probably stuck". |
 | **To review** | Good to know, nothing to do now: a session finished something for you to look at, an account running low that nothing open depends on, an update. | A quiet green **✓** or a small mark in its colour; the words stay plain. Listed under **To review** at the end of Needs you. |
-| **Calm** | Running as it should: working, open and idle, ended, plenty of room, and every count, project and time. | Plain words and no colour. A working session has a still teal dot; an idle or ended one, a grey dot. |
+| **Calm** | Running as it should: working (in the background too), open and idle, ended, plenty of room, and every count, project and time. | Plain words and no colour. A working session has a still teal dot; an idle or ended one, a grey dot. |
 
 ## What is counted
 

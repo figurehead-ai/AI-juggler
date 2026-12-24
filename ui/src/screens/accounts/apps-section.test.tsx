@@ -33,8 +33,8 @@ describe("AJ-E3208 the Apps, in order", () => {
 describe("D-71 Restart, after a confirm", () => {
   it("says what it stops", () => {
     expect(restartWords(0, 0)).toBe("Nothing is open in it now.");
-    expect(restartWords(1, 1)).toMatch(/^1 session is working in it\. Its turn stops now/);
-    expect(restartWords(2, 2)).toMatch(/^2 sessions are working in it\. Their turns stop now/);
+    expect(restartWords(1, 1)).toMatch(/^1 session is working in it\. Its work stops now/);
+    expect(restartWords(2, 2)).toMatch(/^2 sessions are working in it\. Their work stops now/);
     // The go sitting: one open and idle is "open", never "working".
     expect(restartWords(1, 0)).toMatch(/^1 session is open in it, none working\. It closes; its conversation is kept/);
     expect(restartWords(3, 1)).toMatch(/^1 session is working in it \(2 more open\)\./);
