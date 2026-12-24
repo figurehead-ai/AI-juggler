@@ -118,6 +118,9 @@ pub struct Seen {
     pub rail: RailState,
     /// Why it needs you, when it does.
     pub need: Option<Need>,
+    /// A need the user snoozed: its word stays, and nothing counts or
+    /// lights it.
+    pub snoozed: Option<Need>,
     /// Worked out, not recorded.
     pub probably: bool,
 }
@@ -127,12 +130,13 @@ impl Seen {
     /// ("Probably asks you").
     #[must_use]
     pub fn word(&self) -> String {
-        match self.need {
+        match self.need.or(self.snoozed) {
             Some(Need::Limit) => "Limit reached".to_owned(),
             Some(Need::Resume) => "Room again".to_owned(),
             Some(Need::Failed) => "Stopped with an error".to_owned(),
             Some(Need::Stuck) => "Probably stuck".to_owned(),
             Some(Need::Review) => RailState::DoneReview.word().to_owned(),
+            Some(Need::Asks) if self.snoozed.is_some() => RailState::AsksYou.word().to_owned(),
             Some(Need::Asks) | None if self.probably => {
                 format!("Probably {}", self.rail.word().to_lowercase())
             }
@@ -172,8 +176,7 @@ pub fn own_session(
     snoozed: bool,
 ) -> Seen {
     let raw = needs_attention.or_else(|| NEED_STATUSES.contains(&status).then_some(status));
-    let attention = if snoozed { None } else { raw };
-    let need = match attention {
+    let said = match raw {
         Some("waiting_user") => Some(Need::Asks),
         Some("quota_blocked") => Some(Need::Limit),
         Some("limit_reset") => Some(Need::Resume),
@@ -182,7 +185,7 @@ pub fn own_session(
         _ => None,
     };
     let guessed = if matches!(
-        need,
+        said,
         Some(Need::Asks | Need::Stuck | Need::Limit | Need::Resume)
     ) {
         RailState::AsksYou
@@ -193,15 +196,16 @@ pub fn own_session(
     } else {
         RailState::Idle
     };
-    let exact = if snoozed {
-        None
-    } else {
-        runtime.and_then(RailState::parse)
+    let rail = match runtime.and_then(RailState::parse) {
+        _ if snoozed && said.is_some() && ENDED.contains(&status) => RailState::Ended,
+        _ if snoozed && said.is_some() => RailState::Idle,
+        exact => exact.unwrap_or(guessed),
     };
     Seen {
-        rail: exact.unwrap_or(guessed),
-        need,
-        probably: need == Some(Need::Stuck),
+        rail,
+        need: said.filter(|_| !snoozed),
+        snoozed: said.filter(|_| snoozed),
+        probably: said == Some(Need::Stuck),
     }
 }
 
@@ -232,6 +236,7 @@ pub fn other_session(
     Seen {
         rail,
         need,
+        snoozed: None,
         probably: rail == RailState::AsksYou && probably,
     }
 }

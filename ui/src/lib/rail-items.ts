@@ -24,7 +24,7 @@ import { shortName, tellFactsApart } from "./session-titles";
 import { waitingSince, type NeedRow } from "./waiting";
 import { endedWord } from "./ended-how";
 import { pausedOf, pausedWord } from "./left-behind";
-import { attentionLevel, itemLevel, levelTone, stuckWord } from "./attention";
+import { asksWord, attentionLevel, itemLevel, levelTone, stuckWord } from "./attention";
 import { isRailState, restState, stateWord } from "./rail-state-words";
 import { withEveryPlace, type TwoPlaces } from "./two-places";
 export { goToWhere } from "./go-to-where"; // moved out, so this list stays within its size
@@ -112,6 +112,7 @@ export interface RailItem {
   /** Worked out, not recorded: the word says "probably". */
   probably: boolean;
   need: Need | null;
+  snoozed?: Need | null; // a need the user snoozed: the row keeps its word, and nothing counts or lights it
   lastMs: number;
   viewedMs: number | null;
   live: boolean;
@@ -139,8 +140,9 @@ export { stateWord }; // its words live in `rail-state-words`, so this list stay
 
 /** Why it needs you, in a few words — the reason line ("Limit reached", "Probably stuck") —
  * else its state in words. One wording for every row that shows a session's state (AJ-E2104 Req.3). */
-export function needWord(item: Pick<RailItem, "need" | "state" | "probably"> & Partial<Pick<RailItem, "endedHow" | "session" | "paused">>): string {
-  switch (item.need) {
+export function needWord(item: Pick<RailItem, "need" | "state" | "probably"> & Partial<Pick<RailItem, "endedHow" | "session" | "paused" | "snoozed">>): string {
+  switch (item.need ?? item.snoozed) {
+    case "asks": return asksWord(item.probably);
     case "limit":
       return "Limit reached";
     case "resume": return "Room again"; // AJ-E2312 1: past its reset, nothing says it's at its limit
@@ -184,10 +186,10 @@ function folderOf(cwd: string | null): string {
 export function sessionItem(row: InstanceInfo, projectName: (id: string | null) => string | null, snoozed: boolean): RailItem {
   const raw = row.needs_attention ?? (NEED_STATUSES.has(row.status) ? (row.status as NonNullable<InstanceInfo["needs_attention"]>) : null);
   const parked = Boolean(row.parked); // SK-20: it read "Asks you" here (its need left out, its state kept)
-  const attention = snoozed || parked ? null : raw;
+  const attention = parked ? null : raw;
   // AJ-E2310: a turn AI Juggler's stop cut off waits for Resume, nothing
   // asks (the runtime lab 3: it read "Asks you").
-  const cutOff = !snoozed && row.attention?.rule === "turn_cut_off";
+  const cutOff = row.attention?.rule === "turn_cut_off";
   const ended = ENDED.has(row.status);
   // AJ-E2302/E2306: the tool's own word (its protocol or its hooks), never a guess; rc29: so is whether it asks.
   // rc20: only while it runs; an ended one never keeps what it said
@@ -198,9 +200,10 @@ export function sessionItem(row: InstanceInfo, projectName: (id: string | null) 
     : attention === "waiting_user" ? (exact && exact !== "asks_you" && exact !== "ended" ? null : "asks") : needOfAttention(attention);
   // D-117, the one rule (as the backend's `session_kind`): a need at level 0 is no need; a
   // parked session is calm (CI run 43777785232: its limit lit the folded rail, uncounted).
-  const need = said !== null && attentionLevel({ need: said, parked: row.parked != null }) > 0 ? said : null;
+  const needs = said !== null && attentionLevel({ need: said, parked: row.parked != null }) > 0 ? said : null;
+  const need = snoozed ? null : needs;
   const guessed: RailState = need === "asks" || need === "stuck" || need === "limit" || need === "resume" || need === "cut_off" ? "asks_you" : ended ? "ended" : ACTIVE.has(row.status) ? "working" : "idle";
-  const state: RailState = !snoozed && exact && isRailState(exact) ? exact : guessed;
+  const state: RailState = snoozed && needs !== null ? (ended ? "ended" : "idle") : exact && isRailState(exact) ? exact : guessed;
   return {
     key: `s:${row.id}`,
     session: row,
@@ -220,8 +223,9 @@ export function sessionItem(row: InstanceInfo, projectName: (id: string | null) 
     tool: row.provider,
     state,
     // "Looks stuck" is the supervisor's guess.
-    probably: need === "stuck",
+    probably: needs === "stuck",
     need,
+    snoozed: snoozed ? needs : null,
     lastMs: row.last_activity_ms ?? row.started_at_ms,
     viewedMs: null,
     live: ACTIVE.has(row.status) || attention !== null || (parked && row.attention?.rule === "limit_hit" /* its tool still open */),
@@ -317,7 +321,7 @@ export interface ItemInputs {
   /** The rail's pins of sessions other apps run, by key (`lib/rail-order`). */
   pins?: ReadonlySet<string>;
   /** D-49: the backend's Needs you, by item key (its word decides); H36, H37: `probably`, the keys whose state it worked out (else a stuck one is the supervisor's guess, an ask its row's). */
-  needOf?: ReadonlyMap<string, Need> & { readonly probably?: ReadonlySet<string> };
+  needOf?: ReadonlyMap<string, Need> & { readonly probably?: ReadonlySet<string>; readonly snoozed?: ReadonlyMap<string, Need> };
 }
 
 /** Every item: the session-table sessions, then the conversation-index ones. */
@@ -332,13 +336,14 @@ export function itemsOf({ sessions, conversations, projects, seen, snoozed = () 
   // D-49: what is in Needs you is the backend's (one list, one count).
   if (!needOf) return items;
   return items.map((item) => {
-    const need = needOf.get(item.key) ?? null;
-    const fact = needOf.probably?.has(item.key), guessed = need === "stuck" ? (fact ?? true) : need === "asks" && (fact ?? (item.session === null && item.probably)); // H36, H37: worked out, or reported
-    if (need === item.need && guessed === item.probably) return item;
+    const need = needOf.get(item.key) ?? null, hushed = need === null ? (needOf.snoozed?.get(item.key) ?? null) : null, says = need ?? hushed;
+    const fact = needOf.probably?.has(item.key), guessed = says === "stuck" ? (fact ?? true) : says === "asks" && (fact ?? (item.session === null && item.probably)); // H36, H37: worked out, or reported
+    if (need === item.need && hushed === (item.snoozed ?? null) && guessed === item.probably) return item;
     // The row's word follows the need (the 0.2 walk, F4: "Done, review it" on Home and in
     // the centre, "Working" on its rail row); D-117: with none, calm (unlit, as uncounted).
-    const state: RailState = need === null ? calmState(item) : (NEED_STATE[need] ?? item.state);
-    return { ...item, need, state, probably: guessed, live: item.live || (item.session !== null && need !== null) };
+    // Snoozed, it keeps its word (its page's header says it too) and is calm: not at work, not asking.
+    const state: RailState = hushed ? (item.live && item.state !== "ended" ? "idle" : "ended") : need === null ? calmState(item) : (NEED_STATE[need] ?? item.state);
+    return { ...item, need, snoozed: hushed, state, probably: guessed, live: item.live || (item.session !== null && need !== null) };
   });
 }
 

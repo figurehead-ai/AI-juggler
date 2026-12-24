@@ -78,7 +78,15 @@ export function useBackendNeeds(): BackendNeeds {
       byKey.set(row.subject, row.kind as Need);
       if (row.facts.probably === true) probably.add(row.subject);
     }
-    const needOf: NeedsOf = Object.assign(byKey, { probably });
+    // A snoozed one is no need (nothing counts or lights it): its row
+    // keeps the word its page's header has.
+    const snoozed = new Map<string, Need>();
+    for (const row of withoutArchived(list.items.filter((one) => one.snoozed), archived)) {
+      if (!SESSION_KINDS.has(row.kind)) continue;
+      snoozed.set(row.subject, row.kind as Need);
+      if (row.facts.probably === true) probably.add(row.subject);
+    }
+    const needOf: NeedsOf = Object.assign(byKey, { probably, snoozed });
     // D-117: only what waits on you or broke (L2, L3) counts, never a note.
     // NY1 (rc3a): the count is the rows' (the bell said 1 over its own
     // "You're all caught up"); the summary's only before the list answers,

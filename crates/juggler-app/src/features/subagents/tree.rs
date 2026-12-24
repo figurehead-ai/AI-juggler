@@ -125,7 +125,8 @@ impl<'a> Filter<'a> {
     }
 
     fn session(&self, session: &StartedSessionInfo) -> bool {
-        if self.attention && session.standing != Standing::Waiting {
+        // Snoozed, it still waits: under its heading, and in no count.
+        if self.attention && (session.standing != Standing::Waiting || session.snoozed) {
             return false;
         }
         let title = session.title.as_deref().unwrap_or_default().to_lowercase();
@@ -632,7 +633,9 @@ fn summary(forest: &Forest<'_>) -> SubagentsSummaryInfo {
             .is_some_and(|parent| forest.parts[parent].parent.is_none())
     }));
     let (failed, stopped, unknown) = (with("failed"), with("stopped"), with("unknown"));
-    let waiting = stand(Standing::Waiting);
+    let waiting = count(started().filter(|item| {
+        item.section == Some(Standing::Waiting) && !forest.parts[item.part].session.snoozed
+    }));
     SubagentsSummaryInfo {
         total: count(own()),
         running: with("running"),

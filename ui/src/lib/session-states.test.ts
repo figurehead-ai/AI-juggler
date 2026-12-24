@@ -8,8 +8,10 @@ import { describe, expect, it } from "vitest";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { StillRunningInfo } from "../types/generated/StillRunningInfo";
 import type { ConversationInfo } from "./ipc/conversations";
-import { conversationItem, needWord, sessionItem } from "./rail-items";
-import { fromConversation } from "../pages/session/model";
+import { rowState } from "../components/row/SessionRow";
+import { itemLevel } from "./attention";
+import { conversationItem, itemsOf, needWord, needsYou, sessionItem, type Need, type RailItem } from "./rail-items";
+import { fromConversation, fromInstance } from "../pages/session/model";
 import cases from "./fixtures/session-states.json";
 import { served } from "../test/fixtures";
 
@@ -53,6 +55,38 @@ describe("the header says the rail's word (0.5.16)", () => {
     const item = conversationItem(row, () => null, NOW + 1);
     expect(needWord(item)).toBe(word);
     expect(fromConversation(row, item).state.words).toBe(word);
+  });
+});
+
+describe("a snoozed need keeps its word, and nothing counts or lights it", () => {
+  const asking = other(cases.other.find((c) => c.state === "asks_you" && !c.probably)!);
+  const limited: InstanceInfo = { ...own(cases.own.find((c) => c.word === "Limit reached" && !c.snoozed)!) };
+  const both = () => itemsOf({
+    sessions: [limited],
+    conversations: [{ ...asking, session_id: null }],
+    projects: [],
+    seen: {},
+    needOf: Object.assign(new Map<string, Need>(), { snoozed: new Map<string, Need>([["s:s", "limit"], ["c:a1/c", "asks"]]) }),
+  }) as [RailItem, RailItem];
+
+  it("on the rail as in its page's header", () => {
+    const [session, conversation] = both();
+    expect(rowState(conversation, NOW).word).toBe("Asks you");
+    expect(fromConversation(asking).state.words).toBe("Asks you");
+    expect(rowState(session, NOW).word).toBe("Limit reached");
+    expect(fromInstance(limited).state.words).toBe("Limit reached");
+  });
+
+  it("calm, uncounted, and not at work", () => {
+    for (const item of both()) {
+      expect([item.need, itemLevel(item), item.state, rowState(item, NOW).dot]).toEqual([null, 0, "idle", "bg-faint"]);
+    }
+    expect(needsYou(both())).toEqual([]);
+  });
+
+  it("whose snooze ended with its need says what it is doing", () => {
+    const [item] = itemsOf({ sessions: [{ ...limited, status: "running" } as InstanceInfo], conversations: [], projects: [], seen: {}, snoozed: () => true, needOf: new Map() });
+    expect([item!.snoozed, needWord(item!)]).toEqual([null, "Working"]);
   });
 });
 

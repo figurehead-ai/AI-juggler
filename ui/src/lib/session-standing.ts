@@ -18,11 +18,13 @@ export function railKeyOf({ instance, conversation }: OfRail): string | null {
 }
 
 /** Its rail row, as the rail makes it; `null` when there is none to make. */
-export function railItemOf(session: OfRail & Pick<StartedSessionInfo, "need" | "need_probably">): RailItem | null {
+export function railItemOf(session: OfRail & Pick<StartedSessionInfo, "need" | "need_probably" | "snoozed">): RailItem | null {
   const key = railKeyOf(session);
   if (key === null) return null;
-  const { instance, conversation, need, need_probably } = session;
-  const needOf = Object.assign(new Map<string, Need>(need ? [[key, need as Need]] : []), { probably: new Set(need_probably ? [key] : []) });
+  const { instance, conversation, need, need_probably, snoozed } = session;
+  const said = new Map<string, Need>(need ? [[key, need as Need]] : []);
+  const none = new Map<string, Need>();
+  const needOf = Object.assign(snoozed ? none : said, { probably: new Set(need_probably ? [key] : []), snoozed: snoozed ? said : none });
   return itemsOf({ sessions: instance ? [instance] : [], conversations: conversation ? [conversation] : [], projects: [], seen: {}, needOf }).find((item) => item.key === key) ?? null;
 }
 

@@ -3,9 +3,9 @@
 //! the counts alike.
 //!
 //! No rule of the rail's is written here. What needs the user is Needs
-//! you's own list, a snoozed one left out ([`Needs`], as the rail, Home
-//! and the bell read it); whether a session works or is paused is said by
-//! the row its rail row is made from.
+//! you's own list ([`Needs`], as the rail, Home and the bell read it; a
+//! snoozed one keeps its word and its place, and counts nowhere); whether a
+//! session works or is paused is said by the row its rail row is made from.
 
 use std::collections::HashMap;
 
@@ -73,7 +73,7 @@ pub fn works(entry: &LiveEntry) -> bool {
 }
 
 /// Whether AI Juggler's own session works now, as the rail reads it: its
-/// need is Needs you's to say (a snoozed one is none).
+/// need is Needs you's to say.
 #[must_use]
 pub fn own_works(row: &InstanceInfo) -> bool {
     working_now(&InstanceInfo {
@@ -89,6 +89,8 @@ pub struct Need {
     pub kind: String,
     /// It was worked out, not reported.
     pub probably: bool,
+    /// The user snoozed it: it still waits, and nothing counts it.
+    pub snoozed: bool,
 }
 
 impl Need {
@@ -96,6 +98,7 @@ impl Need {
         Self {
             kind: kind.to_owned(),
             probably,
+            snoozed: false,
         }
     }
 
@@ -117,7 +120,7 @@ impl Need {
     }
 }
 
-/// Needs you now, by what each is about, the snoozed ones left out.
+/// Needs you now, by what each is about, the snoozed ones too.
 pub struct Needs(HashMap<String, Need>);
 
 impl Needs {
@@ -127,13 +130,16 @@ impl Needs {
         let rows = state
             .storage
             .lock()
-            .map(|storage| centre::open_needs(&storage, crate::commands::now_millis(), usize::MAX))
+            .map(|storage| centre::open_needs_with_snoozed(&storage, crate::commands::now_millis()))
             .unwrap_or_default();
         Self(
             rows.into_iter()
                 .map(|row| {
-                    let probably = row.facts.probably == Some(true);
-                    (row.subject, Need::new(&row.kind, probably))
+                    let need = Need {
+                        snoozed: row.snoozed,
+                        ..Need::new(&row.kind, row.facts.probably == Some(true))
+                    };
+                    (row.subject, need)
                 })
                 .collect(),
         )

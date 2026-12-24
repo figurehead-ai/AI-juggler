@@ -173,7 +173,7 @@ function useNeedsMoved(rows: readonly SubagentRowInfo[], key: string | null): vo
         .flatMap(({ session }) => {
           const of = session && railKeyOf(session);
           const need = of ? (needOf.get(of) ?? null) : null;
-          return of && need !== session.need ? [`${of}=${need}`] : [];
+          return of && need !== (session.snoozed ? null : session.need) ? [`${of}=${need}`] : [];
         })
         .join();
   useEffect(() => {

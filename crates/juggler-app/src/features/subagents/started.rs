@@ -478,6 +478,7 @@ fn info(
         account_id: account,
         standing: Standing::of(need.as_ref(), works, paused),
         need_probably: need.as_ref().is_some_and(|need| need.probably),
+        snoozed: need.as_ref().is_some_and(|need| need.snoozed),
         need: need.map(|need| need.kind),
         instance,
         conversation: theirs,

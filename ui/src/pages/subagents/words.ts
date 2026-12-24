@@ -45,6 +45,7 @@ export function sessionLook(session: StartedSessionInfo, now: number = Date.now(
   if (sessionWorks(session)) return { ...STATUS.running!, word, hint: item?.state === "working_background" && item.still ? item.still.hint : "It is working now." };
   if (level === 3) return { ...STATUS.failed!, word, hint: "It stopped with an error: open it to see why." };
   if (level === 2) return { word, mark: "text-warning", text: "text-ink-2", ...(NEEDS[item?.need ?? "asks"] ?? NEEDS.asks!) };
+  if (item?.snoozed) return { word, mark: "text-muted", text: "text-muted", icon: (NEEDS[item.snoozed] ?? NEEDS.asks!).icon, hint: "You snoozed it: it still waits, and no count has it until the snooze ends." };
   if (session.standing === "paused") return { word, mark: "text-muted", text: "text-muted", icon: IconPause, hint: `${word}. It stopped partway and can carry on after the reset.` };
   if (item?.need === "review") return { word, mark: "text-success", text: "text-muted", icon: IconStateFinished, hint: item.still?.hint ?? "It finished something you haven't looked at yet." };
   return { word, mark: "text-muted", text: "text-muted", icon: IconStateStopped, hint: item?.still?.hint ?? (session.live ? "It is open, with no turn running now." : "It isn't running now.") };

@@ -65,6 +65,7 @@ export const started = (id: string, extra: Partial<StartedSessionInfo> = {}): St
   standing: extra.state === undefined || extra.state === "working" ? "working" : extra.state === "asks_you" ? "waiting" : "finished",
   need: null,
   need_probably: false,
+  snoozed: false,
   tokens: null,
   ...extra,
 });

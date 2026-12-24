@@ -681,11 +681,11 @@ fn a_started_session_stands_where_its_rail_row_says() {
     let info = tab();
     let of = |info: &SubagentsInfo, id: &str| {
         let session = row(info, &format!("s:{id}")).session.clone().unwrap();
-        (session.need, session.standing)
+        (session.need, session.standing, session.snoozed)
     };
     let on_project = super::project::project_impl(&state, &project, &query, &page).unwrap();
     for (id, _, need, standing) in own {
-        let wanted = (need.map(str::to_owned), standing);
+        let wanted = (need.map(str::to_owned), standing, false);
         assert_eq!(of(&info, id), wanted, "{id} in the tab");
         assert_eq!(of(&on_project, id), wanted, "{id} on the project page");
         let session = row(&info, &format!("s:{id}")).session.clone().unwrap();
@@ -694,7 +694,7 @@ fn a_started_session_stands_where_its_rail_row_says() {
     }
     assert_eq!(
         of(&info, "asks"),
-        (Some("asks".to_owned()), Standing::Waiting)
+        (Some("asks".to_owned()), Standing::Waiting, false)
     );
     assert_eq!(of(&info, "paused").1, Standing::Paused);
     let paused = row(&info, "s:paused").session.clone().unwrap();
@@ -729,7 +729,7 @@ fn a_started_session_stands_where_its_rail_row_says() {
     let started = plan.started_work.unwrap_or_default();
     assert_eq!((started.sessions, info.summary.sessions_working), (1, 1));
 
-    // Snoozed, it waits for nobody, as in the rail.
+    // Snoozed, it keeps its word and its place, and nothing counts it.
     centre::snooze(
         &state.storage.lock().unwrap(),
         "s:own-limit",
@@ -737,12 +737,18 @@ fn a_started_session_stands_where_its_rail_row_says() {
         now,
     )
     .unwrap();
-    assert_eq!(of(&tab(), "limit"), (None, Standing::Finished));
+    let info = tab();
+    let limit = Some("limit".to_owned());
+    assert_eq!(of(&info, "limit"), (limit, Standing::Waiting, true));
+    assert_eq!(
+        (info.summary.sessions_waiting, info.summary.attention),
+        (3, 3)
+    );
 
     // Its need ended: it leaves with it.
     sources.sessions.retain(|row| row.id != "own-stuck");
     needs::refresh_from(&state, &sources, now + 1);
-    assert_eq!(of(&tab(), "stuck"), (None, Standing::Finished));
+    assert_eq!(of(&tab(), "stuck"), (None, Standing::Finished, false));
 }
 
 /// From the records to the word: a started session whose reply ended with a

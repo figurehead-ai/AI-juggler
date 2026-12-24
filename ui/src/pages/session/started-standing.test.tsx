@@ -43,7 +43,7 @@ const CASES: { id: string; what: string; under: string; word: string; row: Parti
   { id: "broke", what: "stopped with an error", under: "Waiting for you", word: "Stopped with an error", row: { standing: "waiting", need: "failed", live: false, state: null, instance: own("broke", { status: "failed", needs_attention: "failed" }) } },
   { id: "paused", what: "paused, out of usage", under: "Paused", word: "Paused: out of usage", row: { standing: "paused", conversation: theirs("paused", { state: "done_review", paused: { at_ms: NOW - 60_000, resets_at_ms: null } }) } },
   { id: "to-review", what: "done, to review", under: "Finished", word: "Done, review it", row: { standing: "finished", need: "review", conversation: theirs("to-review", { state: "done_review", viewed_ms: 0 }) } },
-  { id: "snoozed", what: "at its limit, snoozed", under: "Finished", word: "Idle", row: { standing: "finished", need: null, instance: own("snoozed", { status: "quota_blocked", needs_attention: "quota_blocked" }) } },
+  { id: "snoozed", what: "at its limit, snoozed", under: "Waiting for you", word: "Limit reached", row: { standing: "waiting", need: "limit", snoozed: true, instance: own("snoozed", { status: "quota_blocked", needs_attention: "quota_blocked" }) } },
 ];
 
 const started = CASES.map(({ id, row }) => ({ conversation_id: id, title: id, ...seeded, ...row }));
@@ -69,7 +69,7 @@ describe("a started session stands and reads as its rail row", () => {
   it("the words here are the rail's own", () => {
     for (const { id, word, row } of CASES) {
       const key = row.instance ? `s:${row.instance.id}` : `c:${row.conversation!.account_id}/${id}`;
-      const needOf = Object.assign(new Map(row.need ? [[key, row.need as Need]] : []), { probably: new Set(row.need_probably ? [key] : []) });
+      const needOf = Object.assign(new Map(row.need && !row.snoozed ? [[key, row.need as Need]] : []), { probably: new Set(row.need_probably ? [key] : []), snoozed: new Map(row.snoozed ? [[key, row.need as Need]] : []) });
       const [item] = itemsOf({ sessions: row.instance ? [row.instance] : [], conversations: row.conversation ? [row.conversation] : [], projects: [], seen: {}, needOf });
       expect(rowState(item!, NOW).word, id).toBe(word);
     }
@@ -97,18 +97,18 @@ describe("a started session stands and reads as its rail row", () => {
     render(<ConversationSwitcher model={model} visible own={<p>own</p>} />);
     const wait = await screen.findByTestId("switcher-waiting");
     const words = (inside: HTMLElement) => within(inside).getAllByTestId("switcher-session").map((node) => within(node).getByTestId("row-state").textContent);
-    expect(wait.textContent).toContain("Waiting for you · 3");
-    expect(words(wait).sort()).toEqual(["Limit reached", "Probably stuck", "Stopped with an error"]);
+    expect(wait.textContent).toContain("Waiting for you · 4");
+    expect(words(wait).sort()).toEqual(["Limit reached", "Limit reached", "Probably stuck", "Stopped with an error"]);
     const paused = screen.getByTestId("switcher-paused");
     expect(paused.textContent).toContain("Paused · 1");
     expect(words(paused)).toEqual(["Paused: out of usage"]);
-    expect(screen.getByTestId("switcher-done").textContent).toContain("Finished · 2");
+    expect(screen.getByTestId("switcher-done").textContent).toContain("Finished · 1");
   });
 
   it("is read again at once when Needs you moves for one it lists, never for another's", async () => {
     seed();
     const none = needsYou.useBackendNeeds;
-    const asRead = new Map(CASES.flatMap(({ row }) => (row.need ? [[row.instance ? `s:${row.instance.id}` : `c:${row.conversation!.account_id}/${row.conversation!.id}`, row.need as Need] as const] : [])));
+    const asRead = new Map(CASES.flatMap(({ row }) => (row.need && !row.snoozed ? [[row.instance ? `s:${row.instance.id}` : `c:${row.conversation!.account_id}/${row.conversation!.id}`, row.need as Need] as const] : [])));
     let of = asRead;
     vi.spyOn(needsYou, "useBackendNeeds").mockImplementation(() => ({ ...none(), loading: false, needOf: Object.assign(of, { probably: new Set<string>() }) }));
     const read = vi.spyOn(ipc, "subagentsList");

@@ -225,9 +225,12 @@ pub struct StartedSessionInfo {
     pub tokens: Option<u64>,
     /// Where it stands in the tree, by what its rail row says.
     pub standing: Standing,
-    /// Why it needs the user, in Needs you's word (`asks`, `limit`, …), a
-    /// snoozed one left out; `null` when it doesn't.
+    /// Why it needs the user, in Needs you's word (`asks`, `limit`, …);
+    /// `null` when it doesn't.
     pub need: Option<String>,
+    /// The user snoozed that need: it waits all the same, and no count of
+    /// what needs attention has it.
+    pub snoozed: bool,
     /// That need was worked out, not reported.
     pub need_probably: bool,
     /// The row its rail row is made from, when a session of AI Juggler's

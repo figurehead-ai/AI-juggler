@@ -65,10 +65,15 @@ tokens: number | null,
  */
 standing: Standing, 
 /**
- * Why it needs the user, in Needs you's word (`asks`, `limit`, …), a
- * snoozed one left out; `null` when it doesn't.
+ * Why it needs the user, in Needs you's word (`asks`, `limit`, …);
+ * `null` when it doesn't.
  */
 need: string | null, 
+/**
+ * The user snoozed that need: it waits all the same, and no count of
+ * what needs attention has it.
+ */
+snoozed: boolean, 
 /**
  * That need was worked out, not reported.
  */

@@ -709,6 +709,7 @@ fn a_seats_level_is_the_one_tables() {
     let seen = |need: Option<Need>, rail: RailState| Seen {
         rail,
         need,
+        snoozed: None,
         probably: false,
     };
     for (need, kind) in [

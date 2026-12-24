@@ -107,7 +107,7 @@ function sessionOf(seed: SeedStarted, started: boolean): StartedSessionInfo {
   const live = seed.live ?? seed.state != null;
   // As the backend's for one with no rail row (`standing.rs`).
   const standing = live && seed.state === "working" ? "working" : live && seed.state === "asks_you" ? "waiting" : "finished";
-  return { tool: "claude-code", account_id: "work", title: null, duration_ms: null, last_activity_ms: null, state: null, probably: false, live, inactive: false, tokens: null, standing, need: null, need_probably: false, ...seed, started };
+  return { tool: "claude-code", account_id: "work", title: null, duration_ms: null, last_activity_ms: null, state: null, probably: false, live, inactive: false, tokens: null, standing, need: null, need_probably: false, snoozed: false, ...seed, started };
 }
 
 /** The roots, then every session they started, each after its parent. */
@@ -132,7 +132,7 @@ function partsOf(roots: { session: StartedSessionInfo; seeded: Seeded | undefine
 function matches(item: Item, parts: Part[], query: SubagentsQuery): boolean {
   const { agent } = item;
   const session = parts[item.part]!.session;
-  const attention = agent ? ["failed", "stopped", "unknown"].includes(agent.status) : session.standing === "waiting";
+  const attention = agent ? ["failed", "stopped", "unknown"].includes(agent.status) : session.standing === "waiting" && !session.snoozed;
   // Another session's failures need attention on its own page.
   if (query.view === "attention" && (!attention || item.tucked)) return false;
   const kind = agent ? (agent.kind ?? NO_KIND) : SESSION_KIND;
@@ -274,6 +274,8 @@ function summaryOf(roots: Parameters<typeof partsOf>[0], parts: Part[], items: I
   const own = items.filter((item) => item.agent && parts[item.part]!.counted).map((item) => item.agent!);
   const started = items.filter((item) => !item.agent && parts[item.part]!.session.started);
   const stand = (what: string) => started.filter((item) => item.section === what).length;
+  // Snoozed, it still waits: under its heading, and in no count.
+  const waiting = started.filter((item) => item.section === "waiting" && !parts[item.part]!.session.snoozed).length;
   const count = (...words: string[]) => own.filter((a) => words.includes(a.status)).length;
   const tokens = own.reduce((sum, a) => sum + (a.own_tokens ?? 0), 0);
   const whole = roots.reduce((sum, root) => sum + (root.seeded?.session_tokens ?? 0), 0);
@@ -284,7 +286,7 @@ function summaryOf(roots: Parameters<typeof partsOf>[0], parts: Part[], items: I
     failed: count("failed"),
     stopped: count("stopped"),
     unknown: count("unknown"),
-    attention: count("failed", "stopped", "unknown") + stand("waiting"),
+    attention: count("failed", "stopped", "unknown") + waiting,
     tokens: tokens || null,
     share_pct: tokens && whole ? (tokens / (tokens + whole)) * 100 : null,
     counted: tokens ? "in_session" : "none",
@@ -292,7 +294,7 @@ function summaryOf(roots: Parameters<typeof partsOf>[0], parts: Part[], items: I
     sessions: direct,
     sessions_further: started.length - direct,
     sessions_working: stand("working"),
-    sessions_waiting: stand("waiting"),
+    sessions_waiting: waiting,
   };
 }
 
