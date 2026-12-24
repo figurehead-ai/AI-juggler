@@ -3,7 +3,7 @@
 //! "there" lacks it; the whole object resolves to given lines (owner
 //! included; "of you" to the user's node, told and noticed apart); that
 //! line holds something; the sentence doesn't go on to give the held
-//! value or a route. A "can't <act>" is hard only when an ability line
+//! value or a route. A "can't `<act>`" is hard only when an ability line
 //! says Bot does that act on that thing. A line that settles it (one
 //! saying there is none, or the user's own route) passes it; an object
 //! that doesn't resolve is never judged; what's left is a note.

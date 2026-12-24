@@ -659,7 +659,7 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
 
 /// The answer's check (§2.6): checks `args`, the `answer` call's
 /// arguments, then the old checks a complaint test covers, kept in front
-/// of the tiers as refusals ([`super::in_front`]; last, so a check of its
+/// of the tiers as refusals (`in_front`; last, so a check of its
 /// own says why first).
 ///
 /// # Errors
