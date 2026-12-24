@@ -60,6 +60,7 @@ pub fn isolation_check_impl(
         id: "managed_dir_private",
         label: "Account folder is owner-only (0700)".into(),
         pass: private_pass,
+        cant_check: false,
         detail: format!("{}", dir.display()),
     });
 
@@ -71,6 +72,7 @@ pub fn isolation_check_impl(
         id: "marker_present",
         label: "The managed-folder marker is present".into(),
         pass: marker_pass,
+        cant_check: false,
         detail: "the folder identifies itself as AI Juggler-managed".into(),
     });
 
@@ -88,6 +90,7 @@ pub fn isolation_check_impl(
         id: "launch_env_managed_only",
         label: "Launch environment points only at this account's folder".into(),
         pass: env_ok,
+        cant_check: false,
         detail: if pinned.is_empty() {
             "the Provider names no state variable".to_owned()
         } else {
@@ -106,6 +109,7 @@ pub fn isolation_check_impl(
         id: "source_free_of_juggler_writes",
         label: "The imported-from folder is untouched (no AI Juggler writes)".into(),
         pass: source_clean,
+        cant_check: false,
         detail: account
             .import_source_path
             .clone()
@@ -127,6 +131,7 @@ pub fn isolation_check_impl(
         id: "no_writes_outside_managed",
         label: "No stray files outside managed folders".into(),
         pass: parent_clean,
+        cant_check: false,
         detail: "the accounts root holds only account folders".into(),
     });
 
@@ -187,17 +192,86 @@ pub(crate) fn launch_env_pinned(
         })
 }
 
+/// The words of check 5 when the Keychain couldn't be asked.
+pub const KEYCHAIN_UNCONFIRMED: &str =
+    "The Keychain couldn't be checked, so this isn't confirmed yet.";
+
 /// Check 5: this folder's sign-in reads only this folder (a single-path
-/// probe), so it classifies as something other than Unknown.
+/// probe), so it classifies as something other than Unknown. 0.5.11 (the
+/// reviewer): a Keychain that couldn't be asked (locked) says nothing of
+/// independence: the row can't check, never a fail (it doesn't block
+/// Launch, and is never a pass); an Unknown for any other cause fails.
 pub(crate) fn probe_independence_row(state: &AppState, account: &Account) -> IsolationRowInfo {
+    use juggler_adapters::LoginState;
     let probe_state = login_state_of(&state.registry, account);
+    let cant_check = probe_state == LoginState::KeychainCantTell;
     IsolationRowInfo {
         id: "probe_independence",
         label: "Login state reads only this account's folder".into(),
-        pass: !matches!(probe_state, juggler_adapters::LoginState::Unknown),
-        detail: format!(
-            "probe classified this dir as {}",
-            login_state_name(probe_state)
+        pass: !matches!(
+            probe_state,
+            LoginState::Unknown | LoginState::KeychainCantTell
         ),
+        cant_check,
+        detail: if cant_check {
+            KEYCHAIN_UNCONFIRMED.to_owned()
+        } else {
+            format!(
+                "probe classified this dir as {}",
+                login_state_name(probe_state)
+            )
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A Claude Code folder of the app's (`dir`, made when `there`).
+    fn folder(state: &AppState, dir: &std::path::Path, there: bool) -> Account {
+        if there {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        crate::test_support::account("iso", "claude-code", "Iso", dir.to_path_buf())
+    }
+
+    /// 0.5.11 (the reviewer): a locked Keychain says nothing of the
+    /// folder's independence: check 5 can't check (not a pass, never
+    /// counted as one) and doesn't block Launch; an Unknown for any other
+    /// cause (a folder that can't be read) still fails and blocks it.
+    #[test]
+    fn a_locked_keychain_leaves_check_5_unconfirmed_and_launch_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = AppState::init(dir.path().join("data")).unwrap();
+        let account = folder(&state, &dir.path().join("cfg"), true);
+        // A state file naming a sign-in: its absence can't settle it.
+        std::fs::write(
+            dir.path().join("cfg/.claude.json"),
+            r#"{"oauthAccount":{"accountUuid":"u-1"}}"#,
+        )
+        .unwrap();
+        let row = {
+            let _locked = juggler_platform::keychain::answer_on_this_thread(
+                juggler_platform::keychain::Item::CantTell,
+            );
+            probe_independence_row(&state, &account)
+        };
+        assert!(row.cant_check && !row.pass, "{row:?}");
+        assert!(!row.blocks_launch(), "{row:?}");
+        assert_eq!(row.detail, KEYCHAIN_UNCONFIRMED);
+        // Another Unknown: the folder isn't there to read.
+        let gone = folder(&state, &dir.path().join("gone"), false);
+        let row = probe_independence_row(&state, &gone);
+        assert!(!row.pass && !row.cant_check, "{row:?}");
+        assert!(row.blocks_launch(), "{row:?}");
+        // The Keychain says no item: a definite answer, a pass.
+        let row = {
+            let _none = juggler_platform::keychain::answer_on_this_thread(
+                juggler_platform::keychain::Item::Missing,
+            );
+            probe_independence_row(&state, &account)
+        };
+        assert!(row.pass && !row.cant_check, "{row:?}");
     }
 }

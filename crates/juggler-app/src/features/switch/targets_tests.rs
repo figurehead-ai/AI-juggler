@@ -18,12 +18,19 @@ struct Lab {
     work: String,
     home: String,
     home_recipe: String,
+    /// 0.5.11: the keychain holds no item for Home's terminal (its check
+    /// faked on this thread: `security`'s item-not-found; nothing runs).
+    _no_item: juggler_platform::keychain::Answering,
 }
 
 /// Work and Home (beta switches on), one closed terminal conversation on
 /// Work, and a Claude app profile "Home" on Home's folder. Home's tool in
-/// a terminal isn't signed in (no credentials in its folder).
+/// a terminal isn't signed in (no credentials in its folder, and no
+/// keychain item: 0.5.11, a keychain that can't tell is no sign-out).
 fn lab() -> Lab {
+    let no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let two = crate::test_support::work_and_home_switching(&root, NATIVE);
@@ -44,6 +51,7 @@ fn lab() -> Lab {
         work: two.work,
         home,
         home_recipe: two.home_recipe,
+        _no_item: no_item,
     }
 }
 

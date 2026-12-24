@@ -168,6 +168,11 @@ fn launch_source(work: &Path) -> LaunchedSource {
 
 #[test]
 fn switch_targets_rank_badge_and_explain_never_lossless() {
+    // 0.5.11: the keychain holds no item for the folders not signed in (its check faked on
+    // this thread: `security`'s item-not-found; nothing runs).
+    let _no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     let work = tempfile::tempdir().unwrap();
     let source = launch_source(work.path());
     let state = &source.state;
@@ -264,6 +269,11 @@ fn switch_targets_rank_badge_and_explain_never_lossless() {
 /// ranking's order: survivors first, held-back ones last.
 #[test]
 fn switch_targets_come_in_the_rankings_order() {
+    // 0.5.11: the keychain holds no item for the folder not signed in (its check faked on
+    // this thread: `security`'s item-not-found; nothing runs).
+    let _no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     let work = tempfile::tempdir().unwrap();
     let source = launch_source(work.path());
     let state = &source.state;
@@ -407,6 +417,11 @@ fn a_target_never_signed_in_is_held_back() {
 /// words (never a terminal that opens on a sign-in).
 #[test]
 fn a_claude_app_profile_signed_in_through_the_app_is_offered_and_continues_there() {
+    // 0.5.11: the keychain holds no item for its terminal (its check faked on
+    // this thread: `security`'s item-not-found; nothing runs).
+    let _no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     use juggler_app::features::places::{book, with_book};
     let work = tempfile::tempdir().unwrap();
     let source = launch_source(work.path());

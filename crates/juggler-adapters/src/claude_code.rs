@@ -935,15 +935,29 @@ impl ClaudeCodeAdapter {
         if Self::settings_name_an_api_key(&state_dir.join("settings.json")) {
             return LoginState::ApiKey;
         }
+        // 0.5.11: a keychain that couldn't tell (locked, kept off, no
+        // answer) is never a sign-out: the folder's sign-in is Unknown.
         #[cfg(target_os = "macos")]
-        if keychain_entry_exists(&namespaced_service(state_dir)) {
-            return LoginState::SignedIn;
-        }
-        // The vendor's default folder runs without CLAUDE_CONFIG_DIR, and
-        // its sign-in has the un-namespaced name (ADR-0018 §3).
-        #[cfg(target_os = "macos")]
-        if is_vendor_default_dir(state_dir) && keychain_entry_exists(SHARED_SERVICE) {
-            return LoginState::SignedIn;
+        {
+            use juggler_adapter::keychain::Item;
+            let mut items = vec![keychain_item(&namespaced_service(state_dir))];
+            // The vendor's default folder runs without CLAUDE_CONFIG_DIR,
+            // and its sign-in has the un-namespaced name (ADR-0018 §3).
+            if items[0] != Item::Found && is_vendor_default_dir(state_dir) {
+                items.push(keychain_item(SHARED_SERVICE));
+            }
+            if items.contains(&Item::Found) {
+                return LoginState::SignedIn;
+            }
+            // The Keychain couldn't be asked: the folder's own state file
+            // still says for sure when no one is signed in here.
+            if items.contains(&Item::CantTell) {
+                return if names_no_sign_in(state_dir) {
+                    LoginState::LoggedOut
+                } else {
+                    LoginState::KeychainCantTell
+                };
+            }
         }
         LoginState::LoggedOut
     }
@@ -1228,9 +1242,10 @@ fn namespaced_service(state_dir: &Path) -> String {
 }
 
 /// Probes keychain entry existence (`juggler_platform::keychain`, never
-/// the secret itself).
+/// the secret itself): found, not there, or couldn't tell (0.5.11).
 #[cfg(target_os = "macos")]
-fn keychain_entry_exists(service: &str) -> bool {
+fn keychain_item(service: &str) -> juggler_adapter::keychain::Item {
+    use juggler_adapter::keychain::Item;
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
     use std::time::{Duration, Instant};
@@ -1238,28 +1253,60 @@ fn keychain_entry_exists(service: &str) -> bool {
     // account, and the UI reads that list on every session event. With
     // eight live sessions that ran dozens of processes a minute and kept
     // the window busy (0.1.1, the maintainer's spinning wheel). An entry
-    // that exists stays known for 30 s; a missing one only 3 s, so a fresh
-    // sign-in still shows almost at once.
-    static SEEN: OnceLock<Mutex<HashMap<String, (Instant, bool)>>> = OnceLock::new();
+    // that exists stays known for 30 s; a missing one, or one that
+    // couldn't be told, only 3 s, so a fresh sign-in (or an unlocked
+    // keychain) still shows almost at once.
+    static SEEN: OnceLock<Mutex<HashMap<String, (Instant, Item)>>> = OnceLock::new();
+    // A test's answer on its thread is never cached, nor a cached one read.
+    if juggler_adapter::keychain::faked_here() {
+        return juggler_adapter::keychain::item(service, None);
+    }
     let seen = SEEN.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(cache) = seen.lock()
-        && let Some((at, exists)) = cache.get(service)
+        && let Some((at, item)) = cache.get(service)
     {
-        let fresh_for = if *exists {
+        let fresh_for = if *item == Item::Found {
             Duration::from_secs(30)
         } else {
             Duration::from_secs(3)
         };
         if at.elapsed() < fresh_for {
-            return *exists;
+            return *item;
         }
     }
     // The keychain's one door: nothing runs in a lab or replica run.
-    let exists = juggler_adapter::keychain::item_exists(service, None);
+    let item = juggler_adapter::keychain::item(service, None);
     if let Ok(mut cache) = seen.lock() {
-        cache.insert(service.to_owned(), (Instant::now(), exists));
+        cache.insert(service.to_owned(), (Instant::now(), item));
     }
-    exists
+    item
+}
+
+/// 0.5.11: whether the folder's state file says for sure that no one is
+/// signed in here (Claude Code writes `oauthAccount` there at each
+/// sign-in): the folder is there and its state file isn't, or the file
+/// reads and names no sign-in. A Keychain that couldn't be asked is then
+/// no doubt; a file that can't be read settles nothing.
+#[cfg(target_os = "macos")]
+fn names_no_sign_in(state_dir: &Path) -> bool {
+    match std::fs::read(claude_state_file(state_dir)) {
+        Err(error) => {
+            error.kind() == std::io::ErrorKind::NotFound && state_dir.try_exists().unwrap_or(false)
+        }
+        Ok(raw) => serde_json::from_slice::<serde_json::Value>(&raw).is_ok_and(|value| {
+            value
+                .get("oauthAccount")
+                .filter(|v| v.is_object())
+                .is_none()
+        }),
+    }
+}
+
+/// [`keychain_item`] as a yes or no: couldn't tell is no (for a scan that
+/// moves nothing).
+#[cfg(target_os = "macos")]
+fn keychain_entry_exists(service: &str) -> bool {
+    keychain_item(service) == juggler_adapter::keychain::Item::Found
 }
 
 /// AJ-E1001: Claude Code's sign-in metadata for a config dir (see

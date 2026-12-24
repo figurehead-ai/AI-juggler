@@ -313,8 +313,48 @@ fn the_watcher_reports_thread_ids() {
     );
 }
 
+/// 0.5.11: a Codex home whose sign-in is in a Keychain that couldn't be
+/// asked says that cause, never "the sign-in file couldn't be read", and
+/// never a sign-out; a file that can't be read keeps its own words.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_keychain_that_cant_be_asked_is_said_as_the_cause() {
+    use juggler_adapter::IdentityProbe;
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("keyring");
+    std::fs::create_dir_all(&home).unwrap();
+    let locked = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::CantTell,
+    );
+    assert_eq!(
+        juggler_adapters::codex::codex_login_state(&home),
+        juggler_adapters::LoginState::KeychainCantTell
+    );
+    assert_eq!(
+        juggler_adapters::codex::probe_codex_identity(&home),
+        IdentityProbe::Unverifiable {
+            reason: juggler_platform::keychain::CANT_TELL_REASON.into()
+        }
+    );
+    drop(locked);
+    let damaged = tmp.path().join("damaged");
+    std::fs::create_dir_all(&damaged).unwrap();
+    std::fs::write(damaged.join("auth.json"), b"{not json").unwrap();
+    assert_eq!(
+        juggler_adapters::codex::probe_codex_identity(&damaged),
+        IdentityProbe::Unverifiable {
+            reason: "Codex's sign-in file couldn't be read".into()
+        }
+    );
+}
+
 #[test]
 fn identity_is_the_account_id_masked_never_a_token() {
+    // 0.5.11: the keychain holds no item for these homes (its check faked
+    // on this thread: `security`'s item-not-found; nothing runs).
+    let _no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     let tmp = tempfile::tempdir().unwrap();
     let probe = |auth: Option<&str>| {
         let dir = tmp.path().join(format!("h{}", auth.map_or(0, str::len)));

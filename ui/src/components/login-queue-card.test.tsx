@@ -28,6 +28,12 @@ describe("AJ-E308 loginStateCopy — the seven states", () => {
     expect(loginStateCopy("api_key").headline).toBe("API key account");
     expect(loginStateCopy("logged_out").headline).toBe("Waiting…");
     expect(loginStateCopy("unknown").detail).toContain("Sign in when online");
+    // 0.5.11: a Keychain that couldn't be asked says so, never "when online".
+    const keychain = loginStateCopy("keychain_unknown");
+    expect(keychain.headline).toBe("Can't check right now");
+    expect(keychain.detail).toContain("Your Mac's Keychain couldn't be asked");
+    expect(keychain.detail).not.toContain("online");
+    expect(keychain.detail).not.toMatch(/signed out|logged out/i);
   });
 });
 
@@ -54,7 +60,7 @@ describe("AJ-E308 LoginQueueCard", () => {
   // 0.5.1 F82: one status mark (no ● ○ ✓ glyphs beside the dot), the
   // tool named instead of "vendor", "Sign in" never "Log in", and a
   // tonal card with no outline (PAT-SURF-1).
-  it.each(["logged_out", "expired", "partial", "sso_pending", "api_key", "signed_in", "unknown"])(
+  it.each(["logged_out", "expired", "partial", "sso_pending", "api_key", "signed_in", "unknown", "keychain_unknown"])(
     "%s: one mark, no glyph marks, no vendor, no Log in, no outline",
     async (state) => {
       vi.mocked(bridgeModule.accountLoginState).mockResolvedValue(state);

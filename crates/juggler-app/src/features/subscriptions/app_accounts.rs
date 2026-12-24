@@ -41,6 +41,14 @@ pub const NOTICE_KIND: &str = "account-changed";
 pub const HELD_REASON: &str =
     "the Claude app ran here last, so the terminal's own sign-in shows once a terminal runs here";
 
+/// 0.5.11: the words a folder's place says while its sign-in's other half
+/// (the keychain item) couldn't be checked: it keeps the Account it was
+/// last read as.
+pub const KEYCHAIN_REASON: &str = "the Keychain couldn't be checked just now, so this folder keeps the account it was last read as";
+/// 0.5.11: the reason a folder keeps its Account when its CLI credential
+/// couldn't be checked for another cause (its folder unreadable).
+pub const UNCHECKED_REASON: &str = "this folder's sign-in couldn't be checked just now, so it keeps the account it was last read as";
+
 /// One of the user's desktop Apps, and the Account its records name now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DesktopApp {
@@ -165,6 +173,13 @@ pub fn hold_app_writes(
                 };
                 held.insert(folder);
             }
+            // Not the app's write: nothing is held, the folder only keeps
+            // its stored Account (none if it never had one).
+            Decision::CantTell(reason) => {
+                row.probe = IdentityProbe::Unverifiable {
+                    reason: reason.to_owned(),
+                };
+            }
         }
     }
     held
@@ -179,6 +194,12 @@ pub enum Decision {
     NotSignedIn,
     /// The app's write: the folder keeps its Account.
     Hold,
+    /// 0.5.11: the folder's own CLI credential couldn't be checked (a
+    /// keychain locked, kept off or not answering): neither a sign-out
+    /// nor a read to take, so the folder keeps the Account it was last
+    /// read as. Never falls through to whose write it is (that could link
+    /// it to the desktop App's Account). Its reason says the cause.
+    CantTell(&'static str),
 }
 
 /// [`hold_app_writes`]' rule for one folder (pure but for its two asks,
@@ -197,8 +218,11 @@ pub fn decide(
         return Decision::Read;
     };
     // (b) The folder's own CLI credential, by its existence only.
-    if login() == LoginState::LoggedOut {
-        return Decision::NotSignedIn;
+    match login() {
+        LoginState::LoggedOut => return Decision::NotSignedIn,
+        LoginState::Unknown => return Decision::CantTell(UNCHECKED_REASON),
+        LoginState::KeychainCantTell => return Decision::CantTell(KEYCHAIN_REASON),
+        _ => {}
     }
     // A sign-in no desktop App here is on: a CLI wrote it.
     let read = account_id_of(vendor, subject, org.as_deref());
@@ -380,4 +404,66 @@ pub(crate) fn app_names(state: &Arc<AppState>) -> BTreeMap<String, String> {
         names.insert(id, label);
     }
     names
+}
+
+#[cfg(test)]
+mod decide_tests {
+    use super::*;
+    use juggler_adapter::environment::LoginState;
+
+    /// 0.5.11: a folder whose own CLI credential couldn't be checked keeps
+    /// its stored Account, and the rules about whose write it is never
+    /// run (they could link it to the desktop App's Account); a definite
+    /// "not there" still reads "Not signed in".
+    #[test]
+    fn a_credential_that_cant_be_checked_neither_signs_out_nor_reads() {
+        let probe = IdentityProbe::SignedIn {
+            subject: "subject-a".into(),
+            label: "y…@example.invalid".into(),
+            org: None,
+        };
+        let app = DesktopApp {
+            id: "app-1".into(),
+            tool: "claude-code".into(),
+            folder: Some("work".into()),
+            account: Some(account_id_of("anthropic", "subject-a", None)),
+            readable: true,
+        };
+        let asked = std::cell::Cell::new(false);
+        let writer = || {
+            asked.set(true);
+            SignInWriter::DesktopApp
+        };
+        assert_eq!(
+            decide(
+                &probe,
+                "anthropic",
+                &[&app],
+                || LoginState::KeychainCantTell,
+                writer
+            ),
+            Decision::CantTell(KEYCHAIN_REASON)
+        );
+        assert_eq!(
+            decide(
+                &probe,
+                "anthropic",
+                &[&app],
+                || LoginState::Unknown,
+                || { SignInWriter::DesktopApp }
+            ),
+            Decision::CantTell(UNCHECKED_REASON)
+        );
+        assert!(!asked.get(), "whose write it is wasn't asked");
+        assert_eq!(
+            decide(
+                &probe,
+                "anthropic",
+                &[&app],
+                || LoginState::LoggedOut,
+                || { SignInWriter::DesktopApp }
+            ),
+            Decision::NotSignedIn
+        );
+    }
 }

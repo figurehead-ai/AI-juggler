@@ -17,6 +17,13 @@ label: string,
  */
 pass: boolean, 
 /**
+ * 0.5.11: the check couldn't be made (the Mac's Keychain couldn't be
+ * asked): not a pass (`pass` is false), yet never a fail: it doesn't
+ * block \[Launch\], is never counted or shown as a pass, and the
+ * check can be run again.
+ */
+cant_check: boolean, 
+/**
  * Evidence/note copy (the failing line names itself).
  */
 detail: string, };

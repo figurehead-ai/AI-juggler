@@ -317,6 +317,11 @@ fn the_apps_list_carries_each_apps_own_account() {
 /// reads "Not signed in"; it is never stuck on the old Account.
 #[test]
 fn an_app_only_folder_follows_the_app_and_its_cli_isnt_signed_in() {
+    // 0.5.11: the keychain holds no item for its CLI (its check faked on
+    // this thread: `security`'s item-not-found; nothing runs).
+    let _no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     let dir = tempfile::tempdir().unwrap();
     let state = app_state(dir.path());
     let (only, only_dir) = folder(&state, "b-work", PERSONAL, false);

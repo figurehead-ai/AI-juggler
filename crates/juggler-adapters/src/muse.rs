@@ -641,7 +641,12 @@ pub fn muse_login_state(state_dir: &Path, own_sign_in: bool, keychain: bool) -> 
     match crate::sign_in::muse_signed_in(state_dir, &config_of(state_dir)) {
         None => LoginState::Unknown,
         Some(true) => LoginState::SignedIn,
-        Some(false) if keychain && crate::sign_in::muse_keychain_item() => LoginState::SignedIn,
+        Some(false) if keychain => match crate::sign_in::muse_keychain_item() {
+            juggler_adapter::keychain::Item::Found => LoginState::SignedIn,
+            // 0.5.11: a keychain that couldn't tell is never a sign-out.
+            juggler_adapter::keychain::Item::CantTell => LoginState::KeychainCantTell,
+            juggler_adapter::keychain::Item::Missing => LoginState::LoggedOut,
+        },
         Some(false) => LoginState::LoggedOut,
     }
 }

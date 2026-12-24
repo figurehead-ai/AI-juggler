@@ -182,8 +182,9 @@ pub(crate) fn new_account(
 }
 
 /// Wire-format name for a login state — the AJ-E308 Req.1 taxonomy
-/// (`signed_in|partial|expired|sso_pending|api_key|logged_out|unknown`).
-/// `unknown` renders "sign in when online", NEVER as logged out.
+/// (`signed_in|partial|expired|sso_pending|api_key|logged_out|unknown`,
+/// 0.5.11: `keychain_unknown`, unknown because the Keychain couldn't be
+/// asked). Neither renders as logged out.
 pub(crate) fn login_state_name(state: juggler_adapters::LoginState) -> &'static str {
     match state {
         juggler_adapters::LoginState::SignedIn => "signed_in",
@@ -193,6 +194,7 @@ pub(crate) fn login_state_name(state: juggler_adapters::LoginState) -> &'static 
         juggler_adapters::LoginState::ApiKey => "api_key",
         juggler_adapters::LoginState::LoggedOut => "logged_out",
         juggler_adapters::LoginState::Unknown => "unknown",
+        juggler_adapters::LoginState::KeychainCantTell => "keychain_unknown",
     }
 }
 
