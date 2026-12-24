@@ -253,23 +253,129 @@ pub fn time_untimed(
         };
         let read = std::time::Instant::now();
         let _ = reads.listed(of);
-        listing_took(
-            spec.key,
-            u64::try_from(read.elapsed().as_millis()).unwrap_or(u64::MAX),
-        );
+        #[cfg(test)]
+        if let Some((_, ms)) = SLOW_LATER.with(|slow| slow.get().filter(|(k, _)| *k == spec.key)) {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
+        let ms = u64::try_from(read.elapsed().as_millis()).unwrap_or(u64::MAX);
+        if ms > LISTING_LONG_MS {
+            tracing::warn!(kind = spec.key, ms, "bot: a timed listing ran past 60 s");
+        }
+        listing_took(spec.key, ms);
         timed += 1;
     }
     timed
 }
 
+/// A timed listing this long is logged (the reviewer, 2026-12-23).
+const LISTING_LONG_MS: u64 = 60_000;
+
+/// The one listing timer ([`time_off_turn`]): at most one runs at a time,
+/// across every answer, so a slow or stuck listing never piles up
+/// threads (the reviewer, 2026-12-23).
+#[derive(Debug, Default)]
+pub struct OneTimer(std::sync::atomic::AtomicBool);
+
+impl OneTimer {
+    /// No timer running.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self(std::sync::atomic::AtomicBool::new(false))
+    }
+
+    /// Whether a timer runs now.
+    #[must_use]
+    pub fn running(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    /// Takes the timer, `None` when one runs.
+    fn take(&'static self) -> Option<TimerHeld> {
+        self.0
+            .compare_exchange(
+                false,
+                true,
+                std::sync::atomic::Ordering::AcqRel,
+                std::sync::atomic::Ordering::Acquire,
+            )
+            .ok()
+            .map(|_| TimerHeld(&self.0))
+    }
+}
+
+/// A taken [`OneTimer`], let go when dropped: at the timer's end, on its
+/// panic, or when its thread couldn't start.
+struct TimerHeld(&'static std::sync::atomic::AtomicBool);
+
+impl Drop for TimerHeld {
+    fn drop(&mut self) {
+        self.0.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// The app's listing timer.
+pub static TIMER: OneTimer = OneTimer::new();
+
+/// Starts [`time_untimed`] on its own thread over the reads `reads`
+/// makes, unless `timer` already runs; whether it started. A listing
+/// that never returns holds the timer, so background timing stops until
+/// the app restarts (accepted: one thread, never one per answer).
+pub fn time_off_turn<R, F>(timer: &'static OneTimer, reads: F, give_way: fn() -> bool) -> bool
+where
+    R: crate::features::ai::tools::reads::Reads,
+    F: FnOnce() -> R + Send + 'static,
+{
+    let Some(held) = timer.take() else {
+        return false;
+    };
+    std::thread::Builder::new()
+        .name("bot-listing-times".to_owned())
+        .spawn(move || {
+            let _held = held;
+            let reads = reads();
+            time_untimed(&reads, &give_way);
+        })
+        .is_ok()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's switches for the listing timer: run it on the turn's own
+    /// thread after the answer (its listing times are the thread's), and
+    /// make one kind's listing take this long there.
+    static LATER_HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static SLOW_LATER: std::cell::Cell<Option<(&'static str, u64)>> =
+        const { std::cell::Cell::new(None) };
+    /// The questions being answered on this test's thread.
+    static ASKING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// In this test, the listing timer runs on the turn's thread after its
+/// answer, and `slow`'s listing takes its ms there.
+#[cfg(test)]
+pub(crate) fn time_later_here(slow: Option<(&'static str, u64)>) {
+    LATER_HERE.with(|here| here.set(true));
+    SLOW_LATER.with(|later| later.set(slow));
+}
+
+/// Whether this test runs the listing timer on its own thread.
+#[cfg(test)]
+pub(crate) fn later_here() -> bool {
+    LATER_HERE.with(std::cell::Cell::get)
+}
+
 /// Questions being answered now ([`asking`]).
+#[cfg(not(test))]
 static ASKING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// While it lives, a question is being answered: the listing timer gives
 /// way ([`time_untimed`], [`asking_now`]).
 #[must_use]
 pub fn asking() -> Asking {
+    #[cfg(not(test))]
     ASKING.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    #[cfg(test)]
+    ASKING.with(|n| n.set(n.get() + 1));
     Asking(())
 }
 
@@ -278,14 +384,21 @@ pub struct Asking(());
 
 impl Drop for Asking {
     fn drop(&mut self) {
+        #[cfg(not(test))]
         ASKING.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+        #[cfg(test)]
+        ASKING.with(|n| n.set(n.get().saturating_sub(1)));
     }
 }
 
 /// Whether a question is being answered now.
 #[must_use]
 pub fn asking_now() -> bool {
-    ASKING.load(std::sync::atomic::Ordering::Acquire) > 0
+    #[cfg(not(test))]
+    let now = ASKING.load(std::sync::atomic::Ordering::Acquire) > 0;
+    #[cfg(test)]
+    let now = ASKING.with(std::cell::Cell::get) > 0;
+    now
 }
 
 /// A kind the card has no count of.

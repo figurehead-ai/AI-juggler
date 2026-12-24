@@ -512,18 +512,26 @@ pub fn answer(
 /// one at a time, giving way as soon as another question starts, so the
 /// next turn knows which are quick.
 fn time_listings_later(state: &Arc<AppState>, now: i64) {
-    // A test's listing times are its thread's own; its app state goes
-    // when it ends.
-    if cfg!(test) || super::tools::count::untimed().is_empty() {
+    if super::tools::count::untimed().is_empty() {
         return;
     }
-    let state = Arc::clone(state);
-    let _ = std::thread::Builder::new()
-        .name("bot-listing-times".to_owned())
-        .spawn(move || {
-            let reads = super::tools::app_reads::AppReads::new(&state, now);
-            super::tools::count::time_untimed(&reads, &super::tools::count::asking_now);
-        });
+    // A test's listing times are its thread's own, and its app state goes
+    // when it ends: there the timer runs on the turn's thread, and only
+    // in a test that asks for it.
+    #[cfg(test)]
+    if super::tools::count::later_here() {
+        let reads = super::tools::app_reads::AppReads::new(state, now);
+        super::tools::count::time_untimed(&reads, &super::tools::count::asking_now);
+    }
+    #[cfg(not(test))]
+    {
+        let state = Arc::clone(state);
+        super::tools::count::time_off_turn(
+            &super::tools::count::TIMER,
+            move || super::tools::app_reads::AppReads::new(&state, now),
+            super::tools::count::asking_now,
+        );
+    }
 }
 
 /// The key the memory this turn keeps goes under, named before it is
@@ -795,6 +803,66 @@ mod tests {
         let meta: crate::features::bot::history::Meta =
             serde_json::from_str(&page.turns[0].entities).unwrap();
         assert_eq!(meta.looked.unwrap().run.as_deref(), Some(run.as_str()));
+    }
+
+    /// The coordinator (2026-12-23), end to end through `answer`: a turn
+    /// past the gathering limit leaves the never-timed kinds out; after
+    /// its answer they are timed off the turn, so the next late turn reads
+    /// the quick ones and still leaves a slow one out.
+    #[test]
+    fn a_kind_timed_after_a_late_turn_is_read_on_the_next_only_if_quick() {
+        use crate::features::bot::tools::count::{forget_listings, time_later_here};
+        let late = || {
+            std::time::Instant::now()
+                .checked_sub(std::time::Duration::from_secs(26))
+                .unwrap()
+        };
+        // The "not read yet" line of a turn's first request.
+        let unread = |fake: &Fake| {
+            let prompt = fake.requests.borrow()[0].prompt.clone();
+            prompt
+                .lines()
+                .find_map(|l| {
+                    l.split_once("not read yet: ")
+                        .map(|(_, keys)| keys.to_owned())
+                })
+                .unwrap_or_default()
+        };
+        let names_prs = |keys: &str| keys.split(", ").any(|k| k.ends_with("prs"));
+        for slow in [false, true] {
+            let (_dir, state) = crate::features::bot::tests::state();
+            forget_listings();
+            time_later_here(slow.then_some(("prs", 150)));
+            let first = Fake::steps(vec![ScriptStep::answer(&[("Hello.", &[])], false)]);
+            crate::features::bot::commands::bot_ask_sent(
+                &state,
+                &input("hello"),
+                &first,
+                None,
+                late(),
+            )
+            .unwrap();
+            assert!(
+                names_prs(&unread(&first)),
+                "never timed: {}",
+                unread(&first)
+            );
+            let second = Fake::steps(vec![ScriptStep::answer(&[("Hello again.", &[])], false)]);
+            crate::features::bot::commands::bot_ask_sent(
+                &state,
+                &input("hi"),
+                &second,
+                None,
+                late(),
+            )
+            .unwrap();
+            assert_eq!(
+                names_prs(&unread(&second)),
+                slow,
+                "slow {slow}: {}",
+                unread(&second)
+            );
+        }
     }
 
     /// The ladder (§2.3, 0.5.7): an answer that cites a record the run

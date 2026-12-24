@@ -235,6 +235,28 @@ fn a_none_of_an_unread_kind_is_a_denial() {
     ] {
         assert!(!denies_unread(fine, prs, BotLang::En), "{fine}");
     }
+    // The reviewer (2026-12-23): a list's none never reaches a kind given
+    // a count or a quantity ("3 PRs", "some PRs", "two PRs").
+    for fine in [
+        "You have no watches, 3 PRs.",
+        "You have no tasks but some PRs.",
+        "No reminders, two PRs.",
+    ] {
+        assert!(!denies_unread(fine, prs, BotLang::En), "{fine}");
+    }
+    let tasks = kind_bit(Kind::Task);
+    assert!(denies_unread(
+        "Du hast keine Erinnerungen oder offenen Aufgaben.",
+        tasks,
+        BotLang::De
+    ));
+    for fine in [
+        "Du hast keine Erinnerungen, 3 Aufgaben.",
+        "Du hast keine Erinnerungen, aber einige Aufgaben.",
+        "Keine Erinnerungen, zwei Aufgaben.",
+    ] {
+        assert!(!denies_unread(fine, tasks, BotLang::De), "{fine}");
+    }
     // Another kind, by its own names in the pack, and in German.
     let watches = kind_bit(Kind::Watch);
     assert!(denies_unread(
@@ -411,4 +433,62 @@ fn untimed_kinds_are_timed_off_the_turn_and_give_way() {
     let (_, _) = asked_in(&fixture, "what's open?", &fake, 26_000);
     let prompt = &fake.requests.borrow()[0].prompt;
     assert!(!prompt.contains("not read yet"), "{prompt}");
+}
+
+/// The reviewer (2026-12-23): one listing timer in the whole app. While
+/// one is inside a listing, a second start does nothing and that kind is
+/// listed once; after it ends, a new start runs.
+#[test]
+fn one_listing_timer_runs_at_a_time() {
+    use crate::features::bot::count::Of;
+    use crate::features::bot::tools::count::{OneTimer, time_off_turn};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    static TIMER: OneTimer = OneTimer::new();
+    let prs_listed = Arc::new(AtomicUsize::new(0));
+    let let_go = Arc::new(AtomicBool::new(false));
+    // A fixture whose PR listing holds until let go.
+    let held = |listed: Arc<AtomicUsize>, let_go: Arc<AtomicBool>| {
+        move || Fixture {
+            on_listed: Some(Arc::new(move |of| {
+                if of == Of::Prs {
+                    listed.fetch_add(1, Ordering::SeqCst);
+                    while !let_go.load(Ordering::SeqCst) {
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                }
+            })),
+            ..Fixture::new()
+        }
+    };
+    let waited = |done: &dyn Fn() -> bool| {
+        let start = std::time::Instant::now();
+        while !done() {
+            assert!(start.elapsed().as_secs() < 20, "timed out");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    assert!(time_off_turn(
+        &TIMER,
+        held(Arc::clone(&prs_listed), Arc::clone(&let_go)),
+        || false
+    ));
+    waited(&|| prs_listed.load(Ordering::SeqCst) == 1);
+    // Inside the PR listing: a second start does nothing.
+    assert!(!time_off_turn(
+        &TIMER,
+        held(Arc::clone(&prs_listed), Arc::clone(&let_go)),
+        || false
+    ));
+    let_go.store(true, Ordering::SeqCst);
+    waited(&|| !TIMER.running());
+    assert_eq!(prs_listed.load(Ordering::SeqCst), 1, "PRs listed once");
+    // After it ends, a new start runs (its own thread's kinds, untimed).
+    assert!(time_off_turn(
+        &TIMER,
+        held(Arc::clone(&prs_listed), Arc::clone(&let_go)),
+        || false
+    ));
+    waited(&|| !TIMER.running());
+    assert_eq!(prs_listed.load(Ordering::SeqCst), 2);
 }

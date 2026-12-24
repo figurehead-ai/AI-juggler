@@ -115,7 +115,13 @@ pub(crate) struct Fixture {
     pub first_world_ms: std::sync::atomic::AtomicU64,
     /// Every listing holds none (a count of 0 read in full).
     pub listed_empty: std::sync::atomic::AtomicBool,
+    /// Called as each listing starts (the listing timer's tests: count
+    /// them, or hold one).
+    pub on_listed: Option<ListedHook>,
 }
+
+/// [`Fixture::on_listed`].
+pub type ListedHook = std::sync::Arc<dyn Fn(crate::features::bot::count::Of) + Send + Sync>;
 
 impl Fixture {
     pub(crate) fn new() -> Self {
@@ -129,6 +135,7 @@ impl Fixture {
             memories: Vec::new(),
             first_world_ms: std::sync::atomic::AtomicU64::new(0),
             listed_empty: std::sync::atomic::AtomicBool::new(false),
+            on_listed: None,
         }
     }
 }
@@ -149,6 +156,9 @@ impl Reads for Fixture {
         &self,
         of: crate::features::bot::count::Of,
     ) -> Result<crate::features::bot::world::Listed, ToolError> {
+        if let Some(on_listed) = &self.on_listed {
+            on_listed(of);
+        }
         if !self.listed_empty.load(std::sync::atomic::Ordering::Relaxed) {
             return Err(ToolError::Failed("that couldn't be read"));
         }

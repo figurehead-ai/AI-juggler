@@ -182,7 +182,7 @@ pub fn bot_ask_until(
 }
 
 /// [`bot_ask_until`], sent at `sent` (the wall counts from it).
-fn bot_ask_sent(
+pub(super) fn bot_ask_sent(
     state: &Arc<AppState>,
     input: &BotAskInput,
     model: &dyn super::model::BotModel,

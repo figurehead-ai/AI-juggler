@@ -297,12 +297,20 @@ fn negation(word: &str, g: &super::judged::grammar::Grammar) -> bool {
 }
 
 /// The kind noun a clause is nothing but ("PRs", "open PRs"): one
-/// describing word at most before it.
+/// describing word at most before it, never a number or a quantity or
+/// pointing word ("3 PRs", "some PRs", "your PRs": a count of the kind,
+/// not the list's none).
 fn bare_kind<'c>(clause: &'c [String], g: &super::judged::grammar::Grammar) -> Option<&'c str> {
     let (noun, before) = clause.split_last()?;
     kind_named(noun)?;
-    let describing =
-        |w: &String| kind_named(w).is_none() && !g.zero_of.contains(&w.as_str()) && !negation(w, g);
+    let describing = |w: &String| {
+        kind_named(w).is_none()
+            && !g.zero_of.contains(&w.as_str())
+            && !negation(w, g)
+            && !w.chars().any(|c| c.is_ascii_digit())
+            && !g.numbers.iter().any(|(n, _)| *n == w)
+            && !g.quantity.contains(&w.as_str())
+    };
     (before.is_empty() || (before.len() == 1 && before.iter().all(describing)))
         .then_some(noun.as_str())
 }

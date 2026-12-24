@@ -137,6 +137,11 @@ pub struct Grammar {
     /// Verbs saying a reading itself hasn't happened when negated ("not
     /// read yet"), apart from `reading` (what can't be seen or given).
     pub not_read: &'static [&'static str],
+    /// Quantity and pointing words before a noun ("some PRs", "your
+    /// PRs"): a count or a choice of the kind, never a word describing
+    /// it, so a list's none never reaches past one (the reviewer,
+    /// 2026-12-23: "You have no tasks but some PRs.").
+    pub quantity: &'static [&'static str],
     /// The future, said of oneself.
     pub will: &'static [&'static str],
     /// Words that start a clause after a denial's object.
@@ -476,6 +481,10 @@ pub static EN: Grammar = Grammar {
     any_of: &["any"],
     none_after: &["none", "0", "zero"],
     not_read: &["read", "check", "load", "fetch", "look"],
+    quantity: &[
+        "some", "several", "many", "few", "more", "most", "all", "both", "lots", "plenty", "your",
+        "my", "our", "their", "these", "those", "this", "that", "a", "an", "one",
+    ],
     empty: &[
         "none",
         "nothing",
@@ -796,6 +805,11 @@ pub static DE: Grammar = Grammar {
     any_of: &[],
     none_after: &["keine", "keiner", "0", "null"],
     not_read: &["gelesen", "geprüft", "geladen", "nachgesehen"],
+    quantity: &[
+        "einige", "einigen", "mehrere", "viele", "wenige", "paar", "manche", "alle", "beide",
+        "deine", "dein", "deinen", "deiner", "meine", "unsere", "ihre", "diese", "dieser",
+        "diesen", "jene", "ein", "eine", "einen", "eins",
+    ],
     empty: &[
         "keine",
         "keinen",
