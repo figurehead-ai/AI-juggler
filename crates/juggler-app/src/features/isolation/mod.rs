@@ -229,7 +229,7 @@ mod tests {
     use super::*;
 
     /// A Claude Code folder of the app's (`dir`, made when `there`).
-    fn folder(state: &AppState, dir: &std::path::Path, there: bool) -> Account {
+    fn folder(dir: &std::path::Path, there: bool) -> Account {
         if there {
             std::fs::create_dir_all(dir).unwrap();
         }
@@ -244,7 +244,7 @@ mod tests {
     fn a_locked_keychain_leaves_check_5_unconfirmed_and_launch_open() {
         let dir = tempfile::tempdir().unwrap();
         let state = AppState::init(dir.path().join("data")).unwrap();
-        let account = folder(&state, &dir.path().join("cfg"), true);
+        let account = folder(&dir.path().join("cfg"), true);
         // A state file naming a sign-in: its absence can't settle it.
         std::fs::write(
             dir.path().join("cfg/.claude.json"),
@@ -261,7 +261,7 @@ mod tests {
         assert!(!row.blocks_launch(), "{row:?}");
         assert_eq!(row.detail, KEYCHAIN_UNCONFIRMED);
         // Another Unknown: the folder isn't there to read.
-        let gone = folder(&state, &dir.path().join("gone"), false);
+        let gone = folder(&dir.path().join("gone"), false);
         let row = probe_independence_row(&state, &gone);
         assert!(!row.pass && !row.cant_check, "{row:?}");
         assert!(row.blocks_launch(), "{row:?}");
