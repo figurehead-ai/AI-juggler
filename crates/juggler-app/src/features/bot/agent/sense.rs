@@ -278,6 +278,97 @@ pub fn about_user(model: &dyn BotModel, turn: &str, lang: BotLang) -> bool {
     *user > aside.max(*work).max(*app)
 }
 
+/// 0.5.11 (Bot v3 §3.6, item 7; group 1 builds on it): the user as a
+/// section, ranked among the others on the question's meaning: its
+/// label is [`USER`]'s anchors joined with "; ", their end punctuation and
+/// commas dropped (description A of group 1's margin table), never a
+/// hand-written label.
+pub static USER_SECTION: std::sync::LazyLock<crate::features::bot::seed::Section> =
+    std::sync::LazyLock::new(|| crate::features::bot::seed::Section {
+        key: "user",
+        label: user_label().leak(),
+        screens: &[],
+    });
+
+/// [`USER_SECTION`]'s label, from [`USER`]'s anchors.
+fn user_label() -> String {
+    USER.lines
+        .iter()
+        .map(|line| line.trim_end_matches(['.', '?', '!']))
+        .collect::<Vec<_>>()
+        .join("; ")
+        .replace(',', "")
+}
+
+/// **A temporary rule** (0.5.11, item 7, the reviewer's ruling for try
+/// 2; removed in group 1, where the last resort lists the request's own
+/// top lines with handles in the ranking's order): the top of the
+/// seeding's ranking for a turn with [`USER_SECTION`] among the
+/// sections ([`user_or_memory_leads`]).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+pub struct Lead {
+    /// The user section's place by seed weight, from 1 (ties keep the
+    /// sections' order, the user after the sections and before the
+    /// features).
+    pub user_rank: usize,
+    /// The user section's seed weight ([`crate::features::bot::seed::score`]).
+    pub user: f32,
+    /// Bot's memory topic's seed weight.
+    pub memory: f32,
+    /// The top seed weight of every section and feature.
+    pub top: f32,
+}
+
+impl Lead {
+    /// The user section or Bot's memory topic is on top (a tie counts),
+    /// with some weight.
+    #[must_use]
+    pub fn user_or_memory_on_top(self) -> bool {
+        self.top > 0.0 && (self.user >= self.top || self.memory >= self.top)
+    }
+}
+
+/// **The temporary rule's reading** ([`Lead`]): [`USER_SECTION`] ranked
+/// among the seeding's sections ([`crate::features::bot::seed::sections`])
+/// with the features joined as the app joins them, by seed weight, as
+/// group 1's margin table ranks it. It only reads: the request is seeded
+/// without it. `None` without embeddings or in another language (the
+/// anchors are English: there Bot's last resort lists nothing of the
+/// user, an open point).
+#[must_use]
+pub fn user_or_memory_leads(model: &dyn BotModel, turn: &str, lang: BotLang) -> Option<Lead> {
+    use crate::features::bot::seed::{self, Section};
+    const MEMORY: &str = "memory";
+    let base: Vec<&'static Section> = seed::sections()
+        .into_iter()
+        .chain(std::iter::once(&*USER_SECTION))
+        .collect();
+    let mut read = meaning::of(model, &base, turn, lang)?;
+    let features = crate::features::bot::features::sections();
+    meaning::join(model, &base, &features, &mut read);
+    let mut scored: Vec<(&str, f32)> = base
+        .iter()
+        .chain(&features)
+        .map(|s| (s.key, seed::score(s, turn, Some(&read))))
+        .collect();
+    scored.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let weight = |key: &str| {
+        scored
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map_or(0.0, |(_, w)| *w)
+    };
+    Some(Lead {
+        user_rank: scored
+            .iter()
+            .position(|(key, _)| *key == USER_SECTION.key)?
+            + 1,
+        user: weight(USER_SECTION.key),
+        memory: weight(MEMORY),
+        top: scored.first()?.1,
+    })
+}
+
 /// A turn about the user's own work, however vague, held against
 /// [`ASIDE`].
 pub const WORK: Anchors = Anchors {
@@ -546,6 +637,13 @@ pub struct Sense<'a> {
     kept: Option<&'a Kept>,
 }
 
+impl Sense<'_> {
+    /// The language the words are judged in.
+    pub(super) const fn lang(&self) -> BotLang {
+        self.lang
+    }
+}
+
 impl Sense<'static> {
     /// No engine: the words judge alone.
     #[must_use]
@@ -716,7 +814,12 @@ impl<'a> Sense<'a> {
             }
             read
         });
-        read.unwrap_or_else(|| crate::features::bot::reply_lang::in_german(text))
+        // Run 11: the recognizer's read and the draft's own words agree
+        // (an English draft with one "und" is no German answer).
+        read.map_or_else(
+            || crate::features::bot::reply_lang::in_german(text),
+            |german| german && !crate::features::bot::reply_lang::mostly_english(text),
+        )
     }
 
     fn guess(&self, text: &str) -> Option<LanguageGuess> {

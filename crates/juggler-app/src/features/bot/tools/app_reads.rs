@@ -340,6 +340,8 @@ impl Reads for AppReads {
 
     fn memories(&self, query: &str) -> Result<Vec<crate::features::ai::tools::Row>, ToolError> {
         use juggler_core::storage::memory::Kind;
+        const SHOWN: usize = 40;
+        const PAGE: u32 = 200;
         let words: Vec<String> = query
             .split_whitespace()
             .map(str::to_lowercase)
@@ -353,16 +355,39 @@ impl Reads for AppReads {
         let store = storage.memory();
         let mut rows = Vec::new();
         // What the user stated to Bot (an alias, a focus, a note): their
-        // own words, current records only; nothing an agent wrote.
+        // own words, current records only; nothing an agent wrote. With
+        // words, every one is searched, newest first (0.5.11, the
+        // reviewer: the latest 40 left older told items unfindable); at
+        // most `SHOWN` of each kind go back.
         for kind in [Kind::Preference, Kind::Note] {
-            for record in store
-                .current_of_kind(kind, None, 40)
-                .map_err(|_| ToolError::Failed("the memory couldn't be read"))?
-            {
-                let row = crate::features::bot::memory::row_of(&record);
-                let title = row.title.to_lowercase();
-                if words.is_empty() || words.iter().any(|w| title.contains(w.as_str())) {
-                    rows.push(row);
+            let mut after: Option<(i64, String)> = None;
+            let mut shown = 0;
+            'pages: loop {
+                let page = store
+                    .current_of_kind(
+                        kind,
+                        after.as_ref().map(|(at, id)| (*at, id.as_str())),
+                        PAGE,
+                    )
+                    .map_err(|_| ToolError::Failed("the memory couldn't be read"))?;
+                let Some(last) = page.last() else {
+                    break;
+                };
+                after = Some((last.created_ms, last.id.clone()));
+                let whole = page.len() == PAGE as usize;
+                for record in page {
+                    let row = crate::features::bot::memory::row_of(&record);
+                    let title = row.title.to_lowercase();
+                    if words.is_empty() || words.iter().any(|w| title.contains(w.as_str())) {
+                        rows.push(row);
+                        shown += 1;
+                        if shown >= SHOWN {
+                            break 'pages;
+                        }
+                    }
+                }
+                if !whole {
+                    break;
                 }
             }
         }
@@ -524,14 +549,14 @@ impl Reads for AppReads {
         Ok(self
             .smart_context_cited(ask)?
             .into_iter()
-            .map(|(line, _)| line)
+            .map(|(line, _)| line.text)
             .collect())
     }
 
     fn smart_context_cited(
         &self,
         ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
-    ) -> Result<Vec<(String, Vec<BotRowInfo>)>, ToolError> {
+    ) -> Result<Vec<crate::features::ai::tools::reads::CitedLine>, ToolError> {
         use crate::features::ai::world::questions;
         let crate::features::ai::tools::reads::SmartAsk {
             question,
@@ -558,18 +583,20 @@ impl Reads for AppReads {
             &facets,
             &covered,
         )?;
-        let mut out: Vec<(String, Vec<BotRowInfo>)> = context
+        let mut out: Vec<crate::features::ai::tools::reads::CitedLine> = context
             .lines
             .iter()
             .zip(&context.items)
             .enumerate()
             .map(|(at, (line, item))| {
                 let rows = context.rows.get(at).cloned().unwrap_or_default();
-                (format!("{line} (why: {})", item.why), rows)
+                (format!("{line} (why: {})", item.why).into(), rows)
             })
             .collect();
-        let bare = |line: String| (line, Vec::new());
-        out.extend(about.into_iter().map(bare));
+        let bare = |line: String| -> crate::features::ai::tools::reads::CitedLine {
+            (line.into(), Vec::new())
+        };
+        out.extend(about.into_iter().map(|line| (line, Vec::new())));
         // 0.5.9 (AJ-E3872, "passages, not titles"): the guide's best one or
         // two passages for the question, by meaning (words without
         // embeddings), when one reaches the floor; never a page's title
@@ -597,10 +624,8 @@ impl Reads for AppReads {
         crate::features::bot::about_reports::now_facts(&self.state, self.now_ms)
     }
 
-    fn user_card(&self, on_device: bool) -> Vec<String> {
-        use crate::features::bot::user_card::{
-            LANG_LEAD, NAME_LEAD, TOLD_MAX, block, noticed, told,
-        };
+    fn user_card(&self, on_device: bool) -> Vec<crate::features::bot::keyed::Keyed> {
+        use crate::features::bot::user_card::{TOLD_MAX, block_keyed, noticed, told};
         let Ok(world) = self.world() else {
             return Vec::new();
         };
@@ -615,9 +640,9 @@ impl Reads for AppReads {
                 )
             })
             .unwrap_or_default();
-        let mut card = block(&told, &noticed, &world);
+        let mut card = block_keyed(&told, &noticed, &world);
         // AJ-E3871 (§4.1): the setup walk's state, a core line on every
-        // call, after who the user is, so a small model keeps its place.
+        // call.
         let (walk, name_known) = crate::features::bot::setup_commands::read(&self.state);
         // AJ-E3888 (the real-model walk: "Set up AI Juggler with me", the
         // window's own words, was answered with the Accounts on this
@@ -625,16 +650,21 @@ impl Reads for AppReads {
         // not under way says so, and how it starts when the user asks.
         let line = crate::features::bot::setup::core_line(walk.as_ref(), name_known)
             .or_else(|| crate::features::bot::setup::idle_line(walk.as_ref()));
-        if let Some(line) = line {
-            let at = card
-                .iter()
-                .take_while(|l| l.starts_with(NAME_LEAD) || l.starts_with(LANG_LEAD))
-                .count();
-            let rest = card.split_off(at);
-            card.push(line);
-            card.extend(rest);
-        }
+        // 0.5.11 (the reviewers: "What do you know about me?" opened on
+        // the setup walk): it goes last, after what Bot knows of the user.
+        card.extend(line.map(Into::into));
         card
+    }
+
+    fn node_rows(&self, nodes: &[String]) -> Vec<BotRowInfo> {
+        let Ok(world) = self.world() else {
+            return Vec::new();
+        };
+        self.state
+            .storage
+            .lock()
+            .map(|storage| crate::features::bot::keyed::rows(&storage, &world, nodes, self.now_ms))
+            .unwrap_or_default()
     }
 
     fn setup_walk(&self) -> (Option<crate::features::bot::setup::Walk>, bool) {

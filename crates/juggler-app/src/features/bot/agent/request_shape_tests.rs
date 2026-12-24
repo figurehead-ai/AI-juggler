@@ -19,7 +19,7 @@
 use crate::features::ai::run::estimate;
 use crate::features::bot::fake::Fake;
 use crate::features::bot::personas::bank::Screen;
-use crate::features::bot::user_card::{ACTS_LEAD, IN_CONTEXT, NOTICED_LEAD, TOLD_LEAD};
+use crate::features::bot::user_card::{ACTS_LEAD, IN_CONTEXT, NAME_LEAD, TOLD_LEAD};
 
 /// The tools' heading, where the request's instructions part ends.
 const TOOLS_HEAD: &str = "\n\nTools you may call this step:";
@@ -231,9 +231,14 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
                 at(context)
             );
         } else {
+            // 0.5.11 (the reviewers' order): what was told leads the card;
+            // on the 4K row it shortens from its bottom, so what Bot
+            // noticed may give way to it.
             assert!(user.contains(TOLD_LEAD), "{}", at(user));
             assert!(
-                user.contains(NOTICED_LEAD) || user.contains(ACTS_LEAD),
+                user.lines()
+                    .find(|l| l.starts_with("- ") && !l.starts_with(NAME_LEAD))
+                    .is_some_and(|l| l.starts_with(TOLD_LEAD)),
                 "{}",
                 at(user)
             );

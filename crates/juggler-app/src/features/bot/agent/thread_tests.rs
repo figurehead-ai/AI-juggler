@@ -40,6 +40,7 @@ fn cx<'a>(
         user_words: &[],
         drafts: true,
         budget: None,
+        waited_ms: 0,
     }
 }
 
@@ -115,6 +116,7 @@ fn a_follow_up_is_given_its_thread_above_the_screen() {
             )],
             talked: vec![account("work", 100)],
             others: vec![account("team", 42)],
+            ..Thread::default()
         },
         ..on_home("and the other one?")
     };
@@ -145,6 +147,7 @@ fn a_follow_up_is_given_its_thread_above_the_screen() {
             recent: vec![("is web done".to_owned(), "No, web asks you.".to_owned())],
             talked: vec![world.sessions[0].clone()],
             others: vec![world.sessions[1].clone()],
+            ..Thread::default()
         },
         ..on_home("and the other one?")
     };
@@ -347,9 +350,17 @@ fn the_screens_record_is_said_with_its_state() {
 /// whole, and the second draft answers.
 #[test]
 fn a_long_refused_draft_never_fails_the_question() {
+    // Bot v3 §3.6: code says a sentence said twice once, so the long draft
+    // is long in sentences of its own; each names a figure nothing given
+    // holds, so the tiers send it back (it was the old check's refusal).
     let long = format!(
         "{} I can't confirm it.",
-        "The web session is waiting on you and the work account runs low. ".repeat(14)
+        (1..=14)
+            .map(|k| format!(
+                "The pool number {k} holds {} tasks for the web session. ",
+                k * 37
+            ))
+            .collect::<String>()
     );
     let fake = Fake::steps(vec![
         ScriptStep::Text(long),
@@ -377,8 +388,8 @@ fn a_long_refused_draft_never_fails_the_question() {
 }
 
 /// Turn budget (the must-pass run's slowest turns came from send-backs):
-/// a draft sent back gets one redraft as the very next step; a second
-/// refusal settles the turn. 0.5.9 (the coordinator's ruling, rows 65 and
+/// a draft sent back gets its redraft as the very next step; with the
+/// budget of two redrafts used, the turn settles. 0.5.9 (the coordinator's ruling, rows 65 and
 /// 66): the redraft keeps every tool, since what the send-back asks may
 /// need a read or `remember`.
 #[test]
@@ -390,7 +401,9 @@ fn a_draft_sent_back_gets_one_redraft_next_with_its_tools() {
     ]);
     let end = ask(&goal("what is the capital of France"), &fake);
     let requests = fake.requests.borrow();
-    assert_eq!(requests.len(), 2, "one redraft, then the turn settles");
+    // Bot v3 §3.6, the coordinator's one-budget ruling: two redrafts in
+    // all, then the turn settles (it was one redraft).
+    assert_eq!(requests.len(), 3, "two redrafts, then the turn settles");
     let offered = serde_json::to_string(&requests[1].tools).unwrap();
     assert!(offered.contains("answer"), "{offered}");
     assert!(offered.contains("\"name\":\"records\""), "{offered}");

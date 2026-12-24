@@ -38,11 +38,16 @@ pub(crate) mod bank;
 mod clock_tests;
 mod devon;
 #[cfg(test)]
+mod dump;
+#[cfg(test)]
 mod first_minutes_tests;
 mod gate;
 #[cfg(test)]
 mod guide_cases;
 mod harness;
+pub(crate) mod install;
+#[cfg(test)]
+mod item7;
 /// What the window sends from a screen (AJ-E3888: the real-model memory
 /// rows ask from their screens too).
 pub(crate) use harness::here_of;
@@ -206,6 +211,13 @@ pub(crate) fn fixture(persona: &str) -> Option<Fixture> {
         // one, beside the personas.
         "gate" => gate::build(),
         "longrun" => longrun::build(),
+        // 0.5.11: the install-shaped fixture, in a new conversation and
+        // in its old one.
+        "install" | "install_old" => install::build(if persona == "install" {
+            "install"
+        } else {
+            "install_old"
+        }),
         _ => return None,
     })
 }
@@ -215,8 +227,9 @@ pub(crate) const PERSONAS: [&str; 5] = ["maya", "devon", "priya", "rosa", "sam"]
 
 /// 0.5.11 (D-200): every fixture the bank asks on, in its order: the five
 /// personas, then the maintainer-shaped one, the gate's first fixture and
-/// the long-running one.
-pub(crate) const FIXTURES: [&str; 8] = [
+/// the long-running one; 0.5.11: the install-shaped one, in a new
+/// conversation and in its old one.
+pub(crate) const FIXTURES: [&str; 10] = [
     "maya",
     "devon",
     "priya",
@@ -225,4 +238,6 @@ pub(crate) const FIXTURES: [&str; 8] = [
     "maintainer",
     "gate",
     "longrun",
+    "install",
+    "install_old",
 ];

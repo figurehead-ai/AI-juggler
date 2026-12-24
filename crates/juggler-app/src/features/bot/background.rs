@@ -588,6 +588,7 @@ pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64
         user_words: &words,
         drafts: false,
         budget: None,
+        waited_ms: 0,
     };
     let mut sink = JobSink { state, job: &job };
     let end = run_from(&cx, &goal, &stepped, &mut sink, carried, Some(SLICE));

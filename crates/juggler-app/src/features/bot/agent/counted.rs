@@ -157,52 +157,6 @@ fn a_code_part(
         })
 }
 
-/// A bare account total ("You have 4 accounts.", "There are 4 accounts in
-/// total.") said with another number than the `held` accounts on record,
-/// said with the record's: the number right before the noun, the noun
-/// last or followed only by a total's words. "2 accounts run low" or
-/// "4 Claude accounts" count a part, and stand.
-pub(super) fn account_total_said(text: &str, held: usize) -> Option<String> {
-    const TOTAL: [&str; 6] = ["", "in total", "total", "altogether", "in all", "set up"];
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let at = words.iter().position(|w| {
-        matches!(
-            w.trim_end_matches(|c: char| !c.is_alphanumeric()),
-            "account" | "accounts"
-        )
-    })?;
-    let said: usize = words.get(at.checked_sub(1)?)?.parse().ok()?;
-    let tail = words[at + 1..]
-        .join(" ")
-        .trim_end_matches(|c: char| !c.is_alphanumeric())
-        .to_lowercase();
-    if said == held || !TOTAL.contains(&tail.as_str()) {
-        return None;
-    }
-    let noun = if held == 1 { "account" } else { "accounts" };
-    let end = words[at].trim_start_matches(|c: char| c.is_alphanumeric());
-    let mut out: Vec<String> = words.iter().map(|w| (*w).to_owned()).collect();
-    out[at - 1] = held.to_string();
-    out[at] = format!("{noun}{end}");
-    Some(out.join(" "))
-}
-
-/// 0.5.8 (the probe: "How many accounts are there?" listed each
-/// account's room and ended "You have 4 accounts.", which the plain cut to
-/// four sentences dropped): a reply's count of records is never what the
-/// cut takes. When only sentences past `most` say one, the first of them
-/// takes the last kept place.
-pub(super) fn keep_a_total(split: &mut [String], most: usize) {
-    let says_count =
-        |text: &str| !counted_nouns(&crate::features::bot::check::words(text)).is_empty();
-    if most == 0 || split.len() <= most || split[..most].iter().any(|t| says_count(t)) {
-        return;
-    }
-    if let Some(at) = split[most..].iter().position(|t| says_count(t)) {
-        split.swap(most - 1, most + at);
-    }
-}
-
 /// 0.5.7 ship bar: whether `words` claim none of a record kind ("0
 /// sessions", "no reminders", "zero tasks"): the number or "no" right
 /// before the noun.
@@ -228,6 +182,181 @@ pub struct Grounds {
     /// refused count) a read was refused and none came back empty, so a
     /// zero claimed rests on nothing read.
     pub zero_unread: bool,
+    /// The kinds the capability card left unread (bits by their place in
+    /// `KINDS`): a none of one is a false denial (the reviewer's third
+    /// condition, 2026-12-23).
+    pub unread_kinds: u32,
+}
+
+/// The bit of `kind` in [`Grounds::unread_kinds`].
+#[must_use]
+pub fn kind_bit(kind: crate::features::ai::kinds::Kind) -> u32 {
+    crate::features::ai::kinds::KINDS
+        .iter()
+        .position(|s| s.kind == kind)
+        .and_then(|at| u32::try_from(at).ok())
+        .and_then(|at| 1_u32.checked_shl(at))
+        .unwrap_or(0)
+}
+
+/// The kind `word` names: one of its words in the pack, or its English or
+/// German noun ([`crate::features::ai::kinds::KindSpec`]).
+fn kind_named(word: &str) -> Option<crate::features::ai::kinds::Kind> {
+    crate::features::ai::kinds::of_word(word).or_else(|| {
+        crate::features::ai::kinds::KINDS
+            .iter()
+            .find(|s| {
+                [s.en.0, s.en.1, s.de.0, s.de.1]
+                    .iter()
+                    .any(|noun| noun.to_lowercase() == word)
+            })
+            .map(|s| s.kind)
+    })
+}
+
+/// Whether `text` says there is none of a kind in `unread` (bits as
+/// [`Grounds::unread_kinds`]). The kind is read from the pack's own names
+/// for it ([`kind_named`]); the none from the grammar of `lang`, and only
+/// when it belongs to that kind's noun (the reviewer, 2026-12-23): in its
+/// clause (no clause mark, conjunction or clause end between them) with
+/// no other kind's noun between: a zero form before it (`zero_of`: "no
+/// PRs", "keine Erinnerungen"), "any" after a negation (`any_of`: "You
+/// don't have any PRs"), or a none after it (`none_after`: "PRs: none").
+/// A clause that is nothing but a kind's noun (one describing word at
+/// most) takes the none of the list it ends ("no watches, reminders or
+/// PRs"). A clause saying the reading itself hasn't happened
+/// ([`unread_said`]) is never a denial.
+#[must_use]
+pub fn denies_unread(text: &str, unread: u32, lang: crate::features::bot::dto::BotLang) -> bool {
+    if unread == 0 {
+        return false;
+    }
+    let g = super::judged::grammar::of(lang);
+    let unread_noun = |w: &str| kind_named(w).is_some_and(|k| kind_bit(k) & unread != 0);
+    // A list's label ("PRs: none"): the noun ends the part before a colon,
+    // a none starts the part after it.
+    for (label, rest) in text.split(':').zip(text.split(':').skip(1)) {
+        let label = crate::features::bot::check::words(label);
+        let rest = crate::features::bot::check::words(rest);
+        let label = crate::features::ai::kinds::joined(&label);
+        if label.last().is_some_and(|w| unread_noun(w))
+            && rest
+                .first()
+                .is_some_and(|w| g.none_after.contains(&w.as_str()))
+        {
+            return true;
+        }
+    }
+    // Whether the list running into the next clause says none of its kinds.
+    let mut listed_none = false;
+    for clause in clauses(text, g) {
+        // Nothing but a kind's noun: the list's none is its own.
+        if let Some(noun) = bare_kind(&clause, g) {
+            if listed_none && unread_noun(noun) {
+                return true;
+            }
+            continue;
+        }
+        listed_none = false;
+        for (at, w) in clause.iter().enumerate() {
+            if kind_named(w).is_none() {
+                continue;
+            }
+            let none = none_of(&clause, at, g);
+            if none && unread_noun(w) && !unread_said(&clause, at, g) {
+                return true;
+            }
+            listed_none = none && at + 1 == clause.len();
+        }
+    }
+    false
+}
+
+/// Whether the none of `clause`'s kind noun at `at` is said: a zero form
+/// before it, "any" after a negation, or a none after it, with no other
+/// kind's noun between.
+fn none_of(clause: &[String], at: usize, g: &super::judged::grammar::Grammar) -> bool {
+    let negated = |upto: usize| clause[..upto].iter().any(|w| negation(w, g));
+    let before = (at.saturating_sub(3)..at)
+        .rev()
+        .take_while(|&k| kind_named(&clause[k]).is_none())
+        .any(|k| {
+            let b = clause[k].as_str();
+            g.zero_of.contains(&b) || (g.any_of.contains(&b) && negated(k))
+        });
+    let after = clause[at + 1..clause.len().min(at + 4)]
+        .iter()
+        .take_while(|a| kind_named(a).is_none())
+        .any(|a| g.none_after.contains(&a.as_str()));
+    before || after
+}
+
+/// A negation of the grammar's.
+fn negation(word: &str, g: &super::judged::grammar::Grammar) -> bool {
+    g.negation.contains(&word) || word.ends_with("n't")
+}
+
+/// The kind noun a clause is nothing but ("PRs", "open PRs"): one
+/// describing word at most before it, never a number or a quantity or
+/// pointing word ("3 PRs", "some PRs", "your PRs": a count of the kind,
+/// not the list's none).
+fn bare_kind<'c>(clause: &'c [String], g: &super::judged::grammar::Grammar) -> Option<&'c str> {
+    let (noun, before) = clause.split_last()?;
+    kind_named(noun)?;
+    let describing = |w: &String| {
+        kind_named(w).is_none()
+            && !g.zero_of.contains(&w.as_str())
+            && !negation(w, g)
+            && !w.chars().any(|c| c.is_ascii_digit())
+            && !g.numbers.iter().any(|(n, _)| *n == w)
+            && !g.quantity.contains(&w.as_str())
+    };
+    (before.is_empty() || (before.len() == 1 && before.iter().all(describing)))
+        .then_some(noun.as_str())
+}
+
+/// Whether `clause` says the reading of its kind at `at` hasn't happened
+/// (the reviewer, 2026-12-23): a verb of the grammar's `not_read` ("read",
+/// "check", "load", "gelesen") that is the thing negated (a negation
+/// before it: "haven't read", "not read yet", "noch keine … gelesen"),
+/// never one after the noun behind "to" or "zu" ("no PRs to check": the
+/// none is the kind's).
+fn unread_said(clause: &[String], at: usize, g: &super::judged::grammar::Grammar) -> bool {
+    use super::judged::text::stem;
+    let is_not_read = |w: &str| {
+        g.not_read
+            .iter()
+            .any(|r| *r == w || stem(r, g) == stem(w, g))
+    };
+    clause.iter().enumerate().any(|(j, w)| {
+        is_not_read(w)
+            && clause[..j]
+                .iter()
+                .any(|n| negation(n, g) || g.zero_of.contains(&n.as_str()))
+            && !(j > at && g.to.contains(&clause[j - 1].as_str()))
+    })
+}
+
+/// `text`'s clauses, each its words (kinds' word pairs joined): split at
+/// every clause mark and at the grammar's conjunctions and clause ends.
+fn clauses(text: &str, g: &super::judged::grammar::Grammar) -> Vec<Vec<String>> {
+    let mut out: Vec<Vec<String>> = Vec::new();
+    for part in text.split([
+        ',', ';', ':', '.', '!', '?', '(', ')', '\u{2014}', '\u{2013}',
+    ]) {
+        let words = crate::features::ai::kinds::joined(&crate::features::bot::check::words(part));
+        let mut clause: Vec<String> = Vec::new();
+        for w in words {
+            if g.conj.contains(&w.as_str()) || g.clause_end.contains(&w.as_str()) {
+                out.push(std::mem::take(&mut clause));
+            } else {
+                clause.push(w);
+            }
+        }
+        out.push(clause);
+    }
+    out.retain(|c| !c.is_empty());
+    out
 }
 
 /// Whether a draft claims a none it doesn't rest on (0.5.7, fact checks,
@@ -247,26 +376,9 @@ pub(super) fn none_unread(
             && sentences
                 .iter()
                 .any(|(t, _)| claims_zero(&crate::features::bot::check::words(t))))
-}
-
-/// 0.5.7 ship bar (priya 7: "You have 4 accounts." citing nothing, five on
-/// record): each bare account total that cites no record says the
-/// record's own count (`held`; none held: left alone).
-///
-/// 0.5.8 (the gate: an aside turn's "You have 8 accounts." became "You
-/// have 1 account."): `held` is the count the step's card gave, none when
-/// it gave none.
-pub(super) fn with_account_totals(sentences: &mut [(String, Vec<String>)], held: Option<usize>) {
-    let Some(held) = held.filter(|n| *n > 0) else {
-        return;
-    };
-    for (text, cites) in sentences {
-        if cites.is_empty()
-            && let Some(fixed) = account_total_said(text, held)
-        {
-            *text = fixed;
-        }
-    }
+        || sentences
+            .iter()
+            .any(|(t, _)| denies_unread(t, cx.grounds.unread_kinds, cx.lang))
 }
 
 /// Class C (sam, on Bot: "You have 3 pools." sent back, and the run
@@ -367,40 +479,6 @@ pub(super) fn listed_rows(
     Vec::new()
 }
 
-/// The two narrow normalisers (the coordinator's ruling: never touching
-/// other wording). The user's records are theirs: a small model's "I have
-/// 5 pools" is said "You have 5 pools" (only "I have" and a number of a
-/// record kind). A reply opening "I know it's …" or "I know the time is
-/// …" drops "I know".
-pub(super) fn yours(text: String) -> String {
-    if let Some(rest) = text.strip_prefix("I have ") {
-        let mut words = rest.split_whitespace();
-        let counted = words.next().is_some_and(|n| n.parse::<u32>().is_ok());
-        let kind = words
-            .take(2)
-            .any(|w| kind_of_noun(&w.to_lowercase()).is_some());
-        // 0.5.10 (run 12): the model voiced the user's card in the first
-        // person ("I have … 5 pools (2 made by me: …)"); said as the
-        // user's, its "made by me" is theirs too.
-        if counted && kind {
-            return format!("You have {rest}")
-                .replace(" made by me", " made by you")
-                .replace(" created by me", " created by you");
-        }
-    }
-    for opener in ["I know it's ", "I know it is ", "I know the time is "] {
-        if let Some(rest) = text.strip_prefix(opener) {
-            let said = opener.strip_prefix("I know ").unwrap_or(opener);
-            let mut said = said.to_owned();
-            if let Some(first) = said.get(..1) {
-                said.replace_range(..1, &first.to_uppercase());
-            }
-            return format!("{said}{rest}");
-        }
-    }
-    text
-}
-
 /// The stem of a state's word as an answer says it ("block" in "blocked",
 /// "ask" in "asking").
 pub(super) const fn state_key(state: crate::features::bot::dto::BotState) -> &'static str {
@@ -487,7 +565,7 @@ pub(super) fn miscounted_in(
 
 #[cfg(test)]
 mod tests {
-    use super::{account_total_said, claims_zero, counted_nouns};
+    use super::{claims_zero, counted_nouns};
 
     /// 0.5.8 (the coordinator: read-back corrected "4" in an answer to
     /// 3+5 into an account count): only a number said of a kind is a
@@ -500,55 +578,6 @@ mod tests {
             assert!(counted_nouns(&words(general)).is_empty(), "{general}");
         }
         assert_eq!(counted_nouns(&words("You have 4 accounts.")).len(), 1);
-    }
-
-    /// 0.5.7 ship bar (priya 7): a bare account total says the record's
-    /// count; a part counted, a list after it, or the right number stand.
-    #[test]
-    fn a_count_past_the_cut_takes_the_last_place() {
-        let mut split: Vec<String> = [
-            "\u{201c}personal\u{201d} has the most room.",
-            "\u{201c}team-a\u{201d} is near its limit.",
-            "\u{201c}work\u{201d} is out of usage.",
-            "\u{201c}Work\u{201d} has no usage reading.",
-            "You have 4 accounts.",
-        ]
-        .map(str::to_owned)
-        .to_vec();
-        super::keep_a_total(&mut split, 4);
-        split.truncate(4);
-        assert_eq!(split[3], "You have 4 accounts.");
-        // A count already kept: nothing moves.
-        let mut kept: Vec<String> = [
-            "You have 2 sessions.",
-            "a.",
-            "b.",
-            "c.",
-            "You have 4 accounts.",
-        ]
-        .map(str::to_owned)
-        .to_vec();
-        super::keep_a_total(&mut kept, 4);
-        assert_eq!(kept[3], "c.");
-    }
-
-    #[test]
-    fn a_bare_account_total_says_the_record_s_count() {
-        assert_eq!(
-            account_total_said("You have 4 accounts.", 5).as_deref(),
-            Some("You have 5 accounts.")
-        );
-        assert_eq!(
-            account_total_said("There are 2 accounts in total.", 1).as_deref(),
-            Some("There are 1 account in total.")
-        );
-        assert_eq!(account_total_said("You have 5 accounts.", 5), None);
-        assert_eq!(account_total_said("2 accounts run low.", 5), None);
-        assert_eq!(account_total_said("You have 4 Claude accounts.", 5), None);
-        assert_eq!(
-            account_total_said("You have 4 accounts: work, home, lab and spare.", 5),
-            None
-        );
     }
 
     /// A none of a record kind is read; other "no" is not.

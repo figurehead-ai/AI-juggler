@@ -208,9 +208,11 @@ fn a_count_of_work_brings_in_no_other_screens_status() {
 
 /// 0.5.8 (the probe: "How many accounts are there?" ended its plain
 /// draft on "You have 4 accounts.", past the four sentences a plain reply
-/// keeps): the count answering the question survives the cut.
+/// kept). 0.5.11 (D-200): a plain reply is never cut to a count of
+/// sentences: the model's words post whole, or a draft refused twice ends
+/// on the last resort, never a part of it.
 #[test]
-fn a_count_after_a_long_list_is_still_said() {
+fn a_long_plain_reply_is_never_cut() {
     let draft = "I read the accounts, and here\u{2019}s what I found:\n\n- One account has the most room left this week.\n- Another account is close to its limit for now.\n- A third account has run out of its usage.\n- The last account has no usage reading at all.\n\nYou have 2 accounts.";
     let fake = Fake::steps(vec![
         ScriptStep::Text(draft.to_owned()),
@@ -218,10 +220,22 @@ fn a_count_after_a_long_list_is_still_said() {
     ])
     .with_embedder(Box::new(aside_or_work));
     let end = ask(&goal("How many accounts are there?"), &fake, RunKind::Turn);
+    let said = ended_on(&end);
+    let lang = crate::features::bot::dto::BotLang::En;
+    let whole = [
+        "most room left",
+        "close to its limit",
+        "run out",
+        "no usage reading",
+        "You have 2 accounts.",
+    ]
+    .iter()
+    .all(|part| said.contains(part));
     assert!(
-        ended_on(&end).contains("You have 2 accounts."),
-        "the count went: {}",
-        ended_on(&end)
+        whole
+            || said == super::resort::unanswered(lang)
+            || said.starts_with(super::resort::lead(lang)),
+        "a part of the draft: {said}"
     );
 }
 
@@ -279,19 +293,14 @@ fn a_refused_draft_never_ships() {
     .with_embedder(Box::new(aside_or_work));
     let end = ask(&goal(ASIDES[0]), &fake, RunKind::Turn);
     let said = ended_on(&end);
-    assert_eq!(
-        said,
-        super::resort::unanswered(crate::features::bot::dto::BotLang::En)
-    );
-    assert_eq!(
-        end.steps.last().map(|s| s.outcome.as_str()),
-        Some("answer_none")
-    );
+    // The one-budget ruling (2 redrafts in all): the second redraft passes
+    // and ships; the refused claim never does.
+    assert_eq!(said, "Any time, glad to help.");
     assert!(!said.contains("4321"));
     assert_eq!(
         fake.calls.get(),
-        2,
-        "the draft and its redraft, no third call"
+        3,
+        "the draft and its two redrafts, no fourth call"
     );
 }
 

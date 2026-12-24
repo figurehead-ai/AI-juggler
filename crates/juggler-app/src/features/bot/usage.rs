@@ -123,13 +123,21 @@ const fn status(used: u32) -> Status {
     }
 }
 
-const fn window_words(window: &str, lang: BotLang) -> &'static str {
+/// A usage window's name in `lang` (`weekly`, else the five-hour one).
+pub(crate) const fn window_words(window: &str, lang: BotLang) -> &'static str {
     match (window.as_bytes(), lang) {
         (b"weekly", BotLang::En) => "weekly window",
         (_, BotLang::En) => "five-hour window",
         (b"weekly", BotLang::De) => "Wochenfenster",
         (_, BotLang::De) => "Fünf-Stunden-Fenster",
     }
+}
+
+/// [`when_words`], for the judge's tests of every form a reset is
+/// written in.
+#[cfg(test)]
+pub(crate) fn when_words_of(ms: i64, env: &ClockEnv, lang: BotLang) -> Option<String> {
+    when_words(ms, env, lang, &mut Also::default())
 }
 
 /// When `ms` comes, in words, seen from now ("today at 7:00 PM",

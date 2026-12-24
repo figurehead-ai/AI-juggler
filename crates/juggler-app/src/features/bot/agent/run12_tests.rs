@@ -218,8 +218,14 @@ fn run_12_the_last_resort_pastes_no_line() {
     let said = parts.join(" ");
     assert!(!said.contains("no messages, made by AI Juggler"), "{said}");
     assert!(!said.contains("stopped"), "{said}");
+    // 0.5.11 (D-200): the last resort's own lead line over the records
+    // found, linked, is the one line that ends on a colon.
+    let lead = super::resort::lead(crate::features::bot::dto::BotLang::En);
     for part in &parts {
-        assert!(part.trim_end().ends_with(['.', '!', '?']), "{part}");
+        assert!(
+            part.trim_end().ends_with(['.', '!', '?']) || (part == lead && !turn.rows.is_empty()),
+            "{part}"
+        );
     }
 }
 
@@ -251,9 +257,11 @@ fn run_12_no_reply_ends_on_a_lead_in_alone() {
 /// Run 13 and its memory rerun: "Has Grok ever hit its limit?" posted
 /// "Here's what I found: “Grok”.", and "when did Work last hit its
 /// limit?" "I found the account “Work”. I found the account “Work”.".
-/// No posted reply is a lead-in over bare names, and no sentence is said
-/// twice, over a model writing only that on every step; Bot v3 §3.6: the
-/// last resort is its own lead line over the records, linked.
+/// The reviewer's kept-checks ruling (2026-12-23, row 1): bare names that
+/// name a record are a note. The first draft is sent back with it, naming
+/// the sentence; it posts only if every redraft repeats it, as written
+/// and once. A lead-in alone never posts but as the last resort's own
+/// lead over the records, linked (Bot v3 §3.6).
 #[test]
 fn run_13_no_reply_is_bare_names_or_a_sentence_said_twice() {
     let (_dir, state) = world();
@@ -268,19 +276,42 @@ fn run_13_no_reply_is_bare_names_or_a_sentence_said_twice() {
             "Here's what I found: \u{201c}work\u{201d}.",
             "Here's what I found: \u{201c}api\u{201d} and \u{201c}web\u{201d}.",
         ] {
-            let turn = asked(&state, question, &always(draft));
-            let parts = posted_plain(&turn);
+            let fake = always(draft);
+            let turn = asked(&state, question, &fake);
+            // Repeated by every redraft, it may post as written (the
+            // note's ruling), so not through `posted_plain`'s lead check.
+            let parts: Vec<String> = turn
+                .written
+                .as_ref()
+                .map(|w| w.parts.iter().map(|p| p.text.clone()).collect())
+                .unwrap_or_default();
+            let requests = fake.requests.borrow();
+            let back = requests
+                .iter()
+                .find(|r| r.prompt.contains("Note from AI Juggler"))
+                .unwrap_or_else(|| panic!("{question}: never sent back: {parts:?}"));
+            // The note names the sentence: the bare names' own note, or
+            // another kept check's (an Account asked about, another named).
+            assert!(
+                back.prompt.contains(&format!("\u{201c}{draft}\u{201d}")),
+                "{question}: {}",
+                back.prompt
+            );
             for (at, part) in parts.iter().enumerate() {
-                assert!(
-                    !part.starts_with("Here's what I found:") || part == "Here's what I found:",
-                    "{question}: {parts:?}"
-                );
                 assert!(
                     !parts[..at].contains(part),
                     "{question}: said twice: {parts:?}"
                 );
             }
         }
+        let turn = asked(&state, question, &always("Here's what I found:"));
+        let parts = posted_plain(&turn);
+        assert!(
+            parts
+                .iter()
+                .all(|p| !p.starts_with("Here's what I found:") || p == "Here's what I found:"),
+            "{question}: {parts:?}"
+        );
     }
 }
 
@@ -375,9 +406,14 @@ fn run_12_a_long_questions_retry_keeps_the_whole_note() {
 }
 
 /// `fake` was sent back at least once, and every retry's prompt carries
-/// the act refusal's whole reason, no note cut to a bare "…".
+/// the claimed act's whole note, no note cut to a bare "…": on a chat
+/// turn the tiers' `done` fix-it (Bot v3 §3.6, ruling 3), on a run that
+/// isn't one (the briefing loop) the act refusal's reason.
 pub(crate) fn retries_keep_the_whole_note(fake: &Fake) {
-    let reason = super::answer::Refusal::Acting.told();
+    let reasons = [
+        "says you did something no tool did this turn",
+        super::answer::Refusal::Acting.told(),
+    ];
     let requests = fake.requests.borrow();
     let mut retries = requests
         .iter()
@@ -386,7 +422,7 @@ pub(crate) fn retries_keep_the_whole_note(fake: &Fake) {
         .peekable();
     assert!(retries.peek().is_some(), "no draft was sent back");
     for prompt in retries {
-        assert!(prompt.contains(reason), "{prompt}");
+        assert!(reasons.iter().any(|r| prompt.contains(r)), "{prompt}");
         no_bare_note(prompt);
     }
 }

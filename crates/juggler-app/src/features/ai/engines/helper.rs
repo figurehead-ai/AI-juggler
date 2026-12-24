@@ -328,6 +328,16 @@ impl Helper {
         self.next_line(&Stop::at(Instant::now() + wait))
     }
 
+    /// The next answer line by `stop`, nothing sent: how a caller reads
+    /// past a late answer to a line it stopped waiting for.
+    ///
+    /// # Errors
+    ///
+    /// As [`Helper::ask`].
+    pub fn next_answer(&self, stop: &Stop) -> Result<String, EngineError> {
+        self.next_line(stop)
+    }
+
     fn next_line(&self, stop: &Stop) -> Result<String, EngineError> {
         self.next_line_while(stop, &|| true)
     }

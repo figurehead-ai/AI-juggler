@@ -32,6 +32,8 @@ mod fields;
 pub(crate) mod found;
 pub mod given;
 mod handed;
+mod in_front;
+pub mod judged;
 mod mend;
 pub(crate) mod own_schedule;
 mod partial;
@@ -43,12 +45,17 @@ pub(crate) mod resort;
 mod room;
 pub mod run_on;
 mod seeded;
+mod usage_said;
 use seeded::ranked_text;
+mod limits;
 pub mod sense;
 mod skipped;
 mod subs;
+mod took;
 pub use seeded::Place;
 
+#[cfg(test)]
+mod limits_tests;
 #[cfg(test)]
 mod memory_request_tests;
 #[cfg(test)]
@@ -64,7 +71,11 @@ mod tests;
 #[cfg(test)]
 mod thread_tests;
 #[cfg(test)]
+mod tiers_tests;
+#[cfg(test)]
 mod typed_request_tests;
+#[cfg(test)]
+mod usage_claims_tests;
 
 use std::time::Instant;
 
@@ -148,6 +159,10 @@ pub struct RunCx<'a> {
     pub drafts: bool,
     /// Its budget row when not its kind's (ADR-0042 §4.1: a report's).
     pub budget: Option<Budget>,
+    /// How long the user had already waited when a chat turn's run
+    /// started (from their send: the turn's setup and reads): its wall
+    /// counts from the send ([`budget::TURN`]); 0 for every other run.
+    pub waited_ms: u64,
 }
 
 /// A step's kind (ADR-0040 §2.1).
@@ -215,6 +230,25 @@ pub struct StepRecord {
     pub untrusted: bool,
     /// The step list's words.
     pub line: StepLine,
+}
+
+impl StepRecord {
+    /// A model step that ended `outcome`, shown as "thinking", with its
+    /// tokens in and out and its time.
+    fn thinking(outcome: String, (tokens_in, tokens_out): (u32, u32), ms: u64) -> Self {
+        Self {
+            kind: Some(StepKind::Model),
+            outcome,
+            tokens_in: Some(tokens_in),
+            tokens_out: Some(tokens_out),
+            ms,
+            line: StepLine {
+                key: "thinking",
+                args: Vec::new(),
+            },
+            ..Self::default()
+        }
+    }
 }
 
 /// Where each step goes as it ends (the store, the window's events).
@@ -308,6 +342,10 @@ pub struct RunEnd {
     /// 0.5.11 (no keyword routing): the kinds and states the model's own
     /// tool calls asked for, in the order first asked.
     pub queried_kinds: Vec<queried::Queried>,
+    /// Bot v3 §3.6: the lines the last request gave that hold a figure,
+    /// each with where it came from, kept on the conversation's thread
+    /// ([`crate::features::bot::given_before`]).
+    pub given: Vec<crate::features::bot::given_before::GivenBefore>,
 }
 
 /// A note in the scratchpad (§2.5): working memory, never evidence.
@@ -426,7 +464,9 @@ struct Run<'a, 'm> {
     /// user (its line's records).
     listed: Vec<String>,
     world: Vec<String>,
-    you: Vec<String>,
+    you: Vec<crate::features::bot::keyed::Keyed>,
+    /// 0.5.11 (item 7): what the last resort may link of the user.
+    known: seeded::Known,
     /// Bot v3 §3.1: `<now>`'s facts besides the clock, read once a run.
     now_facts: Vec<String>,
     shown: String,
@@ -452,6 +492,16 @@ struct Run<'a, 'm> {
     fallback: Option<Checked>,
     /// A draft was refused this run (the next refusal ends it).
     answer_failed: bool,
+    /// Bot v3 §3.6: the redrafts a chat turn has left, shared by the
+    /// check, the tiers, the run-on and the output cap.
+    redrafts_left: u8,
+    /// Bot v3 §3.6: a chat turn's drafts with no hard fault, in order.
+    kept: Vec<ending::Kept>,
+    /// Bot v3 §3.6: every `answer` call of a chat turn, in order (the
+    /// last resort's records).
+    drafts_seen: Vec<serde_json::Value>,
+    /// Bot v3 §3.6: the run-on was asked about (once a turn).
+    asked_run_on: bool,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
     redraft_only: bool,
@@ -475,7 +525,20 @@ struct Run<'a, 'm> {
     /// 0.5.11 (no keyword routing): the kinds and states the model's own
     /// tool calls asked for ([`queried::of_call`]).
     queried_kinds: Vec<queried::Queried>,
+    /// How long each part of the run's start took, in order (Bot debug
+    /// log's `gather_parts`: where a slow start's time went).
+    parts: Vec<(&'static str, u64)>,
+    /// The user's send, and the gathering limit after it ([`limits`]).
+    sent: Instant,
+    gather_by: Option<Instant>,
+    /// This run's slowest model step, in milliseconds.
+    slowest_ms: u64,
+    /// The kinds the card left unread ([`counted::Grounds::unread_kinds`]).
+    unread_kinds: u32,
 }
+
+/// Bot v3 §3.6: what a step cut off at the output cap is told.
+pub const SAY_IT_SHORTER: &str = "Your last step was cut off: it ran past the length one step may take. Say it shorter: the same answer in fewer words, or one tool call.";
 
 /// The most characters a sub-agent's task keeps.
 pub const TASK_MAX: usize = 300;
@@ -495,6 +558,10 @@ pub fn run(cx: &RunCx<'_>, goal: &Goal, model: &dyn BotModel, sink: &mut dyn Run
 /// Runs `goal` on from `carried` (§6.4): to its end, or, with a `slice`,
 /// until the slice's share is used ([`Outcome::Sliced`]) or its step
 /// waited past its deadline ([`Outcome::Paused`]).
+#[expect(
+    clippy::too_many_lines,
+    reason = "one run in order: its budget, its steps, then its end"
+)]
 pub fn run_from(
     cx: &RunCx<'_>,
     goal: &Goal,
@@ -503,15 +570,34 @@ pub fn run_from(
     carried: Carried,
     slice: Option<Slice>,
 ) -> RunEnd {
+    // The reviewer (2026-12-23): everything between the send and the
+    // first step counts once, the capability card (9 s cold) and the
+    // smart context included.
+    let started = Instant::now();
+    // A measured run's slow start (the reviewer, 2026-12-23): a cold
+    // card or context, slept for real, so the wall's count and the real
+    // time both carry it. A test's switch only: no build reads it.
+    #[cfg(test)]
+    if let Some(ms) = std::env::var("AIJ_BOT_SLOW_START_MS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .filter(|_| cx.kind == RunKind::Turn)
+    {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
     let window = model.status().context_tokens.unwrap_or(0);
     let Ok(row) = context::row_for(&BOT_STEP, window) else {
         return RunEnd::without_row(carried, cx.now_ms, goal.lang);
     };
+    let budget = cx.budget.unwrap_or_else(|| Budget::of(cx.kind)).held();
+    let sent = started
+        .checked_sub(std::time::Duration::from_millis(cx.waited_ms))
+        .unwrap_or(started);
     let mut run = Run {
         cx,
         model,
         goal,
-        budget: cx.budget.unwrap_or_else(|| Budget::of(cx.kind)).held(),
+        budget,
         window,
         row,
         refs: carried.refs,
@@ -551,9 +637,14 @@ pub fn run_from(
         retry: None,
         fallback: None,
         answer_failed: false,
+        redrafts_left: ending::REDRAFTS,
+        kept: Vec::new(),
+        drafts_seen: Vec::new(),
+        asked_run_on: false,
         redraft_only: false,
         first_draft: None,
         you: Vec::new(),
+        known: seeded::Known::default(),
         now_facts: Vec::new(),
         called_tools: false,
         model_name: None,
@@ -570,13 +661,16 @@ pub fn run_from(
         waiting: carried.waiting,
         queried_kinds: Vec::new(),
         aside: false,
+        parts: Vec::new(),
+        sent,
+        gather_by: (cx.kind == RunKind::Turn && budget.gather_ms > 0)
+            .then(|| sent + std::time::Duration::from_millis(budget.gather_ms)),
+        slowest_ms: 0,
+        unread_kinds: 0,
     };
     // 0.5.5 J22 §2.2: the capability card, counted once by code at the
     // start; its counts are checked as `count`'s are.
-    let (card, counted) = crate::features::bot::tools::count::card(cx.reads, goal.lang);
-    run.card = card;
-    run.counts.extend(counted);
-    run.card_counts = run.counts.len();
+    run.read_card(goal.lang);
     // 0.5.6: the model Bot runs on now is a given fact ("which model are
     // you" is answered from it, never guessed).
     run.engine_name = model.status().model_name.filter(|n| !n.trim().is_empty());
@@ -589,9 +683,27 @@ pub fn run_from(
         run.card.push(format!("Bot runs on: {name}{on}."));
     }
     run.gather(sink);
+    // The coordinator (2026-12-23): a chat turn's wall counts from the
+    // user's send: what came before the run, then all of its setup.
+    if cx.kind == RunKind::Turn {
+        run.used.ms = run
+            .used
+            .ms
+            .saturating_add(cx.waited_ms)
+            .saturating_add(elapsed_ms(started));
+    }
+    crate::features::bot::debug_log::note("gather_parts", || {
+        serde_json::json!({
+            "parts": run.parts.iter().map(|(k, ms)| serde_json::json!({"part": k, "ms": ms})).collect::<Vec<_>>(),
+            "run_ms": elapsed_ms(started),
+            "waited_ms": cx.waited_ms,
+        })
+    });
     crate::features::bot::debug_log::note("context", || run.debug_context());
     let outcome = run.go(sink);
+    run.ended_noted(started);
     let offset_hours = run.offset_with(cx.reads.world().ok().as_deref());
+    let given = run.given_lines();
     RunEnd {
         now_ms: cx.now_ms,
         offset_hours,
@@ -605,6 +717,7 @@ pub fn run_from(
         draft: run.draft,
         notes: run.notes,
         queried_kinds: run.queried_kinds,
+        given,
     }
 }
 
@@ -626,42 +739,40 @@ impl Run<'_, '_> {
     /// and Bot's own topics bring in, and the screen's summary if none did.
     fn gather(&mut self, sink: &mut dyn RunSink) {
         let (cx, goal) = (self.cx, self.goal);
-        if cx.kind != RunKind::Sub {
-            self.meaning = crate::features::bot::meaning::of(
-                self.model,
-                &crate::features::bot::seed::sections(),
-                &ranked_text(goal),
-                goal.lang,
-            );
-        }
+        let mut part = Instant::now();
+        let mut lap = |parts: &mut Vec<(&'static str, u64)>, name: &'static str| {
+            parts.push((name, elapsed_ms(part)));
+            part = Instant::now();
+        };
+        // The gathering limit's slow parts end by it ([`limits`]).
+        let _by = crate::features::bot::model::embeds_by(self.gather_by);
+        self.read_meaning();
+        lap(&mut self.parts, "meaning");
         if self.given_only() {
             return;
         }
         self.card_counts();
         self.give_you(sink);
+        lap(&mut self.parts, "you");
         if cx.kind != RunKind::Sub {
             self.now_facts = cx.reads.now_facts();
         }
-        // Bot v3 §3.4: a question whose meaning (embeddings, never a word
-        // list) is about the user seeds their own node at full weight.
-        let about_user =
-            cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
-        // 0.5.11: only the request's order and one data line follow it.
-        self.aside = cx.kind != RunKind::Sub
-            && !about_user
-            && sense::clearly_aside(self.model, &goal.question, goal.lang);
+        lap(&mut self.parts, "now_facts");
+        let about_user = self.read_senses();
+        lap(&mut self.parts, "senses");
         self.world = if goal.context.is_empty() {
             let lines = seeded::smart_context(
                 cx,
                 goal,
                 (self.meaning.as_ref(), about_user, self.row.elastic_room()),
-                &mut self.refs,
+                (&mut self.refs, &mut self.known.held),
             );
             self.give_skipped(sink);
             lines
         } else {
             goal.context.clone()
         };
+        lap(&mut self.parts, "walk");
         self.give_thread();
         self.give_needs(sink);
         let before = self.world.len();
@@ -672,17 +783,8 @@ impl Run<'_, '_> {
         self.give_abilities(sink);
         self.give_floor(sink);
         self.passage_up(&ready);
-        // 0.5.11 (the control run on Bot's memory rows): with Bot's memory
-        // topic in the context, what was told and noticed is said there
-        // only, every item once; the card keeps who the user is.
-        let memory = |line: &String| {
-            crate::features::bot::about::LABELS
-                .iter()
-                .any(|label| line.starts_with(&format!("{label} (memory):")))
-        };
-        if !self.you.is_empty() && self.world.iter().any(memory) {
-            self.you = crate::features::bot::user_card::without_memory(&self.you);
-        }
+        self.you_beside_memory();
+        lap(&mut self.parts, "rest");
     }
 
     fn go(&mut self, sink: &mut dyn RunSink) -> Outcome {
@@ -700,6 +802,23 @@ impl Run<'_, '_> {
             }
             let step_tokens = self.row.window;
             if let Some(reached) = self.used.reached(&self.budget, self.window, step_tokens) {
+                // The coordinator (2026-12-23): at a chat turn's wall a
+                // kept draft ships; the forced step is only for a turn
+                // with none.
+                if reached == Reached::Wall
+                    && self.cx.kind == RunKind::Turn
+                    && !self.kept.is_empty()
+                {
+                    crate::features::bot::debug_log::note(
+                        "wall_kept",
+                        || serde_json::json!({ "ms": self.used.ms, "kept": self.kept.len() }),
+                    );
+                    return self.turn_settled(sink);
+                }
+                crate::features::bot::debug_log::note(
+                    "budget_reached",
+                    || serde_json::json!({ "reached": format!("{reached:?}"), "ms": self.used.ms, "kept": self.kept.len() }),
+                );
                 return self.forced(sink, Some(reached));
             }
             if self.no_progress >= NO_PROGRESS {
@@ -752,6 +871,24 @@ impl Run<'_, '_> {
                 Next::Done(outcome) => return outcome,
             }
         }
+    }
+
+    /// The coordinator's 60 s bar (2026-12-23): a redraft starts, and the
+    /// window says so at once ("Checking the answer and writing it
+    /// again"), as a step of the list, never the model's words.
+    fn redrafting(&mut self, sink: &mut dyn RunSink) {
+        self.record(
+            sink,
+            StepRecord {
+                kind: Some(StepKind::Note),
+                outcome: "ok".to_owned(),
+                line: StepLine {
+                    key: "redrafting",
+                    args: Vec::new(),
+                },
+                ..StepRecord::default()
+            },
+        );
     }
 
     fn stopped(&mut self, sink: &mut dyn RunSink) -> Outcome {
@@ -978,6 +1115,10 @@ impl Run<'_, '_> {
     }
 
     /// One generation: its calls, or the run's end.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one generation in order: the request, the call, its cut or parse"
+    )]
     fn generate(
         &mut self,
         offered: &[Offered],
@@ -1034,7 +1175,38 @@ impl Run<'_, '_> {
             .saturating_add(tokens_in)
             .saturating_add(tokens_out);
         self.used.ms = self.used.ms.saturating_add(generated.ms);
+        self.step_took(generated.ms);
         self.noted_draft(&generated, (tokens_in, tokens_out));
+        // Bot v3 §3.6: a chat turn's step cut off at the output cap is
+        // never read as it stands: it goes back to be said shorter, one of
+        // the turn's redrafts; with none left, the turn settles on its
+        // kept drafts.
+        if self.cx.kind == RunKind::Turn
+            && generated.draft.finish == crate::features::ai::engine::Finish::Length
+        {
+            self.no_progress = self.no_progress.saturating_add(1);
+            self.record(
+                sink,
+                StepRecord::thinking("cut".to_owned(), (tokens_in, tokens_out), generated.ms),
+            );
+            let again = self.redrafts_left > 0 && self.step_fits("redraft");
+            self.redrafts_left = self.redrafts_left.saturating_sub(1);
+            crate::features::bot::debug_log::note("cut", || {
+                serde_json::json!({
+                    "max_tokens": request.max_tokens,
+                    "tokens_out": tokens_out,
+                    "redraft": again,
+                    "redrafts_left": self.redrafts_left,
+                })
+            });
+            if !again {
+                return Err(self.turn_settled(sink));
+            }
+            self.redrafting(sink);
+            self.answer_failed = true;
+            self.last = vec![SAY_IT_SHORTER.to_owned()];
+            return Ok(Vec::new());
+        }
         let parsed = protocol::parse_for(&generated.draft, offered, &self.shown);
         // A native engine's answer retyped as JSON is its plain reply.
         let parsed = if self.protocol == ToolProtocol::Native {
@@ -1042,23 +1214,13 @@ impl Run<'_, '_> {
         } else {
             parsed
         };
+        let outcome = match &parsed {
+            Ok(_) => "calls".to_owned(),
+            Err(malformed) => malformed.code().to_owned(),
+        };
         self.record(
             sink,
-            StepRecord {
-                kind: Some(StepKind::Model),
-                outcome: match &parsed {
-                    Ok(_) => "calls".to_owned(),
-                    Err(malformed) => malformed.code().to_owned(),
-                },
-                tokens_in: Some(tokens_in),
-                tokens_out: Some(tokens_out),
-                ms: generated.ms,
-                line: StepLine {
-                    key: "thinking",
-                    args: Vec::new(),
-                },
-                ..StepRecord::default()
-            },
+            StepRecord::thinking(outcome, (tokens_in, tokens_out), generated.ms),
         );
         match parsed {
             Ok(calls) => Ok(calls),
@@ -1327,185 +1489,6 @@ impl Run<'_, '_> {
         }
         self.draft = Some(card.clone());
         true
-    }
-
-    fn took(
-        &mut self,
-        call: &ToolCallDraft,
-        key: String,
-        out: crate::features::ai::tools::ToolOutput,
-        ms: u64,
-        sink: &mut dyn RunSink,
-    ) {
-        if !self.kept_card(call, out.draft.as_ref(), sink) {
-            return;
-        }
-        if let Some((_, n)) = self.failures.iter_mut().find(|(t, _)| *t == call.name) {
-            *n = 0;
-        }
-        if call.name == "spend"
-            || (call.name == "records"
-                && call.arguments.get("action").and_then(|a| a.as_str()) == Some("spend"))
-        {
-            self.spend_read = true;
-        }
-        // A count's or a usage reading's verdict is a fact too.
-        let verdict = out.verdict.as_ref().map(ToString::to_string);
-        let (facts_before, known_before) = (self.facts_seen.len(), self.refs.issued());
-        for fact in out.facts.iter().chain(verdict.iter()) {
-            if self.facts_seen.insert(fact.clone()) {
-                self.new_facts = true;
-            }
-        }
-        let handles: Vec<String> = out.rows.iter().map(|row| self.refs.issue(row)).collect();
-        if handles.is_empty() && call.name != "answer" {
-            self.read_empty = true;
-        }
-        self.read.extend(handles.iter().cloned());
-        // A read that brings back only what the context already holds
-        // says so, so the model answers (the gate: "what needs me" read
-        // the same sessions four times with the needs line given).
-        let already = !handles.is_empty()
-            && self.refs.issued() == known_before
-            && self.facts_seen.len() == facts_before;
-        // A read that finds nothing after one that answered points back
-        // to it (runs 42 to 46: "what's in your memory?" read about_bot,
-        // then world twice, and pasted world's "Nothing found." beside
-        // about_bot's own "nothing yet").
-        let empty = handles.is_empty() && out.facts.is_empty() && out.quoted.is_empty();
-        if empty && facts_before > 0 {
-            self.last.push(
-                "Already in your context: what you read earlier in this question answers it. Answer from that."
-                    .to_owned(),
-            );
-        }
-        // 0.5.7: said without the needs line (repeating it here made the
-        // needs the answer of questions that weren't about them).
-        if already {
-            self.last.push(
-                "Already in your context: these records were read earlier in this question. Answer from what you have."
-                    .to_owned(),
-            );
-        }
-        // The rows a list answer shows: the latest result the model read.
-        if matches!(call.name.as_str(), "records" | "count") && !handles.is_empty() {
-            self.listed.clone_from(&handles);
-        }
-        self.removed.extend(out.removed.iter().cloned());
-        let world = self.cx.reads.world().ok();
-        let offset = self.offset_with(world.as_deref());
-        if let Some(world) = &world {
-            for gone in &world.removed {
-                if !self.removed.contains(gone) {
-                    self.removed.push(gone.clone());
-                }
-            }
-        }
-        let block = prompt::result_block(
-            &call.name,
-            &out,
-            &handles,
-            &self.refs,
-            self.cx.now_ms,
-            offset,
-        );
-        debugged::noted_tool(call, ms, &out, &handles, &block);
-        self.last.extend(block);
-        let summary = prompt::summary(
-            &out.line,
-            &call.name,
-            &out,
-            &handles,
-            &self.refs,
-            self.cx.now_ms,
-            offset,
-        );
-        self.pending.push(summary.clone());
-        let (seq, said) = (self.next_seq(), prompt::read_outcome(&out, &handles));
-        self.ledger.push(prompt::ledger_line(
-            seq, &call.name, &out.line, said, &handles,
-        ));
-        self.seen.push((call.name.clone(), key, 1, summary.clone()));
-        self.record(
-            sink,
-            StepRecord {
-                kind: Some(StepKind::Tool),
-                tool: Some(call.name.clone()),
-                args: Some(masked_args(&call.arguments)),
-                outcome: "ok".to_owned(),
-                refs: handles,
-                count: Some(out.total),
-                summary: Some(cut_bytes(&summary, 2048)),
-                ms,
-                untrusted: out.untrusted,
-                line: out.line,
-                ..StepRecord::default()
-            },
-        );
-    }
-
-    /// A `note` (§2.5): the model's working memory, cut, masked and
-    /// guarded; refs must be issued.
-    fn note(&mut self, args: &serde_json::Value, sink: &mut dyn RunSink) {
-        #[derive(serde::Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct NoteArgs {
-            text: String,
-            #[serde(default)]
-            refs: Vec<String>,
-        }
-        let call = ToolCallDraft {
-            name: NOTE.to_owned(),
-            arguments: args.clone(),
-        };
-        let Ok(note) = serde_json::from_value::<NoteArgs>(args.clone()) else {
-            self.refused(
-                sink,
-                &call,
-                &ToolError::BadArgs {
-                    field: "text".to_owned(),
-                    why: "is required",
-                },
-            );
-            return;
-        };
-        let refs: Vec<String> = note
-            .refs
-            .into_iter()
-            .filter(|r| !r.trim().is_empty())
-            .collect();
-        if let Some(unknown) = refs.iter().find(|r| self.refs.get(r).is_none()) {
-            let error =
-                ToolError::UnknownRef(crate::features::ai::tools::refs::shown_handle(unknown));
-            self.refused(sink, &call, &error);
-            return;
-        }
-        let masked = crate::features::ai::memory::RedactionSecrets.mask(&note.text);
-        let guarded =
-            crate::features::bot::guard::guard(&crate::features::bot::clean::clean(&masked));
-        let text: String = guarded.cleaned.trim().chars().take(NOTE_MAX).collect();
-        if text.is_empty() {
-            self.refused(sink, &call, &ToolError::Refused("empty note"));
-            return;
-        }
-        self.notes.push(Note {
-            text,
-            refs: refs.clone(),
-        });
-        self.record(
-            sink,
-            StepRecord {
-                kind: Some(StepKind::Note),
-                tool: Some(NOTE.to_owned()),
-                outcome: "ok".to_owned(),
-                refs,
-                line: StepLine {
-                    key: "noted",
-                    args: Vec::new(),
-                },
-                ..StepRecord::default()
-            },
-        );
     }
 }
 

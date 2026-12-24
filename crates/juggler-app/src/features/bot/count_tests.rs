@@ -383,7 +383,9 @@ fn a_count_question_never_drafts_a_watch() {
 
 /// The gate (2026-12-03): "which account has the most room" was shown
 /// ending in the model's own citation mark ("… 9:19 AM. (1)"); the chips
-/// carry the citations, so no mark is ever in the words shown.
+/// carry the citations. The reviewer's ruling (2026-12-23): the mark is a
+/// note. The first draft is sent back with it; a redraft without it ships
+/// without it, and one that repeats it ships as written.
 #[test]
 fn a_citation_mark_is_never_in_the_words_shown() {
     let (dir, state) = crate::features::bot::tests::state();
@@ -399,36 +401,50 @@ fn a_citation_mark_is_never_in_the_words_shown() {
     );
     let sentence = verdict.sentences[0].0.clone();
     for mark in ["(1)", "[1]", "(record 1)"] {
-        let fake = Fake::steps(vec![
-            ScriptStep::call(
-                "records",
-                serde_json::json!({"action": "most_room", "kind": "accounts"}),
-            ),
-            ScriptStep::answer(&[(&format!("{sentence} {mark}"), &["r1"])], true),
-        ]);
-        let turn = bot_ask_with(
-            &state,
-            &BotAskInput {
-                question: "which account has the most room".to_owned(),
-                scope: None,
-                again: None,
-                refs: Vec::new(),
-                here: None,
-                setup: None,
-            },
-            &fake,
-        )
-        .unwrap();
-        let words: String = turn
-            .written
-            .as_ref()
-            .map(|w| w.parts.iter().map(|p| p.text.clone()).collect())
-            .unwrap_or_default();
-        assert_eq!(turn.outcome, BotOutcome::Answered, "{mark}: {turn:?}");
-        assert!(
-            !words.contains('(') && !words.contains('['),
-            "{mark}: {words}"
-        );
+        let marked = format!("{sentence} {mark}");
+        for redraft in [sentence.as_str(), marked.as_str()] {
+            let fake = Fake::steps(vec![
+                ScriptStep::call(
+                    "records",
+                    serde_json::json!({"action": "most_room", "kind": "accounts"}),
+                ),
+                ScriptStep::answer(&[(&marked, &["r1"])], true),
+                ScriptStep::answer(&[(redraft, &["r1"])], true),
+            ]);
+            let turn = bot_ask_with(
+                &state,
+                &BotAskInput {
+                    question: "which account has the most room".to_owned(),
+                    scope: None,
+                    again: None,
+                    refs: Vec::new(),
+                    here: None,
+                    setup: None,
+                },
+                &fake,
+            )
+            .unwrap();
+            let words: String = turn
+                .written
+                .as_ref()
+                .map(|w| w.parts.iter().map(|p| p.text.clone()).collect())
+                .unwrap_or_default();
+            assert_eq!(turn.outcome, BotOutcome::Answered, "{mark}: {turn:?}");
+            let requests = fake.requests.borrow();
+            let noted = requests.iter().any(|r| {
+                r.prompt.contains(&format!(
+                    "the mark \u{201c}{mark}\u{201d} points to nothing the user can see; say the name instead"
+                ))
+            });
+            if mark == "[1]" {
+                // Read as the citation it is ("[r1]"'s form): never in the
+                // words, so nothing to note.
+                assert!(!words.contains(mark), "{mark}: {words}");
+                continue;
+            }
+            assert!(noted, "{mark}: never sent back with the note");
+            assert_eq!(words.contains(mark), redraft == marked, "{mark}: {words}");
+        }
     }
 }
 

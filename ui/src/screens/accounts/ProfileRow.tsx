@@ -89,7 +89,12 @@ export function ProfileRow(props: ProfileRowProps): JSX.Element {
           {/* D-100: a CLI App, beside its icon. */}
           <AppKindBadge kind="cli" tool={account.provider} />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* 0.5.11 (the maintainer's Accounts: the third App's name cut to
+            five letters beside its count and buttons): the name takes the
+            room it needs (a 14rem basis), and what follows wraps as one
+            group under it on the right when both don't fit; the name is
+            cut only when it alone doesn't, its whole name in its title. */}
+        <div className="flex min-w-0 grow basis-56 flex-col">
           <span className="flex min-w-0 items-center gap-2">
             {service && <ToolMark tool={account.provider} size={13} className="text-muted" />}
             <button type="button" onClick={props.onInspect} title={`Open ${name}'s page`} className="truncate rounded text-body font-semibold outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="account-label">
@@ -109,7 +114,7 @@ export function ProfileRow(props: ProfileRowProps): JSX.Element {
                 ))}
               </span>
             )}
-            <span className="truncate" data-testid="profile-apps">{where}</span>
+            <span className="truncate" title={where} data-testid="profile-apps">{where}</span>
           </span>
           {/* 0.4.1: couldn't tell this time; it stays in this Account meanwhile.
               D-117: a note (L1), checked again on its own: muted words. */}
@@ -132,7 +137,7 @@ export function ProfileRow(props: ProfileRowProps): JSX.Element {
             </span>
           )}
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
           {loggedIn ? (
             <span className="text-meta text-muted" data-testid="account-activity">
               {props.openNow > 0 ? `${sessionsCount(props.openNow)} now` : "No sessions"}

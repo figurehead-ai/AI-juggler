@@ -165,6 +165,14 @@ ALLOWED = (
     "crate::features::bot::user_card::fitted",
     "crate::features::bot::user_card::noticed",
     "crate::features::bot::user_card::without_memory",
+    # 0.5.11 (item 7, the final handle): a line with the graph node keys
+    # it names (`keyed::Keyed`, pure data), its texts, whether a key is a
+    # record's, and the rows those keys open as (read through
+    # `memory_screen::item` and the world, no write); the user card's
+    # lines with their keys and the count it names at most.
+    "crate::features::bot::keyed",
+    "crate::features::bot::user_card::block_keyed",
+    "crate::features::bot::user_card::NOTICED_MAX",
     "crate::features::bot::features::NODE_FACT",
     "crate::features::bot::graph_meaning::sentence",
     "crate::features::bot::about::topic_lead",
@@ -231,6 +239,23 @@ ALLOWED = (
     # a turn is recorded (a no-op otherwise); nothing in the loop writes:
     # the file is written by `run_turn` once the turn has ended.
     "crate::features::bot::debug_log::note",
+    # 0.5.10 (bot-v3 §3.6, the tiers): the kind pack's rows the judge
+    # reads (kinds are data), each a lookup of constant rows.
+    "crate::features::ai::world::pack::kinds",
+    "crate::features::ai::world::pack::kind",
+    "crate::features::ai::world::pack::NodeKind",
+    "crate::features::ai::world::pack::ActForms",
+    # The denial check's route words for a feature of Bot's own (a constant).
+    "crate::features::bot::features::BY_TELLING_ME",
+    # A draft's language by its own words (pure text).
+    "crate::features::bot::reply_lang::mostly_english",
+    # Bot v3 §3.6: an earlier turn's given lines, as the run reads them
+    # back (types and a pure lead of a line). Only `run_turn` keeps them,
+    # after the turn ends; the loop never writes.
+    "crate::features::bot::given_before::GivenBefore",
+    "crate::features::bot::given_before::Source",
+    "crate::features::bot::given_before::lead",
+    "crate::features::bot::given_before::LINES_KEPT",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",

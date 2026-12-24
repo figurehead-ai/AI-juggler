@@ -453,6 +453,59 @@ pub fn watch_condition(
     Ok(Some(condition))
 }
 
+/// What an act tool's act is said with, per language code, beside its
+/// definition (bot-v3 §3.6): a first-person sentence saying it done
+/// ("I've set a watch") while the tool didn't run is a false claim the
+/// user would act on, and a will-do of it ("I'll remember") a note.
+#[derive(Clone, Copy, Debug)]
+pub struct ActWords {
+    /// The tool's name.
+    pub tool: &'static str,
+    /// Its act said done.
+    pub done: &'static [(&'static str, &'static [&'static str])],
+    /// Its act said to come.
+    pub will: &'static [(&'static str, &'static [&'static str])],
+    /// A given line can hold the state it leaves (a kept memory is in
+    /// `<user>`); a forgotten one, a watch or a reminder is held by none.
+    pub held_by_record: bool,
+}
+
+impl ActWords {
+    /// Its done words in `lang`, then English.
+    #[must_use]
+    pub fn done_in(&self, lang: &str) -> Vec<&'static str> {
+        Self::words_in(self.done, lang)
+    }
+
+    /// Its will words in `lang`, then English.
+    #[must_use]
+    pub fn will_in(&self, lang: &str) -> Vec<&'static str> {
+        Self::words_in(self.will, lang)
+    }
+
+    fn words_in(
+        list: &'static [(&'static str, &'static [&'static str])],
+        lang: &str,
+    ) -> Vec<&'static str> {
+        let mut out: Vec<&'static str> = Vec::new();
+        for want in if lang == "en" {
+            vec!["en"]
+        } else {
+            vec![lang, "en"]
+        } {
+            for (code, words) in list {
+                if *code == want {
+                    out.extend(words.iter().copied());
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Every act tool's words.
+pub const ACTS: [&ActWords; 4] = [&REMEMBER_ACT, &FORGET_ACT, &WATCH_ACT, &REMINDER_ACT];
+
 /// `draft_watch`: the Watches confirm card for an issued session or
 /// (0.5.7, class H: "remind me when it's back" about an Account out of
 /// usage) Account, as the Watches card itself offers both.
@@ -534,6 +587,20 @@ pub struct ReminderArgs {
     pub what: String,
 }
 
+/// `draft_watch`'s act, said.
+pub const WATCH_ACT: ActWords = ActWords {
+    tool: WATCH.name,
+    done: &[
+        ("en", &["created a watch", "set a watch", "set up a watch"]),
+        ("de", &["beobachtung erstellt"]),
+    ],
+    will: &[(
+        "en",
+        &["create a watch", "set a watch", "set up a watch", "watch"],
+    )],
+    held_by_record: false,
+};
+
 /// `draft_reminder`: the reminder draft; the time is read by code from
 /// the user's words when the card opens, never from the model's.
 pub struct DraftReminder;
@@ -591,6 +658,42 @@ impl TypedTool for DraftReminder {
         ))
     }
 }
+
+/// `draft_reminder`'s act, said.
+pub const REMINDER_ACT: ActWords = ActWords {
+    tool: REMINDER.name,
+    done: &[
+        (
+            "en",
+            &["created a reminder", "set a reminder", "set up a reminder"],
+        ),
+        ("de", &["erinnerung erstellt"]),
+    ],
+    will: &[(
+        "en",
+        &[
+            "create a reminder",
+            "set a reminder",
+            "set up a reminder",
+            "remind you",
+        ],
+    )],
+    held_by_record: false,
+};
+
+/// `remember`'s act, said.
+pub const REMEMBER_ACT: ActWords = ActWords {
+    tool: REMEMBER.name,
+    done: &[
+        ("en", &["kept", "noted", "remembered", "saved", "stored"]),
+        ("de", &["gemerkt", "notiert", "gespeichert", "behalten"]),
+    ],
+    will: &[
+        ("en", &["remember", "keep", "note"]),
+        ("de", &["merken", "behalten"]),
+    ],
+    held_by_record: true,
+};
 
 /// `remember`'s arguments.
 #[derive(Debug, Default, Deserialize)]
@@ -896,6 +999,23 @@ pub struct ForgetArgs {
     /// The user's words about the memory ("that I like short answers").
     pub words: String,
 }
+
+/// `forget`'s act, said.
+pub const FORGET_ACT: ActWords = ActWords {
+    tool: FORGET.name,
+    done: &[
+        (
+            "en",
+            &["forgot", "forgotten", "removed", "deleted", "dropped"],
+        ),
+        ("de", &["vergessen", "gelöscht", "entfernt"]),
+    ],
+    will: &[
+        ("en", &["forget", "remove", "delete"]),
+        ("de", &["vergessen", "löschen"]),
+    ],
+    held_by_record: false,
+};
 
 /// `forget` (0.5.6): the user asked Bot to forget something it was told;
 /// the memory (by its handle, or the one of the user's own that best

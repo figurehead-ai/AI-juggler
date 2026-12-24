@@ -128,6 +128,11 @@ about?: string | null,
  */
 memory_key?: string | null, 
 /**
+ * 0.5.11 (item 7): a memory Bot noticed from what happens (a habit's
+ * Pattern), not one the user told it.
+ */
+noticed?: boolean, 
+/**
  * D-181: an Account whose figure comes from an old reading, in words
  * after it ("estimated; last reading 71% used, a day ago" or "as of
  * a day ago"), so Bot never says a stale figure as now, and its row

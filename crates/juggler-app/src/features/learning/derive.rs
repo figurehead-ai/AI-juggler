@@ -402,32 +402,51 @@ pub fn label(derived: &Derived, name: &str) -> String {
     words.chars().take(280).collect()
 }
 
-/// Why, in plain numbers (§7.4): "You pinned 4 and opened 11 … in the
-/// last 3 weeks".
+/// Each act's signal and its verb, as said to the user ("dismissed",
+/// "asked about").
+const VERBS: [(&str, &str); 10] = [
+    ("pinned", "pinned"),
+    ("unpinned", "unpinned"),
+    ("opened", "opened"),
+    ("useful", "marked useful"),
+    ("asked", "asked about"),
+    ("more_like", "asked for more like"),
+    ("dismissed", "dismissed"),
+    ("ignored", "left unread"),
+    ("not_useful", "marked not useful"),
+    ("less_like", "asked for less like"),
+];
+
+/// The verb of an act's `signal` ("dismissed"), `None` for one that is no
+/// act said to the user.
+#[must_use]
+pub fn verb(signal: &str) -> Option<&'static str> {
+    VERBS.iter().find(|(s, _)| *s == signal).map(|(_, v)| *v)
+}
+
+/// Why, in plain numbers (§7.4): "You pinned 4 and opened 11 … over 3
+/// weeks".
 #[must_use]
 pub fn why(derived: &Derived) -> String {
-    let verbs = [
-        ("pinned", "pinned"),
-        ("unpinned", "unpinned"),
-        ("opened", "opened"),
-        ("useful", "marked useful"),
-        ("asked", "asked about"),
-        ("more_like", "asked for more like"),
-        ("dismissed", "dismissed"),
-        ("ignored", "left unread"),
-        ("not_useful", "marked not useful"),
-        ("less_like", "asked for less like"),
-    ];
-    let said: Vec<String> = verbs
+    let said: Vec<String> = VERBS
         .iter()
         .filter_map(|(signal, verb)| derived.counts.get(*signal).map(|n| format!("{verb} {n}")))
         .collect();
-    let weeks = ((derived.last_ms - derived.first_ms) / (7 * DAY_MS)).max(1);
-    format!(
-        "You {} in the last {weeks} {}",
-        said.join(" and "),
-        if weeks == 1 { "week" } else { "weeks" }
-    )
+    format!("You {} {}", said.join(" and "), span_words(derived))
+}
+
+/// 0.5.11 (the reviewers: "dismissed 9 in the last 1 week" for acts over
+/// 14 days, the whole weeks rounded down): the acts' true span, first to
+/// last, in days counted whole ("over 14 days"), in weeks from three
+/// ("over 4 weeks"), "on one day" for acts of one day.
+fn span_words(derived: &Derived) -> String {
+    let span = derived.last_ms.saturating_sub(derived.first_ms).max(0);
+    let days = (span + DAY_MS / 2) / DAY_MS + 1;
+    match days {
+        ..=1 => "on one day".to_owned(),
+        2..=20 => format!("over {days} days"),
+        _ => format!("over {} weeks", (days + 3) / 7),
+    }
 }
 
 #[cfg(test)]

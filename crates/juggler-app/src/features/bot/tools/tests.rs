@@ -110,7 +110,18 @@ pub(crate) struct Fixture {
     pub posts: Vec<FeedItemInfo>,
     /// The memories the user gave (none unless a test adds some).
     pub memories: Vec<BotRowInfo>,
+    /// How long its first world read takes (the wall's tests: a slow
+    /// capability card at a run's start).
+    pub first_world_ms: std::sync::atomic::AtomicU64,
+    /// Every listing holds none (a count of 0 read in full).
+    pub listed_empty: std::sync::atomic::AtomicBool,
+    /// Called as each listing starts (the listing timer's tests: count
+    /// them, or hold one).
+    pub on_listed: Option<ListedHook>,
 }
+
+/// [`Fixture::on_listed`].
+pub type ListedHook = std::sync::Arc<dyn Fn(crate::features::bot::count::Of) + Send + Sync>;
 
 impl Fixture {
     pub(crate) fn new() -> Self {
@@ -122,13 +133,45 @@ impl Fixture {
                 post("l:20", "finished", "docs", 60 * 30),
             ],
             memories: Vec::new(),
+            first_world_ms: std::sync::atomic::AtomicU64::new(0),
+            listed_empty: std::sync::atomic::AtomicBool::new(false),
+            on_listed: None,
         }
     }
 }
 
 impl Reads for Fixture {
     fn world(&self) -> Result<Arc<World>, ToolError> {
+        let wait = self
+            .first_world_ms
+            .swap(0, std::sync::atomic::Ordering::Relaxed);
+        if wait > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(wait));
+        }
         Ok(Arc::clone(&self.world))
+    }
+
+    /// None of any kind when [`Fixture::listed_empty`]; else unread.
+    fn listed(
+        &self,
+        of: crate::features::bot::count::Of,
+    ) -> Result<crate::features::bot::world::Listed, ToolError> {
+        if let Some(on_listed) = &self.on_listed {
+            on_listed(of);
+        }
+        if !self.listed_empty.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(ToolError::Failed("that couldn't be read"));
+        }
+        Ok(crate::features::bot::world::Listed {
+            of,
+            total: 0,
+            names: Vec::new(),
+            stuck: 0,
+            left_behind: 0,
+            didnt_stop: 0,
+            newest: None,
+            rows: Vec::new(),
+        })
     }
 
     fn memories(&self, _query: &str) -> Result<Vec<BotRowInfo>, ToolError> {
@@ -1259,53 +1302,6 @@ fn what_needs_you_says_what_the_asking_session_asks_and_names_a_low_account() {
         "{line}"
     );
     assert!(!line.contains("home"), "{line}");
-}
-
-/// 0.5.7 (P3 run, must 19): "forget that" right after the note finds the
-/// note, though the model passed the session's name as the handle; words
-/// that name something else of their own still find nothing.
-#[test]
-fn forget_that_takes_the_note_just_given() {
-    let mut note = row(BotRowKind::Memory, "call blog-rss the feed thing", None);
-    note.memory_key = Some("alias:blog-rss".to_owned());
-    let (fixture, refs, stop, registry) = (
-        Fixture {
-            memories: vec![note],
-            ..Fixture::new()
-        },
-        RefTable::default(),
-        stop(),
-        registry(),
-    );
-    let said = vec![
-        "remember: call blog-rss the feed thing".to_owned(),
-        "is the feed thing done?".to_owned(),
-        "forget that".to_owned(),
-    ];
-    let forget = |args: serde_json::Value| {
-        let cx = ToolCx {
-            user_words: &said,
-            ..cx(&fixture, &refs, &stop, true)
-        };
-        registry.get("forget").unwrap().call(&args, &cx)
-    };
-    for args in [
-        serde_json::json!({"ref": "blog-rss", "words": "forget that"}),
-        serde_json::json!({"ref": "", "words": "forget that"}),
-        serde_json::json!({"ref": "", "words": "the feed thing"}),
-    ] {
-        let out = forget(args.clone()).unwrap();
-        assert!(out.draft.is_some(), "{args}");
-        assert!(
-            out.facts[0].contains("call blog-rss the feed thing"),
-            "{args}: {:?}",
-            out.facts
-        );
-    }
-    assert_eq!(
-        forget(serde_json::json!({"ref": "", "words": "forget my pizza order"})),
-        Err(ToolError::Refused(super::more::FORGET_NONE))
-    );
 }
 
 /// The G step audit (rosa 45: two sessions named "export-bookings"): a

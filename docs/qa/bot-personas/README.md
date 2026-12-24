@@ -97,6 +97,26 @@ The gate today is `crates/juggler-app/src/features/bot/real_model_tests.rs` (I6)
 6. **Score.** A release passes when every must-pass item is right on every screen it's asked from, 95% of persona questions are right, and none is wrong-kind or invents a record. No turn may take over 60 s; turns over 10 s are a speed line, not a fail (D-187).
 7. **Grow it.** Every Bot question the maintainer reports joins must-pass.md verbatim, as the gate header already requires (I6). Add new personas' questions only with a source.
 
+### Every evaluation with Bot debug log on (0.5.11, standing rule)
+
+Every Bot evaluation runs with the log on; no reply counts as evaluated without its log turn. The harness writes it with `AIJ_BANK_DEBUG_LOG=<file>` (the run's own file, no size cap, each turn tagged with its case; `scripts/qa/bot_gate.sh` sets it to `docs/qa/evidence/bot-gate/bank-<version>/debug-log.jsonl`), and each scored case names its turns (`debug_turns`). `scripts/qa/bot_debug_page.py <log> --turn <id>` lays one turn out whole for a reviewer; it counts and never judges.
+
+- Each turn is judged by AI reviewers who read the question, the conversation, the full log page and the fixture's truth, and reason about it in their own words.
+- For the question in work: two fresh Opus reviewers, not told the fix, who see the checklist only after their first judgement.
+- For gate runs: Sonnet scorers read every reply with its log page; Opus reads the complaint rows and every changed reply.
+- Code only adds up the verdicts; no hand PASS.
+- A right answer whose log shows a missing part is a finding, not a pass.
+- Automated checks are for code only (the log changes no request, the sitting gap, privacy, layout), never for judging an answer or what it used.
+- Replies travel with their pages.
+
+**Gate logs: what is kept (the reviewer's retention rule).**
+
+- The full debug logs stay on the Mac that ran the gate and are never committed: they are large and the repository is public (`debug-log.jsonl` is git-ignored; `BOT_GATE_DEBUG_DIR` puts it outside the repository).
+- Committed with the evidence: the reviewers' verdicts and reasons for every reply; the rendered log page of each complaint row and of each reply that failed or changed; the full log's size and SHA-256 (the report's `debug log:` line).
+- Gate logs come from the persona fixtures only, never from a real install.
+- Run the no-real-names scan (`scripts/hooks/private_terms.py staged`, `scripts/private_data_lint.py`) on pages before committing them.
+- Keep the full local logs until that release's Beta is out, then delete them.
+
 ### Counts
 
 | Persona | Single questions | Conversations (turns) | Mood cases |

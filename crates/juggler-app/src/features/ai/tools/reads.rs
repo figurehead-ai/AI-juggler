@@ -24,6 +24,13 @@ pub struct FeedWindow {
     pub more: bool,
 }
 
+/// A smart-context line with the nodes it names, and the records it cites
+/// by handle ([`Reads::smart_context_cited`]).
+pub type CitedLine = (
+    crate::features::bot::keyed::Keyed,
+    Vec<crate::features::bot::dto::BotRowInfo>,
+);
+
 /// What the smart context is read for (0.5.7: the north star's "with
 /// the current screen on top", and its whole-prompt search).
 #[derive(Clone, Copy)]
@@ -406,10 +413,19 @@ pub trait Reads: Send + Sync {
     /// 0.5.9 (AJ-E3873): the user's card, a core section of every step
     /// (`bot::user_card`): their name, what they told Bot to keep, what
     /// Bot noticed (what it learned from what they do, `on_device` only),
-    /// the Accounts they use and the projects they work in. None by
-    /// default.
-    fn user_card(&self, on_device: bool) -> Vec<String> {
+    /// the Accounts they use and the projects they work in, each line with
+    /// the nodes it names (0.5.11, item 7). None by default.
+    fn user_card(&self, on_device: bool) -> Vec<crate::features::bot::keyed::Keyed> {
         let _ = on_device;
+        Vec::new()
+    }
+
+    /// 0.5.11 (Bot v3 §3.6, item 7): the linked rows the world-model nodes
+    /// `nodes` name, in their order, by each key's own kind
+    /// ([`crate::features::bot::keyed::rows`]); a node naming nothing now
+    /// has none. None by default.
+    fn node_rows(&self, nodes: &[String]) -> Vec<crate::features::bot::dto::BotRowInfo> {
+        let _ = nodes;
         Vec::new()
     }
 
@@ -448,19 +464,17 @@ pub trait Reads: Send + Sync {
     /// [`Self::smart_context`]'s lines, each with the records it names,
     /// its own first (0.5.7, the control run, must 38: the loop cites each
     /// with a handle, as every other section does; 0.5.9: a project's
-    /// sessions and a pool's tasks too).
+    /// sessions and a pool's tasks too), and the nodes it names (0.5.11,
+    /// item 7: Bot's memory topic's habits).
     ///
     /// # Errors
     ///
     /// It can't be read.
-    fn smart_context_cited(
-        &self,
-        ask: &SmartAsk<'_>,
-    ) -> Result<Vec<(String, Vec<crate::features::bot::dto::BotRowInfo>)>, ToolError> {
+    fn smart_context_cited(&self, ask: &SmartAsk<'_>) -> Result<Vec<CitedLine>, ToolError> {
         Ok(self
             .smart_context(ask)?
             .into_iter()
-            .map(|line| (line, Vec::new()))
+            .map(|line| (line.into(), Vec::new()))
             .collect())
     }
 

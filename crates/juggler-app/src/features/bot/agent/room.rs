@@ -253,6 +253,41 @@ fn held(row: &Row) -> Vec<(u32, u32)> {
         .collect()
 }
 
+/// 0.5.11 (the reviewers' q4: "“Team” … 9% used" of an Account 91 %
+/// used): what Account `title`'s record holds, used and left, each
+/// window by its name, for a send-back that names the fact
+/// ("“Team”: five-hour window 91% used, 9% left; weekly window 84% used,
+/// 16% left").
+pub(super) fn figures_held(title: &str, accounts: &[Row]) -> Option<String> {
+    let row = accounts
+        .iter()
+        .find(|r| r.kind == BotRowKind::Account && r.title == title)?;
+    let window = |name: &str| match name {
+        "five_hour" => "five-hour window",
+        "weekly" => "weekly window",
+        _ => "window",
+    };
+    let said: Vec<String> = if row.windows.is_empty() {
+        row.used_percent
+            .map(|u| format!("{u}% used, {}% left", 100_u32.saturating_sub(u)))
+            .into_iter()
+            .collect()
+    } else {
+        row.windows
+            .iter()
+            .map(|w| {
+                format!(
+                    "{} {}% used, {}% left",
+                    window(w.window),
+                    w.used_percent,
+                    100_u32.saturating_sub(w.used_percent)
+                )
+            })
+            .collect()
+    };
+    (!said.is_empty()).then(|| format!("\u{201c}{title}\u{201d}: {}", said.join("; ")))
+}
+
 /// The share of an Account's fullest window used.
 fn fullest(row: &Row) -> Option<u32> {
     row.windows
@@ -263,7 +298,7 @@ fn fullest(row: &Row) -> Option<u32> {
 }
 
 /// `text` names `title` (any case, whole words).
-fn names(text: &str, title: &str) -> bool {
+pub(super) fn names(text: &str, title: &str) -> bool {
     names_exactly(&text.to_lowercase(), &title.to_lowercase())
 }
 
@@ -398,12 +433,30 @@ pub fn wrong_cited(
         if !claims_room(text) {
             continue;
         }
-        if let Some((row, used)) = accounts
-            .iter()
-            .filter(|r| names(text, &r.title))
-            .find_map(|r| fullest(r).filter(|u| *u >= FULL).map(|u| (r, u)))
-        {
-            return Some(Wrong::Full(row.title.clone(), used));
+        // The coordinator's usage claims (2026-12-23: "“work” is out of its
+        // five-hour window. Its weekly window still has room."): each
+        // sentence claiming room is held to the window it names, else the
+        // fullest.
+        for sentence in super::given::sentences(text) {
+            if !claims_room(&sentence) {
+                continue;
+            }
+            let window = super::usage_said::window_of(&sentence);
+            if let Some((row, used)) =
+                accounts
+                    .iter()
+                    .filter(|r| names(text, &r.title))
+                    .find_map(|r| {
+                        window
+                            .and_then(|kind| r.windows.iter().find(|w| w.window == kind))
+                            .map(|w| w.used_percent)
+                            .or_else(|| fullest(r))
+                            .filter(|u| *u >= FULL)
+                            .map(|u| (r, u))
+                    })
+            {
+                return Some(Wrong::Full(row.title.clone(), used));
+            }
         }
     }
     if let Some(credit) = credited(question, sentences, &accounts) {
@@ -493,18 +546,35 @@ fn credited(question: &str, sentences: &[(&str, Vec<String>)], accounts: &[&Row]
                 .and_then(crate::features::bot::ready::tool_word)
                 .is_some_and(|tool| names(question, &tool))
     });
-    let credited: Vec<&Row> = crediting(sentences, accounts)
-        .into_iter()
-        .map(|(_, row)| row)
-        .collect();
-    for row in &credited {
+    let crediting = crediting(sentences, accounts);
+    for (at, row) in &crediting {
         let Some(room) = ranking.iter().find(|r| r.row.id == row.id) else {
             continue;
         };
-        if nearly_out(room.left) {
-            return Some(Wrong::Full(row.title.clone(), 100 - room.left));
+        // The coordinator's usage claims (2026-12-23: "Its weekly window
+        // still has room." of an Account out of its 5-hour window only):
+        // a credit naming one window is held to that window.
+        let kinds: Vec<Option<&str>> = super::given::sentences(sentences[*at].0)
+            .iter()
+            .filter(|t| claims_room(t) || credits(t))
+            .map(|t| super::usage_said::window_of(t))
+            .collect();
+        let named: Option<Vec<u32>> = kinds
+            .iter()
+            .map(|kind| {
+                kind.and_then(|kind| row.windows.iter().find(|w| w.window == kind))
+                    .map(|w| 100 - w.used_percent.min(100))
+            })
+            .collect();
+        let left = named
+            .filter(|l| !l.is_empty())
+            .and_then(|l| l.into_iter().min())
+            .unwrap_or(room.left);
+        if nearly_out(left) {
+            return Some(Wrong::Full(row.title.clone(), 100 - left));
         }
     }
+    let credited: Vec<&Row> = crediting.into_iter().map(|(_, row)| row).collect();
     let credits_top = credited.iter().any(|row| {
         ranking
             .iter()

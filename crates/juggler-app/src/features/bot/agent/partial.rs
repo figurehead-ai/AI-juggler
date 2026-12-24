@@ -1,7 +1,10 @@
 //! A failed draft's parts (0.5.7, no refusal box): the sentence a
-//! send-back names, and the sentences of a last draft that stand.
+//! send-back names, and (tests only since 0.5.11, D-200: no answer posts
+//! a part of a draft) the sentences of a last draft that stand.
 
-use super::answer::{CheckCx, Checked, Refusal, check, each_sentence};
+#[cfg(test)]
+use super::answer::Checked;
+use super::answer::{CheckCx, Refusal, check, each_sentence};
 
 /// 0.5.7 (every send-back names the exact phrase and why): the first
 /// sentence of a draft that fails the check on its own **for the same
@@ -34,6 +37,47 @@ pub fn failing_part(
                     },
                 ),
             },
+            // 0.5.11 (the reviewers): each of the four faults names its fact.
+            (Refusal::RoomFigure, _) => match super::room::wrong_cited(
+                cx.question,
+                &[(text.as_str(), Vec::new())],
+                cx.accounts,
+            ) {
+                Some(super::room::Wrong::Figure(title, n)) => {
+                    super::room::figures_held(&title, cx.accounts).map_or_else(
+                        || own.told().to_owned(),
+                        |held| format!("{n}% is neither what is used nor what is left: {held}."),
+                    )
+                }
+                _ => own.told().to_owned(),
+            },
+            (Refusal::UsageState, _) => {
+                super::usage_said::against_record(
+                    &[text.as_str()],
+                    cx.accounts,
+                    cx.env.clock.now_ms,
+                    cx.lang,
+                )
+                    .map_or_else(|| own.told().to_owned(), |c| format!("{}.", c.truth))
+            }
+            (Refusal::NothingTold, _) => {
+                "your memory holds 0 things the user told you".to_owned()
+            }
+            (Refusal::UsersActs, _) => super::answer::kept::users_act_as_own(&text, cx.given, cx.acted)
+                .map_or_else(
+                    || own.told().to_owned(),
+                    |verb| {
+                        format!(
+                            "the user {verb}, as you were given it (\u{201c}you {verb} \u{2026}\u{201d}); say \u{201c}You {verb}\u{201d}"
+                        )
+                    },
+                ),
+            (Refusal::Unread | Refusal::Opens, _) => {
+                super::disclaims::denial_in(&text).map_or_else(
+                    || own.told().to_owned(),
+                    |denied| format!("\u{201c}{denied}\u{201d} denies what you can do: {}", own.told()),
+                )
+            }
             (_, Some(super::given::Ungrounded::Number(n))) => {
                 format!("{n} is in nothing you were given or read.")
             }
@@ -59,6 +103,9 @@ pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
 
 /// [`passing`], the sentences `without` names left out whatever this
 /// check says of them (0.5.10, run 10: a claim a send-back refused).
+/// 0.5.11 (D-200): no answer posts a part of a draft; the tests' measure
+/// of which sentences pass alone.
+#[cfg(test)]
 #[must_use]
 pub fn passing_without(
     args: &serde_json::Value,
@@ -76,6 +123,7 @@ pub fn passing_without(
 /// sentence is among them (0.5.10, run 11, the coordinator's ruling: a
 /// redraft repeating a refused claim keeps every sentence that checks,
 /// the lead or not). `None` when no sentence passes.
+#[cfg(test)]
 #[must_use]
 pub fn kept_sentences(
     args: &serde_json::Value,

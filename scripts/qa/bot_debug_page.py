@@ -95,7 +95,10 @@ def head_md(data: dict) -> list[str]:
     out.append("")
     if data.get("thread_records"):
         out += ["**Records talked about**", ""]
-        out += [f"- {r.get('kind')} `{r.get('id')}`: {r.get('title')}" for r in data["thread_records"]]
+        out += [
+            f"- {r.get('kind')} `{r.get('id')}`: {r.get('title')}" + (f" ({r['from']})" if r.get("from") else "")
+            for r in data["thread_records"]
+        ]
         out.append("")
     if data.get("ledger"):
         out += ["**Earlier in the conversation (ledger)**", ""] + [f"- {l}" for l in data["ledger"]] + [""]
@@ -165,6 +168,11 @@ def sections_md(data: dict, show_text: bool) -> list[str]:
     if not cut and not dropped:
         out.append("Nothing was cut or dropped.")
     out.append("")
+    budgets = data.get("budgets") or []
+    if budgets:
+        out += ["| Block | Budget (tokens) | Took (tokens) |", "|---|---|---|"]
+        out += [f"| {b.get('section')} | {b.get('budget')} | {b.get('tokens')} |" for b in budgets]
+        out.append("")
     left = data.get("left_out") or []
     if left:
         out += ["Left out of this request:", ""]
@@ -193,12 +201,55 @@ def left_out_md(data: dict) -> list[str]:
     out = [head, ""]
     if extra:
         out += ["; ".join(extra), ""]
-    out += ["| Record / section | Why | Score | Bar |", "|---|---|---|---|"]
+    out += ["| Record / section | Why | Score | Bar | Seed (how found) | Path | Tier |", "|---|---|---|---|---|---|---|"]
     for i in items:
         score = i.get("score")
         bar = i.get("bar")
         fmt = lambda v: f"{v:.3f}" if isinstance(v, (int, float)) else ""
-        out.append(f"| `{i.get('key')}` | {i.get('why')} | {fmt(score)} | {fmt(bar)} |")
+        out.append(
+            f"| `{i.get('key')}` | {i.get('why')} | {fmt(score)} | {fmt(bar)} | {seed_of(i)} | {path_of(i)} | {i.get('tier') or ''} |"
+        )
+    out.append("")
+    return out
+
+
+def seed_of(item: dict) -> str:
+    if item.get("seed") is None:
+        return ""
+    return f"`{item.get('seed')}` ({item.get('via')})"
+
+
+def path_of(item: dict) -> str:
+    path = item.get("path") or []
+    if not path:
+        return "the seed itself"
+    rule = f" (rule {item.get('rule')})" if item.get("rule") else ""
+    return " · ".join(f"`{p}`" for p in path) + rule
+
+
+def walk_md(data: dict) -> list[str]:
+    seeds = data.get("seeds") or {}
+    out = ["### The walk: seeds and what went in (world_walk)", ""]
+    fmt = lambda v: f"{v:.3f}" if isinstance(v, (int, float)) else ""
+    given = seeds.get("given") or []
+    matched = seeds.get("matched") or []
+    found = seeds.get("found") or []
+    out.append("Given by the app (key, weight): " + (", ".join(f"`{k}` {fmt(w)}" for k, w in given) or "none"))
+    out.append("Matched by memory recall (key, score): " + (", ".join(f"`{k}` {fmt(w)}" for k, w in matched) or "none"))
+    out.append("")
+    out += ["Seeds the walk started from:", "", "| Seed | Relevance | How found |", "|---|---|---|"]
+    out += [f"| `{f.get('key')}` | {fmt(f.get('relevance'))} | {f.get('via')} |" for f in found]
+    out.append("")
+    kept = data.get("kept") or []
+    out.append(f"best {fmt(data.get('best'))}; bar {fmt(data.get('bar'))}; share_tokens {data.get('share_tokens')}; most_items {data.get('most_items')}")
+    out.append("")
+    if not kept:
+        return out + ["Nothing the walk reached went into the context.", ""]
+    out += [f"Went into the context ({len(kept)}):", "", "| Record | Said why | Score | Tokens | Seed (how found) | Path | Tier |", "|---|---|---|---|---|---|---|"]
+    for i in kept:
+        out.append(
+            f"| `{i.get('key')}` | {i.get('said')} | {fmt(i.get('score'))} | {i.get('tokens')} | {seed_of(i)} | {path_of(i)} | {i.get('tier') or ''} |"
+        )
     out.append("")
     return out
 
@@ -240,6 +291,45 @@ def check_md(data: dict) -> list[str]:
     if data.get("reason"):
         out += [f"> {data['reason']}", ""]
     return out
+
+
+def fault_md(f: dict) -> list[str]:
+    out = [f"- **{f.get('class')}**: {f.get('sentence')}"]
+    if f.get("said"):
+        out.append(f"  - said: \u201c{f['said']}\u201d")
+    given = [l for l in (f.get("given") or "").split("\n") if l]
+    out += [f"  - given: {l}" for l in given] or ["  - given: (nothing)"]
+    return out
+
+
+def judged_md(data: dict) -> list[str]:
+    """Bot v3 §3.6's tiers on one draft: the route taken, each fault with
+    its sentence and given line, what each check found, both drafts."""
+    out = [f"### Tiers: **{data.get('route')}** ({data.get('site')}, after {data.get('redrafts')} redrafts)", ""]
+    out += ["Draft:", "", fence(data.get("draft") or ""), ""]
+    if data.get("first_draft"):
+        out += ["First draft:", "", fence(data["first_draft"]), ""]
+    for tier in ("hard", "notes"):
+        faults = data.get(tier) or []
+        if faults:
+            out += [f"{'Hard' if tier == 'hard' else 'Notes'} ({len(faults)}):", ""]
+            for f in faults:
+                out += fault_md(f)
+            out.append("")
+    found = data.get("found") or []
+    if found:
+        out += ["What each check found:", "", "| what | sentence | said | line |", "|---|---|---|---|"]
+        cell = lambda v: str(v or "").replace("|", "/").replace("\n", " ")
+        out += [f"| {cell(s.get('what'))} | {cell(s.get('sentence'))} | {cell(s.get('said'))} | {cell(s.get('line'))} |" for s in found]
+        out.append("")
+    if data.get("fix_it"):
+        out += ["Fix-it note sent back:", "", fence(data["fix_it"]), ""]
+    return out
+
+
+def judged_open_md(data: dict) -> list[str]:
+    out = [f"### Note still open when the answer shipped ({data.get('site')}, after {data.get('redrafts')} redrafts)", ""]
+    return out + fault_md(data.get("note") or {}) + [""]
 
 
 def step_row(line: dict) -> str:
@@ -332,6 +422,8 @@ def page(turn_id: str, lines: list[dict]) -> str:
             out += layout_md(lines)
         elif kind == "context":
             out += context_md(data)
+        elif kind == "walk":
+            out += walk_md(data)
         elif kind == "left_out":
             out += left_out_md(data)
         elif kind == "sections":
@@ -344,6 +436,15 @@ def page(turn_id: str, lines: list[dict]) -> str:
             body += tool_md(data)
         elif kind == "check":
             body += check_md(data)
+        elif kind == "judged":
+            body += judged_md(data)
+        elif kind == "judged_open":
+            body += judged_open_md(data)
+        elif kind == "code_edit":
+            after = data.get("after") or ""
+            body += [f"### Code edit: {data.get('edit')}" + ("" if after else " (sentence left out)"), "",
+                     "Before:", "", fence(data.get("before") or ""), ""]
+            body += ["After:", "", fence(after), ""] if after else []
         elif kind == "engine_failed":
             body += [f"### Engine failed: {data.get('failure')} after {data.get('ms')} ms", ""]
         elif kind == "final":

@@ -545,9 +545,6 @@ fn kind_patterns(
     question: &str,
     now: i64,
 ) -> Vec<(String, f32)> {
-    let Some(pattern) = super::pack::Sort::Pattern.node_kind() else {
-        return Vec::new();
-    };
     let said: Vec<&str> = kinds_said(question)
         .into_iter()
         .map(|(kind, _)| kind)
@@ -555,28 +552,24 @@ fn kind_patterns(
     if said.is_empty() {
         return Vec::new();
     }
-    let mut rows: Vec<gyrus::NodeRow> = reader
-        .between(pattern, (now - KIND_PATTERNS_MS, now), WALK_CAP)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|row| row.valid_to.is_none() && !row.archived)
-        .collect();
-    rows.sort_by(|a, b| super::pattern::by_strength(b, a, now));
+    // 0.5.11 (the reviewer): each kind's strongest over every current
+    // Pattern about its records in the window, by count then strength
+    // (`memories::strongest_patterns`), never the window's latest few.
     let mut out = Vec::new();
     for kind in said {
-        let about = |row: &&gyrus::NodeRow| {
-            // `pattern:<event kind>:<subject key>`
-            row.key
-                .splitn(3, ':')
-                .nth(2)
-                .and_then(super::pack::kind_of_key)
-                .is_some_and(|k| k.name == kind)
-        };
         out.extend(
-            rows.iter()
-                .filter(about)
-                .take(MEMORIES_PER_SEED)
-                .map(|row| (row.key.clone(), MEMORY_SEED)),
+            super::memories::strongest_patterns(
+                reader,
+                now,
+                super::memories::Which {
+                    of_kind: Some(kind),
+                    since: Some(now - KIND_PATTERNS_MS),
+                    ..super::memories::Which::default()
+                },
+                MEMORIES_PER_SEED,
+            )
+            .into_iter()
+            .map(|row| (row.key, MEMORY_SEED)),
         );
     }
     out
@@ -598,15 +591,21 @@ fn none_on_record(
     else {
         return String::new();
     };
-    let Some(pattern) = super::pack::Sort::Pattern.node_kind() else {
-        return String::new();
-    };
     let mut kept: Vec<&str> = Vec::new();
     let mut theirs: BTreeSet<String> = BTreeSet::new();
-    for row in reader
-        .between(pattern, (now - KIND_PATTERNS_MS, now), WALK_CAP)
-        .unwrap_or_default()
-    {
+    // 0.5.11: the Patterns about records of its kind only, by count over
+    // every one (`memories::strongest_patterns`): the user's own many
+    // never crowd them out of the read.
+    for row in super::memories::strongest_patterns(
+        reader,
+        now,
+        super::memories::Which {
+            of_kind: Some(kind.name),
+            since: Some(now - KIND_PATTERNS_MS),
+            ..super::memories::Which::default()
+        },
+        WALK_CAP,
+    ) {
         // `pattern:<event kind>:<subject key>`
         let mut parts = row.key.splitn(3, ':');
         let (Some(event), Some(subject)) = (parts.nth(1), parts.next()) else {
@@ -724,7 +723,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         .collect();
     let named_none = records.iter().all(|(key, _)| key == super::link::USER_KEY);
     for (key, weight) in records {
-        for row in super::memories::about(&reader, &key, MEMORIES_PER_SEED) {
+        for row in super::memories::about(&reader, &key, MEMORIES_PER_SEED, now) {
             if Some(row.kind.as_str()) != event_kind
                 && ablated(&row.key).is_none()
                 && !given.iter().any(|(k, _)| *k == row.key)
@@ -899,7 +898,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // 0.5.11: Bot debug log, while a turn is recorded: each record the
     // walk reached and left out, with why and its score (nothing else
     // changes: the same nodes are read and kept either way).
-    let mut left_out = LeftOut::new(&top);
+    let mut left_out = LeftOut::new(&top, &explained, &snap);
     for (at, why_it) in explained.iter().enumerate() {
         if order.len() >= TOP_K * 2 {
             for rest in &explained[at..] {
@@ -1077,6 +1076,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             };
             it.why = from;
         }
+        left_out.note_kept(why_it.node, &why_it.key, (&resolved.line, &it.why, cost));
         out.items.push(it);
         if let Some((kind, key)) = resolved.record.clone() {
             out.memory.push((kind, key, cost));
@@ -1112,7 +1112,24 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             stated = true;
         }
     }
-    left_out.done(best, bar, (share, most));
+    let seeds_said = if left_out.on() {
+        let key_of = |id: NodeId| snap.node(id).map(|n| n.key.to_string());
+        serde_json::json!({
+            "given": given,
+            "matched": matched,
+            "found": seeds
+                .iter()
+                .map(|s| serde_json::json!({
+                    "key": key_of(s.node),
+                    "relevance": s.relevance,
+                    "via": s.via.as_str(),
+                }))
+                .collect::<Vec<_>>(),
+        })
+    } else {
+        serde_json::Value::Null
+    };
+    left_out.done(best, bar, (share, most), &seeds_said);
     // A live record's question before a memory's (the ablation: memories'
     // questions were the ones said back), each in rank; the floor question
     // takes a free place only, never the asked-about record's own.
@@ -1201,14 +1218,43 @@ struct LeftOut<'a> {
     on: bool,
     top: &'a [ops::Reached],
     items: Vec<serde_json::Value>,
+    /// Each reached node's seed, how the seed was found, the path and its
+    /// last step's rule, and its tier (0.5.11, Bot debug log: Expand and
+    /// the memory tiers, which the log never showed).
+    about: std::collections::HashMap<NodeId, serde_json::Value>,
+    kept: Vec<serde_json::Value>,
 }
 
 impl<'a> LeftOut<'a> {
-    fn new(top: &'a [ops::Reached]) -> Self {
+    fn new(top: &'a [ops::Reached], explained: &[ops::Why], snap: &gyrus::Snapshot) -> Self {
+        let on = crate::features::bot::debug_log::recording();
+        let about = if on {
+            explained
+                .iter()
+                .map(|why| {
+                    let tier = snap.node(why.node).map(|n| n.tier.as_str());
+                    (
+                        why.node,
+                        serde_json::json!({
+                            "kind": why.kind,
+                            "seed": why.seed,
+                            "via": why.via.as_str(),
+                            "path": why.path,
+                            "rule": why.rule,
+                            "tier": tier,
+                        }),
+                    )
+                })
+                .collect()
+        } else {
+            std::collections::HashMap::new()
+        };
         Self {
-            on: crate::features::bot::debug_log::recording(),
+            on,
             top,
             items: Vec::new(),
+            about,
+            kept: Vec::new(),
         }
     }
 
@@ -1223,29 +1269,69 @@ impl<'a> LeftOut<'a> {
             .map_or(0.0, |r| r.score)
     }
 
+    fn with_about(&self, node: NodeId, mut item: serde_json::Value) -> serde_json::Value {
+        if let (Some(serde_json::Value::Object(about)), serde_json::Value::Object(map)) =
+            (self.about.get(&node), &mut item)
+        {
+            for (k, v) in about {
+                map.insert(k.clone(), v.clone());
+            }
+        }
+        item
+    }
+
     fn note(&mut self, node: NodeId, key: &str, why: &str) {
         if self.on {
             let score = self.score(node);
-            self.items
-                .push(serde_json::json!({ "key": key, "why": why, "score": score }));
+            let item = serde_json::json!({ "key": key, "why": why, "score": score });
+            self.items.push(self.with_about(node, item));
         }
     }
 
     fn note_bar(&mut self, node: NodeId, key: &str, bar: f32) {
         if self.on {
             let score = self.score(node);
-            self.items.push(serde_json::json!({
+            let item = serde_json::json!({
                 "key": key,
                 "why": "ranked below the bar",
                 "score": score,
                 "bar": bar,
-            }));
+            });
+            self.items.push(self.with_about(node, item));
         }
     }
 
-    fn done(self, best: f32, bar: f32, (share, most): (u32, usize)) {
+    /// A node that went in: its line, the reason said beside it, its
+    /// tokens, and where it came from.
+    fn note_kept(&mut self, node: NodeId, key: &str, (line, said, cost): (&str, &str, u32)) {
+        if self.on {
+            let score = self.score(node);
+            let item = serde_json::json!({
+                "key": key,
+                "line": line,
+                "said": said,
+                "score": score,
+                "tokens": cost,
+            });
+            self.kept.push(self.with_about(node, item));
+        }
+    }
+
+    fn done(self, best: f32, bar: f32, (share, most): (u32, usize), seeds: &serde_json::Value) {
         if self.on {
             let items = self.items;
+            let kept = self.kept;
+            crate::features::bot::debug_log::note("walk", || {
+                serde_json::json!({
+                    "by": "world_walk",
+                    "seeds": seeds.clone(),
+                    "best": best,
+                    "bar": bar,
+                    "share_tokens": share,
+                    "most_items": most,
+                    "kept": kept,
+                })
+            });
             crate::features::bot::debug_log::note("left_out", || {
                 serde_json::json!({
                     "by": "world_walk",

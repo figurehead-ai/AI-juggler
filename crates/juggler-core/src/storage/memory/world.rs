@@ -822,6 +822,21 @@ impl<'c> WorldReader<'c> {
         gyrus::store::nodes_of_kind_between(self.conn, kind, window, limit).map_err(gyrus_error)
     }
 
+    /// The current nodes of `kind` ranked by an integer prop in SQLite,
+    /// ties at the cut kept whole ([`gyrus::store::nodes_of_kind_ranked`]):
+    /// a Pattern's strongest by count over every one, never the latest N.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn ranked(
+        &self,
+        kind: &str,
+        ranked: gyrus::store::Ranked<'_>,
+    ) -> Result<Vec<gyrus::NodeRow>, MemoryError> {
+        gyrus::store::nodes_of_kind_ranked(self.conn, kind, ranked).map_err(gyrus_error)
+    }
+
     /// How many current nodes of `kind` there are (counted by SQLite:
     /// about's memory lines, §13.9).
     ///

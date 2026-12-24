@@ -50,7 +50,21 @@ pub struct Budget {
     pub tokens_large: u32,
     /// Errors: bad arguments, unknown refs, refused calls, malformed steps.
     pub errors: u32,
+    /// How long after the send the smart context may gather, in
+    /// milliseconds (0: no limit). A slow part past it is left out whole
+    /// and told as not read (the coordinator's ruling, 2026-12-23).
+    #[serde(default)]
+    pub gather_ms: u64,
+    /// The bar a chat turn ends under, in milliseconds from the send (0:
+    /// none): a redraft or a forced step runs only if it can end under it.
+    /// The first step always runs.
+    #[serde(default)]
+    pub bar_ms: u64,
 }
+
+/// What a model step takes when no step was timed yet (the coordinator,
+/// 2026-12-23: Apple's on-device model took 6 to 9 s a step).
+pub const STEP_GUESS_MS: u64 = 9_000;
 
 impl Budget {
     /// The row for `kind`.
@@ -86,24 +100,40 @@ impl Budget {
     /// 60 s).
     #[must_use]
     pub fn held(self) -> Self {
+        let patient = |ms: u64| {
+            if ms == 0 {
+                0
+            } else {
+                u64::try_from(juggler_core::clock::patient(Duration::from_millis(ms)).as_millis())
+                    .unwrap_or(u64::MAX)
+            }
+        };
         Self {
-            wall_ms: u64::try_from(juggler_core::clock::patient(self.wall()).as_millis())
-                .unwrap_or(u64::MAX),
+            wall_ms: patient(self.wall_ms),
+            gather_ms: patient(self.gather_ms),
+            bar_ms: patient(self.bar_ms),
             ..self
         }
     }
 }
 
-/// A foreground question.
+/// A foreground question. Its wall counts from the user's send (the
+/// turn's setup and smart context included, `RunCx::waited_ms`): 40 s.
+/// The smart context gathers for 25 s from the send at most, and a
+/// redraft or the forced last step runs only if it can end under the
+/// 60 s bar (the coordinator's ruling, 2026-12-23); the first step always
+/// runs.
 pub const TURN: Budget = Budget {
     steps: 8,
     tools: 12,
     subs: 3,
     subs_at_once: 2,
-    wall_ms: 45_000,
+    wall_ms: 40_000,
     tokens_small: 24_000,
     tokens_large: 40_000,
     errors: 4,
+    gather_ms: 25_000,
+    bar_ms: 60_000,
 };
 
 /// A sub-agent: no sub-agents of its own (depth 1).
@@ -116,6 +146,8 @@ pub const SUB: Budget = Budget {
     tokens_small: 12_000,
     tokens_large: 20_000,
     errors: 3,
+    gather_ms: 0,
+    bar_ms: 0,
 };
 
 /// A background job, run in slices (§6.3).
@@ -128,6 +160,8 @@ pub const BACKGROUND: Budget = Budget {
     tokens_small: 400_000,
     tokens_large: 400_000,
     errors: 20,
+    gather_ms: 0,
+    bar_ms: 0,
 };
 
 /// 0.5.7 (item 1): a Bot report's run on a model on this Mac (Apple's
@@ -144,6 +178,8 @@ pub const REPORT_ON_DEVICE: Budget = Budget {
     tokens_small: 16_000,
     tokens_large: 20_000,
     errors: 3,
+    gather_ms: 0,
+    bar_ms: 0,
 };
 
 /// ADR-0042 §4.1: a Bot report's run (a background run's kind, its own
@@ -158,6 +194,8 @@ pub const REPORT: Budget = Budget {
     tokens_small: 60_000,
     tokens_large: 60_000,
     errors: 6,
+    gather_ms: 0,
+    bar_ms: 0,
 };
 
 // ADR-0040 §2.2: at most two sub-agents at once in any run.

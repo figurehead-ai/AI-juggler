@@ -64,6 +64,8 @@ pub struct Ask<'a> {
     pub here: Option<super::dto::BotHere>,
     /// 0.5.10 (AJ-E3888): the setup way in clicked, if one was.
     pub setup: Option<String>,
+    /// When the user sent it: the turn's wall counts from here.
+    pub sent: std::time::Instant,
 }
 
 /// 0.5.5 J23: a foreground run's steps, told to the window as they end
@@ -290,6 +292,28 @@ fn asked_lang(state: &AppState) -> Option<super::dto::BotLang> {
     crate::features::reports::reader::of_locale(&tag)
 }
 
+/// The turn's language and this question against the conversation.
+/// 0.5.9: the language the user asked Bot to answer in (its one key, the
+/// model's structured tag), when Bot writes it; else (0.5.7) the engine's
+/// language recognizer when it is sure, the question's own reading
+/// otherwise. 0.5.11: Bot's earlier words of this sitting only, never its
+/// answer to the same question.
+fn lang_and_asked(
+    state: &AppState,
+    model: &dyn BotModel,
+    ask: &Ask<'_>,
+    (now, turns): (i64, &[juggler_core::storage::memory::Turn]),
+) -> (super::dto::BotLang, super::talked::Asked) {
+    let lang = asked_lang(state).unwrap_or_else(|| {
+        super::agent::sense::question_lang(model, ask.asked.trim(), ask.meta.lang)
+    });
+    let asked = super::talked::Asked {
+        now_ms: now,
+        again: super::talked::asked_again(model, ask.asked.trim(), lang, turns),
+    };
+    (lang, asked)
+}
+
 /// The turn's reads in the conversation's topic, told what is already
 /// given: the exchanges the history sends whole, then (0.5.10) the
 /// questions the ledger lists, so the smart context says neither again
@@ -338,6 +362,10 @@ fn failed_why(outcome: Outcome, model: &dyn BotModel) -> Outcome {
 /// # Errors
 ///
 /// Storage failures.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one turn in order: its thread, its run, then what is kept"
+)]
 pub fn answer(
     state: &Arc<AppState>,
     model: &dyn BotModel,
@@ -345,20 +373,17 @@ pub fn answer(
     ask: Ask<'_>,
 ) -> AppResult<BotTurnInfo> {
     let now = ask.world.now_ms;
+    // The listing timer gives way while a question is answered.
+    let asking = super::tools::count::asking();
     let status = model.status();
     let mut chips: Vec<_> = ask.refs.iter().map(BotRef::issued).collect();
     // 0.5.6: the screen first; its records are chips a tool may open.
     let here = screen_lines(&ask, &mut chips, status.on_this_computer());
     let turns = super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default();
+    let (lang, asked) = lang_and_asked(state, model, &ask, (now, &turns));
     let goal = Goal {
         question: ask.asked.trim().chars().take(GOAL_MAX).collect(),
-        // 0.5.9: the language the user asked Bot to answer in (its one
-        // key, the model's structured tag), when Bot writes it; else
-        // (0.5.7) the engine's language recognizer when it is sure, the
-        // question's own reading otherwise.
-        lang: asked_lang(state).unwrap_or_else(|| {
-            super::agent::sense::question_lang(model, ask.asked.trim(), ask.meta.lang)
-        }),
+        lang,
         chips,
         // AJ-E3819 R1: ADR-0037 §5.4's ledger, built by code from the
         // topic's kept turns; 0.5.6: on every question (the short-term
@@ -367,7 +392,15 @@ pub fn answer(
         conversation: super::ledger::older(&turns, super::talked::RECENT),
         // 0.5.7: the last exchanges and the records talked about, above
         // the screen (the coordinator's ruling on follow-ups).
-        thread: super::talked::thread(&turns, Some(ask.world)),
+        thread: super::talked::Thread {
+            // Bot v3 §3.6: what the conversation's last answered turns
+            // were given, read again by key before it is trusted.
+            given: turns
+                .first()
+                .map(|t| super::given_before::of(&t.topic))
+                .unwrap_or_default(),
+            ..super::talked::thread(&turns, Some(ask.world), &asked)
+        },
         here,
         place: super::agent::Place::of(ask.here.as_ref()).clicked(ask.setup.clone()),
         context: Vec::new(),
@@ -399,6 +432,8 @@ pub fn answer(
         // card (the other drafts are code's, before the loop).
         drafts: true,
         budget: None,
+        // The coordinator (2026-12-23): the wall counts from the send.
+        waited_ms: u64::try_from(ask.sent.elapsed().as_millis()).unwrap_or(u64::MAX),
     };
     let _recording = super::debug_log::begin_turn(state, &status, &goal, &ask, &turns);
     let mut end = match ask.live.clone() {
@@ -458,6 +493,7 @@ pub fn answer(
     // is kept (one write), then written from it.
     meta.memory = remembered_key(ask.world, end.draft.as_ref());
     let kept = keep_turn(state, ask.question, &ask.linked, &shown, &end, &meta, now)?;
+    super::given_before::keep(&kept.topic, &kept.id, end.given.clone());
     keep_as(state, &run_id, &kept, &goal, &end);
     let memory = kept_memory(state, ask.world, &end, &kept.id)?;
     let mut info = turn_info(&kept, None, &|_| None);
@@ -466,7 +502,36 @@ pub fn answer(
     info.written = shown.written;
     info.general = shown.general;
     info.live = true;
+    drop(asking);
+    time_listings_later(state, now);
     Ok(info)
+}
+
+/// After the answer, off the turn: the card's kinds whose listing was
+/// never timed (every turn started past the gathering limit) are timed,
+/// one at a time, giving way as soon as another question starts, so the
+/// next turn knows which are quick.
+fn time_listings_later(state: &Arc<AppState>, now: i64) {
+    if super::tools::count::untimed().is_empty() {
+        return;
+    }
+    // A test's listing times are its thread's own, and its app state goes
+    // when it ends: there the timer runs on the turn's thread, and only
+    // in a test that asks for it.
+    #[cfg(test)]
+    if super::tools::count::later_here() {
+        let reads = super::tools::app_reads::AppReads::new(state, now);
+        super::tools::count::time_untimed(&reads, &super::tools::count::asking_now);
+    }
+    #[cfg(not(test))]
+    {
+        let state = Arc::clone(state);
+        super::tools::count::time_off_turn(
+            &super::tools::count::TIMER,
+            move || super::tools::app_reads::AppReads::new(&state, now),
+            super::tools::count::asking_now,
+        );
+    }
 }
 
 /// The key the memory this turn keeps goes under, named before it is
@@ -740,8 +805,68 @@ mod tests {
         assert_eq!(meta.looked.unwrap().run.as_deref(), Some(run.as_str()));
     }
 
+    /// The coordinator (2026-12-23), end to end through `answer`: a turn
+    /// past the gathering limit leaves the never-timed kinds out; after
+    /// its answer they are timed off the turn, so the next late turn reads
+    /// the quick ones and still leaves a slow one out.
+    #[test]
+    fn a_kind_timed_after_a_late_turn_is_read_on_the_next_only_if_quick() {
+        use crate::features::bot::tools::count::{forget_listings, time_later_here};
+        let late = || {
+            std::time::Instant::now()
+                .checked_sub(std::time::Duration::from_secs(26))
+                .unwrap()
+        };
+        // The "not read yet" line of a turn's first request.
+        let unread = |fake: &Fake| {
+            let prompt = fake.requests.borrow()[0].prompt.clone();
+            prompt
+                .lines()
+                .find_map(|l| {
+                    l.split_once("not read yet: ")
+                        .map(|(_, keys)| keys.to_owned())
+                })
+                .unwrap_or_default()
+        };
+        let names_prs = |keys: &str| keys.split(", ").any(|k| k.ends_with("prs"));
+        for slow in [false, true] {
+            let (_dir, state) = crate::features::bot::tests::state();
+            forget_listings();
+            time_later_here(slow.then_some(("prs", 150)));
+            let first = Fake::steps(vec![ScriptStep::answer(&[("Hello.", &[])], false)]);
+            crate::features::bot::commands::bot_ask_sent(
+                &state,
+                &input("hello"),
+                &first,
+                None,
+                late(),
+            )
+            .unwrap();
+            assert!(
+                names_prs(&unread(&first)),
+                "never timed: {}",
+                unread(&first)
+            );
+            let second = Fake::steps(vec![ScriptStep::answer(&[("Hello again.", &[])], false)]);
+            crate::features::bot::commands::bot_ask_sent(
+                &state,
+                &input("hi"),
+                &second,
+                None,
+                late(),
+            )
+            .unwrap();
+            assert_eq!(
+                names_prs(&unread(&second)),
+                slow,
+                "slow {slow}: {}",
+                unread(&second)
+            );
+        }
+    }
+
     /// The ladder (§2.3, 0.5.7): an answer that cites a record the run
-    /// never issued fails its check, once more, and is never shown; nor
+    /// never issued fails its check, twice more, and is never shown; nor
     /// is a refusal box: Bot v3 §3.6's last resort (here, nothing found:
     /// the one line that Bot couldn't answer).
     #[test]
@@ -763,7 +888,9 @@ mod tests {
                 super::super::dto::BotLang::En
             ))
         );
-        assert_eq!(fake.calls.get(), 2, "the answer and its one retry");
+        // Bot v3 §3.6 (the reviewer's REDRAFTS = 2): the answer and its two
+        // redrafts.
+        assert_eq!(fake.calls.get(), 3, "the answer and its two redrafts");
     }
 
     /// §8 (0.5.6: the loop is the only path): a window under 4,096
@@ -819,6 +946,7 @@ mod tests {
                 offset_hours: 0,
                 lang,
                 queried_kinds: Vec::new(),
+                given: Vec::new(),
             }
         };
         let found = super::shown(&end(BotLang::De, &["api", "web"]), String::new());

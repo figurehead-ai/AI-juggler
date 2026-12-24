@@ -15,6 +15,9 @@ use crate::types::{
     NewNode, NodeId, Op, PROPS_MAX, TRIVIAL, Tier, key_like, normalise,
 };
 
+mod ranked;
+pub use ranked::{Ranked, nodes_of_kind_ranked};
+
 /// A node as stored (what the index is built from).
 #[derive(Clone, Debug, PartialEq)]
 pub struct NodeRow {

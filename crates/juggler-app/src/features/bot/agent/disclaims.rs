@@ -130,17 +130,16 @@ pub(super) fn denies_reach(lower: &str) -> bool {
     })
 }
 
-/// Whether `text` is Bot's own hedge from its first words ("I cannot
-/// confirm if …", "I'm not sure whether …"): its first-person opener,
-/// then a hedge ([`hedges`]) within its first six words.
-pub(super) fn hedged_lead(text: &str) -> bool {
-    let lower = text.trim_start().to_lowercase().replace('\u{2019}', "'");
-    let opener: String = lower
-        .split_whitespace()
-        .take(6)
-        .collect::<Vec<_>>()
-        .join(" ");
-    (lower.starts_with("i ") || lower.starts_with("i'm ")) && hedges(&opener)
+/// 0.5.11 (the reviewers: every send-back names its fact): the clause of
+/// `text` that denies what Bot can read or open, as written.
+pub(super) fn denial_in(text: &str) -> Option<String> {
+    text.split([',', ';', '.', ':', '\u{2014}'])
+        .map(str::trim)
+        .find(|clause| {
+            let lower = clause.to_lowercase().replace('\u{2019}', "'");
+            denies_reach(&lower) || denies_opening(&lower)
+        })
+        .map(str::to_owned)
 }
 
 /// 0.5.11 (the gate, must 52 and 53: "I cannot directly open the

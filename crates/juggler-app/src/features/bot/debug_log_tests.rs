@@ -294,4 +294,119 @@ fn a_conversation_with_records_left_out_is_byte_identical_with_the_log() {
     assert!(left > 0, "the log names what was left out");
     let turns = on_lines.iter().filter(|l| l["kind"] == "turn").count();
     assert_eq!(turns, 2, "one turn per question");
+    // 0.5.11 (the design check: Expand, the memory tiers, the per-block
+    // budgets and what brought each line in were "not there" for want of
+    // a log line): the walk says its seeds, and each node kept or left
+    // out says its seed, how the seed was found, its path, rule and tier.
+    let walks: Vec<&Value> = on_lines.iter().filter(|l| l["kind"] == "walk").collect();
+    assert!(!walks.is_empty(), "the walk is logged");
+    let found = walks
+        .iter()
+        .flat_map(|w| {
+            w["data"]["seeds"]["found"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+        })
+        .count();
+    assert!(found > 0, "the walk's seeds are logged");
+    let reached: Vec<Value> = walks
+        .iter()
+        .flat_map(|w| w["data"]["kept"].as_array().cloned().unwrap_or_default())
+        .chain(
+            on_lines
+                .iter()
+                .filter(|l| l["kind"] == "left_out" && l["data"]["by"] == "world_walk")
+                .flat_map(|l| l["data"]["items"].as_array().cloned().unwrap_or_default()),
+        )
+        .collect();
+    assert!(!reached.is_empty());
+    for item in &reached {
+        for field in ["seed", "via", "path", "kind"] {
+            assert!(!item[field].is_null(), "{field} missing on {item}");
+        }
+    }
+    assert!(
+        reached.iter().any(|i| i["tier"].is_string()),
+        "a reached node says its tier"
+    );
+    let budgets: Vec<Value> = on_lines
+        .iter()
+        .filter(|l| l["kind"] == "sections")
+        .flat_map(|l| l["data"]["budgets"].as_array().cloned().unwrap_or_default())
+        .collect();
+    assert!(
+        budgets
+            .iter()
+            .any(|b| b["section"] == "world" && b["budget"].as_u64() > Some(0)),
+        "each block's budget and tokens are logged: {budgets:?}"
+    );
+}
+
+/// 0.5.11: each record of the thread says where it was talked about, so a
+/// reviewer tells an older sitting's records (the conversation part only)
+/// from the current sitting's (the smart context's seeds).
+#[test]
+fn the_thread_records_say_where_they_were_talked_about() {
+    use crate::features::bot::dto::BotRowKind;
+    use crate::features::bot::world::empty_row;
+    let row = |id: &str| empty_row(BotRowKind::Account, id.to_owned(), id.to_owned());
+    let thread = crate::features::bot::talked::Thread {
+        talked: vec![row("Work")],
+        earlier: vec![row("Team")],
+        ..crate::features::bot::talked::Thread::default()
+    };
+    let records = thread_records(&thread);
+    let from: Vec<(&str, &str)> = records
+        .iter()
+        .map(|r| (r["title"].as_str().unwrap(), r["from"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        from,
+        [
+            ("Work", "current sitting"),
+            ("Team", "older sitting or same question")
+        ]
+    );
+}
+
+/// A test run's own file (the persona harness, `AIJ_BANK_DEBUG_LOG`): every
+/// turn goes there with its case, the switch off and the app's file never
+/// written, past the app's size cap with every turn kept.
+#[test]
+fn a_run_file_takes_every_turn_with_its_case_and_no_cap() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("run").join("bot-debug.jsonl");
+    let fx = crate::features::bot::personas::fixture("maintainer").unwrap();
+    run_file::set(Some(file.clone()));
+    for n in 0..2 {
+        run_file::set_case(Some(format!("must {n}")));
+        let fake = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+        let _ = fake.first_request_on(&fx, &Screen::Home, "What needs me?");
+    }
+    run_file::set(None);
+    run_file::set_case(None);
+    let text = std::fs::read_to_string(&file).unwrap();
+    let cases: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains("\"kind\":\"case\""))
+        .collect();
+    assert_eq!(cases.len(), 2, "{cases:?}");
+    assert!(cases[1].contains("must 1"));
+    let last = run_file::last_turn().unwrap();
+    assert!(cases[1].contains(&last));
+    assert!(!path(&fx.state.data_dir).exists(), "the app's own file");
+    // Past the app's cap, a run's file keeps every turn.
+    let big = vec![
+        format!(
+            "{{\"turn\":\"bt-x\",\"kind\":\"turn\",\"pad\":\"{}\"}}",
+            "x".repeat(1024 * 1024)
+        );
+        1
+    ];
+    for _ in 0..22 {
+        write_turn(&file, &big, false).unwrap();
+    }
+    assert!(std::fs::metadata(&file).unwrap().len() > MAX_BYTES);
+    assert!(std::fs::read_to_string(&file).unwrap().contains("must 0"));
 }

@@ -25,6 +25,29 @@
 //! - `AIJ_BANK_PROMPTS=1`: each step's prompt as sent, in the review.
 //! - `AIJ_BANK_CASES`: the scored cases, one JSON line each, to this file
 //!   (`scripts/qa/bot_gate.sh` sets it).
+//! - `AIJ_BANK_DEBUG_LOG`: every turn's Bot debug log (what Bot was given,
+//!   its tools, drafts, checks and the path to what was shown) to this
+//!   file, started fresh, with no size cap, each turn tagged with its case;
+//!   each scored case names its turns (`debug_turns`).
+//!   `scripts/qa/bot_gate.sh` sets it to the run's evidence folder.
+//!
+//! 0.5.11, the maintainer's standing rule: every Bot evaluation runs with
+//! the log on. Each turn is judged by AI reviewers who read the question,
+//! the conversation, the turn's full log page
+//! (`scripts/qa/bot_debug_page.py <log> --turn <id>`) and the fixture's
+//! truth, and reason about it in their own words; code only adds up their
+//! verdicts. A right answer whose log shows a missing part is a finding,
+//! not a pass. Automated checks are for code only (the log changes no
+//! request, privacy, layout), never for judging a Bot answer.
+//!
+//! Gate logs (the reviewer's retention rule): the full log stays on the
+//! Mac that ran it and is never committed (large; the repository is
+//! public). Committed with the evidence: the reviewers' verdicts and
+//! reasons for every reply, the rendered page of each complaint row and
+//! of each reply that failed or changed, and the full log's size and
+//! SHA-256. Gate logs come from the persona fixtures only, never a real
+//! install; pages pass the no-real-names scan before they are committed;
+//! the full local logs are deleted once that release's Beta is out.
 
 use std::fmt::Write as _;
 
@@ -111,6 +134,13 @@ pub(crate) fn here_of(fx: &Fixture, screen: &Screen) -> BotHere {
             ..at("Home")
         },
         Screen::Bot | Screen::Memory => at("Bot"),
+        // 0.5.11 (the key reader on row 74): the Floor screen is open when
+        // the user is on it, so its snapshot is built, as the window's own
+        // read builds it, and Bot's context says what it shows.
+        Screen::Named(name) if name == "Floor" => {
+            crate::features::floor::current(&fx.state).expect("the Floor builds");
+            at(name)
+        }
         Screen::Named(name) => at(name),
         Screen::Pools => BotHere {
             visible: crate::features::pools::listed_pools(&fx.state.storage.lock().unwrap())
@@ -226,7 +256,9 @@ fn ask(
     question: &str,
     follow_up: bool,
 ) -> (String, Option<Asked>) {
-    if !follow_up {
+    // 0.5.11: the install-shaped fixture's old conversation is asked in,
+    // as the maintainer asked in theirs.
+    if !follow_up && fx.persona != super::install::IN_OLD_CONVERSATION {
         crate::features::bot::commands::bot_new_topic_impl(&fx.state).unwrap();
     }
     let model = rm::Watched::new(service, &fx.state);
@@ -272,6 +304,8 @@ fn ask(
                 | "answer_first_draft"
                 | "answer_second_draft"
                 | "answer_passing"
+                // A build whose route leaves checked sentences out (main's,
+                // the gate's other head) names its draft so.
                 | "answer_checked_left"
                 | "answer_draft"
         )
@@ -487,6 +521,14 @@ fn scored(
     }))
 }
 
+/// 0.5.11: a case's Bot debug log turns (in the run's file, by id, for
+/// `scripts/qa/bot_debug_page.py --turn`), when the run keeps the log.
+fn with_turns(line: &mut serde_json::Value, logged: bool, turns: &[String]) {
+    if logged && let Some(map) = line.as_object_mut() {
+        map.insert("debug_turns".into(), serde_json::json!(turns));
+    }
+}
+
 /// A scored row whose ask failed: a case with no reply, failed.
 fn failed_case(case: &Case) -> Option<serde_json::Value> {
     let key = case.key.as_ref()?;
@@ -533,6 +575,9 @@ fn truth_of(fx: &Fixture) -> serde_json::Value {
     match fx.persona {
         "longrun" => {
             serde_json::json!({"fixture_truth": "longrun", "truth": super::longrun::truth(fx)})
+        }
+        "install" | "install_old" => {
+            serde_json::json!({"fixture_truth": fx.persona, "truth": super::install::truth(fx)})
         }
         "gate" | "maintainer" => serde_json::json!({
             "fixture_truth": fx.persona,
@@ -583,6 +628,15 @@ fn the_persona_bank_on_the_real_engine() {
             std::path::Path::new(&requests),
             std::env::var("AIJ_BANK_NO_MODEL").is_ok_and(|v| v == "1"),
         );
+    }
+    // 0.5.11: `AIJ_BANK_DEBUG_LOG`: every turn's Bot debug log to the
+    // run's own file (started fresh, no size cap, each turn tagged with its
+    // case; never a fixture's or the app's), so each reply is judged with
+    // what Bot was given and used.
+    let debug_log = std::env::var_os("AIJ_BANK_DEBUG_LOG").map(std::path::PathBuf::from);
+    if let Some(file) = &debug_log {
+        let _ = std::fs::remove_file(file);
+        crate::features::bot::debug_log::run_file::set(Some(file.clone()));
     }
     // `AIJ_BANK_QUESTIONS=off` (the ablation, AJ-E3886): the reasoning
     // questions left out; unset, as shipped (listed on every engine).
@@ -641,7 +695,17 @@ fn the_persona_bank_on_the_real_engine() {
             );
             let mut last = None;
             let mut slowest = 0;
+            let mut debug_turns: Vec<String> = Vec::new();
             for (n, turn) in case.turns.iter().enumerate() {
+                crate::features::bot::debug_log::run_file::set_case(Some(format!(
+                    "{} {} \u{b7} {} \u{b7} {} \u{b7} turn {}",
+                    case.set,
+                    case.id,
+                    persona,
+                    case.screen.label(),
+                    n + 1
+                )));
+                let before = crate::features::bot::debug_log::run_file::last_turn();
                 crate::features::ai::engines::record::case(&format!(
                     "{} {} \u{b7} {} \u{b7} {} \u{b7} turn {}: {:?}",
                     case.set,
@@ -653,6 +717,11 @@ fn the_persona_bank_on_the_real_engine() {
                 ));
                 let (one, asked) = ask(&fx, &service, &here, turn, n > 0);
                 out.push_str(&one);
+                let after = crate::features::bot::debug_log::run_file::last_turn();
+                if let Some(id) = after.filter(|id| before.as_ref() != Some(id)) {
+                    let _ = writeln!(out, "\n- Bot debug log turn: `{id}`");
+                    debug_turns.push(id);
+                }
                 if let Some(asked) = asked {
                     slowest = slowest.max(asked.1);
                     last = Some(asked);
@@ -681,12 +750,14 @@ fn the_persona_bank_on_the_real_engine() {
             // whose ask failed is a case too, with no reply.
             match &last {
                 Some(asked) => {
-                    if let Some(line) = scored(&fx, case, asked, slowest, held.as_ref()) {
+                    if let Some(mut line) = scored(&fx, case, asked, slowest, held.as_ref()) {
+                        with_turns(&mut line, debug_log.is_some(), &debug_turns);
                         case_line(&line);
                     }
                 }
                 None => {
-                    if let Some(line) = failed_case(case) {
+                    if let Some(mut line) = failed_case(case) {
+                        with_turns(&mut line, debug_log.is_some(), &debug_turns);
                         case_line(&line);
                     }
                 }
@@ -703,6 +774,58 @@ fn the_persona_bank_on_the_real_engine() {
     std::fs::write(&path, &out).unwrap();
     service.release();
     println!("bank: review file {}", path.display());
+}
+
+/// 0.5.11: questions of one's own on the fixtures picked, each its own
+/// topic on the Bot page (on `install_old`, in its old conversation) and
+/// asked twice in a row, on the real engine: `AIJ_BANK_ASK` holds them, split by `|`;
+/// `AIJ_BANK_PERSONA` the fixtures. Prints each reply as one JSON line
+/// (`asked:`), for a person or a scorer to read. 0.5.11:
+/// `AIJ_BANK_DEBUG_LOG` writes every turn's Bot debug log to the run's own
+/// file, as the gate does; each line names its turn (`debug_turn`).
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; questions of one's own"]
+fn questions_of_ones_own_on_the_real_engine() {
+    let asked: Vec<String> = std::env::var("AIJ_BANK_ASK")
+        .unwrap_or_default()
+        .split('|')
+        .map(|q| q.trim().to_owned())
+        .filter(|q| !q.is_empty())
+        .collect();
+    let service = rm::service();
+    crate::features::ai::service::share_for_test(rm::service());
+    if let Some(requests) = std::env::var_os("AIJ_BANK_REQUESTS") {
+        crate::features::ai::engines::record::start(std::path::Path::new(&requests), false);
+    }
+    if let Some(file) = std::env::var_os("AIJ_BANK_DEBUG_LOG").map(std::path::PathBuf::from) {
+        let _ = std::fs::remove_file(&file);
+        crate::features::bot::debug_log::run_file::set(Some(file));
+    }
+    for persona in listed("AIJ_BANK_PERSONA") {
+        for question in &asked {
+            let fx = super::fixture(&persona).unwrap();
+            let here = here_of(&fx, &Screen::Bot);
+            crate::features::ai::engines::record::case(&format!(
+                "asked \u{b7} {persona} \u{b7} {question:?}"
+            ));
+            // Each asked twice in a row, as the maintainer asked.
+            for turn in 1..=2 {
+                crate::features::bot::debug_log::run_file::set_case(Some(format!(
+                    "asked \u{b7} {persona} \u{b7} {question:?} \u{b7} turn {turn}"
+                )));
+                let before = crate::features::bot::debug_log::run_file::last_turn();
+                let (review, kept) = ask(&fx, &service, &here, question, turn > 1);
+                let reply = kept.as_ref().map(|(kept, _)| kept.words.clone());
+                let debug_turn = crate::features::bot::debug_log::run_file::last_turn()
+                    .filter(|id| before.as_ref() != Some(id));
+                println!(
+                    "asked: {}",
+                    serde_json::json!({"fixture": persona, "question": question, "turn": turn, "reply": reply, "review": review, "debug_turn": debug_turn})
+                );
+            }
+        }
+    }
+    service.release();
 }
 
 /// 0.5.9 (rows 63–65, the coordinator's ruling): the bank's stored-key rows
@@ -767,6 +890,51 @@ fn the_banks_stored_rows_are_judged_by_the_store() {
         assert_eq!(stored.holds(&fx.state), Ok(()), "{}", case.id);
         let fx = asked(case, wrong);
         assert!(stored.holds(&fx.state).is_err(), "{}", case.id);
+    }
+}
+
+/// 0.5.11 (row 74 on the Floor screen): asked from the Floor, Bot's
+/// context says what the Floor shows now, never that its window hasn't
+/// been opened; asked from the Bot page, it still says the window hasn't
+/// been opened. The lines are printed for the gate's hand-back.
+#[test]
+fn asked_from_the_floor_the_context_says_the_floor_is_open() {
+    use crate::features::bot::fake::{Fake, ScriptStep};
+    for (screen, open) in [
+        (Screen::Named("Floor".to_owned()), true),
+        (Screen::Bot, false),
+    ] {
+        let fx = super::fixture("maya").unwrap();
+        let model = Fake::steps(vec![ScriptStep::answer(&[("Noted.", &[])], false)]);
+        let mut input = rm::input("Is anyone waiting on me on the Floor?", None);
+        input.here = Some(here_of(&fx, &screen));
+        crate::features::bot::commands::bot_ask_with(&fx.state, &input, &model).unwrap();
+        let prompts: Vec<String> = model
+            .requests
+            .borrow()
+            .iter()
+            .map(|r| r.prompt.clone())
+            .collect();
+        let lines: Vec<&str> = prompts
+            .iter()
+            .flat_map(|p| p.lines())
+            .filter(|l| l.contains("Floor window") || l.contains("On it now:"))
+            .collect();
+        println!("{screen:?}: {lines:#?}");
+        assert!(
+            !lines.is_empty(),
+            "{screen:?}: no Floor line in {prompts:#?}"
+        );
+        assert_eq!(
+            lines.iter().any(|l| l.contains("On it now:")),
+            open,
+            "{screen:?}: {lines:#?}"
+        );
+        assert_eq!(
+            lines.iter().any(|l| l.contains("hasn't been opened")),
+            !open,
+            "{screen:?}: {lines:#?}"
+        );
     }
 }
 

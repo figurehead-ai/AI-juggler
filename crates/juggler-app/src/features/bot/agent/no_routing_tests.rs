@@ -68,10 +68,15 @@ fn a_follow_up_ranks_with_the_last_exchange() {
             "Work hit its limit at 3:10 PM.".to_owned(),
         ),
     ];
+    goal.thread.current = vec![true, true];
     assert_eq!(
         super::ranked_text(&goal),
         "how often this week?\ndid Work hit its limit?\nWork hit its limit at 3:10 PM."
     );
+    // 0.5.11: an exchange of an older sitting, or the same question, never
+    // joins (`talked::Thread::current`).
+    goal.thread.current = vec![true, false];
+    assert_eq!(super::ranked_text(&goal), "how often this week?");
 }
 
 /// Step 5: the words never cut or switch the context. "What finished

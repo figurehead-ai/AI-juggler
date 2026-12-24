@@ -164,7 +164,7 @@ export function stateLevel(state: BotState | null): 0 | 1 | 2 {
 /** The second line under a row's state: how long, or when. */
 export function stateSub(row: BotRowInfo, now: number): string {
   if (row.kind === "account") return row.resets_at_ms ? `resets ${resetDay(row.resets_at_ms, now)}` : "";
-  if (row.kind === "memory") return row.at_ms ? `you said, ${agoWords(row.at_ms, now)}` : "";
+  if (row.kind === "memory") return row.at_ms && !row.noticed ? `you said, ${agoWords(row.at_ms, now)}` : "";
   const at = row.at_ms ?? 0;
   switch (row.state) {
     case "asks_you":
@@ -203,7 +203,8 @@ export function rowPlace(row: BotRowInfo): string {
   }
   if (row.kind === "task") return ["Task", row.pool, row.holder].filter(Boolean).join(" · ");
   // AJ-E3832 G9: something the user told Bot, in their own words.
-  if (row.kind === "memory") return row.about ? `What Bot remembers · your name for ${row.about}` : "What Bot remembers · your note";
+  // 0.5.11 (item 7): a habit Bot noticed, never the user's own note.
+  if (row.kind === "memory") return row.noticed ? "What Bot remembers · Bot noticed" : row.about ? `What Bot remembers · your name for ${row.about}` : "What Bot remembers · your note";
   // 0.5.5 J22: a pool, an App or a project a count named: its kind.
   if (row.kind === "pool") return "Pool";
   if (row.kind === "app") return "App";

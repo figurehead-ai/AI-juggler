@@ -193,6 +193,8 @@ describe("the status line's words", () => {
     expect(stepWords({ seq: 1, kind: "tool", key: "read_turns", args: ["web"], count: 12, ms: 1 })).toBe("Read the turns of “web” · 12 found");
     expect(stepWords({ seq: 1, kind: "tool", key: "read_machine", args: [], count: null, ms: 1 })).toBe("Read how this Mac is doing");
     expect(stepWords({ seq: 1, kind: "note", key: "noted", args: [], count: null, ms: 1 })).toBe("Noted something");
+    // 0.5.10 (the 60 s bar): a redraft says so as it starts.
+    expect(stepWords({ seq: 1, kind: "note", key: "redrafting", args: [], count: null, ms: 0 })).toBe("Checking the answer and writing it again");
     expect(stepWords({ seq: 1, kind: "tool", key: "something_new", args: [], count: null, ms: 1 })).toBe("Read your records");
     // 0.5.10 (AJ-E3885): what the smart context couldn't read now is said, counted and named.
     expect(stepWords({ seq: 1, kind: "tool", key: "seeded_skipped", args: ["4", "Session “old-branch”", "Pool “night”"], count: null, ms: 1 })).toBe(

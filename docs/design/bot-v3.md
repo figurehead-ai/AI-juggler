@@ -107,9 +107,11 @@ About 5,500 lines of code-written "about Bot" sections live outside the graph, w
 
 ### 3.1 Request shape (every engine; the 4K Apple row shown)
 
+The budgets are per window: this is the 4K row, and larger windows scale up (§6.1).
+
 | Block | Tokens (4K) | Always? | Content |
 |---|---|---|---|
-| instructions | ≤ 770 (measured 742–760) | yes | 0.5.10's instructions (prompt version 12), their sections named as these blocks, with no quoted reply and no "can't yet" (§5, decision 4) |
+| instructions | ≤ 770 (measured 742–760) | yes | the instructions (the current prompt version), their sections named as these blocks, with no quoted reply and no "can't yet" (§5, decision 4) |
 | tools | ≤ 350 | yes | the 5 tools below |
 | `<user>` | ~250 | **yes, never stripped** (only shortened) | name, language, top told facts, top observed Patterns (named, with counts and dates), Accounts by tool, this week's projects, the last 3 notable events |
 | `<screen>` | ~120 | yes | screen, filter, the record in view and visible items, as graph refs |
@@ -151,8 +153,8 @@ About 5,500 lines of code-written "about Bot" sections live outside the graph, w
 ### 3.4 Retrieval reaches the user
 
 - The on-device `user:me` drop (`:828`) and the seeding exclusion (`:612`) are removed.
-- The user node is seeded at full weight whenever the whole-prompt meaning is about the user. That is decided by meaning, not by keyword routing.
-- The memory topic reports **named** items with counts and dates, never "empty" while any sort holds items.
+- The user node is always a seed. Meaning sets its weight and place, never whether it comes in (§6.5).
+- What Bot knows about the user reaches the request as **named** items with counts and dates, from the graph's own nodes (§6.6), never "empty" while any sort holds items.
 - The aside check never removes `<user>`. The self-statement anchors are removed from ASIDE.
 - 0.5.11 (the 0.5.80 gate: "thx" read the user's work back, and a webhook's answer took a second sentence from the context): a turn whose meaning is clearly aside (`sense::ASIDE_CLEAR`, a wider margin than `ASIDE_BY`, measured on macOS's embedding) has its question after the context and one data line saying how it reads. Every block stays whole; only the order moves and a line is added.
 
@@ -175,6 +177,10 @@ About 5,500 lines of code-written "about Bot" sections live outside the graph, w
 - **The other classes fold into a single fix-it note** that names the offending sentence. Up to **2 redrafts**.
 - **The readability check (already in `fix/bot-answer-shape`) stays:** answer first, short bullets, no `"; "` runs. The model rewrites its own text.
 - **The last resort** is the linked records under one neutral lead line, for example "Here's what I found:". Never code prose, never a blind call.
+- **Refusal or note: the redraft test** (the reviewer's kept-checks ruling, 2026-12-23). For each check, ask: *if every redraft repeats the fault, is the user better off with the draft or with the ending?*
+  - **The ending is better: a refusal.** The draft is false and the user would act on it. Examples: a state or share its record contradicts, a reset on another day, room claimed on a full window, a lead-in with nothing after it, a time untold after one was said, or a refusal the run never had.
+  - **The draft is better: a note.** It's sent back once with the sentence named and what's wrong; if every redraft repeats it, it ships as written. Examples: bare names that name a record, a question back before an answer, a disclaimer lead before the value, other talk of Bot's own steps, a citation mark ("(1)"), or an asked account with no row to show.
+  - **A link follows the words.** A sentence that names one record while citing another of the same kind links, and is checked against, the record it names (`cite_moved` in the debug log).
 - **Labels reflect the grounding:**
   - "From your records" when records are cited;
   - "From what Bot knows" for the user block, memory, features or guide;
@@ -238,3 +244,43 @@ Today the recommender (`ai/service.rs:199`, `ai/models/recommend.rs`) picks Appl
 2. **Engines:** Bot gets an **opt-in** engine that runs on the user's own Claude, or another API or CLI. It uses the same pipeline, blocks and tools, with a larger window and no separate logic. On-device stays the default. Every gate runs on every engine Bot ships with.
 3. **Real-data check:** the post-Nightly check runs on the generated long-running fixture **and** on a read-only local copy of the installed app's AI Juggler data. Sign-in material and keychain items are excluded, the on-device model is used, and the run keeps only pass/fail verdicts per row, never content. The copy is deleted after the run.
 4. **Instructions, measured (2026-12-18):** on the new request shape, the 0.5.10 instructions (prompt version 12, its sections named as the §3.1 blocks) measured **84 of 253** on the gate; slice 3's six rules and six examples under the 450-token cap measured **51**. The 0.5.10 text is the production text again (prompt version 16), without the quoted replies ("8.", "Anytime.", "I can't stop sessions yet: …", "Work Max or Personal Max?", "You have 4 accounts."), without "in your own words" and without "can't yet": each example says its condition and what to do in words, and an order is answered with where the user does it. It measures **742–760 tokens** (main or sub-agent, native or JSON protocol, English or German). **The 450 cap is lifted:** the instructions' share is 770 on the 4K and 8K rows, taken from the smart context's least share (650 → 330 on the 4K row, 900 → 630 on the 8K row); on a first step the smart context still takes every token the other blocks leave. Trimming is a follow-up, where each cut must hold the gate score.
+
+---
+
+## 6. Resolutions under D-202 (2026-12-22)
+
+Question 1's design check (try 2's debug logs, 35 designed parts on its path) found places where this design contradicts itself or doesn't fit what was measured. These resolutions keep its intent. Under D-202, a part counts as working only when the debug log shows it working.
+
+1. **Budgets are per window.** The §3.1 table is the 4K row. 8K and larger windows scale every block up (§3.10, "one pipeline"); Apple's requests measured 8,192 tokens with 300 for output. An answer cut off mid-sentence is a fault, whatever the row says.
+2. **Prompt version:** the instructions are the current prompt version, not a fixed number.
+3. **Patterns in `<user>` and in memory:** `<user>` always keeps the few strongest conclusions about the person. `<context>` adds the rest and never repeats one. One slot per fact (north star §1.7) wins.
+4. **`<user>` size scales with the window**, like every other block. Its content list stays.
+5. **"Decided by meaning":** the user node is always a seed. It gets a description of its own in the meaning scores, since nothing there stood for the user (every about-me wording measured nearest to "needs"). Meaning sets its weight.
+6. **§3.4's memory topic against §3.2:** §3.2 wins. The memory text section is retired. The named items stay, coming from the graph's own nodes through resolvers.
+7. **"Nothing is compacted"** stays true of what is sent now. The sitting rule is a rule about old answers: an answer from an older sitting, or to the same question asked again, is left out of the conversation part. The debug log says so, with the reason.
+8. **Labels go by what the answer used and cites**, not by what was present in the request. A block that was present but not used doesn't make an answer "From what Bot knows".
+
+9. **§3.6's two tiers, as built** (`crates/juggler-app/src/features/bot/agent/judged/`). One record of what a step was given and one reader (sentences, figures, frames, names) serve every check. The grammar each check reads is data per language, beside the thing it describes: an act tool's done and will words sit beside the tool, and the nouns that name the user's memory as a whole sit on the user node's kind.
+   - **Hard** (2 redrafts, then the last resort): a secret; a figure, name or count that nothing given holds; denying what the context holds; claiming that Bot did something this turn that no tool did. The last one is added to §3.6's list because it is a false claim the user would act on ("I've set a watch", and no watch exists).
+   - **Note** (every other class, folded into one fix-it note per draft, 2 redrafts, then the draft ships): each note quotes the sentence and the given line. Notes never lead to the last resort.
+   - **What is given:** a tool's result always (only the step's own wording is left out). The user's words hold a figure, time or name said back, never a denial or a claimed act. Bot's own earlier reply is a note (said before) only for the same figure of the same subject. An earlier turn's line holds a figure of its own first named subject while its record is unchanged; changed, the note quotes the line as it is now; unreadable, it is a note.
+   - **In a chat turn** (`agent/tiers.rs`): one budget of 2 redrafts in all, shared by the answer's check, the tiers, the run-on and the output cap. Each redraft gets one note holding everything open: hard faults first, then notes, then the run-on; a step cut at the cap is told to say it shorter. With the budget used, the drafts with no hard fault are the candidates: the one with the fewest open notes ships (the latest among equals), each open note logged; the last resort only when every draft had a hard fault. The checks the tiers read, and every older check that judged truth by words, no longer run on a chat turn's draft; other runs keep them.
+   - **Earlier turns' lines** (`bot/given_before.rs`): each answered turn's given lines that hold a figure are kept with where each came from (a record by kind and id, a user-block line by its nodes and lead, another line by its lead), in memory, per conversation, for the last 3 turns. Before a figure one of them holds is trusted, the line is read again by that key: a record from the record now, the others from the lines the run built now.
+   - **Known gaps** (cause, then owner):
+     - unread-6 and -7: "per-client" resolves only by meaning to the per-account lines. Owner: group 1, the context.
+     - unread-8 and -9: "it" is the account, and the guide never speaks of it. Owner: subject binding, a later group.
+     - unread-23 and -24: the context. Owner: group 1.
+     - read_first: the class is removed; a draft that only asks back is the model's own call, read by the reviewers.
+     - A language mix ("2 laufende Subagenten" in an English draft, or English with "and" made "und"): no tier reads it. Only the language send-back before the tiers does, by the recognizer, and that is fooled by a few words of the other language. Owner: a later group.
+   - **Style notes** (the reviewer's cause-2 ruling): talk of how Bot works inside ("There was an error in the arguments"), a training disclaimer when context was given, a question back when what was given answers it, and the user's records said as Bot's ("I have 4 accounts"), each by grammar data per language. A turn whose only open notes are style ones (these and the run-on) gets one redraft, not two, since a redraft costs the user about 10 s. "Here's what I found:" and "Shall I dig into anything more?" after an answer are none.
+   - **What a line is spoken of with:** a kind declares the nouns of what its lines say (an Account's "% left" line answers "room"), and the computer's own line declares its own ("machine", "memory"). The Mac's nouns stand beside its line in `environment.rs` for now; they move to the world pack when the Mac becomes a kind there (the `machine` node kind above). A line is read with them when it, or the heading it stands under, is led by the kind's word. A feature node declares its act verbs (the reports: change, control, set, adjust) and what its facts hold ("report days: every day" holds weekends), so denying either is hard.
+   - **"Learned" is held only to what Bot noticed:** "I haven't learned anything about you yet" is a false denial only over a line that says Bot noticed something, or its count of patterns. The accounts and sessions set up in the app are no learning, and the projects and apps a block lists from the user's activity aren't told apart from them yet: no line says where it came from. Over such a block the sentence passes. **The fix, at the merge:** the user card's activity rollups ("Apps the user's sessions ran in this week …", "Projects the user's sessions were in …") are built from Events and Patterns, and a `Keyed` line carries its nodes; "learned" is then held to the Keyed lines whose nodes are of a learned kind (a pattern or an event is learned; an account or a session is set up), by a flag on the kind in the world pack, never a list of words.
+   - **A false ask of the user's, said back, is not judged:** on the loop's round 3, "I've also noted that you've asked me to set up AI Juggler, which hasn't started yet" was hard only for its keep claim ("I've also noted that …" with no keep this turn), not because the user never asked it. "You asked me to set up AI Juggler" on its own passes. The words it came from are no longer in the prompt, so no rule is added for it.
+   - **What the tiers prove, and what they don't** (the live group-3 drafts, 2026-12-23): a reader rejected four drafts the tiers passed. So the tiers are never evidence that an answer is good. They are only the last guard against a few hard faults. An answer is judged good by a reader who reasons over the request and the draft.
+   - **Two gaps, fixed at the source with no new class** (the reviewer's ruling; these drafts are the cases if either shows again):
+     - **A claimed observation over a guide line:** "I noticed you've set up Notifications in Settings › Notifications" over the guide's general passage, which holds no fact about the user. The source is the guide passage in the request; group 1's gate keeps it out.
+     - **The role swap:** Bot says the user's acts and told lines in the first person ("I am working on the project …", "I have not told you anything to remember"), or speaks of the user in the third person to them. Most likely, the source is the card's "the user" against the instructions' "you"; group 1's voice replay decides that.
+     - If either still shows in a live answer after that, it gets a note (one redraft), never a refusal.
+   - **A true draft that misses the question passes the tiers** (the reviewer's code review, 2026-12-23). Asked "how much memory this machine has ?", run 11's redraft "I have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 2 moves." ships: every figure is held, and nothing in it is false. No tier asks whether the answer answers. Between kept drafts, one that answers (a fact a given line holds, or a record cited) wins over one that doesn't, but a draft that answers something else still counts.
+   - **The kept checks** in front of the tiers are listed in `agent/in_front.rs` (its module doc), each with its complaint row.
+   - **Closed (the reviewer, 2026-12-23):** this is word grammar judging sentences; its job is to stop plain falsehoods, not to make Bot good. No new class, verb list or noun list without a false answer seen on the real install. A miss a complaint test covers keeps its old check in front of the tiers until the tiers cover it; any other miss is listed here.

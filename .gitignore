@@ -60,3 +60,7 @@ ui/playwright-report/
 docs/qa/evidence/AJ-E804/axe/
 # AJ-E1612: lab_drive's input ledger (its own keys' moments; the run's log beside it is evidence)
 docs/qa/evidence/**/drive-log/*.input.json
+# 0.5.11: the Bot gate's full debug logs stay on the Mac that ran them (large;
+# the repository is public). The report keeps each log's size and SHA-256.
+docs/qa/evidence/bot-gate/*/debug-log.jsonl
+docs/qa/evidence/bot-gate/*/fixture-data.json

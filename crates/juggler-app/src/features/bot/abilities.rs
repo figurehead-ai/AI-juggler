@@ -962,6 +962,12 @@ fn place_kind(ability: &Ability) -> Option<crate::features::ai::kinds::Kind> {
 /// click on the record's row under Bot's answer opens that page.
 pub const ROW_OPENS: &str = "my answer shows its row, and one click on that row opens it";
 
+/// An ability line's mark: Bot does it (§3.6's denial check reads it).
+pub const BOT_DOES: &str = "I can do it for you";
+
+/// An ability line's mark: the user does it, where the line says.
+pub const USER_DOES: &str = "the user does it";
+
 /// 0.5.11 (the gate, must 52 and 53: "open my personal max" was given
 /// "Open its page" as something only the user does, and Bot said it
 /// couldn't open it): whether `ability` opens a record of a kind Bot's
@@ -1070,14 +1076,14 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
     let mut out = format!("{LINE_HEAD} (I only read so far):");
     for (a, why) in touched {
         let who = if a.bot_does {
-            "I can do it for you"
+            BOT_DOES
         } else if row_opens(a) {
             ROW_OPENS
         } else {
             // 0.5.7 (the control run, must 23: "(you do it; I can't
             // yet)" opened a how-to answer with "I can't pair the Mac
             // yet"): the line's head says Bot only reads so far.
-            "the user does it"
+            USER_DOES
         };
         // 0.5.10 (run 12, fix 6): what it makes, said beside it.
         let made = makes(a).map(|m| format!(", {m}")).unwrap_or_default();

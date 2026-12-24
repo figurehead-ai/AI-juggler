@@ -274,19 +274,161 @@ pub fn sure_words(confidence: f32) -> &'static str {
 }
 
 /// Up to `per_sort` current memories of each sort about the entity
-/// `key` (linked `involves` to it), the latest first.
+/// `key` (linked `involves` to it): its strongest Patterns
+/// ([`strongest_patterns`]), the latest of every other sort.
 #[must_use]
-pub fn about(reader: &WorldReader<'_>, key: &str, per_sort: usize) -> Vec<NodeRow> {
+pub fn about(reader: &WorldReader<'_>, key: &str, per_sort: usize, now_ms: i64) -> Vec<NodeRow> {
     MEMORY_SORTS
         .iter()
-        .filter_map(|sort| sort.node_kind())
-        .flat_map(|kind| {
-            reader
-                .linked_to(key, INVOLVES, kind, per_sort)
+        .flat_map(|sort| {
+            // 0.5.11 (the reviewer): its Patterns are the strongest over
+            // every one about it, never the latest few.
+            if *sort == Sort::Pattern {
+                let which = Which {
+                    involves: Some(key),
+                    ..Which::default()
+                };
+                return strongest_patterns(reader, now_ms, which, per_sort);
+            }
+            sort.node_kind()
+                .map(|kind| {
+                    reader
+                        .linked_to(key, INVOLVES, kind, per_sort)
+                        .unwrap_or_default()
+                })
                 .unwrap_or_default()
         })
         .filter(|row| row.valid_to.is_none() && !row.archived)
         .collect()
+}
+
+/// Which Patterns [`strongest_patterns`] ranks (none set: all of them).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Which<'a> {
+    /// Only those whose subject is a record of this entity kind
+    /// (`"account"`).
+    pub of_kind: Option<&'a str>,
+    /// Only those that involve this record (its node key), as subject or
+    /// in another role.
+    pub involves: Option<&'a str>,
+    /// Only those last stated since then, epoch ms.
+    pub since: Option<i64>,
+}
+
+/// **The one place Bot picks Patterns** (0.5.11, the reviewer: a card
+/// that read the 30 latest Patterns and sorted those named a burst of
+/// one-off acts, never the habit seen 16 times last week): over every
+/// current Pattern, the most counted first, then the strongest now
+/// ([`super::pattern::by_strength`]), the first `limit`. SQLite ranks by
+/// count over all of them and hands back the ties at the cut whole
+/// ([`WorldReader::ranked`]), so the order is exact ([`Which`] narrows
+/// them). The user's card, Bot's memory lines, the walk's seeds and an
+/// entity's salience and reason all read here.
+#[must_use]
+pub fn strongest_patterns(
+    reader: &WorldReader<'_>,
+    now_ms: i64,
+    which: Which<'_>,
+    limit: usize,
+) -> Vec<NodeRow> {
+    let Some(kind) = Sort::Pattern.node_kind() else {
+        return Vec::new();
+    };
+    let prefix = match which.of_kind {
+        Some(name) => match pack::kind(name) {
+            Some(kind) => Some(format!("{}:", kind.prefix)),
+            None => return Vec::new(),
+        },
+        None => None,
+    };
+    let mut rows = reader
+        .ranked(
+            kind,
+            gyrus::store::Ranked {
+                by: "count",
+                subject: prefix.as_deref(),
+                linked: which.involves.map(|key| (key, INVOLVES)),
+                since: which.since,
+                limit,
+            },
+        )
+        .unwrap_or_default();
+    rows.sort_by(|a, b| {
+        int(&b.props, "count")
+            .cmp(&int(&a.props, "count"))
+            .then_with(|| super::pattern::by_strength(b, a, now_ms))
+    });
+    rows.truncate(limit);
+    rows
+}
+
+/// 0.5.11: whether an observed thing (`observed:<kind>:…`, a learning
+/// record's subject and its Patterns' `about`) is a group of feed posts:
+/// its kind as the observation kept it.
+#[must_use]
+pub fn about_the_feed(about: &str) -> bool {
+    about.split(':').nth(1) == Some("group")
+}
+
+/// A Pattern about a group of feed posts ([`about_the_feed`]): said apart
+/// from the user's own habits.
+#[must_use]
+pub fn of_the_feed(row: &NodeRow) -> bool {
+    row.props
+        .pointer("/same/about")
+        .and_then(Value::as_str)
+        .is_some_and(about_the_feed)
+}
+
+/// [`strongest_patterns`] for a reader that says the user's own habits
+/// and the feed's apart (the card, Bot's memory lines): the first
+/// `own_max` own and `feed_max` feed Patterns that `take` makes something
+/// of, each group in the strongest's order. `take` gets each row and
+/// whether it is the feed's; `None` (one that can't be said, or isn't
+/// the reader's) uses no place. A feed Pattern counted under `feed_least`
+/// is never the feed's: once the count falls under it, the feed is done.
+/// Read in growing pages until both groups are done or no Pattern is
+/// left: never a fixed first few shared by both, so the feed's many never
+/// crowd out the user's own (0.5.11, the reviewer).
+pub fn strongest_own_and_feed<T>(
+    reader: &WorldReader<'_>,
+    now_ms: i64,
+    ((own_max, feed_max), feed_least): ((usize, usize), i64),
+    take: &mut dyn FnMut(&NodeRow, bool) -> Option<T>,
+) -> (Vec<T>, Vec<T>) {
+    let mut limit = (own_max + feed_max).max(1) * 4;
+    loop {
+        let rows = strongest_patterns(reader, now_ms, Which::default(), limit);
+        let (mut own, mut feed) = (Vec::new(), Vec::new());
+        let mut feed_done = feed_max == 0;
+        for row in &rows {
+            // The rows come by count, highest first.
+            feed_done |= int(&row.props, "count") < feed_least;
+            let of_feed = of_the_feed(row);
+            let (list, most) = if of_feed {
+                if feed_done {
+                    continue;
+                }
+                (&mut feed, feed_max)
+            } else {
+                (&mut own, own_max)
+            };
+            if list.len() < most
+                && let Some(made) = take(row, of_feed)
+            {
+                list.push(made);
+            }
+            feed_done |= feed.len() >= feed_max;
+            if own.len() >= own_max && feed_done {
+                break;
+            }
+        }
+        let done = own.len() >= own_max && feed_done;
+        if done || rows.len() < limit {
+            return (own, feed);
+        }
+        limit = limit.saturating_mul(4);
+    }
 }
 
 /// Up to `limit` Events that happened in `window` (epoch ms, both ends
@@ -491,12 +633,13 @@ const SALIENCE_READ: usize = 20;
 /// happened; 0 with none. Derived at rank time, never stored.
 #[must_use]
 pub fn salience(reader: &WorldReader<'_>, key: &str, now_ms: i64) -> f32 {
-    let Some(kind) = Sort::Pattern.node_kind() else {
-        return 0.0;
+    // 0.5.11 (the reviewer): over its strongest Patterns, never its
+    // latest few.
+    let which = Which {
+        involves: Some(key),
+        ..Which::default()
     };
-    let rows = reader
-        .linked_to(key, INVOLVES, kind, SALIENCE_READ)
-        .unwrap_or_default();
+    let rows = strongest_patterns(reader, now_ms, which, SALIENCE_READ);
     rows.iter()
         .filter(|row| row.valid_to.is_none() && !row.archived)
         .map(|row| {

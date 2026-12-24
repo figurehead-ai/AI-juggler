@@ -22,8 +22,18 @@
 //! behaviour 0.4; the rest 0.3; a turn's summary 0.2.
 
 use super::types::{
-    ASKED, AliasKind, Family, KEEP, LinkKind, NodeKind, RecordKind, Said, Sort, Walk,
+    ASKED, ActForms, AliasKind, Family, KEEP, LinkKind, NodeKind, RecordKind, Said, Sort, Walk,
 };
+
+/// The run acts an App and a profile share, in this order (each kind adds
+/// its own after them).
+const RUN_ACTS_EN: [ActForms; 5] = [
+    ("start", "started", "starting"),
+    ("launch", "launched", "launching"),
+    ("stop", "stopped", "stopping"),
+    ("restart", "restarted", "restarting"),
+    ("close", "closed", "closing"),
+];
 
 /// A project's sessions, two steps in.
 const SESSIONS_OF: Walk = Walk::inward("part_of", 2, 6).decay(0.6);
@@ -39,6 +49,26 @@ pub const KINDS: &[NodeKind] = &[
             Walk::out("behaves", 1, 3),
         ],
         self_named: true,
+        // The user's memory as a whole ("a picture of you", "ein Bild von
+        // dir"); a narrower phrase ("personal details") names no record.
+        whole: &[
+            ("en", &["memory", "picture", "information", "data"]),
+            ("de", &["erinnerung", "bild", "informationen", "daten"]),
+        ],
+        // The user as Bot's prompt names them ("what the user is working
+        // on"): the you of a denial.
+        aliases: &[
+            ("en", &["the user"]),
+            (
+                "de",
+                &[
+                    "der nutzer",
+                    "die nutzerin",
+                    "der benutzer",
+                    "die benutzerin",
+                ],
+            ),
+        ],
         ..NodeKind::entity("user", "me", "").words("You", "you", "You")
     },
     NodeKind {
@@ -80,6 +110,33 @@ pub const KINDS: &[NodeKind] = &[
         retire_when: Some(30.0),
         walk: &[SESSIONS_OF, Walk::inward("about", 2, 4)],
         questions: &["Do the sessions of {name} bear on this?"],
+        acts: &[
+            (
+                "en",
+                &[
+                    ("create", "created", "creating"),
+                    ("archive", "archived", "archiving"),
+                    ("unarchive", "unarchived", "unarchiving"),
+                    ("rename", "renamed", "renaming"),
+                    ("move", "moved", "moving"),
+                    ("delete", "deleted", "deleting"),
+                    ("merge", "merged", "merging"),
+                    ("push", "pushed", "pushing"),
+                    ("commit", "committed", "committing"),
+                    ("deploy", "deployed", "deploying"),
+                ],
+            ),
+            (
+                "de",
+                &[
+                    ("erstellen", "erstellt", ""),
+                    ("archivieren", "archiviert", ""),
+                    ("umbenennen", "umbenannt", ""),
+                    ("verschieben", "verschoben", ""),
+                    ("löschen", "gelöscht", ""),
+                ],
+            ),
+        ],
         ..NodeKind::entity("project", "project id", "projects").words(
             "Project",
             "projects",
@@ -100,6 +157,35 @@ pub const KINDS: &[NodeKind] = &[
             Walk::inward("works_on", 1, 3),
         ],
         questions: &["Is {name} still open, or blocked?", "Who holds {name} now?"],
+        acts: &[
+            (
+                "en",
+                &[
+                    ("create", "created", "creating"),
+                    ("assign", "assigned", "assigning"),
+                    ("reassign", "reassigned", "reassigning"),
+                    ("move", "moved", "moving"),
+                    ("close", "closed", "closing"),
+                    ("cancel", "cancelled", "cancelling"),
+                    ("cancel", "canceled", "canceling"),
+                    ("approve", "approved", "approving"),
+                    ("delete", "deleted", "deleting"),
+                    ("merge", "merged", "merging"),
+                    ("unblock", "unblocked", "unblocking"),
+                ],
+            ),
+            (
+                "de",
+                &[
+                    ("erstellen", "erstellt", ""),
+                    ("zuweisen", "zugewiesen", ""),
+                    ("verschieben", "verschoben", ""),
+                    ("schließen", "geschlossen", ""),
+                    ("abbrechen", "abgebrochen", ""),
+                    ("löschen", "gelöscht", ""),
+                ],
+            ),
+        ],
         ..NodeKind::entity("task", "task id", "tasks").words("Task", "tasks", "A task")
     },
     NodeKind {
@@ -116,6 +202,27 @@ pub const KINDS: &[NodeKind] = &[
             Walk::out("uses_account", 1, 2),
         ],
         questions: &["Is {name} open now, and which of its sessions bear on this?"],
+        acts: &[
+            ("en", &RUN_ACTS_EN),
+            (
+                "en",
+                &[
+                    ("quit", "quit", "quitting"),
+                    ("kill", "killed", "killing"),
+                    ("relaunch", "relaunched", "relaunching"),
+                ],
+            ),
+            (
+                "de",
+                &[
+                    ("starten", "gestartet", ""),
+                    ("stoppen", "gestoppt", ""),
+                    ("beenden", "beendet", ""),
+                    ("schließen", "geschlossen", ""),
+                    ("neu starten", "neu gestartet", ""),
+                ],
+            ),
+        ],
         ..NodeKind::entity("app", "App id", "apps").words("App", "Apps", "An App")
     },
     NodeKind {
@@ -128,6 +235,19 @@ pub const KINDS: &[NodeKind] = &[
             Walk::inward("runs_in", 1, 4),
         ],
         questions: &["Is {name} the profile in use now?"],
+        acts: &[
+            ("en", &RUN_ACTS_EN),
+            ("en", &[("relaunch", "relaunched", "relaunching")]),
+            (
+                "de",
+                &[
+                    ("starten", "gestartet", ""),
+                    ("stoppen", "gestoppt", ""),
+                    ("beenden", "beendet", ""),
+                    ("neu starten", "neu gestartet", ""),
+                ],
+            ),
+        ],
         ..NodeKind::entity("profile", "profile folder", "").words(
             "Profile",
             "profiles",
@@ -156,6 +276,49 @@ pub const KINDS: &[NodeKind] = &[
         questions: &[
             "What does {name}'s own line say that bears on this question?",
             "Which sessions run on {name} now?",
+        ],
+        // The reviewer's ruling (a): what an Account's lines say is its
+        // room ("“Work Max” has 60% left"), so a denial of its room, usage
+        // or limit resolves to them.
+        nouns: &[
+            (
+                "en",
+                &["room", "usage", "use", "left", "limit", "window", "quota"],
+            ),
+            (
+                "de",
+                &[
+                    "platz",
+                    "nutzung",
+                    "übrig",
+                    "limit",
+                    "fenster",
+                    "kontingent",
+                ],
+            ),
+        ],
+        acts: &[
+            (
+                "en",
+                &[
+                    ("switch", "switched", "switching"),
+                    ("move", "moved", "moving"),
+                    ("rename", "renamed", "renaming"),
+                    ("remove", "removed", "removing"),
+                    ("sign out", "signed out", "signing out"),
+                    ("set up", "set up", "setting up"),
+                    ("reset", "reset", "resetting"),
+                ],
+            ),
+            (
+                "de",
+                &[
+                    ("wechseln", "gewechselt", ""),
+                    ("umbenennen", "umbenannt", ""),
+                    ("entfernen", "entfernt", ""),
+                    ("abmelden", "abgemeldet", ""),
+                ],
+            ),
         ],
         ..NodeKind::entity("account", "Account id", "accounts").words(
             "Account",
@@ -187,6 +350,45 @@ pub const KINDS: &[NodeKind] = &[
             "Which Account does {name} run on, by its record?",
         ],
         name_head: true,
+        acts: &[
+            (
+                "en",
+                &[
+                    ("stop", "stopped", "stopping"),
+                    ("pause", "paused", "pausing"),
+                    ("resume", "resumed", "resuming"),
+                    ("restart", "restarted", "restarting"),
+                    ("archive", "archived", "archiving"),
+                    ("unarchive", "unarchived", "unarchiving"),
+                    ("close", "closed", "closing"),
+                    ("kill", "killed", "killing"),
+                    ("terminate", "terminated", "terminating"),
+                    ("rename", "renamed", "renaming"),
+                    ("move", "moved", "moving"),
+                    ("switch", "switched", "switching"),
+                    ("fork", "forked", "forking"),
+                    ("copy", "copied", "copying"),
+                    ("send", "sent", "sending"),
+                    ("reply", "replied", "replying"),
+                    ("approve", "approved", "approving"),
+                    ("interrupt", "interrupted", "interrupting"),
+                ],
+            ),
+            (
+                "de",
+                &[
+                    ("stoppen", "gestoppt", ""),
+                    ("anhalten", "angehalten", ""),
+                    ("pausieren", "pausiert", ""),
+                    ("archivieren", "archiviert", ""),
+                    ("beenden", "beendet", ""),
+                    ("verschieben", "verschoben", ""),
+                    ("senden", "gesendet", ""),
+                    ("schicken", "geschickt", ""),
+                    ("neu starten", "neu gestartet", ""),
+                ],
+            ),
+        ],
         ..NodeKind::entity("session", "session id", "sessions").words(
             "Session",
             "sessions",
@@ -209,6 +411,30 @@ pub const KINDS: &[NodeKind] = &[
         ],
         questions: &["Which of {name}'s sessions and tasks bear on this?"],
         name_head: true,
+        acts: &[
+            (
+                "en",
+                &[
+                    ("create", "created", "creating"),
+                    ("rename", "renamed", "renaming"),
+                    ("delete", "deleted", "deleting"),
+                    ("change", "changed", "changing"),
+                    ("move", "moved", "moving"),
+                    ("update", "updated", "updating"),
+                    ("remove", "removed", "removing"),
+                    ("add", "added", "adding"),
+                ],
+            ),
+            (
+                "de",
+                &[
+                    ("erstellen", "erstellt", ""),
+                    ("umbenennen", "umbenannt", ""),
+                    ("löschen", "gelöscht", ""),
+                    ("ändern", "geändert", ""),
+                ],
+            ),
+        ],
         ..NodeKind::entity("pool", "pool id", "pools").words("Pool", "pools", "A pool")
     },
     NodeKind {

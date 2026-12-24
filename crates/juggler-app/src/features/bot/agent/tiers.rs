@@ -1,0 +1,474 @@
+//! Bot v3 §3.6: **a chat turn's answer step.** Each draft is read by what
+//! is left of the answer's check and by the two tiers ([`judged`]):
+//!
+//! - **Hard** (a refusal of the check; a secret; a figure, name or count
+//!   nothing given holds; a denial of what the context holds; an act said
+//!   done that no tool did): the draft never ships.
+//! - **Notes** (every other class, and a run-on, asked once): the draft
+//!   may ship.
+//!
+//! **One budget, one note.** A turn has [`REDRAFTS`] redrafts in all,
+//! shared by the check, the tiers, the run-on and the output cap. Each
+//! redraft is sent back with one note holding everything open at that
+//! point: hard faults first, then notes, then the run-on (a cap-cut step
+//! is told to say it shorter, [`super::SAY_IT_SHORTER`]).
+//! A turn whose only open notes are style ones
+//! ([`super::judged::Class::is_style`]: talk of how Bot works, a training
+//! disclaimer, a question back, the user's records said as Bot's, the
+//! run-on) gets one redraft of the two (the reviewer's cause-2 ruling).
+//!
+//! **Which draft ships.** A draft with nothing open ships at once. With
+//! the budget used, the drafts with no hard fault are the candidates: the
+//! one with the fewest open notes ships, the latest among equals, and each
+//! note still open is its own step of Bot debug log. The last resort only
+//! when every draft had a hard fault.
+//!
+//! **Earlier turns' lines.** The lines the conversation's last answered
+//! turns were given ([`crate::features::bot::given_before`]) hold a
+//! figure while they are still true: each is read again by its record's
+//! key; the same, it holds; changed, a note quotes the line as it is now;
+//! unreadable, a note.
+//!
+//! Every draft's verdict is a step of Bot debug log (`judged`): the route,
+//! the budget left, the check's refusal, each fault with its sentence and
+//! given line, what each check found, both drafts and the note sent back.
+//! Code never writes or edits the answer here (D-200).
+
+use std::collections::BTreeSet;
+
+use serde_json::{Value, json};
+
+use super::{Checked, Next, Outcome, Refusal, Run, RunSink, StepKind, answer, verdict_noted};
+use crate::features::bot::agent::judged::record::{self, Line, Section};
+use crate::features::bot::agent::judged::{self, Draft, Fault, Now, Verdict};
+use crate::features::bot::debug_log::note;
+use crate::features::bot::given_before::{GivenBefore, LINES_KEPT, Source, lead as lead_of};
+
+/// The redrafts one chat turn may ask for, in all.
+pub(in crate::features::bot::agent) const REDRAFTS: u8 = 2;
+
+/// A chat turn's draft that may ship: it had no hard fault.
+#[derive(Clone, Debug)]
+pub(in crate::features::bot::agent) struct Kept {
+    /// The draft as the check left it.
+    checked: Checked,
+    /// The `answer` call.
+    args: Value,
+    /// Its notes still open.
+    notes: Vec<Fault>,
+    /// A kept check's note still open (the kept-checks ruling).
+    front: Option<answer::FrontNote>,
+    /// It runs on (asked once).
+    run_on: bool,
+    /// It answers: a fact in it is held by a line given (a figure or a
+    /// name the tiers found held), or it cites a record. The reviewer's
+    /// code review, point 6: between kept drafts, one that answers wins.
+    answers: bool,
+}
+
+impl Kept {
+    fn open(&self) -> usize {
+        self.notes.len() + usize::from(self.front.is_some()) + usize::from(self.run_on)
+    }
+}
+
+/// What a draft comes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Route {
+    /// Nothing open: it ships.
+    Pass,
+    /// Sent back with the one note.
+    Redraft,
+    /// The budget is used: the best draft ships, or the last resort.
+    Settle,
+}
+
+impl Route {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Pass => "pass",
+            Self::Redraft => "redraft",
+            Self::Settle => "settle",
+        }
+    }
+}
+
+fn fault_json(f: &Fault) -> Value {
+    json!({
+        "class": f.class.name(),
+        "sentence": f.sentence,
+        "given": f.detail,
+        "said": f.said,
+    })
+}
+
+/// `text` without a leading handle ("r3: "): a record's line the same
+/// whatever handle the run gave it.
+fn without_handle(text: &str) -> &str {
+    let t = text.trim_start_matches(['-', ' ']);
+    match t.split_once(": ") {
+        Some((h, rest))
+            if h.len() > 1 && h.starts_with('r') && h[1..].chars().all(|c| c.is_ascii_digit()) =>
+        {
+            rest
+        }
+        _ => t,
+    }
+}
+
+impl Run<'_, '_> {
+    /// The tiers' verdict on an `answer` call's draft: against the prompt
+    /// as last sent (the send-back left out), this turn's tool log and
+    /// the lines the conversation's last turns were given, each read
+    /// again by its key.
+    fn judged(&self, args: &Value) -> Verdict {
+        let (text, cited) = judged::of_answer(args);
+        let ran: BTreeSet<String> = self
+            .steps
+            .iter()
+            .filter(|s| s.kind == Some(StepKind::Tool) && s.outcome == "ok")
+            .filter_map(|s| s.tool.clone())
+            .collect();
+        let given = &self.goal.thread.given;
+        let earlier: Vec<Line> = given
+            .iter()
+            .map(|g| Line {
+                section: Section::Earlier,
+                ..g.line.clone()
+            })
+            .collect();
+        let reread = |l: &Line| {
+            given
+                .iter()
+                .find(|g| g.line.text == l.text)
+                .map_or(Now::Unreadable, |g| self.reread(g))
+        };
+        judged::judge(&Draft {
+            prompt: &self.sent(),
+            text: &text,
+            cited: &cited,
+            question: &self.goal.question,
+            lang: self.goal.lang,
+            ran,
+            earlier: &earlier,
+            reread: &reread,
+        })
+    }
+
+    /// An earlier turn's line, read again by its key: a record's line from
+    /// the record now; the user block's or another line from the lines
+    /// this run built now, by its lead (and its nodes).
+    fn reread(&self, given: &GivenBefore) -> Now {
+        let same = |now: &str| {
+            if without_handle(now) == without_handle(&given.line.text) {
+                Now::Same
+            } else {
+                Now::Changed(without_handle(now).to_owned())
+            }
+        };
+        match &given.source {
+            Source::Record { kind, id } => match self.cx.reads.record(*kind, id) {
+                Ok(Some(row)) => {
+                    let offset = self.offset_with(self.cx.reads.world().ok().as_deref());
+                    same(&crate::features::bot::agent::prompt::row_line(
+                        "r0",
+                        &row,
+                        self.cx.now_ms,
+                        offset,
+                    ))
+                }
+                _ => Now::Unreadable,
+            },
+            Source::You { nodes, lead } => self
+                .you
+                .iter()
+                .find(|l| l.nodes == *nodes && lead_of(&l.text) == *lead)
+                .map_or(Now::Unreadable, |l| same(&l.text)),
+            Source::Line { lead } => self
+                .world
+                .iter()
+                .chain(&self.facts_read)
+                .chain(&self.card)
+                .chain(&self.now_facts)
+                .find(|l| lead_of(l) == *lead)
+                .map_or(Now::Unreadable, |l| same(l)),
+        }
+    }
+
+    /// The lines the last request gave that hold a figure, each with where
+    /// it came from: kept on the conversation's thread for the next turns.
+    pub(in crate::features::bot::agent) fn given_lines(&self) -> Vec<GivenBefore> {
+        if self.cx.kind != super::RunKind::Turn {
+            return Vec::new();
+        }
+        record::figure_lines(&self.sent())
+            .map(|line| GivenBefore {
+                source: self.source_of(&line.text),
+                line,
+            })
+            .take(LINES_KEPT)
+            .collect()
+    }
+
+    fn source_of(&self, text: &str) -> Source {
+        let t = text.trim_start_matches(['-', ' ']);
+        if let Some((handle, _)) = t.split_once(": ")
+            && let Some(row) = self.refs.row(handle)
+        {
+            return Source::Record {
+                kind: crate::features::ai::tools::RefKind::of_row(row.kind),
+                id: row.id.clone(),
+            };
+        }
+        let lead = lead_of(text);
+        match self
+            .you
+            .iter()
+            .find(|l| l.text.trim_start_matches(['-', ' ']).trim() == t.trim())
+        {
+            Some(l) => Source::You {
+                nodes: l.nodes.clone(),
+                lead: lead_of(&l.text),
+            },
+            None => Source::Line { lead },
+        }
+    }
+
+    /// A chat turn's draft (an `answer` call), checked, judged and then
+    /// shipped, sent back or settled ([`Route`]); `may_redraft` false on
+    /// the forced last step. `tone`: the check's tone checks.
+    pub(super) fn turn_answer(
+        &mut self,
+        args: &Value,
+        sink: &mut dyn RunSink,
+        may_redraft: bool,
+        tone: bool,
+    ) -> Next {
+        if let Some(fixed) = self.setup_said(sink, true) {
+            return Next::Done(Outcome::Answered(fixed));
+        }
+        let (checked, front) = match self.check_noted_with(args, tone) {
+            Ok((checked, front)) => (Ok(checked), front),
+            Err(refusal) => (Err(refusal), None),
+        };
+        verdict_noted(checked.as_ref().err().copied(), tone);
+        let refused = checked.as_ref().err().copied();
+        let verdict = self.judged(args);
+        let run_on = !self.asked_run_on && checked.as_ref().is_ok_and(answer::runs_on);
+        let hard = refused.is_some() || !verdict.hard.is_empty();
+        let open = hard || !verdict.notes.is_empty() || front.is_some() || run_on;
+        self.drafts_seen.push(args.clone());
+        if let Ok(c) = &checked
+            && verdict.hard.is_empty()
+            && open
+        {
+            self.kept.push(Kept {
+                checked: c.clone(),
+                args: args.clone(),
+                notes: verdict.notes.clone(),
+                front: front.clone(),
+                run_on,
+                answers: !c.rows.is_empty() || verdict.log.iter().any(|s| s.line.is_some()),
+            });
+        }
+        // The reviewer's cause-2 ruling: a redraft costs the user ~10 s, so
+        // a turn whose only open notes are style ones gets one, not two.
+        // The reviewer's code review, point 5: a kept check's note is sent
+        // back once, as a style note is.
+        let style_only = !hard && verdict.notes.iter().all(|n| n.class.is_style());
+        let budget_left = if style_only {
+            self.redrafts_left.saturating_sub(REDRAFTS - 1)
+        } else {
+            self.redrafts_left
+        };
+        let route = if !open {
+            Route::Pass
+        } else if may_redraft && budget_left > 0 && self.step_fits("redraft") {
+            Route::Redraft
+        } else {
+            Route::Settle
+        };
+        let told = (route == Route::Redraft)
+            .then(|| self.one_note(args, refused, &verdict, front.as_ref(), run_on));
+        self.noted_tiers(
+            args,
+            refused,
+            &verdict,
+            front.as_ref(),
+            run_on,
+            told.as_deref(),
+            route,
+        );
+        match (route, checked) {
+            (Route::Pass, Ok(checked)) => {
+                let refs = self.checked_refs(&checked);
+                self.record_answer(sink, args, "answer", &refs);
+                Next::Done(Outcome::Answered(checked))
+            }
+            (Route::Redraft, _) => {
+                let code = match refused {
+                    Some(r) => r.code(),
+                    None if !verdict.hard.is_empty() => "judged_hard",
+                    None if front.is_some() => "kept_note",
+                    None if !verdict.notes.is_empty() => "judged_note",
+                    None => Refusal::RunOn.code(),
+                };
+                self.record_answer(sink, args, code, &[]);
+                self.redrafting(sink);
+                self.redrafts_left = self.redrafts_left.saturating_sub(1);
+                self.answer_failed = true;
+                // A redraft keeps every tool: what the note asks may need
+                // a read.
+                self.redraft_only = false;
+                self.asked_run_on |= run_on;
+                self.retry = told;
+                if self.first_draft.is_none() {
+                    self.first_draft = Some(args.clone());
+                }
+                Next::Again
+            }
+            _ => {
+                let code = refused.map_or(
+                    if hard { "judged_hard" } else { "judged_note" },
+                    Refusal::code,
+                );
+                self.record_answer(sink, args, code, &[]);
+                Next::Done(self.turn_settled(sink))
+            }
+        }
+    }
+
+    /// The one note a redraft is sent back with: the check's refusal and
+    /// the tiers' hard faults first, then their notes, then the run-on;
+    /// the draft quoted once.
+    fn one_note(
+        &self,
+        args: &Value,
+        refused: Option<Refusal>,
+        v: &Verdict,
+        front: Option<&answer::FrontNote>,
+        run_on: bool,
+    ) -> String {
+        let mut parts: Vec<String> = Vec::new();
+        if let Some(r) = refused {
+            // The check's own send-back: its reason, the draft quoted and
+            // the part to change.
+            parts.push(self.told(args, r));
+        }
+        if let Some(fix) = judged::fix_it(v) {
+            parts.push(fix);
+        }
+        if let Some(front) = front {
+            parts.push(front.told());
+        }
+        if run_on {
+            parts.push(Refusal::RunOn.told().to_owned());
+        }
+        if refused.is_none() {
+            let (draft, _) = judged::of_answer(args);
+            parts.push(format!("Your draft: \u{201c}{draft}\u{201d}"));
+        }
+        parts.join("\n\n")
+    }
+
+    /// A chat turn whose budget is used, or whose next draft never came
+    /// (the model failed, the steps ran out): the setup step's own words;
+    /// else the kept draft that answers (`Kept::answers`) with the fewest
+    /// open notes, the latest among equals, its open notes logged; else
+    /// the last resort (every draft had
+    /// a hard fault): the records found as linked rows, else its end.
+    pub(in crate::features::bot::agent) fn turn_settled(
+        &mut self,
+        sink: &mut dyn RunSink,
+    ) -> Outcome {
+        if let Some(fixed) = self.setup_said(sink, true) {
+            return Outcome::Answered(fixed);
+        }
+        let best = self
+            .kept
+            .iter()
+            .enumerate()
+            .min_by_key(|(at, k)| (!k.answers, k.open(), std::cmp::Reverse(*at)))
+            .map(|(at, _)| at);
+        if let Some(at) = best {
+            let kept = self.kept.swap_remove(at);
+            for open in &kept.notes {
+                note(
+                    "judged_open",
+                    || json!({ "site": "answer", "redrafts_left": self.redrafts_left, "note": fault_json(open) }),
+                );
+            }
+            if let Some(front) = &kept.front {
+                note(
+                    "judged_open",
+                    || json!({ "site": "answer", "redrafts_left": self.redrafts_left, "note": { "class": "kept_check", "sentence": front.sentence, "why": front.why } }),
+                );
+            }
+            if kept.run_on {
+                note(
+                    "judged_open",
+                    || json!({ "site": "answer", "redrafts_left": self.redrafts_left, "note": { "class": "run_on" } }),
+                );
+            }
+            let refs = self.checked_refs(&kept.checked);
+            self.record_answer(sink, &kept.args, "answer_kept_draft", &refs);
+            return Outcome::Answered(kept.checked);
+        }
+        if let Some(setup) = self.setup_said(sink, false) {
+            return Outcome::Answered(setup);
+        }
+        let drafts = self.drafts_seen.clone();
+        let handles = self.resort_handles(&drafts);
+        if !handles.is_empty() {
+            let found = self.with_rows(&handles);
+            let refs = self.checked_refs(&found);
+            self.record_answer(sink, &Value::Null, "answer_found", &refs);
+            return Outcome::Answered(found);
+        }
+        let (out, code) = self.resort_end();
+        let refs = self.checked_refs(&out);
+        self.record_answer(sink, &Value::Null, code, &refs);
+        Outcome::Answered(out)
+    }
+
+    /// The draft's step of Bot debug log (only while a turn is recorded).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one log entry of the draft's every verdict, each its own part"
+    )]
+    fn noted_tiers(
+        &self,
+        args: &Value,
+        refused: Option<Refusal>,
+        v: &Verdict,
+        front: Option<&answer::FrontNote>,
+        run_on: bool,
+        told: Option<&str>,
+        route: Route,
+    ) {
+        note("judged", || {
+            let first = self.first_draft.as_ref().map(|d| judged::of_answer(d).0);
+            json!({
+                "site": "answer",
+                "route": route.name(),
+                "redrafts_left": self.redrafts_left,
+                "draft": judged::of_answer(args).0,
+                "first_draft": first,
+                "refused": refused.map(Refusal::code),
+                "hard": v.hard.iter().map(fault_json).collect::<Vec<_>>(),
+                "notes": v.notes.iter().map(fault_json).collect::<Vec<_>>(),
+                "kept_note": front.map(|f| json!({ "sentence": f.sentence, "why": f.why })),
+                "run_on": run_on,
+                "found": v.log.iter().map(|s| json!({
+                    "what": s.what,
+                    "sentence": s.sentence,
+                    "said": s.said,
+                    "line": s.line,
+                })).collect::<Vec<_>>(),
+                "denial_is_all": v.denial_is_all,
+                "earlier_lines": self.goal.thread.given.len(),
+                "fix_it": told,
+            })
+        });
+    }
+}

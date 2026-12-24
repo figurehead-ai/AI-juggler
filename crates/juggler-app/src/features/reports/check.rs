@@ -53,6 +53,7 @@ use jiff::tz::TimeZone;
 use juggler_core::storage::memory::SecretScan;
 
 use crate::features::ai::tools::Row;
+use crate::features::bot::agent::judged::grammar::{EN_TWO_TO_TWELVE, joined};
 use crate::features::bot::dto::{BotLang, BotRowKind, BotState};
 
 /// One sentence with the records it cites.
@@ -337,20 +338,13 @@ pub fn broken(text: &str) -> bool {
 /// Number words and the numbers they say, English and German (AJ-E3878:
 /// a German count is a count too; "ein" and "eine" are German's article
 /// as much as its one, so they aren't read).
-const NUMBER_WORDS: [(&str, u32); 25] = [
-    ("zero", 0),
-    ("one", 1),
-    ("two", 2),
-    ("three", 3),
-    ("four", 4),
-    ("five", 5),
-    ("six", 6),
-    ("seven", 7),
-    ("eight", 8),
-    ("nine", 9),
-    ("ten", 10),
-    ("eleven", 11),
-    ("twelve", 12),
+const NUMBER_WORDS: [(&str, u32); 25] = joined::<13, 12, 25>(
+    joined::<2, 11, 13>([("zero", 0), ("one", 1)], EN_TWO_TO_TWELVE),
+    GERMAN_NUMBER_WORDS,
+);
+
+/// German number words, one to twelve.
+const GERMAN_NUMBER_WORDS: [(&str, u32); 12] = [
     ("eins", 1),
     ("zwei", 2),
     ("drei", 3),

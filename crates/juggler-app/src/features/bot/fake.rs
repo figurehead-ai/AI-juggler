@@ -53,6 +53,9 @@ pub struct Fake {
     /// 0.5.10 (run 11): the rule answers in step mode (the loop's steps,
     /// each request's own answer).
     rule_steps: bool,
+    /// How long each generation says it took (the wall's tests: a slow
+    /// engine's steps without waiting for them).
+    pub step_ms: u64,
 }
 
 /// A fake embedder: a text's embedding.
@@ -109,6 +112,7 @@ impl Fake {
             walk: "go_on",
             walks: RefCell::new(Vec::new()),
             rule_steps: false,
+            step_ms: 5,
         }
     }
 
@@ -322,7 +326,7 @@ impl BotModel for Fake {
             model_name: "Apple's on-device model".to_owned(),
             version: Some("26.1".to_owned()),
             context_tokens: self.window,
-            ms: 5,
+            ms: self.step_ms,
         })
     }
 }

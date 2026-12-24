@@ -215,9 +215,11 @@ fn a_question_back_is_read_by_meaning_and_a_hand_back_is_left_out() {
             ..TODAY
         },
     ] {
+        // D-200, and the reviewer's ruling: "Shall I dig into anything
+        // more?" after a real answer ships as written.
         assert_eq!(
             tidied(&[answer, NEXT_DRAFT], judge, &sense).unwrap(),
-            said(&[answer]),
+            said(&[answer, NEXT_DRAFT]),
             "{judge:?}"
         );
     }
@@ -278,10 +280,13 @@ fn the_language_is_read_by_the_recognizer_and_the_words_without_one() {
     assert!(sense.in_german("Die api Sitzung wartet auf deine Antwort."));
     assert!(sense.in_german("Die api Sitzung wartet auf deine Antwort."));
     assert_eq!(asked.get(), 1, "a reply is read once per turn");
-    assert!(sense.in_german("this mixed reply keeps English labels"));
+    // Run 11 (the draft judged by its own words too): a German reply
+    // keeping English labels is German; an English one with "und" isn't.
+    assert!(sense.in_german("Die mixed Antwort beh\u{e4}lt English labels"));
+    assert!(!sense.in_german("this mixed reply keeps English labels"));
     assert!(!sense.in_german("The api session is waiting on your answer."));
     assert!(sense.in_german("\u{201c}api\u{201d} and \u{201c}web\u{201d}."));
-    assert_eq!(asked.get(), 3, "names only are never asked");
+    assert_eq!(asked.get(), 4, "names only are never asked");
 
     // No recognizer: the word list reads it.
     let words = Fake::new();
@@ -706,6 +711,22 @@ fn a_cant_with_where_the_user_does_it_is_kept() {
             tidied(&[alone], TODAY, &sense).unwrap(),
             said(&[alone]),
             "{alone}"
+        );
+    }
+}
+
+/// 0.5.11 (item 7): the user section's label is [`USER`]'s anchors,
+/// joined, never a hand-written one.
+#[test]
+fn the_user_section_is_the_user_anchors() {
+    assert_eq!(USER_SECTION.key, "user");
+    let clauses: Vec<&str> = USER_SECTION.label.split("; ").collect();
+    assert_eq!(clauses.len(), USER.lines.len());
+    for (clause, line) in clauses.iter().zip(USER.lines) {
+        assert_eq!(
+            *clause,
+            line.trim_end_matches(['.', '?', '!']).replace(',', ""),
+            "{line}"
         );
     }
 }

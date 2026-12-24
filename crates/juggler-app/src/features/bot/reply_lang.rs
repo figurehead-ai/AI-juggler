@@ -24,6 +24,30 @@ pub fn unquoted(text: &str) -> String {
         .join(" ")
 }
 
+/// English's own words: none of them German too ("was", "die", "in",
+/// "an", "so" are left out).
+const ENGLISH_OWN: &[&str] = &[
+    "i", "i'm", "i've", "you", "your", "you're", "the", "is", "are", "have", "has", "had", "that",
+    "there", "this", "these", "those", "and", "of", "with", "for", "it", "its", "they", "their",
+    "were", "found", "which", "what", "from", "at", "on", "to", "be", "been", "not", "can", "will",
+    "would", "should", "my", "me", "we", "our", "running",
+];
+
+/// Run 11 ("I have found that there are 2 laufende Subagenten: “api” und
+/// “web.”", read as German by the recognizer and by "und"): whether more
+/// of `text`'s own words (quotes left out) are English's than German's.
+/// A draft judged by its own words, never against an earlier one.
+#[must_use]
+pub fn mostly_english(text: &str) -> bool {
+    let words = super::check::words(&unquoted(text));
+    let english = words
+        .iter()
+        .filter(|w| ENGLISH_OWN.contains(&w.as_str()))
+        .count();
+    let german = words.iter().filter(|w| is_german_word(w)).count();
+    english > german
+}
+
 /// Whether `text` is German, as the question's language is read (a short
 /// reply of names only counts as either). 0.5.7: the fallback where the
 /// engine has no language recognizer (`agent::sense`).
@@ -37,6 +61,6 @@ pub fn in_german(text: &str) -> bool {
         .filter(|w| is_german_word(w))
         .count();
     unquoted.split_whitespace().count() < 4
-        || german >= 2
-        || super::question::language(&unquoted) == BotLang::De
+        || ((german >= 2 || super::question::language(&unquoted) == BotLang::De)
+            && !mostly_english(text))
 }

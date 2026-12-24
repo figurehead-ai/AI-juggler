@@ -17,7 +17,7 @@
 use std::io::Write as _;
 
 use super::harness::{here_of, picked};
-use super::{PERSONAS, fixture};
+use super::{FIXTURES, fixture};
 use crate::features::ai::tools::reads::Reads as _;
 use crate::features::bot::dto::BotLang;
 use crate::features::bot::fake::AppleHelper;
@@ -34,7 +34,9 @@ fn the_bank_context_audit() {
         .then(|| AppleHelper::probed("apple_builtin (the built helper, audit)", true));
     let sections = seed::sections();
     let cases = picked();
-    for persona in PERSONAS {
+    // 0.5.11: every fixture the bank asks on (the gate's too), never only
+    // the five personas.
+    for persona in FIXTURES {
         for case in cases.iter().filter(|c| c.persona == persona) {
             let fx = fixture(persona).unwrap();
             // The graph's labels embedded as a turn would (all of them

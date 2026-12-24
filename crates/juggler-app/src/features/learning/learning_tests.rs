@@ -585,14 +585,38 @@ fn rail_opens(state: &std::sync::Arc<crate::state::AppState>, project: &str, now
     }
 }
 
-/// A state with the world model's graph, its tables installed.
-fn world_state() -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
-    let dir = tempfile::tempdir().unwrap();
-    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+/// A state on the data folder `dir`, with the world model's graph and its
+/// tables installed.
+fn ready_state(dir: &std::path::Path) -> std::sync::Arc<crate::state::AppState> {
+    let state = crate::test_support::bare_state(dir.to_path_buf());
     {
         let storage = state.storage.lock().unwrap();
         state.world.ready(&state, &storage).unwrap();
     }
+    state
+}
+
+/// A state with the world model's graph, its tables installed.
+fn world_state() -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
+    let dir = tempfile::tempdir().unwrap();
+    let state = ready_state(dir.path());
+    (dir, state)
+}
+
+/// A state on a copy of the data folder `old` (a store made by an earlier
+/// release's code), never the folder itself.
+pub(super) fn opened_copy(
+    old: &std::path::Path,
+) -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
+    let dir = tempfile::tempdir().unwrap();
+    let status = std::process::Command::new("/bin/cp")
+        .arg("-R")
+        .arg(format!("{}/.", old.display()))
+        .arg(dir.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let state = ready_state(dir.path());
     (dir, state)
 }
 
@@ -852,12 +876,14 @@ fn what_the_user_does_becomes_a_behaviour_pattern_with_its_counts() {
     }
     pass(&state);
     let release = Observation {
+        signal: "opened".to_owned(),
         subject_kind: "group".to_owned(),
         subject_id: "release".to_owned(),
         grp: Some("release".to_owned()),
         ..Observation::default()
     };
     let chat = Observation {
+        signal: "dismissed".to_owned(),
         subject_id: "chat".to_owned(),
         grp: Some("chat".to_owned()),
         ..release.clone()
@@ -929,4 +955,262 @@ fn what_the_user_does_becomes_a_behaviour_pattern_with_its_counts() {
             "the next pass takes its events"
         );
     }
+}
+
+/// 0.5.11 (the reviewer on the split by act): a store made by an earlier
+/// release's code moves onto the split by thing and act. A failed write
+/// changes nothing and leaves the move to the next pass; then the pass
+/// moves it: what the user forgot stays forgotten, what they corrected
+/// stays theirs, and each act counts on its own Pattern, in its own
+/// words. `AIJ_OLD_STORE`: a data folder made by 0.5.13's code
+/// (`release` opened 3 times and dismissed twice, `chat` dismissed 3
+/// times and its Pattern forgotten, `docs` opened 3 times and corrected
+/// by a note); a copy of it is opened, never the folder itself.
+#[test]
+#[ignore = "needs AIJ_OLD_STORE: a store made by an earlier release's code"]
+fn a_store_made_before_the_split_by_act_moves_onto_it() {
+    use crate::features::ai::world::link::USER_KEY;
+    let old = std::path::PathBuf::from(std::env::var("AIJ_OLD_STORE").unwrap());
+    let (_dir, state) = opened_copy(&old);
+    let about = |grp: &str| format!("observed:group:{grp}:{grp}");
+    let before = |grp: &str| format!("pattern:action_observed:{USER_KEY}:{}", about(grp));
+    let after = |grp: &str, signal: &str| {
+        behaviour::pattern_of(&Observation {
+            signal: signal.to_owned(),
+            subject_kind: "group".to_owned(),
+            subject_id: grp.to_owned(),
+            grp: Some(grp.to_owned()),
+            ..Observation::default()
+        })
+        .unwrap()
+    };
+    let props = |k: &str| {
+        let storage = state.storage.lock().unwrap();
+        storage.world().node(k).unwrap().map(|row| row.props)
+    };
+    let split = || {
+        let storage = state.storage.lock().unwrap();
+        storage.app_settings().get(behaviour::SPLIT).unwrap()
+    };
+    assert_eq!(
+        props(&before("release")).unwrap()["count"],
+        5,
+        "the old store"
+    );
+    assert!(props(&before("chat")).is_none(), "chat's was forgotten");
+    let notes = || {
+        let storage = state.storage.lock().unwrap();
+        crate::features::bot::user_card::told_records(&storage, 50)
+            .iter()
+            .any(|r| r.text.contains("docs posts on Mondays"))
+    };
+    assert!(notes(), "the correction is there");
+    // A failed write: nothing moves, and the move waits for the next pass.
+    let now = crate::commands::now_millis();
+    {
+        let storage = state.storage.lock().unwrap();
+        let _ = behaviour::pass_failing(&state, &storage, now);
+    }
+    assert_eq!(split(), None);
+    assert_eq!(props(&before("release")).unwrap()["count"], 5);
+    assert!(props(&after("release", "opened")).is_none());
+    // The pass moves it, once.
+    pass(&state);
+    assert_eq!(split().as_deref(), Some("about,act"));
+    assert!(props(&before("release")).is_none(), "the old pattern went");
+    let opened = props(&after("release", "opened")).unwrap();
+    let dismissed = props(&after("release", "dismissed")).unwrap();
+    assert_eq!(opened["count"], 3, "{opened}");
+    assert_eq!(dismissed["count"], 2, "{dismissed}");
+    assert!(
+        opened["same"]["what"]
+            .as_str()
+            .unwrap()
+            .starts_with("opened "),
+        "{opened}"
+    );
+    assert!(
+        dismissed["same"]["what"]
+            .as_str()
+            .unwrap()
+            .starts_with("dismissed "),
+        "{dismissed}"
+    );
+    assert_eq!(props(&after("docs", "opened")).unwrap()["count"], 3);
+    // Forgotten stays forgotten; corrected stays the user's.
+    assert!(
+        props(&after("chat", "dismissed")).is_none(),
+        "chat stays forgotten"
+    );
+    assert!(props(&before("chat")).is_none());
+    assert!(notes(), "the correction stays");
+    // Once: a pass after it counts nothing again.
+    pass(&state);
+    assert_eq!(props(&after("release", "opened")).unwrap()["count"], 3);
+}
+
+/// 0.5.11 (Bot v3 §3.6, item 7): the `<user>` block's habit lines carry
+/// their nodes from where they are made, and each node's linked row
+/// opens on What Bot remembers (its link's key is the list's own item,
+/// where it is corrected or forgotten): what Bot's last resort links of
+/// the user, never a name matched back to a record.
+#[test]
+fn the_cards_habits_carry_their_nodes_and_each_opens_on_bots_memory() {
+    use crate::features::ai::tools::reads::Reads;
+    use crate::features::bot::dto::BotRowKind;
+    let (_dir, state) = world_state();
+    let now = crate::commands::now_millis();
+    rail_opens(&state, "p-canary-web", now);
+    pass(&state);
+    let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, now);
+    let card = reads.user_card(true);
+    let nodes: Vec<String> = card.iter().flat_map(|l| l.nodes.clone()).collect();
+    assert!(!nodes.is_empty(), "{card:?}");
+    let rows = reads.node_rows(&nodes);
+    let habits: Vec<_> = rows
+        .iter()
+        .filter(|r| r.kind == BotRowKind::Memory)
+        .collect();
+    assert_eq!(habits.len(), nodes.len(), "{rows:?}");
+    let storage = state.storage.lock().unwrap();
+    for row in habits {
+        let key = row.memory_key.as_deref().unwrap();
+        assert!(row.noticed, "{row:?}");
+        assert!(row.title.contains('3'), "its count: {}", row.title);
+        assert_eq!(
+            crate::features::bot::memory_screen::node_key(&storage, key),
+            key
+        );
+        assert!(
+            crate::features::bot::memory_screen::item(&storage, key, now)
+                .unwrap()
+                .is_some(),
+            "{key} opens on What Bot remembers"
+        );
+    }
+}
+
+/// The project `/lab/web` opened once a day for 16 days from `first`.
+fn web_opened_16_times(storage: &juggler_core::storage::Storage, first: i64) {
+    let web = storage
+        .projects()
+        .ensure(std::path::Path::new("/lab/web"))
+        .unwrap()
+        .id
+        .to_string();
+    for day in 0..16 {
+        assert!(record_in(
+            storage,
+            &act("opened", "project", &web, None),
+            first + day * DAY
+        ));
+    }
+}
+
+/// The user card's noticed part at `now`, learning on.
+fn card_at(
+    storage: &juggler_core::storage::Storage,
+    now: i64,
+) -> crate::features::bot::user_card::Noticed {
+    let world = crate::features::bot::world::World {
+        now_ms: now,
+        ..crate::features::bot::world::World::default()
+    };
+    crate::features::bot::user_card::noticed(storage, &world, true)
+}
+
+/// 0.5.11 (the reviewer: the card read the 30 latest Patterns and sorted
+/// those, so a busy day of one-off acts hid the habit seen 16 times): a
+/// Pattern counted 16 times, last 10 days ago, leads 40 newer ones
+/// counted once, on the user's card and in Bot's memory lines, both read
+/// through `memories::strongest_patterns`.
+#[test]
+fn the_most_counted_habit_leads_the_card_and_the_memory_lines_over_newer_one_offs() {
+    use crate::features::ai::world::memories;
+    let (_dir, state) = world_state();
+    let now = crate::commands::now_millis();
+    {
+        let storage = state.storage.lock().unwrap();
+        web_opened_16_times(&storage, now - 25 * DAY);
+        for n in 0..40 {
+            let id = storage
+                .projects()
+                .ensure(std::path::Path::new(&format!("/lab/one-off-{n:02}")))
+                .unwrap()
+                .id
+                .to_string();
+            assert!(record_in(
+                &storage,
+                &act("opened", "project", &id, None),
+                now - HOUR - n * 60_000
+            ));
+        }
+    }
+    pass(&state);
+    let storage = state.storage.lock().unwrap();
+    let first = memories::strongest_patterns(&storage.world(), now, memories::Which::default(), 1);
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].props["count"], 16, "{:?}", first[0].props);
+    let card = card_at(&storage, now);
+    assert!(
+        card.items
+            .first()
+            .is_some_and(|l| l.text.contains("\u{201c}web\u{201d}") && l.text.contains("16 times")),
+        "{:?}",
+        card.items
+    );
+    assert_eq!(card.items[0].nodes, vec![first[0].key.clone()]);
+    drop(storage);
+    let lines = crate::features::bot::about::lines(&state, "memory", true, now, &[]);
+    let web = lines
+        .iter()
+        .position(|l| l.contains("\u{201c}web\u{201d}") && l.contains("16 times"))
+        .expect("the 16-times habit is in the memory lines");
+    let one_off = lines.iter().position(|l| l.contains("one-off-"));
+    assert!(one_off.is_none_or(|o| web < o), "{lines:#?}");
+    assert!(lines[web].contains("16 times"), "{lines:#?}");
+}
+
+/// 0.5.11 (the reviewer: a first 30 shared by the user's own habits and
+/// the feed's lets 30 stronger feed Patterns empty the card's own list):
+/// one own habit counted 16 times behind 40 feed groups counted 20 times
+/// each is still on the card and named in Bot's memory lines.
+#[test]
+fn the_users_own_habit_is_never_crowded_out_by_stronger_feed_patterns() {
+    let (_dir, state) = world_state();
+    let now = crate::commands::now_millis();
+    {
+        let storage = state.storage.lock().unwrap();
+        web_opened_16_times(&storage, now - 20 * DAY);
+        for n in 0..40 {
+            let grp = format!("grp-{n:02}");
+            for day in 0..20 {
+                let at = now - (21 - day) * DAY + n * 60_000;
+                assert!(record_in(
+                    &storage,
+                    &act("dismissed", "group", &grp, Some(&grp)),
+                    at
+                ));
+            }
+        }
+    }
+    pass(&state);
+    let storage = state.storage.lock().unwrap();
+    let card = card_at(&storage, now);
+    assert!(
+        card.items
+            .iter()
+            .any(|l| l.text.contains("\u{201c}web\u{201d}") && l.text.contains("16 times")),
+        "{:?}",
+        card.items
+    );
+    assert_eq!(card.feed.len(), crate::features::bot::user_card::FEED_MAX);
+    drop(storage);
+    let lines = crate::features::bot::about::lines(&state, "memory", true, now, &[]);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("\u{201c}web\u{201d}") && l.contains("16 times")),
+        "{lines:#?}"
+    );
 }

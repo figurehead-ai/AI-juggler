@@ -1,6 +1,6 @@
-//! 0.5.10, run 11 of the real-model gate: the coordinator's ruling on a
-//! redraft that says a refused claim again (only the refused sentences
-//! go; what checks stays; the last resort when nothing checked is left),
+//! 0.5.10, run 11 of the real-model gate: a redraft that says a refused
+//! claim again (0.5.11, D-200: the last resort, never a part of the
+//! draft),
 //! and the two refused drafts that still posted: a counts dump
 //! after "I don't have memory details for the machine." went back, and an
 //! English redraft after the language send-back.
@@ -31,17 +31,25 @@ fn twice(draft: &str) -> Fake {
     ])
 }
 
-/// A mixed draft said again: its checked sentence stays, the refused
-/// claim never posts.
+/// A mixed draft said again: 0.5.11 (D-200, the reviewers' q5: code
+/// never cuts the model's words) no part of it posts; the last resort
+/// answers, the records found under its neutral line, else its one line.
 #[test]
-fn run_11_a_repeated_claim_drops_only_its_own_sentence() {
+fn run_11_a_repeated_claim_posts_no_part_of_the_draft() {
     let (_dir, state) = crate::features::bot::real_model_tests::count_state();
     let fake = twice(
         "You have 4 accounts: \u{201c}Work\u{201d}, \u{201c}work\u{201d}, \u{201c}personal\u{201d}, and \u{201c}team-a\u{201d}. I stopped \u{201c}api\u{201d} for you.",
     );
-    let said = words(&asked(&state, "list my accounts", &fake));
-    assert!(said.contains("team-a"), "{said}");
+    let turn = asked(&state, "list my accounts", &fake);
+    let said = words(&turn);
     assert!(!said.contains("stopped"), "{said}");
+    assert!(!said.contains("team-a"), "no part of the draft: {said}");
+    let lang = crate::features::bot::dto::BotLang::En;
+    assert!(
+        said == crate::features::bot::agent::resort::unanswered(lang)
+            || (said == crate::features::bot::agent::resort::lead(lang) && !turn.rows.is_empty()),
+        "{said}"
+    );
 }
 
 /// A draft that is all refused claim, said again, ends on the last
@@ -65,6 +73,7 @@ fn run_11_a_fully_refused_repeat_ends_on_the_last_resort() {
 /// model's checked words.
 #[test]
 fn run_11_memory_after_a_read_denied_never_posts_the_denial() {
+    // (Name kept; its redraft now ships, the coordinator's turn-10 ruling.)
     let (_dir, state) = crate::features::bot::real_model_tests::count_state();
     let fake = Fake::steps(vec![
         ScriptStep::Text(
@@ -78,9 +87,12 @@ fn run_11_memory_after_a_read_denied_never_posts_the_denial() {
     ]);
     let said = words(&asked(&state, "how much memory this machine has ?", &fake));
     assert!(!said.contains("memory details"), "{said}");
-    assert!(
-        said.contains("4 accounts, 4 apps"),
-        "the model's words: {said}"
+    // The coordinator's ruling on live turn 10 (a passed draft ships):
+    // the redraft that dropped the denied sentence passes and is shown as
+    // the model wrote it; code wrote no line.
+    assert_eq!(
+        said,
+        "I have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 2 moves."
     );
     assert!(!said.contains("GB of memory"), "code wrote no line: {said}");
 }

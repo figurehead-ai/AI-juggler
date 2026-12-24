@@ -137,6 +137,9 @@ pub fn bot_ask_impl(
     input: &BotAskInput,
     ask: Option<&str>,
 ) -> AppResult<BotTurnInfo> {
+    // The coordinator (2026-12-23): the turn's wall counts from the send,
+    // these reads included.
+    let sent = std::time::Instant::now();
     // 0.5.9 (D-197): readings older than their 15 minutes are asked again
     // first, on every question (no word decides it), so the world the
     // answer reads is fresh. Here, on the app's own path only: a test's
@@ -146,7 +149,7 @@ pub fn bot_ask_impl(
         crate::features::quota::probe::BEFORE_ANSWER,
     );
     let live = super::model::Live::new(crate::features::ai::service::shared(), state);
-    bot_ask_until(state, input, &live, ask)
+    bot_ask_sent(state, input, &live, ask, sent)
 }
 
 /// [`bot_ask_impl`] through `model` (a test's fake, or AJ-E3829's real
@@ -175,12 +178,23 @@ pub fn bot_ask_until(
     model: &dyn super::model::BotModel,
     ask: Option<&str>,
 ) -> AppResult<BotTurnInfo> {
+    bot_ask_sent(state, input, model, ask, std::time::Instant::now())
+}
+
+/// [`bot_ask_until`], sent at `sent` (the wall counts from it).
+pub(super) fn bot_ask_sent(
+    state: &Arc<AppState>,
+    input: &BotAskInput,
+    model: &dyn super::model::BotModel,
+    ask: Option<&str>,
+    sent: std::time::Instant,
+) -> AppResult<BotTurnInfo> {
     let asking = super::running::shared().begin(ask);
     let stoppable = super::running::Stoppable {
         inner: model,
         stop: asking.stop(),
     };
-    ask_turn(state, input, &stoppable, (asking.stop(), ask))
+    ask_turn(state, input, &stoppable, (asking.stop(), ask), sent)
 }
 
 /// Stops the running ask `ask` (AJ-E3804 R3): its engine's generation
@@ -195,6 +209,7 @@ fn ask_turn(
     input: &BotAskInput,
     model: &dyn super::model::BotModel,
     (stop, ask_id): (&crate::features::ai::engine::Stop, Option<&str>),
+    sent: std::time::Instant,
 ) -> AppResult<BotTurnInfo> {
     let question: String = input.question.trim().chars().take(QUESTION_MAX).collect();
     if question.is_empty() {
@@ -249,6 +264,7 @@ fn ask_turn(
         live: ask_id.map(|id| (id.to_owned(), current_topic(state).unwrap_or_default())),
         here: input.here.clone(),
         setup: input.setup.clone(),
+        sent,
     };
     let mut info = super::run_turn::answer(state, model, stop, ask)?;
     // The memories the question used, shown on the turn just asked (the

@@ -60,8 +60,9 @@ export default defineConfig({
     // Assertion specs with no baseline, run here so CI runs them: no
     // frame painted mostly white (AJ-E1549); no skeleton left 15 s after
     // a screen opens (AJ-E1552, a long walk); a 2,000-turn conversation
-    // scrolled end to end mounts under 200 turns (0.5.5 J20, counts only).
-    { name: "assertions", testMatch: /(no-white-flash|skeleton-sweep|growing-lists)\.spec\.ts/, timeout: gateTime(600_000) },
+    // scrolled end to end mounts under 200 turns (0.5.5 J20, counts only);
+    // an App row's long name stays whole in a narrow window (0.5.11).
+    { name: "assertions", testMatch: /(no-white-flash|skeleton-sweep|growing-lists|accounts-long-name)\.spec\.ts/, timeout: gateTime(600_000) },
     // AJ-E1522: one state per evidence-gallery family (tagged with
     // `gate()` in its spec), compared like the screens above.
     {

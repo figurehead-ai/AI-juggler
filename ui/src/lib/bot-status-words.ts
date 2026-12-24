@@ -195,6 +195,8 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   drafted_setup: ([title]) => (title ? `Offered a setup step: ${quoted(title)}` : "Changed how setup goes"),
   asked_helper: ([task]) => `Looked into ${quoted(task)} on its own`,
   noted: () => "Noted something",
+  // 0.5.10 (the 60 s bar): a draft sent back, written again.
+  redrafting: () => "Checking the answer and writing it again",
 };
 
 /** One finished step's line, from its key and arguments (ADR-0040 §10:

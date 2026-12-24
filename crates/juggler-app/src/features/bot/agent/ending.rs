@@ -30,9 +30,35 @@ use crate::features::bot::dto::{BotLang, BotWrittenPart};
 #[path = "refused.rs"]
 mod refused;
 
+#[path = "tiers.rs"]
+mod tiers;
+
+pub(super) use tiers::{Kept, REDRAFTS};
+
+#[cfg(test)]
+#[path = "known_tests.rs"]
+mod known_tests;
+
 /// The most records the last resort shows (the rest are a list's "Show
 /// all" on their own screen).
 const FOUND_MAX: usize = 8;
+
+/// 0.5.11 (item 7): the most habits the last resort of a turn about the
+/// user links, before this week's projects: the card's own few strongest.
+const HABITS_MAX: usize = crate::features::bot::user_card::NOTICED_MAX;
+
+/// Where a last resort that found nothing ends ([`Run::resort`]).
+enum Resort {
+    /// Step 1: the records the question's own seeds found.
+    Seeded(Vec<String>),
+    /// Step 1: a guide passage the question's seeds found, with nothing
+    /// to link.
+    Passage,
+    /// Step 2: what the request held of the user.
+    User(Vec<crate::features::ai::tools::Row>),
+    /// Step 3: nothing.
+    Nothing,
+}
 
 /// 0.5.11: a check's verdict, for Bot debug log (only while a turn is
 /// recorded): `pass`, or the refusal's code and its reason.
@@ -48,8 +74,12 @@ fn verdict_noted(refusal: Option<Refusal>, tone: bool) {
 
 impl Run<'_, '_> {
     /// The answer's check (§2.6): shown, sent back once with what failed,
-    /// or (a question's) the best of what checks.
+    /// or (a question's) the best of what checks. A chat turn's draft is
+    /// read by the check and §3.6's tiers together ([`tiers`]).
     pub(super) fn answer(&mut self, args: &serde_json::Value, sink: &mut dyn RunSink) -> Next {
+        if self.cx.kind == RunKind::Turn {
+            return self.turn_answer(args, sink, true, true);
+        }
         // 0.5.10 (run 11, the coordinator's ruling): the walk's first step,
         // a pause and a skip are code's words, whatever the model wrote.
         if let Some(fixed) = self.setup_said(sink, true) {
@@ -66,21 +96,6 @@ impl Run<'_, '_> {
                 {
                     self.record_answer(sink, args, refusal.code(), &[]);
                     return Next::Done(self.settled_unmended(sink, refusal, checked));
-                }
-                // 0.5.11 (the maintainer: one ~130-word paragraph of facts
-                // joined by "; "): a chat answer that runs on goes back
-                // once to be reshaped, its facts already checked; the
-                // redraft ships as it is (never a fixed line), and a
-                // redraft that fails a check settles on this one.
-                if !self.answer_failed && self.cx.kind == RunKind::Turn && answer::runs_on(&checked)
-                {
-                    verdict_noted(Some(Refusal::RunOn), true);
-                    self.record_answer(sink, args, Refusal::RunOn.code(), &[]);
-                    self.answer_failed = true;
-                    self.redraft_only = false;
-                    self.retry = Some(self.told(args, Refusal::RunOn));
-                    self.first_draft = Some(args.clone());
-                    return Next::Again;
                 }
                 let refs = self.checked_refs(&checked);
                 self.record_answer(sink, args, "answer", &refs);
@@ -132,6 +147,10 @@ impl Run<'_, '_> {
         last: Option<&serde_json::Value>,
         otherwise: Outcome,
     ) -> Outcome {
+        // Bot v3 §3.6: a chat turn settles on its kept drafts.
+        if self.cx.kind == RunKind::Turn {
+            return self.turn_settled(sink);
+        }
         let outcome = self.settled_on(sink, last, otherwise);
         // 0.5.10 (run 12): a question's reply never ends on a lead-in
         // alone over some of what it found ("Here's what I found:" over 2
@@ -143,7 +162,7 @@ impl Run<'_, '_> {
                         checked.parts.iter().map(|p| p.text.as_str()),
                     ) =>
             {
-                Outcome::Answered(self.last_resort())
+                Outcome::Answered(self.last_resort().0)
             }
             other => other,
         }
@@ -169,15 +188,15 @@ impl Run<'_, '_> {
                 .is_some_and(|(last, first)| refused::repeats(last, first, cx));
             (refused, repeated)
         });
-        // 0.5.10 (run 11, the coordinator's ruling): a repeat loses only
-        // the sentences refused; what checks stays, on every run.
-        if repeated && let Some(kept) = self.checked_left(sink, last, &refused) {
-            return Outcome::Answered(kept);
-        }
+        // 0.5.11 (D-200, the reviewers' q5: a refused draft said again had
+        // its first sentence cut and the rest shown): a repeat of a
+        // refused claim ends on the last resort below, never on a part of
+        // the draft.
         let kept = match last {
             Some(args) if !repeated => self.kept_draft(args),
             _ => self.fallback.take().map(|c| (c, "answer_first_draft")),
         };
+
         if let Some((kept, code)) = kept {
             let refs = self.checked_refs(&kept);
             self.record_answer(sink, last.unwrap_or(&serde_json::Value::Null), code, &refs);
@@ -188,25 +207,11 @@ impl Run<'_, '_> {
         }
         let drafts: Vec<serde_json::Value> =
             last.into_iter().chain(&self.first_draft).cloned().collect();
-        // 0.5.11 (no keyword routing): every turn alike; no turn is set
-        // aside by its words or meaning.
-        for draft in drafts.iter().filter(|_| !repeated) {
-            // 0.5.9 (the coordinator's ruling): in the fallback only a
-            // provable fault drops a sentence (the relevance send-backs
-            // are off), and whole sentences are kept or dropped; 0.5.10:
-            // never one saying a claim this run refused.
-            let without = self.with_cx(true, false, |cx| refused::claiming(draft, &refused, cx));
-            let passing = self.with_cx(false, true, |cx| {
-                super::partial::passing_without(draft, cx, &without).filter(|c| {
-                    !answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
-                })
-            });
-            if let Some(passing) = passing {
-                let refs = self.checked_refs(&passing);
-                self.record_answer(sink, draft, "answer_passing", &refs);
-                return Outcome::Answered(passing);
-            }
-        }
+        // 0.5.11 (D-200, the reviewer on 40669b279): a chat turn's two
+        // refused drafts never post a part of either (the sentences that
+        // passed, `answer_passing`, were the same cut as the one left
+        // after a repeat): the last resort below. Reports and background
+        // runs returned above, unchanged.
         // A setup step taken this turn ends on code's words for it, never
         // on what the run found (AJ-E3888).
         if let Some(setup) = self.setup_said(sink, false) {
@@ -224,9 +229,12 @@ impl Run<'_, '_> {
         if let Some(own) = self.own_draft(sink, &drafts, &refused) {
             return Outcome::Answered(own);
         }
-        let none = self.unanswered();
-        self.record_answer(sink, &serde_json::Value::Null, "answer_none", &[]);
-        Outcome::Answered(none)
+        // 0.5.11 (item 7): what the question's own seeds found, else what
+        // the request held of the user, else the one fixed line.
+        let (out, code) = self.resort_end();
+        let refs = self.checked_refs(&out);
+        self.record_answer(sink, &serde_json::Value::Null, code, &refs);
+        Outcome::Answered(out)
     }
 
     /// Code's own words for the setup step taken this turn (only a
@@ -305,15 +313,171 @@ impl Run<'_, '_> {
         None
     }
 
-    /// Bot v3 §3.6: the last resort without a draft. The records found
-    /// under one neutral line; else the line that Bot couldn't answer.
-    pub(super) fn last_resort(&self) -> Checked {
+    /// Bot v3 §3.6: the last resort without a draft, with its answer
+    /// step's outcome. The records found under one neutral line; else
+    /// [`Self::resort_end`].
+    pub(super) fn last_resort(&self) -> (Checked, &'static str) {
         let handles = self.found_handles();
         if handles.is_empty() {
-            self.unanswered()
+            self.resort_end()
         } else {
-            self.with_rows(&handles)
+            (self.with_rows(&handles), "answer_found")
         }
+    }
+
+    /// Bot v3 §3.6 (0.5.11, item 7: "What's your picture of me?" ended on
+    /// the bare line while the request held the user's habits and
+    /// projects): the last resort when the run found nothing, in the
+    /// reviewer's order ([`Self::resort`]), with its answer step's
+    /// outcome. Code never writes the answer (D-200): the rows go under
+    /// the one neutral lead line, or the one fixed line says Bot couldn't
+    /// answer.
+    fn resort_end(&self) -> (Checked, &'static str) {
+        match self.resort() {
+            Resort::Seeded(handles) => (self.with_rows(&handles), "answer_found"),
+            Resort::User(rows) => (self.led(rows), "answer_known"),
+            Resort::Passage | Resort::Nothing => (self.unanswered(), "answer_none"),
+        }
+    }
+
+    /// Which step the last resort ends on when the run found nothing, by
+    /// what the request already holds and the question's meaning, never
+    /// its words. Bot debug log notes it.
+    ///
+    /// 1. What the question's own seeds found: the records the smart
+    ///    context's sections brought in for it (what needs the user, the
+    ///    Accounts' room, …), linked; a guide passage (a how-to) has
+    ///    nothing to link, so the fixed line, never the user's records.
+    /// 2. **A temporary rule** (the reviewer's for try 2; removed in group
+    ///    1, where the last resort lists the request's own top lines with
+    ///    handles in the ranking's order): only when they found nothing,
+    ///    the turn isn't clearly aside ([`super::sense::clearly_aside`])
+    ///    and the user section or Bot's memory topic is on top of every
+    ///    section and feature ([`super::sense::user_or_memory_leads`]):
+    ///    what the request held of the user ([`Self::known_rows`]).
+    /// 3. Otherwise nothing: the fixed line. So with no embeddings, or in
+    ///    another language, the fixed line (an open point).
+    fn resort(&self) -> Resort {
+        use super::sense;
+        use crate::features::bot::tools::guide;
+        let seeded = self.seeded_handles();
+        let (question, lang) = (&self.goal.question, self.goal.lang);
+        let held = self
+            .world
+            .iter()
+            .any(|line| line.starts_with(guide::PASSAGE_LEAD));
+        let clear = held && guide::clear_answer(question, self.meaning.as_ref());
+        // Any passage counts (the reviewer's "a guide passage for a
+        // how-to": "how do I pair another Mac?" ranks the user first, and
+        // its passage isn't the guide's clear answer).
+        let passage = held;
+        let aside =
+            seeded.is_empty() && !passage && sense::clearly_aside(self.model, question, lang);
+        let lead = (seeded.is_empty() && !passage && !aside)
+            .then(|| sense::user_or_memory_leads(self.model, question, lang))
+            .flatten();
+        let resort = if !seeded.is_empty() {
+            Resort::Seeded(seeded)
+        } else if passage {
+            Resort::Passage
+        } else if lead.is_some_and(sense::Lead::user_or_memory_on_top) {
+            let rows = self.known_rows();
+            if rows.is_empty() {
+                Resort::Nothing
+            } else {
+                Resort::User(rows)
+            }
+        } else {
+            Resort::Nothing
+        };
+        crate::features::bot::debug_log::note("last_resort", || {
+            let (step, linked): (u8, Vec<&str>) = match &resort {
+                Resort::Seeded(handles) => (1, handles.iter().map(String::as_str).collect()),
+                Resort::Passage => (1, Vec::new()),
+                Resort::User(rows) => (2, rows.iter().map(|r| r.title.as_str()).collect()),
+                Resort::Nothing => (3, Vec::new()),
+            };
+            serde_json::json!({
+                "step": step,
+                "seeded": !matches!(resort, Resort::User(_) | Resort::Nothing),
+                // The guide's passage the request held, and whether the
+                // guide is the question's clear answer.
+                "passage": held,
+                "passage_place": self.world.iter().find_map(|line| {
+                    line.strip_prefix(guide::PASSAGE_LEAD)?
+                        .split(" (")
+                        .next()
+                        .map(str::trim)
+                }),
+                "guide_clear": clear,
+                "faq": self
+                    .world
+                    .iter()
+                    .any(|line| line.starts_with(guide::faq::FAQ_LEAD)),
+                "clearly_aside": aside,
+                "lead": lead,
+                "linked": linked,
+            })
+        });
+        resort
+    }
+
+    /// The handles the smart context's sections gave the question before
+    /// any read (its `seeded_*` steps: what needs the user, the Accounts'
+    /// room, what shipped, …), in their order, each naming a record.
+    fn seeded_handles(&self) -> Vec<String> {
+        let mut handles: Vec<String> = Vec::new();
+        for step in self.steps.iter().filter(|step| {
+            step.tool.as_deref() == Some("smart_context") && step.line.key.starts_with("seeded_")
+        }) {
+            for handle in &step.refs {
+                let named = self
+                    .refs
+                    .row(handle)
+                    .is_some_and(|row| !row.title.trim().is_empty());
+                if named && !handles.contains(handle) {
+                    handles.push(handle.clone());
+                }
+            }
+        }
+        handles.truncate(FOUND_MAX);
+        handles
+    }
+
+    /// The records the request named of the user, by the node keys their
+    /// lines carry ([`crate::features::bot::keyed`]), each group in the
+    /// request's order (`<user>`, then `<context>`): what they told Bot
+    /// first, then what Bot noticed of them (their habits, each named with
+    /// its count; at most [`HABITS_MAX`]), then the records those lines
+    /// name (this week's projects), [`FOUND_MAX`] in all.
+    fn known_rows(&self) -> Vec<crate::features::ai::tools::Row> {
+        use crate::features::bot::keyed::of_a_record;
+        let mut nodes: Vec<String> = Vec::new();
+        for node in self
+            .you
+            .iter()
+            .chain(&self.known.held)
+            .flat_map(|line| &line.nodes)
+        {
+            if !nodes.contains(node) {
+                nodes.push(node.clone());
+            }
+        }
+        let (records, memories): (Vec<String>, Vec<String>) =
+            nodes.into_iter().partition(|node| of_a_record(node));
+        let (told, mut noticed): (Vec<_>, Vec<_>) = self
+            .cx
+            .reads
+            .node_rows(&memories)
+            .into_iter()
+            .partition(|row| !row.noticed);
+        noticed.truncate(HABITS_MAX);
+        let mut rows = told;
+        rows.extend(noticed);
+        rows.extend(self.cx.reads.node_rows(&records));
+        rows.retain(|row| !row.title.trim().is_empty());
+        rows.truncate(FOUND_MAX);
+        rows
     }
 
     /// The one fixed line when nothing passed and nothing was found: an
@@ -338,6 +502,11 @@ impl Run<'_, '_> {
             .filter(|row| !row.title.trim().is_empty())
             .take(FOUND_MAX)
             .collect();
+        self.led(rows)
+    }
+
+    /// `rows` under the neutral lead line in the turn's language.
+    fn led(&self, rows: Vec<crate::features::ai::tools::Row>) -> Checked {
         Checked {
             parts: vec![BotWrittenPart {
                 text: super::resort::lead(self.goal.lang).to_owned(),
@@ -481,6 +650,16 @@ impl Run<'_, '_> {
         self.with_cx(tone, false, |cx| answer::check(args, cx))
     }
 
+    /// [`Self::check_with`], a kept check's note beside the draft (a chat
+    /// turn's tiers send it back with it).
+    pub(super) fn check_noted_with(
+        &self,
+        args: &serde_json::Value,
+        tone: bool,
+    ) -> Result<(Checked, Option<answer::FrontNote>), Refusal> {
+        self.with_cx(tone, false, |cx| answer::check_noted(args, cx))
+    }
+
     /// The check's context: tone checks on or off, and whether this is the
     /// first draft kept as the fallback after a send-back.
     pub(super) fn with_cx<T>(
@@ -548,6 +727,10 @@ impl Run<'_, '_> {
                     })
             }),
             log: &log,
+            refused_call: self
+                .steps
+                .iter()
+                .any(|step| step.kind == Some(StepKind::Tool) && step.outcome != "ok"),
             judge: answer::Judge { tone, fallback },
             accounts: &accounts,
             // 0.5.11 (no keyword routing): read back only against a card
@@ -567,9 +750,11 @@ impl Run<'_, '_> {
             grounds: super::counted::Grounds {
                 spend: self.spend_read,
                 zero_unread: self.read_refused && !self.read_empty,
+                unread_kinds: self.unread_kinds,
             },
             reports: reports.as_ref(),
             told: self.cx.reads.told_count(),
+            tiers: self.cx.kind == RunKind::Turn,
         })
     }
 
@@ -629,6 +814,11 @@ impl Run<'_, '_> {
             );
             return Outcome::OfferJob;
         }
+        // The bar ([`super::limits`]): a chat turn's forced last step runs
+        // only if it can end under it; otherwise the turn ends at once.
+        if self.cx.kind == RunKind::Turn && !self.step_fits("forced") {
+            return self.turn_settled(sink);
+        }
         let holds = Holds {
             window: self.window,
             on_device: self.cx.on_device,
@@ -643,11 +833,22 @@ impl Run<'_, '_> {
         let calls = match self.generate(&offered, sink) {
             Ok(calls) => calls,
             Err(Outcome::Stopped) => return Outcome::Stopped,
+            // A chat turn's cap-cut last step settled it already.
+            Err(settled @ Outcome::Answered(_)) if self.cx.kind == RunKind::Turn => return settled,
             Err(_) => return self.settled(sink, None, Outcome::Budget(why)),
         };
         let Some(call) = calls.iter().find(|c| c.name == ANSWER) else {
             return self.settled(sink, None, Outcome::Budget(why));
         };
+        // Bot v3 §3.6: a chat turn's last draft, read as every draft is,
+        // with no step left for a redraft.
+        if self.cx.kind == RunKind::Turn {
+            let args = call.arguments.clone();
+            return match self.turn_answer(&args, sink, false, false) {
+                Next::Done(outcome) => outcome,
+                Next::Again | Next::Force => self.turn_settled(sink),
+            };
+        }
         let checked = self.check_with(&call.arguments, false);
         verdict_noted(checked.as_ref().err().copied(), false);
         match checked {
@@ -684,6 +885,7 @@ impl super::RunEnd {
             offset_hours: 0,
             lang,
             queried_kinds: Vec::new(),
+            given: Vec::new(),
         }
     }
 }

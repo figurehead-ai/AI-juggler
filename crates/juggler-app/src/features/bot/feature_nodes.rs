@@ -26,6 +26,8 @@ pub const FLOOR: Feature = Feature {
         "the Floor button in the header, Window \u{203a} The Floor in the menu bar, the menu bar icon's menu, or \u{2318}\u{21e7}M (press it again to go back)",
     ),
     facts: floor_facts,
+    acts: &[],
+    holds: &[],
 };
 
 /// Automatic cleanup: each app's rules, then what is left behind.
@@ -35,6 +37,8 @@ pub const CLEANUP: Feature = Feature {
     changed_in: "on the Processes page, under Automatic cleanup, for each app",
     opened_by: None,
     facts: cleanup_facts,
+    acts: &[],
+    holds: &[],
 };
 
 /// Alerts and the notification centre.
@@ -44,6 +48,8 @@ pub const ALERTS: Feature = Feature {
     changed_in: "in the notification centre (the bell), where an item is snoozed or muted",
     opened_by: None,
     facts: alert_facts,
+    acts: &[],
+    holds: &[],
 };
 
 /// Backups: Cloud backup's schedule, then the backups kept from moves.
@@ -53,6 +59,8 @@ pub const BACKUPS: Feature = Feature {
     changed_in: "Settings \u{203a} Advanced",
     opened_by: None,
     facts: backup_facts,
+    acts: &[],
+    holds: &[],
 };
 
 /// AI models: which model does which job.
@@ -62,6 +70,8 @@ pub const AI_MODELS: Feature = Feature {
     changed_in: "Settings \u{203a} AI \u{203a} Models",
     opened_by: None,
     facts: ai_model_facts,
+    acts: &[],
+    holds: &[],
 };
 
 /// Notification settings: quiet hours, the waits, what is told outside AI
@@ -72,6 +82,8 @@ pub const NOTIFICATION_SETTINGS: Feature = Feature {
     changed_in: "Settings \u{203a} Notifications",
     opened_by: None,
     facts: notification_setting_facts,
+    acts: &[],
+    holds: &[],
 };
 
 /// `lines` without their list marks, the empty ones left out.

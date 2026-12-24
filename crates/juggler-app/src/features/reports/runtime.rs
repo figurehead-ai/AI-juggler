@@ -254,6 +254,7 @@ impl AgentDrafter<'_> {
             } else {
                 crate::features::bot::agent::budget::REPORT
             }),
+            waited_ms: 0,
         };
         // AJ-E3878: the reader's language, as a question's is told.
         let goal = Goal {

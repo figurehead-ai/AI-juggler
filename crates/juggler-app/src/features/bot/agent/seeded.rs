@@ -86,6 +86,7 @@ impl Run<'_, '_> {
         }
         self.card.clear();
         self.you.clear();
+        self.known.held.clear();
         self.world = self.goal.context.clone();
         true
     }
@@ -140,10 +141,11 @@ impl Run<'_, '_> {
                 .collect(),
             ..super::given::ThreadLines::default()
         };
-        for (rows, out) in [
-            (&thread.talked, &mut lines.talked),
-            (&thread.others, &mut lines.others),
-        ] {
+        // 0.5.11: an older sitting's records are named here only.
+        let talked: Vec<&crate::features::bot::dto::BotRowInfo> =
+            thread.talked.iter().chain(&thread.earlier).collect();
+        let others: Vec<&crate::features::bot::dto::BotRowInfo> = thread.others.iter().collect();
+        for (rows, out) in [(&talked, &mut lines.talked), (&others, &mut lines.others)] {
             for row in rows {
                 let handle = self.refs.issue(row);
                 out.push(format!(
@@ -178,8 +180,9 @@ impl Run<'_, '_> {
             // The step clicked or chosen is taken: the walk's line saying
             // how to take one would only ask for it again.
             use crate::features::bot::setup::{IDLE_LEAD, LINE_LEAD};
-            self.you
-                .retain(|line| !line.starts_with(IDLE_LEAD) && !line.starts_with(LINE_LEAD));
+            self.you.retain(|line| {
+                !line.text.starts_with(IDLE_LEAD) && !line.text.starts_with(LINE_LEAD)
+            });
             // A setup step is the turn's subject: the counts of what the
             // user holds only drew recitals ("You have 12 sessions open")
             // on run 5. They stay the run's, so a count said is checked.
@@ -189,6 +192,20 @@ impl Run<'_, '_> {
             ) {
                 self.card.retain(|line| line.starts_with("Bot runs on"));
             }
+        }
+    }
+
+    /// 0.5.11 (the control run on Bot's memory rows): with Bot's memory
+    /// topic in the context, what was told and noticed is said there
+    /// only, every item once; the card keeps who the user is.
+    pub(super) fn you_beside_memory(&mut self) {
+        let memory = |line: &String| {
+            crate::features::bot::about::LABELS
+                .iter()
+                .any(|label| line.starts_with(&format!("{label} (memory):")))
+        };
+        if !self.you.is_empty() && self.world.iter().any(memory) {
+            self.you = crate::features::bot::user_card::without_memory(&self.you);
         }
     }
 
@@ -1043,14 +1060,28 @@ fn record_words(world: &crate::features::bot::world::World) -> Vec<String> {
     known
 }
 
+/// What the last resort may link of the user (0.5.11, Bot v3 §3.6, item
+/// 7): the smart context's lines that name nodes, with them, in the
+/// context's order.
+#[derive(Debug, Default)]
+pub(super) struct Known {
+    /// The smart context's lines naming nodes (Bot's memory topic's
+    /// habits), as their builder made them.
+    pub held: Vec<crate::features::bot::keyed::Keyed>,
+}
+
 /// The smart context read before the first step (north star §1): the
 /// screen's record on top and the records talked about seed the world
-/// model beside the question's words and meaning.
+/// model beside the question's words and meaning. Its lines that name
+/// nodes go to `held` too, with them (0.5.11, item 7).
 pub(super) fn smart_context(
     cx: &super::RunCx<'_>,
     goal: &super::Goal,
     (meaning, about_user, room): (Option<&crate::features::bot::meaning::Meaning>, bool, u32),
-    refs: &mut crate::features::ai::tools::refs::RefTable,
+    (refs, held): (
+        &mut crate::features::ai::tools::refs::RefTable,
+        &mut Vec<crate::features::bot::keyed::Keyed>,
+    ),
 ) -> Vec<String> {
     let screen = goal.place.about.as_ref().map(|about| {
         crate::features::bot::world::empty_row(
@@ -1077,11 +1108,14 @@ pub(super) fn smart_context(
         // cites it instead of making one up; 0.5.9: the records it holds
         // too (a project's sessions, a pool's tasks).
         .map(|(line, rows)| {
+            if !line.nodes.is_empty() {
+                held.push(line.clone());
+            }
             if rows.is_empty() {
-                return line;
+                return line.text;
             }
             let handles: Vec<String> = rows.iter().map(|row| refs.issue(row)).collect();
-            crate::features::ai::world::resolve::cite(&line, &rows, &handles)
+            crate::features::ai::world::resolve::cite(&line.text, &rows, &handles)
         })
         .collect()
 }
@@ -1091,7 +1125,12 @@ pub(super) fn smart_context(
 /// (its question and what Bot said), so a follow-up is ranked by what the
 /// conversation is about, never kept to a subject by its words.
 pub(super) fn ranked_text(goal: &super::Goal) -> String {
-    match goal.thread.recent.last() {
+    // 0.5.11 (the reviewer: in an old conversation "What do you know about
+    // me?" was searched with a question from days ago): only an exchange
+    // of the current sitting that asks something else joins
+    // (`talked::Thread::current`).
+    let joined = goal.thread.current.last().copied().unwrap_or(false);
+    match goal.thread.recent.last().filter(|_| joined) {
         Some((asked, said)) => format!("{}\n{asked}\n{said}", goal.question),
         None => goal.question.clone(),
     }

@@ -42,13 +42,13 @@ pub fn pointed(line: &str, asked: &[Kind]) -> Option<String> {
 /// The lead-in words a reply may open with before its names ("Here's
 /// what I found:", "Das habe ich gefunden:", "Your tasks:").
 const LEAD: &[&str] = &[
-    "here's", "here", "is", "are", "what", "i", "found", "your", "the", "and", "das", "habe",
-    "ich", "gefunden", "und", "deine",
+    "here's", "here", "is", "are", "they", "these", "what", "i", "found", "your", "the", "and",
+    "das", "habe", "ich", "gefunden", "und", "deine",
 ];
 
 /// Whether `text` is a lead-in over bare names and nothing else: "Here's
 /// what I found: “Grok”." (run 13) says no fact about them.
-fn bare_names(text: &str) -> bool {
+pub(super) fn bare_names(text: &str) -> bool {
     let segments = quote_segments(text);
     // 0.5.11 (the gate's 0.5.73 run, must 29: Bot quoting its own last
     // report, "“Team is near its weekly limit.”", was dropped as a bare
@@ -74,6 +74,12 @@ fn bare_names(text: &str) -> bool {
 fn said_sentence(quoted: &str) -> bool {
     let quoted = quoted.trim();
     quoted.ends_with(['.', '!', '?']) && words(quoted).len() >= 3
+}
+
+/// Whether `text` is only lead words ("Here they are:"), saying no fact.
+#[must_use]
+pub fn only_lead_words(text: &str) -> bool {
+    words(text).iter().all(|w| LEAD.contains(&w.as_str()))
 }
 
 /// Whether `texts` say nothing but a lead-in ("Here's what I found:",

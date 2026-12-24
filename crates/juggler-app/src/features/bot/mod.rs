@@ -30,12 +30,14 @@ mod gate_case;
 #[cfg(test)]
 pub(crate) mod gate_words;
 pub mod general;
+pub mod given_before;
 pub mod graph_meaning;
 pub mod guard;
 pub mod history;
 pub mod history_cache;
 pub mod job_list;
 pub mod jobs;
+pub mod keyed;
 pub mod ledger;
 pub mod listed_more;
 pub mod lookup;

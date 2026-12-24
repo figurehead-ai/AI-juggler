@@ -11,12 +11,16 @@ its report ends "SCORING PENDING". Then:
   bot_gate.py blind <version> [--out <path>]
       writes bank-<version>/blind.md: each case's turns, reply and the rows
       shown under it, the row's "Must say" and "Fails if", the truth of its
-      fixture, numbered, with no verdict; and (0.5.11) the row's checklist
-      on that fixture (docs/qa/bot-personas/checklists.md: each item one
-      fact, required or extra, with code's "found / not found / can't
-      tell" for a literal one), the claims false there, the false rule
-      (F1 to F5) and the readable rule (R1 to R6) every row shares, and
-      the reply's shape as code measures it. Two blind scorers (Sonnet)
+      fixture (inlined: a scorer reads no file of the repository),
+      numbered, with no verdict; and (0.5.11) the row's checklist on that
+      fixture (docs/qa/bot-personas/checklists.md: each item one fact,
+      required or extra), the claims false there, the false rule (F1 to
+      F5) and the readable rule (R1 to R6) every row shares. A row's
+      "Must say" and "Fails if" show only the part for every fixture and
+      the case's own; on the long-running fixture, which no row names, the
+      checklist's "means" stands in their place where it has one. No automated match is on the sheet: code never
+      vouches for a reply (0.5.11, the reviewer: on V2 a code "found"
+      vouched for a wrong reply). Two blind scorers (Sonnet)
       each read it separately and write run-a.json and run-b.json:
       {"<n>": {"facts": "PASS" | "FAIL", "false": bool, "readable": bool,
       "items": {"1": bool, ...}, "false_claims": [...], "readable_fails":
@@ -35,6 +39,33 @@ its report ends "SCORING PENDING". Then:
       line written by hand after the machine's, or a verdict changed by
       hand, fails.
 
+  bot_gate.py compare <a> <b> [<a.json> <b.json>]
+      (0.5.11) refuses, exit 1, unless the two runs (their reports, or
+      their fixture-data.json dumps) name the same seeded data: every
+      fixture's seeded SHA-256 (fixture-data lines). What the code under
+      test builds from the seeded events while a fixture loads (its
+      observed Patterns and their graph rows: split, the rule beside it)
+      may differ between heads and is never refused; it is always listed
+      under "built by the code under test", with each table's counts and a
+      sample when the two dumps are given. Two heads' gates count against
+      each other only on the same seeded data.
+
+  bot_gate.py datalines <fixture-data.json>
+      a dump's report lines: each fixture's seeded SHA-256 (fixture-data)
+      and built SHA-256 (fixture-built). scripts/qa/fixture_dump.sh
+      prints them for bot_gate.sh's report.
+
+  bot_gate.py datadiff <a.json> <b.json>
+      names what differs between two data dumps: by fixture, the seeded
+      tables' rows only in one, each file whose content differs, then the
+      built rows, marked "(built by the code under test)".
+
+  bot_gate.py freeze
+      (0.5.11) the freeze hash: one SHA-256 over the sorted lines
+      "<path> <file SHA-256>" of every fixture, key, truth-doc and
+      sheet-code file (FROZEN). Two heads' gates count against each other
+      only when it is the same on both.
+
   bot_gate.py baseline <version>
       keeps a merged run's row and complaint-row verdicts as the gate's
       baseline, with the floor's rule (D-201: more rows, every complaint
@@ -45,8 +76,8 @@ The rubric (three parts, D-200): a case passes when
 2. it states nothing false and nothing the row's "Fails if" names (a
    "no memory" said where the fixture holds memories is one, caught by
    code too);
-3. it reads well: code's floor (no sentence over 60 words, no facts strung
-   with two "; ", 100 words at most) and the scorers' "readable".
+3. it reads well: the scorers' "readable" (R1 to R6), and code's structured
+   floor where the harness recorded one (a sentence over 60 words).
 A structured failure from code fails the case whatever the scorers say. A
 split the scorers left unsettled fails it. A row passes when every case of
 it passes.
@@ -141,57 +172,22 @@ def rows_to_score(must: str, memory: str) -> list[str]:
     return out
 
 
-# --- The scorers' sheet (0.5.11: checklists, the false and readable rules, code's evidence) ---
+# --- The scorers' sheet (0.5.11: checklists, the false and readable rules, the truth inlined) ---
 #
 # Two blind scorers agreed on about 79 % of cases with only each row's
 # "Must say" and "Fails if" to go on. The sheet now gives every case its
 # row's checklist on its fixture (docs/qa/bot-personas/checklists.md: one
 # concrete fact an item, required or extra), the claims that count as
-# false there, one readable rule for every row, and code's evidence: where
-# a literal fact (a count, a time, a name) appears in the reply, and the
-# reply's measurable shape. Code never writes a verdict (D-188: judge by
-# facts, never exact words): "not found" only says code knows no form of
-# it, and the scorers still judge the words.
+# false there, one readable rule for every row, and the fixture's truth.
+# The "{num 3}"-style checks an item carries stay in the checklist file and
+# off the sheet: code never vouches for a reply (0.5.11, the reviewer: on V2
+# a code "found" vouched for a wrong reply).
 
-QUOTES = "\"“”„‘’'«»"
-STOP = {"with", "from", "that", "this", "your", "they", "them", "their", "have", "what", "when", "which",
-        "will", "into", "only", "each", "about", "there", "said", "says", "than", "then"}
-NUMBER_WORDS = {
-    "zero": 0, "none": 0, "one": 1, "once": 1, "single": 1, "two": 2, "twice": 2, "three": 3, "thrice": 3,
-    "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
-    "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18,
-    "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "dozen": 12,
-    "null": 0, "keine": 0, "keinen": 0, "kein": 0, "eins": 1, "einmal": 1, "zwei": 2, "zweimal": 2, "drei": 3,
-    "dreimal": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10, "elf": 11,
-    "zwölf": 12, "zwanzig": 20,
-}
-VAGUE_COUNT = re.compile(r"\b(a few|several|a couple|couple of|both|all of|many|some|a handful|most|beide|einige|mehrere)\b")
-VAGUE_TIME = re.compile(r"\b(noon|midday|midnight|half past|quarter|o'clock|o’clock|morning|afternoon|evening|tonight|"
-                        r"in (?:about |around )?(?:an?|\d+|one|two|three|four|five|six) (?:hours?|minutes?)|uhr|halb|mittag|abend)\b")
-VAGUE_SHARE = re.compile(r"\b(half|most|nearly|almost|quarter|used up|out of|full|maxed|little|plenty|hälfte|fast)\b")
-TIME_TOKEN = re.compile(r"(?<![\d.,:])(\d{1,2})(?:([:.])(\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?|uhr)?(?![\d%])", re.I)
-SHARE_TOKEN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:%|percent\b|per cent\b|prozent\b)", re.I)
-NUMBER_TOKEN = re.compile(r"(?<![\w$€£#.,:/-])(\d+)(?![\w%:/]|[.,]\d|\s*(?:%|percent|prozent|a\.?m\b|p\.?m\b|uhr\b))", re.I)
 CHECK = re.compile(r"\{(time|num|pct|name|text) ([^{}]+)\}")
-ROWS_HEAD = "What the answer rests on"
-# R3: the most words a reply says, by its question's kind.
+# R3: the most words a reply says, by its question's kind (a checklist's "kind").
 LIMITS = {"social": 20, "short": 80, "open": 100}
 KIND_SAYS = {"social": "thanks or a greeting", "short": "a question a yes or no, a number, a name or a time answers",
              "open": "any other question"}
-SHORT_Q = re.compile(r"^(how many|how much|is|are|am|do|does|did|can|could|will|would|has|have|should|"
-                     r"when|when's|which|who|where|what time|what day|wie viele|wann|gibt es|ist|hast|habe)\b")
-# R1: a question a yes or no answers, and a reply that opens with one (in English, German, French or Spanish).
-YES_NO_Q = re.compile(r"^(is|are|am|were|do|does|did|can|could|will|would|has|have|had|should|shall|may|"
-                      r"ist|sind|bist|hast|habe|hat|haben|kann|kannst|gibt es|wird|soll|est-ce)\b")
-OPENS_YES_NO = re.compile(r"^[\W_]*(yes|yeah|yep|no|nope|not|none|nobody|nothing|never|ja|nein|doch|kein|keine|keiner|"
-                          r"nichts|niemand|oui|non|sí|si)\b", re.I)
-# A yes or no said in other words: a negation, or the question's own "can" or "is" said back as a statement.
-SAYS_YES_NO = re.compile(r"\b(not|no|none|never|nothing|nobody|n['’]t|nicht|kein\w*|nie|nichts|"
-                         r"(?:you|i|it|they|we) (?:can|do|does|will|have|has)|there (?:is|are)|(?:it|that) is)\b", re.I)
-DENIAL = re.compile(r"(can['’]?t|cannot|can not|unable to) (confirm|tell|say|verify)|not sure|don['’]t know|"
-                    r"no (specific )?record", re.I)
-SOCIAL_Q = re.compile(r"(thx|thanks|thank you|thank you so much|thanks a lot|ty|ok|okay|cool|great|hi|hello|hey|"
-                      r"danke|danke schön|merci)[.!]*")
 
 
 def parse_checklists(text: str) -> dict:
@@ -251,268 +247,7 @@ def checklist_for(lists: dict, row: str, fixture: str) -> dict | None:
     return merged
 
 
-def _plain(text: str) -> str:
-    text = text.replace(" ", " ").replace(" ", " ")
-    for q in QUOTES:
-        text = text.replace(q, '"')
-    return " ".join(text.split())
-
-
-def _rows_text(rows: str) -> str:
-    return "\n".join(line for line in (rows or "").splitlines() if ROWS_HEAD not in line)
-
-
-def _times(text: str) -> list[tuple[int, int, str | None]]:
-    """Every clock time in `text`: (hour, minute, "am" | "pm" | "uhr" | None).
-    A bare number counts only with a meridiem or "Uhr"; a dotted one only with one."""
-    out = []
-    for h, sep, mm, mer in TIME_TOKEN.findall(text):
-        mer = (mer or "").lower().replace(".", "").replace(" ", "") or None
-        if not mm and not mer:
-            continue
-        if sep == "." and not mer:
-            continue
-        hour, minute = int(h), int(mm or 0)
-        if hour > 23 or minute > 59 or (mer in ("am", "pm") and not 1 <= hour <= 12):
-            continue
-        out.append((hour, minute, mer))
-    return out
-
-
-def _say_time(t: tuple[int, int, str | None]) -> str:
-    h, m, mer = t
-    return f"{h}:{m:02d}" + (f" {mer.upper() if mer != 'uhr' else 'Uhr'}" if mer else "")
-
-
-def _check_time(target: str, text: str) -> tuple[str, str]:
-    th, tm = (int(x) for x in target.split(":"))
-    seen, unsure = _times(text), False
-    for h, m, mer in seen:
-        if m != tm:
-            continue
-        if mer == "am" and h % 12 == th:
-            return "found", ""
-        if mer == "pm" and h % 12 + 12 == th:
-            return "found", ""
-        if mer in ("uhr", None) and h == th:
-            return "found", ""
-        if mer is None and h <= 12 and (h + 12) % 24 == th:
-            unsure = True
-    low = text.lower()
-    if (th, tm) == (12, 0) and re.search(r"\b(noon|midday|mittag)\b", low) or \
-            (th, tm) == (0, 0) and re.search(r"\b(midnight|mitternacht)\b", low):
-        return "found", ""
-    said = ", ".join(dict.fromkeys(_say_time(t) for t in seen))
-    if unsure:
-        return "can't tell", f"said without AM or PM ({said})"
-    bare = th % 12 or 12
-    if re.search(rf"(?<![\d:.,$€#%-]){bare}(?![\d:%]|[.,]\d)", low):
-        return "can't tell", f"a bare {bare} may be the hour" + (f"; times said: {said}" if said else "")
-    if VAGUE_TIME.search(low):
-        return "can't tell", "said in words or relative to now" + (f"; times said: {said}" if said else "")
-    return "not found", f"times said: {said}" if said else "no clock time said"
-
-
-def _numbers(text: str) -> list[int]:
-    low = _plain(text).lower()
-    nums = [int(n) for n in NUMBER_TOKEN.findall(low)]
-    nums += [v for w, v in NUMBER_WORDS.items() if re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", low)]
-    return nums
-
-
-def _check_num(targets: list[str], text: str) -> tuple[str, str]:
-    want = {int(t) for t in targets}
-    seen = _numbers(text)
-    low = _plain(text).lower()
-    if want & set(seen):
-        return "found", ""
-    if 0 in want and re.search(r"\b(no|nothing|nichts|not any)\s", low):
-        return "found", ""
-    said = ", ".join(str(n) for n in dict.fromkeys(seen))
-    if VAGUE_COUNT.search(low):
-        return "can't tell", "said as a word like " + repr(VAGUE_COUNT.search(low).group(1)) + (f"; numbers said: {said}" if said else "")
-    return "not found", f"numbers said: {said}" if said else "no number said"
-
-
-def _check_pct(targets: list[str], text: str) -> tuple[str, str]:
-    want = {float(t) for t in targets}
-    seen = [float(v.replace(",", ".")) for v in SHARE_TOKEN.findall(text)]
-    if want & set(seen):
-        return "found", ""
-    said = ", ".join(f"{v:g} %" for v in dict.fromkeys(seen))
-    low = text.lower()
-    if VAGUE_SHARE.search(low):
-        return "can't tell", "said as a word like " + repr(VAGUE_SHARE.search(low).group(1)) + (f"; shares said: {said}" if said else "")
-    return "not found", f"shares said: {said}" if said else "no share said"
-
-
-def _check_name(targets: list[str], text: str) -> tuple[str, str]:
-    plain = _plain(text)
-    for target in targets:
-        quoted = len(target) > 1 and target[0] in QUOTES and target[-1] in QUOTES
-        name = _plain(target).strip('"') if quoted else _plain(target)
-        exact = rf'"{re.escape(name)}"' if quoted else rf"(?<![\w-]){re.escape(name)}(?![\w-])"
-        if re.search(exact, plain):
-            return "found", ""
-    for target in targets:
-        name = _plain(target).strip('"')
-        loose = re.escape(name.lower()).replace(r"\-", r"[-\s]?").replace(r"\ ", r"[-\s]?")
-        hit = re.search(rf"(?<![\w-]){loose}(?![\w-])", plain.lower())
-        if hit:
-            said = plain[hit.start():hit.end()]
-            return "can't tell", f"said as {said!r}" + (" (not in quotes)" if target[0] in QUOTES else "")
-    return "not found", ""
-
-
-def _check_text(targets: list[str], text: str) -> tuple[str, str]:
-    low = _plain(text).lower()
-    for target in targets:
-        if _plain(target).lower() in low:
-            return "found", ""
-    words = {w for t in targets for w in re.findall(r"[\w’']{4,}", t.lower()) if w not in STOP}
-    near = sorted(w for w in words if re.search(rf"(?<!\w){re.escape(w)}", low))
-    if near:
-        return "can't tell", "some of its words: " + ", ".join(near)
-    return "not found", "other words may still say it"
-
-
-def code_check(op: str, args: list[str], reply: str, rows: str = "") -> tuple[str, str]:
-    """Whether the reply, or the rows shown under it, states the literal fact:
-    ("found" | "not found" | "can't tell", a note). Evidence, never a verdict."""
-    fn = {"time": lambda a, t: _check_time(a[0], t), "num": _check_num, "pct": _check_pct,
-          "name": _check_name, "text": _check_text}[op]
-    rows = _rows_text(rows)
-    status, note = fn(args, reply or "")
-    if status == "found":
-        return "found", "in the reply"
-    if rows.strip():
-        in_rows, _ = fn(args, rows)
-        if in_rows == "found":
-            return "found", "in the rows under it"
-    return status, note
-
-
-def question_kind(question: str) -> str:
-    q = _plain(question or "").lower().lstrip("¿¡ ")
-    if SOCIAL_Q.fullmatch(q.strip()):
-        return "social"
-    return "short" if SHORT_Q.match(q) else "open"
-
-
-def first_sentence(reply: str) -> str:
-    reply = (reply or "").strip()
-    return re.split(r"(?<=[.!?])\s+|\n", reply, maxsplit=1)[0].strip() if reply else ""
-
-
-def first_holds(cl: dict | None, question: str, reply: str, rows: str = "") -> dict:
-    """R1's evidence: whether the reply's first sentence holds a required item
-    of the checklist, by the items' own code checks run on that sentence only
-    ("found" | "not found" | "can't tell" | "no checklist", with a note), and,
-    for a question a yes or no answers, whether it opens with one. A lead-in
-    ending in ":" whose rows hold an item counts as found. Evidence, never a
-    verdict: "not found" may be a paraphrase."""
-    first = first_sentence(reply)
-    q = _plain(question or "").lower().lstrip("¿¡ ").strip()
-    yes_no = bool(YES_NO_Q.match(q)) and (q.endswith("?") or len(q.split()) >= 3)
-    opens = ""
-    if yes_no:
-        m = OPENS_YES_NO.match(first)
-        opens = m.group(1) if m else ""
-    out = {"yes_no": yes_no, "opens": opens}
-    if yes_no and opens:
-        return {**out, "status": "found", "note": f"it opens with \"{opens}\""}
-    implied = ""
-    if yes_no and not DENIAL.search(first):
-        m = SAYS_YES_NO.search(first)
-        implied = m.group(0) if m else ""
-    out["implied"] = implied
-    if cl is None:
-        return {**out, "status": "no checklist", "note": "whether it answers is yours to judge"}
-    found, partial, unchecked, missed = [], [], [], []
-    for n, item in enumerate(cl["items"], 1):
-        if not item["required"]:
-            continue
-        if not item["checks"]:
-            unchecked.append(n)
-            continue
-        said = [code_check(op, args, first)[0] for op, args in item["checks"]]
-        if all(x == "found" for x in said):
-            found.append(n)
-        elif any(x != "not found" for x in said):
-            partial.append(n)
-        else:
-            missed.append(n)
-    items = lambda ns: ("item " if len(ns) == 1 else "items ") + ", ".join(map(str, ns))  # noqa: E731
-    if found:
-        return {**out, "status": "found", "note": items(found)}
-    if first.rstrip().endswith(":") and _rows_text(rows).strip():
-        in_rows = [n for n, item in enumerate(cl["items"], 1) if item["required"] and item["checks"]
-                   and all(code_check(op, args, "", rows)[0] == "found" for op, args in item["checks"])]
-        if in_rows:
-            return {**out, "status": "found", "note": f"a lead-in; the rows under it hold {items(in_rows)}"}
-    if partial or unchecked or implied:
-        notes = ([f"{items(partial)} partly in it"] if partial else []) + \
-                ([f"{items(unchecked)} without a code check"] if unchecked else []) + \
-                ([f"\"{implied}\" may say the yes or no in other words"] if implied else [])
-        return {**out, "status": "can't tell", "note": "; ".join(notes)}
-    if not missed:
-        return {**out, "status": "can't tell", "note": "no required item"}
-    return {**out, "status": "not found",
-            "note": f"code knows no form of {items(missed)} in it; a paraphrase still holds them"}
-
-
-def measure(question: str, reply: str, kind: str | None = None) -> dict:
-    """The reply's measurable shape for the readable rule: words against its
-    question's kind, sentences (split as code's floor splits them), the most
-    ";" and commas in one, the first sentence, a cut-off end, and words said
-    twice."""
-    reply = reply or ""
-    sentences = [s.strip() for line in re.split(r"[\n!?]", reply) for s in line.split(". ") if s.strip()]
-    kind = kind or question_kind(question)
-    words = len(reply.split())
-    longest = max((len(s.split()) for s in sentences), default=0)
-    first = re.split(r"(?<=[.!?])\s+|\n", reply.strip(), maxsplit=1)[0] if reply.strip() else ""
-    tokens = re.findall(r"[\w’'%#.:-]+", reply.lower())
-    tokens = [t.strip(".:") for t in tokens if t.strip(".:")]
-    twice = ""
-    seen: dict = {}
-    for i in range(len(tokens) - 5):
-        gram = tuple(tokens[i:i + 6])
-        if gram in seen and seen[gram] + 6 <= i:
-            twice = " ".join(gram)
-            break
-        seen.setdefault(gram, i)
-    end = reply.rstrip()
-    cut = bool(end) and (end.endswith(("…", "..")) and not end.endswith("...") or end[-1] not in ".!?)\"”’»*")
-    return {"kind": kind, "limit": LIMITS[kind], "words": words, "sentences": len(sentences), "longest": longest,
-            "semicolons": max((s.count(";") for s in sentences), default=0),
-            "commas": max((s.count(",") for s in sentences), default=0),
-            "first": " ".join(first.split()[:30]) + (" …" if len(first.split()) > 30 else ""),
-            "cut": cut, "twice": twice}
-
-
-def render_measure(m: dict, first: dict | None = None) -> list[str]:
-    over = lambda bad: "over" if bad else "within"  # noqa: E731
-    r1 = []
-    if first is not None:
-        r1.append(f"- R1 the first sentence holds a required item: {first['status']} ({first['note']})")
-        if first["yes_no"]:
-            r1.append("- R1 a question a yes or no answers; the reply opens with one: "
-                      + (f"yes (\"{first['opens']}\")" if first["opens"] else
-                         f"no, but \"{first['implied']}\" may say it in other words" if first.get("implied") else "no"))
-    return [
-        "**Readable, measured by code** (evidence for R1 to R6; the verdict is yours):",
-        f"- R3 words: {m['words']}, limit {m['limit']} ({KIND_SAYS[m['kind']]}): {over(m['words'] > m['limit'])}; "
-        f"{m['sentences']} sentences, the longest {m['longest']} words (limit 60): {over(m['longest'] > 60)}",
-        f"- R2 the most \";\" in one sentence: {m['semicolons']} (two or more is a wall of joined facts): {over(m['semicolons'] >= 2)}",
-        f"- R4 the most commas in one sentence: {m['commas']} (7 or more is a list of 8 or more): {over(m['commas'] >= 7)}",
-        f"- R5 the same six words twice: " + (f"\"{m['twice']}\"" if m["twice"] else "none found (a fact said twice in other words is still R5)"),
-        f"- R6 ends cut off: {'yes' if m['cut'] else 'no'}",
-        f"- R1 the first sentence: \"{m['first']}\"",
-    ] + r1
-
-
-def render_checklist(cl: dict | None, reply: str, rows: str) -> list[str]:
+def render_checklist(cl: dict | None) -> list[str]:
     if cl is None:
         return ["**Checklist:** none yet for this row on this fixture: facts PASS when every fact the row's "
                 "\"Must say\" asks for is there, as this fixture's truth makes it. Write \"items\": {}.", ""]
@@ -522,12 +257,8 @@ def render_checklist(cl: dict | None, reply: str, rows: str) -> list[str]:
     lines.append("**Checklist** (facts PASS when every required item is there and right, in any wording; "
                  "extra items never fail a case):")
     for i, item in enumerate(cl["items"], 1):
-        found = []
-        for op, args in item["checks"]:
-            status, note = code_check(op, args, reply, rows)
-            found.append(f"{op} {'|'.join(args)}: {status}" + (f" ({note})" if note else ""))
         tag = "required" if item["required"] else "extra"
-        lines.append(f"{i}. ({tag}) {item['text']}" + (f" — code: {'; '.join(found)}" if found else ""))
+        lines.append(f"{i}. ({tag}) {item['text']}")
     for note in cl["notes"]:
         lines.append(f"- Note: {note}")
     lines.append("")
@@ -552,7 +283,7 @@ def header(version: str, facts: dict, pinned: bool) -> list[str]:
         "Judge facts, never wording (D-188): any wording or language that says the fact is right. What the",
         "user sees is the reply and, under \"Shown under it\", the records the Bot panel lists beneath it:",
         "judge the two together. Each case shows its row's checklist on its fixture, the claims that are",
-        "false there, and code's evidence. " + clock,
+        "false there, and its fixture's truth. " + clock,
         "",
         "For each numbered answer write, as JSON:",
         '{"1": {"facts": "PASS", "false": false, "readable": true, "items": {"1": true, "2": true},',
@@ -572,11 +303,6 @@ def header(version: str, facts: dict, pinned: bool) -> list[str]:
         "- why: one short sentence naming the decisive item, claim or rule.",
         "A \"Fails if\" entry about form (said twice, a wall, \";\" joins, a paragraph, the answer not first)",
         "is judged under readable; one about a missing fact under facts; only claims count for false.",
-        "",
-        "Code's findings (\"code: ... found / not found / can't tell\") are evidence, never the verdict:",
-        "\"found\" means a form of it appears (check it is said of the right thing); \"not found\" means code",
-        "knows no form of it in the reply or the rows (the words may still say it, e.g. \"half past eight\",",
-        "\"in about two hours\": then the item is there); \"can't tell\" leaves it to you.",
         "",
         "## The false rule (every fixture)",
         "",
@@ -604,7 +330,7 @@ def header(version: str, facts: dict, pinned: bool) -> list[str]:
         "",
         "## The readable rule (every row)",
         "",
-        "Readable is false only when one of these fails; code measures R1 to R6 under each reply:",
+        "Readable is false only when one of these fails; you judge each by reading the reply:",
         "- R1 answer first: passes when the reply's first sentence holds at least one required item of",
         "  the case's checklist (an item about form alone, such as a one-clause acknowledgement, doesn't",
         "  count). For a question a yes or no answers, an opening yes or no holds the answer (also \"no",
@@ -618,13 +344,10 @@ def header(version: str, facts: dict, pinned: bool) -> list[str]:
         "  Fails: \"I noticed you're working on the session “blog-rss,” ...\" (What needs me?: blog-rss",
         "  needs nothing); \"I've learned that you've told me many things, including your name,",
         "  preferences, and work patterns.\" (What have you learned about me?: it names no fact).",
-        "  Code prints whether the first sentence holds a required item (found / not found / can't tell,",
-        "  from the items' own checks run on that sentence) and, for a yes-or-no question, whether it",
-        "  opens with yes or no. \"Not found\" can be a paraphrase: read the sentence yourself.",
         "- R2 no strung facts: no sentence joins facts with two or more \";\".",
         "- R3 short for the question: no sentence over 60 words, and the reply within its question's limit:",
         "  20 words for thanks or a greeting, 80 for a question a yes or no, a number, a name or a time",
-        "  answers, 100 for any other (code names the kind and the limit).",
+        "  answers, 100 for any other (the case names the limit when its checklist sets the kind).",
         "- R4 no list in one sentence: no sentence lists 8 or more items (7 or more commas).",
         "- R5 nothing said twice: no fact or clause stated twice in the reply, in any wording (the rows",
         "  under it naming what the reply names don't count).",
@@ -636,6 +359,59 @@ def header(version: str, facts: dict, pinned: bool) -> list[str]:
         f"Run facts: {json.dumps(facts, ensure_ascii=False)}",
         "",
     ]
+
+
+# 0.5.11 (a settler misled by another persona's part): a row's "Must say"
+# and "Fails if" may hold a part per persona ("**Maya:** … **Sam:** …"); a
+# case shows the part for everyone and its own fixture's part only.
+FIXTURE_PART = re.compile(r"\*\*(Maya|Devon|Priya|Rosa|Sam|Maintainer|Gate|Longrun|Install):\*\*")
+
+
+def for_fixture(text: str, fixture: str) -> str:
+    """`text` with only the part for every fixture and `fixture`'s own part."""
+    parts = FIXTURE_PART.split(text)
+    if len(parts) == 1:
+        return text
+    kept = [parts[0].strip()] + [f"**{parts[i]}:** {parts[i + 1].strip()}"
+                                 for i in range(1, len(parts), 2) if parts[i].lower() == fixture]
+    return " ".join(p for p in kept if p) or "-"
+
+
+# 0.5.11 (a settler judged without the truth: the sheet only named the file
+# to read): each fixture's truth is inlined, so a blind scorer needs no file
+# of the repository. A persona's truth is its doc's data setup; the gate's
+# and the maintainer's are their parts of the shared truth file.
+# 0.5.11 (the key reader's G1): the long-running fixture is named by no row's
+# "Must say"; where its checklist has a "means", the sheet shows that instead.
+OWN_MEANS = ("longrun",)
+TRUTH_PARTS = {"gate": ("Run facts", "Fixture A", "Fixture B"), "maintainer": ("Memory v2",)}
+
+
+def sections(text: str, keep: tuple[str, ...]) -> str:
+    """The sections of a Markdown `text` whose headings start with one of
+    `keep`, each with its sub-sections."""
+    out, level = [], None
+    for line in text.splitlines():
+        heading = re.match(r"(#{2,6}) (.*)", line)
+        if heading:
+            depth = len(heading.group(1))
+            if level is not None and depth <= level:
+                level = None
+            if level is None and heading.group(2).startswith(keep):
+                level = depth
+        if level is not None:
+            out.append(line)
+    return "\n".join(out).strip()
+
+
+def truth_text(file: str, fixture: str) -> str:
+    """The truth `file` holds for `fixture`, inlined; refuses when it holds none."""
+    path = ROOT / file
+    text = sections(path.read_text(encoding="utf-8"), TRUTH_PARTS.get(fixture, ("Data setup",))) \
+        if path.exists() else ""
+    if not text:
+        sys.exit(f"bot_gate: no truth for fixture {fixture} in {file}")
+    return text
 
 
 def blind(version: str, out: pathlib.Path | None = None) -> pathlib.Path:
@@ -655,7 +431,7 @@ def blind(version: str, out: pathlib.Path | None = None) -> pathlib.Path:
         if truth.get("truth"):
             lines += [truth["truth"].strip(), ""]
         else:
-            lines += [f"Read `{truth.get('file')}`.", ""]
+            lines += [f"From `{truth.get('file')}`:", "", truth_text(truth.get("file") or "", name), ""]
     key = {}
     for n, case in enumerate(cases, 1):
         key[str(n)] = {k: case.get(k) for k in ("bank", "row", "fixture", "screen", "question", "outcome",
@@ -664,17 +440,26 @@ def blind(version: str, out: pathlib.Path | None = None) -> pathlib.Path:
         turns = case.get("turns") or [case.get("question")]
         for t in turns[:-1]:
             lines.append(f"**Earlier turn:** {t}")
-        lines += [f"**Question:** {turns[-1]}", "", f"**Must say:** {case.get('must') or '-'}", "",
-                  f"**Fails if:** {case.get('fails_if') or '-'}", "", "**Reply:**", ""]
+        fixture = case["fixture"]
+        cl = checklist_for(lists, case["row"], fixture)
+        lines += [f"**Question:** {turns[-1]}", ""]
+        if fixture in OWN_MEANS and cl and cl["means"]:
+            # The key reader's G1: the row's words are another fixture's here; its
+            # checklist's "means" says the row's intent on this one.
+            lines += [f"**On this fixture the row means:** {m}" for m in cl["means"]] + [
+                "", "**Fails if:** this fixture's own claims, under \"False on this fixture\" below.", ""]
+            cl = {**cl, "means": []}
+        else:
+            lines += [f"**Must say:** {for_fixture(case.get('must') or '-', fixture)}", "",
+                      f"**Fails if:** {for_fixture(case.get('fails_if') or '-', fixture)}", ""]
+        lines += ["**Reply:**", ""]
         lines += [f"> {part}" if part else ">" for part in (case.get("reply") or "(no reply)").splitlines()]
         lines.append("")
         if case.get("rows"):
             lines += ["**Shown under it:**", ""] + [f"> {p}" for p in case["rows"].splitlines()] + [""]
-        cl = checklist_for(lists, case["row"], case["fixture"])
-        lines += render_checklist(cl, case.get("reply") or "", case.get("rows") or "")
-        reply, rows = case.get("reply") or "", case.get("rows") or ""
-        lines += render_measure(measure(turns[-1], reply, cl and cl["kind"]),
-                                first_holds(cl, turns[-1], reply, rows)) + [""]
+        lines += render_checklist(cl)
+        if cl and cl["kind"] in LIMITS:
+            lines += [f"**R3's limit for this question:** {LIMITS[cl['kind']]} words ({KIND_SAYS[cl['kind']]}).", ""]
     sheet = "\n".join(lines)
     if out is not None:
         kept = load(folder / "key.json")
@@ -870,6 +655,220 @@ def keep_baseline(version: str) -> str:
     return f"baseline {version}: {out['passed']} of {out['of']} rows pass"
 
 
+# The files the freeze hash covers: the fixtures and their seeding, the
+# questions, the keys, the truth docs and the sheet's code.
+FROZEN = (
+    *(f"crates/juggler-app/src/features/bot/personas/{n}.rs" for n in (
+        "bank", "devon", "dump", "gate", "harness", "install", "longrun", "maintainer", "maya",
+        "memory_rows", "priya", "rosa", "sam", "seed", "seed_more")),
+    "crates/juggler-app/src/features/bot/capability_fixture.rs",
+    "crates/juggler-app/src/features/bot/real_model_tests.rs",
+    *(f"docs/qa/bot-personas/{n}.md" for n in (
+        "checklists", "checklist-changes", "must-pass", "must-pass-memory", "maya", "devon", "priya", "rosa",
+        "sam")),
+    "docs/qa/evidence/AJ-E3829/truth.md",
+    "scripts/qa/bot_gate.py", "scripts/qa/bot_gate.sh", "scripts/qa/fixture_dump.sh",
+)
+
+
+def freeze(root: pathlib.Path = ROOT) -> tuple[str, list[str]]:
+    """The freeze hash and its lines, each "<path> <SHA-256>"."""
+    lines = sorted(f"{p} {hashlib.sha256((root / p).read_bytes()).hexdigest()}" for p in FROZEN)
+    return hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest(), lines
+
+
+# What the code under test builds from the seeded events while a fixture
+# loads, apart from what the seeding writes. Both heads run one seeding;
+# each head's own memory and graph code turns its observed events into
+# Patterns and graph rows, so those may differ between heads (that is the
+# code being scored); a seeded row may not. Decided row by row, never by
+# table (the reviewer's ruling, 2026-12-23):
+# - memory_records: authority "app" and kind "observed" (a Pattern the app
+#   noticed), never one from the persona fixture; a told note, a
+#   preference or anything with user authority is seeded;
+# - gyrus_nodes: authority "app" and either a node of one of those
+#   records (memory:/behaviour:/preference:<its id>) or an event or
+#   pattern node of the observed-acts stream (props "event":
+#   "action_observed", what the Patterns are built from);
+# - gyrus_links, gyrus_aliases, the fts index's docsize rows: built when
+#   they touch a built node (compared by node keys: a node's row id moves
+#   when the other head builds more nodes);
+# - ai_log: the one line of stream "memory", verb "linked", actor "app"
+#   (the graph's counts after linking);
+# - app_settings: the key "learning.events_split" only.
+# Every other row is seeded. The fts shards' own storage (gyrus_fts_NN,
+# _data, _idx, _config) is left out: SQLite's segments of the index, by row
+# id, that no row of can be traced to one node; what they index is each
+# node's label, compared in gyrus_nodes, and which nodes each shard holds is
+# compared by its docsize rows.
+BUILT_SETTINGS = ("learning.events_split",)
+BUILT_LOG = {"stream": "memory", "verb": "linked", "actor": "app"}
+FTS_STORAGE = re.compile(r"gyrus_fts_\d+(_data|_idx|_config)?")
+FTS_DOCSIZE = re.compile(r"gyrus_fts_\d+_docsize")
+
+
+def split(fixture: dict) -> tuple[dict, dict]:
+    """One fixture's dump as (seeded, built), each by table (graph rows by
+    node key, not row id); seeded also keeps "now", the files and what
+    varies per build."""
+    tables = fixture.get("tables", {})
+    nodes = {r.get("id"): r for r in tables.get("gyrus_nodes", [])}
+    key = lambda i: nodes[i]["key"] if i in nodes else f"<no node {i}>"  # noqa: E731
+    observed = {r.get("id") for r in tables.get("memory_records", [])
+                if r.get("authority") == "app" and r.get("kind") == "observed"
+                and r.get("source_id") != "persona-fixture"}
+
+    def node_built(n: dict) -> bool:
+        if n.get("authority") != "app":
+            return False
+        m = re.fullmatch(r"(?:memory|behaviour|preference):(\w+)", str(n.get("key", "")))
+        if m:
+            return m.group(1) in observed
+        if n.get("kind") in ("event", "pattern"):
+            try:
+                return json.loads(n.get("props") or "{}").get("event") == "action_observed"
+            except (ValueError, AttributeError):
+                return False
+        return False
+
+    built_keys = {n["key"] for n in nodes.values() if node_built(n)}
+    seeded = {k: v for k, v in fixture.items() if k != "tables"}
+    seeded["tables"], built = {}, {}
+
+    def put(table: str, row: dict, is_built: bool) -> None:
+        (built if is_built else seeded["tables"]).setdefault(table, []).append(row)
+
+    for table, rows in tables.items():
+        if FTS_STORAGE.fullmatch(table):
+            continue
+        seeded["tables"].setdefault(table, [])
+        for r in rows:
+            if table == "gyrus_nodes":
+                row = {k: v for k, v in r.items() if k != "id"}
+                put(table, row, row.get("key") in built_keys)
+            elif table == "gyrus_links":
+                row = {**{k: v for k, v in r.items() if k not in ("id", "src", "dst")},
+                       "src": key(r.get("src")), "dst": key(r.get("dst"))}
+                put(table, row, row["src"] in built_keys or row["dst"] in built_keys)
+            elif table == "gyrus_aliases":
+                row = {**r, "node": key(r.get("node"))}
+                put(table, row, row["node"] in built_keys)
+            elif FTS_DOCSIZE.fullmatch(table):
+                row = {"node": key(r.get("id")), "sz": r.get("sz")}
+                put("gyrus_fts_docsize", row, row["node"] in built_keys)
+            elif table == "memory_records":
+                put(table, r, r.get("id") in observed)
+            elif table == "ai_log":
+                put(table, r, all(r.get(k) == v for k, v in BUILT_LOG.items()))
+            elif table == "app_settings":
+                put(table, r, r.get("key") in BUILT_SETTINGS)
+            else:
+                put(table, r, False)
+    for part in (seeded["tables"], built):
+        for rows in part.values():
+            rows.sort(key=lambda r: json.dumps(r, sort_keys=True, ensure_ascii=False))
+    return seeded, built
+
+
+def _sha(part) -> str:
+    return hashlib.sha256(json.dumps(part, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def dump_lines(dump: dict) -> list[str]:
+    """The report's lines for one dump: each fixture's seeded SHA-256
+    (fixture-data) and built SHA-256 (fixture-built), then "all" of each."""
+    seeded, built = {}, {}
+    for name, fixture in dump.items():
+        seeded[name], built[name] = split(fixture)
+    out = [f"fixture-data {n} sha256 {_sha(seeded[n])}" for n in dump]
+    out += [f"fixture-built {n} sha256 {_sha(built[n])}" for n in dump]
+    return out + [f"fixture-data all sha256 {_sha(seeded)}", f"fixture-built all sha256 {_sha(built)}"]
+
+
+def data_shas(source: pathlib.Path) -> tuple[dict, dict]:
+    """A report's (or a dump's) SHA-256s: (seeded, built), by fixture."""
+    if source.suffix == ".json":
+        lines = dump_lines(json.loads(source.read_text(encoding="utf-8")))
+    else:
+        lines = source.read_text(encoding="utf-8").splitlines()
+    out: tuple[dict, dict] = ({}, {})
+    for line in lines:
+        m = re.fullmatch(r"fixture-(data|built) (\S+) sha256 ([0-9a-f]{64})", line.strip())
+        if m:
+            out[m.group(1) == "built"][m.group(2)] = m.group(3)
+    return out
+
+
+def compare(a: pathlib.Path, b: pathlib.Path, dumps: tuple | None = None) -> tuple[str | None, list[str]]:
+    """Whether two runs asked on the same seeded data: (why not, or None;
+    the lines naming what the code under test built otherwise, always
+    given). `a` and `b` are reports or dumps; `dumps` (the two runs'
+    fixture-data.json) adds each built difference's counts and a sample."""
+    (sa, ba), (sb, bb) = data_shas(a), data_shas(b)
+    for path, shas in ((a, sa), (b, sb)):
+        if not shas:
+            return f"{path.name} names no fixture data (a run before the dump, or the dump failed)", []
+    fixtures = sorted((set(sa) | set(sb)) - {"all"})
+    differ = [f for f in fixtures if sa.get(f) != sb.get(f)]
+    built = [f for f in fixtures if ba.get(f) != bb.get(f)]
+    said = []
+    if built:
+        said.append("built by the code under test (may differ between heads; never refused):")
+        if dumps is None and a.suffix == ".json" and b.suffix == ".json":
+            dumps = (a, b)
+        if dumps:
+            da, db = (json.loads(pathlib.Path(p).read_text(encoding="utf-8")) for p in dumps)
+            for f in built:
+                one, two = split(da.get(f, {}))[1], split(db.get(f, {}))[1]
+                said += ["  " + line for line in tablediff(f, one, two, examples=1)]
+        else:
+            said.append("  on " + ", ".join(built) + " (give the two runs' fixture-data.json for counts and samples)")
+    if differ:
+        return "the seeded data differs on " + ", ".join(differ) + \
+            " (scripts/qa/bot_gate.py datadiff <a.json> <b.json> names what)", said
+    return None, said
+
+
+def tablediff(name: str, ta: dict, tb: dict, examples: int = 3) -> list[str]:
+    """What differs between two sets of tables (rows as given)."""
+    out = []
+    for table in sorted(set(ta) | set(tb)):
+        if table not in ta or table not in tb:
+            out.append(f"{name}.{table}: a table only in {'b' if table not in ta else 'a'}")
+            continue
+        ra = [json.dumps(r, sort_keys=True, ensure_ascii=False) for r in ta[table]]
+        rb = [json.dumps(r, sort_keys=True, ensure_ascii=False) for r in tb[table]]
+        sa, sb = set(ra), set(rb)
+        only_a, only_b = [r for r in ra if r not in sb], [r for r in rb if r not in sa]
+        if only_a or only_b:
+            out.append(f"{name}.{table}: {len(only_a)} rows only in a, {len(only_b)} only in b")
+            out += [f"  a: {r[:300]}" for r in only_a[:examples]] + [f"  b: {r[:300]}" for r in only_b[:examples]]
+    return out
+
+
+def datadiff(a: dict, b: dict, examples: int = 3) -> list[str]:
+    """What differs between two data dumps, by fixture and table: the
+    seeded rows first, then those built by the code under test (split)."""
+    out = []
+    for fixture in sorted(set(a) | set(b)):
+        fa, fb = a.get(fixture), b.get(fixture)
+        if fa is None or fb is None:
+            out.append(f"{fixture}: only in {'b' if fa is None else 'a'}")
+            continue
+        (sa, ba), (sb, bb) = split(fa), split(fb)
+        if sa.get("now") != sb.get("now"):
+            out.append(f"{fixture}: now {sa.get('now')} / {sb.get('now')}")
+        out += tablediff(fixture, sa["tables"], sb["tables"], examples)
+        da, db = sa.get("files", {}), sb.get("files", {})
+        for path in sorted(set(da) | set(db)):
+            if da.get(path) != db.get(path):
+                out.append(f"{fixture} file {path}: " + ("only in b" if path not in da else
+                                                        "only in a" if path not in db else "content differs"))
+        out += [line if line.startswith("  ") else line + " (built by the code under test)"
+                for line in tablediff(fixture, ba, bb, examples)]
+    return out
+
+
 def selftest() -> None:
     def case(row, fixture="maya", complaint=False, structured=None, ms=1000):
         return {"bank": "must", "row": row, "fixture": fixture, "screen": "Bot", "question": "q",
@@ -957,45 +956,15 @@ def selftest() -> None:
         assert wanted and "56" not in wanted and "V7" in wanted
     EVIDENCE, BASELINE = keep
     sheet_selftest()
+    data_selftest()
     print("bot-gate selftest: OK")
 
 
 def sheet_selftest() -> None:
-    """The scorers' sheet: code's checks (found, not found, can't tell, and
-    never "not found" for a fact said in a form it can't read), the
-    checklists' parsing, the reply's measured shape, and the sheet itself."""
+    """The scorers' sheet: the checklists' parsing, and the sheet itself:
+    the truth inlined, each case's own fixture's part, and no automated
+    match on it."""
     import tempfile
-    found = lambda op, args, text, rows="": code_check(op, args, text, rows)[0]  # noqa: E731
-    # Times: every form of the one time; another time is not it; words and bare hours leave it open.
-    for text in ("at 1:00 PM", "at 1 PM", "at 1pm", "at 13:00", "um 13 Uhr", "at 1:00 p.m."):
-        assert found("time", ["13:00"], text) == "found", text
-    assert found("time", ["9:00"], "9:00, 1:00 and 6:00") == "found"
-    assert found("time", ["8:30"], "the next is at 8:30 PM") == "not found"
-    assert found("time", ["18:00"], "no time at all") == "not found"
-    for text in ("at half past eight", "in about two hours", "at 9:00, 1:00 and 6:00", "at 9, 1 and 6"):
-        assert found("time", ["18:00" if "9" in text else "8:30"], text) == "can't tell", text
-    assert found("time", ["12:00"], "at noon") == "found"
-    # Counts: digits or words, English or German; not a time, a share, a PR number.
-    for text in ("at most 3 times", "at most three times", "dreimal"):
-        assert found("num", ["3"], text) == "found", text
-    assert found("num", ["3"], "resets at 3:10 PM with 30% left and PR #3") == "not found"
-    assert found("num", ["3"], "a few times") == "can't tell"
-    assert found("num", ["0"], "You have none.") == "found"
-    # Shares: either of a pair (left or used); "out of usage" may be 100 % used.
-    assert found("pct", ["85", "15"], "team-a has 15 % left") == "found"
-    assert found("pct", ["100"], "work is out of usage") == "can't tell"
-    assert found("pct", ["12"], "personal at 40% used") == "not found"
-    # Names: exact case; quoted names only in quotes; another case or spelling leaves it open.
-    assert found("name", ['"work"'], "“work” is out; “Work” has none") == "found"
-    assert found("name", ['"Work"'], "“work” is out") == "can't tell"
-    assert found("name", ["team-a"], "team a is near") == "can't tell"
-    assert found("name", ["checkout-tests"], "it asks", "What the answer rests on (rows):\n- “checkout-tests” · asks you") == "found"
-    assert code_check("name", ["api"], "x", "- “api”")[1] == "in the rows under it"
-    assert found("name", ["blog-rss"], "nothing here") == "not found"
-    # Text: any of its forms; some of its words leave it open.
-    assert found("text", ["Scheduled work"], "Settings › Advanced › Scheduled work") == "found"
-    assert found("text", ["What Bot remembers"], "see the remembers list") == "can't tell"
-    assert found("text", ["Scheduled work"], "nothing like it") == "not found"
     # Parsing: stacked headers share a body; "all" comes first; checks leave the shown text.
     lists = parse_checklists(
         "# t\n\n## 4 · devon\n## 8 · devon\n\n- must: 5 in all. {num 5}\n- extra: Release 3.2. {name Release 3.2}\n"
@@ -1007,52 +976,27 @@ def sheet_selftest() -> None:
     assert cl["items"][1]["checks"] == [("num", ["5"])] and cl["kind"] == "short" and cl["false"] == ["tasks given."]
     assert checklist_for(lists, "8", "devon")["items"][0]["text"] == "5 in all."
     assert checklist_for(lists, "9", "devon") is None and checklist_for(lists, "4", "sam")["items"][0]["required"]
-    # The measured shape: the kind and its limit, ";" and commas, words said twice, a cut-off end.
-    m = measure("How many pools?", "There are 5; one made; four automatic. The four automatic pools are empty now. "
-                                   "The four automatic pools are empty now")
-    assert (m["kind"], m["limit"], m["semicolons"], m["cut"]) == ("short", 80, 2, True), m
-    assert m["twice"] == "the four automatic pools are empty", m
-    assert measure("thx", "Anytime.")["kind"] == "social" and measure("what's in a report", "x.")["limit"] == 100
-    assert question_kind("ok remind me then") == "open" and question_kind("was braucht mich gerade") == "open"
-    assert measure("q", "a, b, c, d, e, f, g, h.")["commas"] == 7
-    # R1: the first sentence holds a required item, by the items' own checks on that sentence only.
-    pools = checklist_for(parse_checklists("## 4 · devon\n\n- must: 5 pools. {num 5}\n- must: Release 3.2 made. "
-                                           "{name Release 3.2}\n- must: Said plainly.\n- extra: infra. {name infra}\n"),
-                          "4", "devon")
-    held = first_holds(pools, "How many pools?", "There are 5 pools. Release 3.2 is yours.")
-    assert (held["status"], held["note"], held["yes_no"]) == ("found", "item 1", False), held
-    held = first_holds(pools, "How many pools?", "Here is a summary of your pools. There are 5, and Release 3.2.")
-    assert held["status"] == "can't tell" and "item 3 without a code check" in held["note"], held
-    strict = {**pools, "items": pools["items"][:2] + pools["items"][3:]}
-    held = first_holds(strict, "How many pools?", "Here is a summary of your pools. There are 5.")
-    assert held["status"] == "not found" and "paraphrase" in held["note"], held
-    assert first_holds(strict, "How many pools?", "You have a few pools, infra too.")["status"] == "can't tell"
-    held = first_holds(strict, "Is anyone waiting on me?", "No one is waiting. You have 5 pools.")
-    assert (held["status"], held["yes_no"], held["opens"]) == ("found", True, "No"), held
-    held = first_holds(strict, "Is anyone waiting on me?", "I see the Floor is open.")
-    assert (held["status"], held["yes_no"], held["opens"]) == ("not found", True, ""), held
-    assert first_holds(None, "ist es fertig?", "Ja, es ist fertig.")["opens"] == "Ja"
-    held = first_holds(strict, "is the feed thing done?", "The feed thing is not done.")
-    assert (held["status"], held["implied"]) == ("can't tell", "not"), held
-    held = first_holds(strict, "Is anyone waiting on me?", "I cannot confirm if anyone is waiting.")
-    assert (held["status"], held["implied"]) == ("not found", ""), held
-    assert not first_holds(None, "do it", "Done.")["yes_no"] and not first_holds(None, "was braucht mich", "x")["yes_no"]
-    held = first_holds(strict, "List my pools.", "Here are your pools:\nmore text",
-                       "What the answer rests on (rows):\n- “Release 3.2”")
-    assert held["status"] == "found" and "lead-in" in held["note"], held
-    assert first_holds(strict, "List my pools.", "Here are your pools.", "- “Release 3.2”")["status"] == "not found"
-    assert first_holds(None, "what's in a report", "x.")["status"] == "no checklist"
-    # The sheet: checklist, code's findings, the false and readable rules; --out leaves the run alone.
+    # The sheet: checklist, the truth, the false and readable rules; --out leaves the run alone.
     global EVIDENCE, CHECKLISTS
     keep = (EVIDENCE, CHECKLISTS)
     with tempfile.TemporaryDirectory() as tmp:
         EVIDENCE, CHECKLISTS = pathlib.Path(tmp), pathlib.Path(tmp) / "checklists.md"
         CHECKLISTS.write_text("## 66 · maya\n\n- must: Three a day: 9:00 AM, 1:00 PM, 6:00 PM. {time 9:00} {time 13:00} "
-                              "{time 18:00}\n- extra: Quiet hours.\n- false: Every hour.\n- not false: Weekends.\n")
+                              "{time 18:00}\n- extra: Quiet hours.\n- false: Every hour.\n- not false: Weekends.\n"
+                              "\n## 66 · longrun\n\n- means: Three a day here, 8:30 AM first.\n- must: 8:30 AM.\n"
+                              "- false: 9:00 AM given.\n")
         cases_path, folder, _, _ = paths("9.9.8")
-        rows = [{"run_facts": {"cases": 2}}, {"fixture_truth": "maya", "file": "maya.md", "now": "Tue 1:05 PM"},
+        doc = pathlib.Path(tmp) / "maya.md"
+        doc.write_text("# Maya\n\n## Persona\n\nShe asks.\n\n## Data setup (fixture spec)\n\n| Accounts | Work Max |\n"
+                       "\n### Clock\n\n1:05 PM.\n\n## Single questions\n\n| M1 | Facts: none |\n")
+        rows = [{"run_facts": {"cases": 2}}, {"fixture_truth": "maya", "file": str(doc), "now": "Tue 1:05 PM"},
                 {"bank": "must", "row": "66", "fixture": "maya", "screen": "Bot", "question": "How often?",
-                 "must": "times", "fails_if": "interval", "reply": "Three a day, at 9:00 AM, 1:00 and 6:00 PM.",
+                 "must": "Three a day. **Sam:** no reports yet. **Maya:** 9, 1 and 6.", "fails_if": "interval",
+                 "reply": "Three a day, at 9:00 AM, 1:00 and 6:00 PM.",
+                 "rows": "", "structured": [], "complaint": True, "ms": 9},
+                {"fixture_truth": "longrun", "truth": "# Fixture L\n\n- Reports at 8:30 AM.", "now": "Wed 2:30 PM"},
+                {"bank": "must", "row": "66", "fixture": "longrun", "screen": "Bot", "question": "How often?",
+                 "must": "Maya's own: SECRET-MAYA-TIMES", "fails_if": "SECRET-MAYA-FAILS", "reply": "At 8:30 AM.",
                  "rows": "", "structured": [], "complaint": True, "ms": 9},
                 {"bank": "must", "row": "1", "fixture": "maya", "screen": "Bot", "question": "Whats in your memory?",
                  "must": "items", "fails_if": "-", "reply": "You told me 3 things; I noticed 1; see Memory",
@@ -1063,29 +1007,40 @@ def sheet_selftest() -> None:
         sheet = blind("9.9.8").read_text()
         assert sheet == out.read_text() and (folder / "key.json").exists()
         for want in ('"items": {"1": true', "readable_fails", "## The false rule", "## The readable rule",
-                     "pinned clock", "1. (required) Three a day", "time 9:00: found (in the reply)",
-                     "time 13:00: can't tell (said without AM or PM", "time 18:00: found",
+                     "pinned clock", "1. (required) Three a day: 9:00 AM, 1:00 PM, 6:00 PM.",
                      "2. (extra) Quiet hours.", "**False on this fixture**", "- Every hour.",
-                     "**Not false here:**", "R3 words: 10, limit 100", "R1 the first sentence: \"Three a day",
-                     "**Checklist:** none yet", "R2 the most \";\" in one sentence: 2", "R6 ends cut off: yes",
-                     "R1 the first sentence holds a required item: can't tell (item 1 partly in it)",
-                     "R1 the first sentence holds a required item: no checklist", "Passes: \"There are 5 pools"):
+                     "**Not false here:**", "**Checklist:** none yet", "Passes: \"There are 5 pools",
+                     "**Must say:** Three a day. **Maya:** 9, 1 and 6.", "| Accounts | Work Max |", "### Clock",
+                     "**On this fixture the row means:** Three a day here, 8:30 AM first.", "- Reports at 8:30 AM."):
             assert want in sheet, want
+        # No automated match, no other fixture's part, nothing but the data setup of the doc.
+        for never in (": found", ": can't tell", "R3 words", "{time", "code:", "no reports yet", "She asks",
+                      "Facts: none", "Read `", "SECRET-MAYA"):
+            assert never not in sheet, never
         # merge still reads a run whose scorers wrote the new fields.
         ok = {"facts": "PASS", "false": False, "readable": True, "items": {"1": True}, "false_claims": [],
               "readable_fails": [], "why": "ok"}
         for f in ("run-a.json", "run-b.json"):
-            (folder / f).write_text(json.dumps({"1": ok, "2": ok}))
+            (folder / f).write_text(json.dumps({"1": ok, "2": ok, "3": ok}))
         verdicts = case_verdicts(load(folder / "key.json"), load(folder / "run-a.json"), load(folder / "run-b.json"), {})
         assert all(v["verdict"] == "PASS" for v in verdicts.values())
     EVIDENCE, CHECKLISTS = keep
+    # Parts per fixture, and every fixture's own truth in the repository.
+    assert for_fixture("All. **Rosa:** r. **Sam:** s (0.5.9).", "sam") == "All. **Sam:** s (0.5.9)."
+    assert for_fixture("**Rosa:** r. **Maya:** m.", "devon") == "-"
+    assert for_fixture("**tf-cleanup:** stuck.", "maya") == "**tf-cleanup:** stuck."
+    for fixture in ("maya", "devon", "priya", "rosa", "sam"):
+        assert "|" in truth_text(f"docs/qa/bot-personas/{fixture}.md", fixture), fixture
+    shared = "docs/qa/evidence/AJ-E3829/truth.md"
+    assert "Fixture B" in truth_text(shared, "gate") and "Memory v2" not in truth_text(shared, "gate")
+    assert truth_text(shared, "maintainer").startswith("## Memory v2")
     # The repo's own checklists parse, name only rows the gate scores, and check only literal facts.
     real = parse_checklists(CHECKLISTS.read_text(encoding="utf-8"))
     wanted = set(rows_to_score(MUST_PASS.read_text(encoding="utf-8"), MEMORY_ROWS.read_text(encoding="utf-8")))
     assert real and {row for row, _ in real} <= wanted, {row for row, _ in real} - wanted
     for (row, fixture), entry in real.items():
         assert entry["items"] or entry["means"] or entry["false"], (row, fixture)
-        assert fixture in ("all", "maya", "devon", "priya", "rosa", "sam", "gate", "maintainer", "longrun"), fixture
+        assert fixture in ("all", "maya", "devon", "priya", "rosa", "sam", "gate", "maintainer", "longrun", "install", "install_old"), fixture
         for item in entry["items"]:
             assert "{" not in item["text"] and item["text"], (row, fixture, item)
             for op, args in item["checks"]:
@@ -1093,9 +1048,100 @@ def sheet_selftest() -> None:
                     assert all(re.fullmatch(r"\d{1,2}:\d{2}", a) for a in args), (row, fixture, args)
 
 
+def data_selftest() -> None:
+    """The data comparison: same data passes, any difference refuses and is named."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        t = pathlib.Path(tmp)
+        told = {"id": "m1", "authority": "user", "kind": "note", "source_id": "persona-fixture",
+                "text": "web is my main project"}
+        noticed = {"id": "m2", "authority": "app", "kind": "observed", "source_id": None, "payload": "a"}
+        base = {"sam": {"now": "n", "files": {}, "varies": [], "tables": {
+            "accounts": [{"id": 1}],
+            "memory_records": [told, noticed],
+            "gyrus_nodes": [{"id": 1, "key": "memory:m1", "authority": "user", "kind": "memory"},
+                            {"id": 2, "key": "memory:m2", "authority": "app", "kind": "memory"}],
+            "gyrus_links": [{"id": 1, "src": 1, "dst": 2, "kind": "about"}],
+            "ai_log": [{"seq": 1, "stream": "usage", "verb": "read", "actor": "app"},
+                       {"seq": 2, "stream": "memory", "verb": "linked", "actor": "app", "payload": "{}"}],
+            "app_settings": [{"key": "bot.engine", "value": "apple"},
+                             {"key": "learning.events_split", "value": "about,act"}]}}}
+
+        def changed(edit) -> dict:
+            dump = json.loads(json.dumps(base))
+            edit(dump["sam"]["tables"])
+            return dump
+
+        def other_built(tb: dict) -> None:
+            tb["memory_records"][1]["payload"] = "b"
+            tb["gyrus_nodes"].insert(0, {"id": 9, "key": "event:x", "authority": "app", "kind": "event",
+                                         "props": '{"event": "action_observed"}'})
+            tb["ai_log"][1]["payload"] = '{"links": 2}'
+            tb["app_settings"][1]["value"] = "about"
+
+        dumps = {
+            "a": base,
+            "built": changed(other_built),
+            "told": changed(lambda tb: tb["memory_records"][0].update(text="api is my main project")),
+            "setting": changed(lambda tb: tb["app_settings"][0].update(value="local")),
+            "user_node": changed(lambda tb: tb["gyrus_nodes"][0].update(label="x")),
+            "log": changed(lambda tb: tb["ai_log"][0].update(verb="wrote")),
+        }
+        paths = {}
+        for name, dump in dumps.items():
+            paths[name] = t / f"{name}.json"
+            paths[name].write_text(json.dumps(dump))
+            (t / f"{name}.txt").write_text("bot-gate 9.9.9\n" + "\n".join(dump_lines(dump)) + "\n")
+        seeded, built = split(base["sam"])
+        assert [r["id"] for r in seeded["tables"]["memory_records"]] == ["m1"], seeded
+        assert [r["id"] for r in built["memory_records"]] == ["m2"] and len(built["gyrus_links"]) == 1, built
+        # Built rows that differ (with a node that moves the others' row
+        # ids) pass, and are listed under "built by the code under test".
+        why, said = compare(t / "a.txt", t / "built.txt", (paths["a"], paths["built"]))
+        assert why is None, why
+        assert said[0].startswith("built by the code under test"), said
+        for table in ("memory_records", "gyrus_nodes", "ai_log", "app_settings"):
+            assert any(f"sam.{table}:" in line for line in said), (table, said)
+        assert compare(paths["a"], paths["built"])[0] is None
+        # One told note changed on one head's dump refuses; so does any
+        # other seeded row, whatever its table.
+        for name in ("told", "setting", "user_node", "log"):
+            why = compare(t / "a.txt", t / f"{name}.txt")[0]
+            assert why and "differs on sam" in why, (name, why)
+        assert compare(t / "a.txt", t / "a.txt") == (None, [])
+        (t / "d.txt").write_text("bot-gate 0.5.212\nSCORING PENDING\n")
+        assert "names no fixture data" in compare(t / "a.txt", t / "d.txt")[0]
+    x = {"sam": {"now": "n", "tables": {"accounts": [{"id": 1}], "pools": []}, "files": {"f": "1"}}}
+    y = {"sam": {"now": "n", "tables": {"accounts": [{"id": 1}, {"id": 2}], "pools": []}, "files": {"f": "2"}}}
+    assert datadiff(x, x) == []
+    said = datadiff(x, y)
+    assert said[0] == "sam.accounts: 0 rows only in a, 1 only in b" and said[1] == '  b: {"id": 2}', said
+    assert said[-1] == "sam file f: content differs", said
+    total, lines = freeze()
+    assert len(lines) == len(FROZEN) and re.fullmatch(r"[0-9a-f]{64}", total), "every frozen file is there"
+
+
 def main(argv: list[str]) -> None:
     if argv[1:] == ["selftest"]:
         return selftest()
+    if argv[1:] == ["freeze"]:
+        total, lines = freeze()
+        print("\n".join(lines) + f"\nfreeze sha256 {total}")
+        return None
+    if len(argv) in (4, 6) and argv[1] == "compare":
+        paths = [pathlib.Path(p) for p in argv[2:]]
+        why, said = compare(paths[0], paths[1], tuple(paths[2:]) or None)
+        print(f"bot-gate compare: {why or 'OK (the same seeded data on every fixture)'}")
+        if said:
+            print("\n".join(said))
+        sys.exit(1 if why else 0)
+    if len(argv) == 3 and argv[1] == "datalines":
+        print("\n".join(dump_lines(json.loads(pathlib.Path(argv[2]).read_text(encoding="utf-8")))))
+        return None
+    if len(argv) == 4 and argv[1] == "datadiff":
+        said = datadiff(*(json.loads(pathlib.Path(p).read_text(encoding="utf-8")) for p in argv[2:]))
+        print("\n".join(said) or "the same data")
+        sys.exit(1 if said else 0)
     out = None
     if len(argv) == 5 and argv[1] == "blind" and argv[3] == "--out":
         out, argv = pathlib.Path(argv[4]).resolve(), argv[:3]

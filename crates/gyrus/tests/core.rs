@@ -349,3 +349,91 @@ fn uses_are_queued_then_applied_and_bring_an_archived_node_back() {
     );
     assert_eq!(snap.fingerprint(), rebuilt(&db).fingerprint());
 }
+
+/// 0.5.11: the current nodes of a kind ranked by an integer prop over
+/// every one (never the latest N), the ties at the cut whole, narrowed by
+/// subject prefix and by a link; a closed or archived node never counts.
+#[test]
+fn nodes_ranked_by_a_prop_over_every_one_with_the_ties_at_the_cut_whole() {
+    use gyrus::store::{Ranked, nodes_of_kind_ranked};
+    let db = db();
+    let graph = Graph::new(pack());
+    graph.build(&db.conn).unwrap();
+    let mut b = Batch::new();
+    let note = |key: &str, count: i64, subject: &str, at: i64| NewNode {
+        props: serde_json::json!({ "count": count, "subject": subject }),
+        ..NewNode::new("note", key, Label::Trusted(key.to_owned()), at)
+    };
+    // The oldest is the most counted; three tie on 2; one is closed.
+    b.node(note("note:old", 16, "project:api", 1_000))
+        .node(note("note:a", 2, "project:api", 5_000))
+        .node(note("note:b", 2, "session:web", 6_000))
+        .node(note("note:c", 2, "project:apix", 7_000))
+        .node(note("note:new", 1, "project:api", 9_000))
+        .node(note("note:gone", 99, "project:api", 9_500))
+        .node(node("project", "project:api", "api backend"))
+        .link(link("note:a", "about", "project:api"))
+        .link(link("note:new", "about", "project:api"));
+    b.op(Op::Close {
+        key: "note:gone".into(),
+        at: 9_900,
+    });
+    graph.write(&db.conn, &b, 10_000).unwrap();
+    let keys = |ranked: Ranked<'_>| -> Vec<String> {
+        nodes_of_kind_ranked(&db.conn, "note", ranked)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.key)
+            .collect()
+    };
+    let all = Ranked {
+        by: "count",
+        subject: None,
+        linked: None,
+        since: None,
+        limit: 2,
+    };
+    // The first two by count, and every node tied with the second.
+    assert_eq!(keys(all), ["note:old", "note:c", "note:b", "note:a"]);
+    assert_eq!(keys(Ranked { limit: 0, ..all }).len(), 0);
+    assert_eq!(
+        keys(Ranked { limit: 9, ..all }).len(),
+        5,
+        "the closed one never"
+    );
+    // A subject prefix: `project:api` takes `project:apix` too (a kind's
+    // prefix ends in `:`).
+    assert_eq!(
+        keys(Ranked {
+            subject: Some("project:api"),
+            limit: 9,
+            ..all
+        })
+        .len(),
+        4
+    );
+    assert_eq!(
+        keys(Ranked {
+            subject: Some("session:"),
+            ..all
+        }),
+        ["note:b"]
+    );
+    // Linked to a node, and stated since.
+    assert_eq!(
+        keys(Ranked {
+            linked: Some(("project:api", "about")),
+            limit: 9,
+            ..all
+        }),
+        ["note:a", "note:new"]
+    );
+    assert_eq!(
+        keys(Ranked {
+            since: Some(6_500),
+            limit: 9,
+            ..all
+        }),
+        ["note:c", "note:new"]
+    );
+}

@@ -154,7 +154,277 @@ pub fn card(
     reads: &dyn crate::features::ai::tools::reads::Reads,
     lang: crate::features::bot::dto::BotLang,
 ) -> (Vec<String>, Vec<Count>) {
+    let (lines, counts, _) = card_by(reads, lang, None);
+    (lines, counts)
+}
+
+/// A listing this long or more is slow (`card_slow` in the log).
+const SLOW_LISTING_MS: u64 = 100;
+
+/// How long each kind's last listing took, by its place in `KINDS`
+/// (`u64::MAX`: never timed): the app's, or a test thread's own (tests run
+/// at once).
+#[cfg(not(test))]
+static LISTINGS: [std::sync::atomic::AtomicU64; crate::features::ai::kinds::KINDS.len()] =
+    [const { std::sync::atomic::AtomicU64::new(u64::MAX) };
+        crate::features::ai::kinds::KINDS.len()];
+
+#[cfg(test)]
+thread_local! {
+    static LISTINGS: [std::cell::Cell<u64>; crate::features::ai::kinds::KINDS.len()] =
+        const { [const { std::cell::Cell::new(u64::MAX) }; crate::features::ai::kinds::KINDS.len()] };
+}
+
+/// `key`'s place in `KINDS`.
+fn place(key: &str) -> Option<usize> {
+    crate::features::ai::kinds::KINDS
+        .iter()
+        .position(|s| s.key == key)
+}
+
+/// Notes that `key`'s listing took `ms`.
+pub(crate) fn listing_took(key: &str, ms: u64) {
+    let Some(at) = place(key) else { return };
+    #[cfg(not(test))]
+    if let Some(slot) = LISTINGS.get(at) {
+        slot.store(ms, std::sync::atomic::Ordering::Relaxed);
+    }
+    #[cfg(test)]
+    LISTINGS.with(|all| {
+        if let Some(slot) = all.get(at) {
+            slot.set(ms);
+        }
+    });
+}
+
+/// Forgets every listing's time (this test thread's).
+#[cfg(test)]
+pub(crate) fn forget_listings() {
+    LISTINGS.with(|all| all.iter().for_each(|slot| slot.set(u64::MAX)));
+}
+
+/// How long `key`'s last listing took; `None`: never timed.
+fn listing_ms(key: &str) -> Option<u64> {
+    let at = place(key)?;
+    #[cfg(not(test))]
+    let ms = LISTINGS
+        .get(at)
+        .map(|slot| slot.load(std::sync::atomic::Ordering::Relaxed));
+    #[cfg(test)]
+    let ms = LISTINGS.with(|all| all.get(at).map(std::cell::Cell::get));
+    ms.filter(|ms| *ms != u64::MAX)
+}
+
+/// The kinds the card reads by listing whose listing was never timed.
+#[must_use]
+pub fn untimed() -> Vec<Of> {
+    crate::features::ai::kinds::KINDS
+        .iter()
+        .map(|spec| (spec, Of::of_kind(spec.kind)))
+        .filter(|(spec, of)| {
+            of.kinds_read().is_none()
+                && !matches!(of, Of::Projects | Of::Pools)
+                && listing_ms(spec.key).is_none()
+        })
+        .map(|(_, of)| of)
+        .collect()
+}
+
+/// Times each untimed kind's listing, one at a time, off the turn (the
+/// coordinator, 2026-12-23: turns that all start past the gathering limit
+/// never time one, so it stays "not read yet" for good). Before each,
+/// `give_way` is asked; true (another question started) ends it at once.
+/// Each listing holds what it reads only while it reads. How many were
+/// timed.
+pub fn time_untimed(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    give_way: &dyn Fn() -> bool,
+) -> usize {
+    let mut timed = 0;
+    for of in untimed() {
+        if give_way() {
+            break;
+        }
+        let Some(spec) = crate::features::ai::kinds::KINDS
+            .iter()
+            .find(|s| Of::of_kind(s.kind) == of)
+        else {
+            continue;
+        };
+        let read = std::time::Instant::now();
+        let _ = reads.listed(of);
+        #[cfg(test)]
+        if let Some((_, ms)) = SLOW_LATER.with(|slow| slow.get().filter(|(k, _)| *k == spec.key)) {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
+        let ms = u64::try_from(read.elapsed().as_millis()).unwrap_or(u64::MAX);
+        if ms > LISTING_LONG_MS {
+            tracing::warn!(kind = spec.key, ms, "bot: a timed listing ran past 60 s");
+        }
+        listing_took(spec.key, ms);
+        timed += 1;
+    }
+    timed
+}
+
+/// A timed listing this long is logged (the reviewer, 2026-12-23).
+const LISTING_LONG_MS: u64 = 60_000;
+
+/// The one listing timer ([`time_off_turn`]): at most one runs at a time,
+/// across every answer, so a slow or stuck listing never piles up
+/// threads (the reviewer, 2026-12-23).
+#[derive(Debug, Default)]
+pub struct OneTimer(std::sync::atomic::AtomicBool);
+
+impl OneTimer {
+    /// No timer running.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self(std::sync::atomic::AtomicBool::new(false))
+    }
+
+    /// Whether a timer runs now.
+    #[must_use]
+    pub fn running(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    /// Takes the timer, `None` when one runs.
+    fn take(&'static self) -> Option<TimerHeld> {
+        self.0
+            .compare_exchange(
+                false,
+                true,
+                std::sync::atomic::Ordering::AcqRel,
+                std::sync::atomic::Ordering::Acquire,
+            )
+            .ok()
+            .map(|_| TimerHeld(&self.0))
+    }
+}
+
+/// A taken [`OneTimer`], let go when dropped: at the timer's end, on its
+/// panic, or when its thread couldn't start.
+struct TimerHeld(&'static std::sync::atomic::AtomicBool);
+
+impl Drop for TimerHeld {
+    fn drop(&mut self) {
+        self.0.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// The app's listing timer.
+pub static TIMER: OneTimer = OneTimer::new();
+
+/// Starts [`time_untimed`] on its own thread over the reads `reads`
+/// makes, unless `timer` already runs; whether it started. A listing
+/// that never returns holds the timer, so background timing stops until
+/// the app restarts (accepted: one thread, never one per answer).
+pub fn time_off_turn<R, F>(timer: &'static OneTimer, reads: F, give_way: fn() -> bool) -> bool
+where
+    R: crate::features::ai::tools::reads::Reads,
+    F: FnOnce() -> R + Send + 'static,
+{
+    let Some(held) = timer.take() else {
+        return false;
+    };
+    std::thread::Builder::new()
+        .name("bot-listing-times".to_owned())
+        .spawn(move || {
+            let _held = held;
+            let reads = reads();
+            time_untimed(&reads, &give_way);
+        })
+        .is_ok()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's switches for the listing timer: run it on the turn's own
+    /// thread after the answer (its listing times are the thread's), and
+    /// make one kind's listing take this long there.
+    static LATER_HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static SLOW_LATER: std::cell::Cell<Option<(&'static str, u64)>> =
+        const { std::cell::Cell::new(None) };
+    /// The questions being answered on this test's thread.
+    static ASKING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// In this test, the listing timer runs on the turn's thread after its
+/// answer, and `slow`'s listing takes its ms there.
+#[cfg(test)]
+pub(crate) fn time_later_here(slow: Option<(&'static str, u64)>) {
+    LATER_HERE.with(|here| here.set(true));
+    SLOW_LATER.with(|later| later.set(slow));
+}
+
+/// Whether this test runs the listing timer on its own thread.
+#[cfg(test)]
+pub(crate) fn later_here() -> bool {
+    LATER_HERE.with(std::cell::Cell::get)
+}
+
+/// Questions being answered now ([`asking`]).
+#[cfg(not(test))]
+static ASKING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// While it lives, a question is being answered: the listing timer gives
+/// way ([`time_untimed`], [`asking_now`]).
+#[must_use]
+pub fn asking() -> Asking {
+    #[cfg(not(test))]
+    ASKING.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    #[cfg(test)]
+    ASKING.with(|n| n.set(n.get() + 1));
+    Asking(())
+}
+
+/// [`asking`]'s guard.
+pub struct Asking(());
+
+impl Drop for Asking {
+    fn drop(&mut self) {
+        #[cfg(not(test))]
+        ASKING.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+        #[cfg(test)]
+        ASKING.with(|n| n.set(n.get().saturating_sub(1)));
+    }
+}
+
+/// Whether a question is being answered now.
+#[must_use]
+pub fn asking_now() -> bool {
+    #[cfg(not(test))]
+    let now = ASKING.load(std::sync::atomic::Ordering::Acquire) > 0;
+    #[cfg(test)]
+    let now = ASKING.with(std::cell::Cell::get) > 0;
+    now
+}
+
+/// A kind the card has no count of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unread {
+    /// Its key.
+    pub key: &'static str,
+    /// Left out past the gathering limit (else its read failed).
+    pub by_limit: bool,
+}
+
+/// [`card`], its listings read only until `by` (a chat turn's gathering
+/// limit, the coordinator's ruling of 2026-12-23): past it, a kind whose
+/// listing is known slow or was never timed says "not read yet" on the
+/// card, never a count or none; a quick one is still read. Each kind with
+/// no count (left out, or its read failed) is returned.
+#[must_use]
+pub fn card_by(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    lang: crate::features::bot::dto::BotLang,
+    by: Option<std::time::Instant>,
+) -> (Vec<String>, Vec<Count>, Vec<Unread>) {
     use crate::features::ai::kinds::KINDS;
+    let mut not_read: Vec<Unread> = Vec::new();
+    // Their names on the card, in one line.
+    let mut unread: Vec<String> = Vec::new();
     let world = reads.world().ok().map(|w| (*w).clone());
     let mut said: Vec<String> = Vec::new();
     let mut counts: Vec<Count> = Vec::new();
@@ -179,13 +449,43 @@ pub fn card(
         let of = Of::of_kind(spec.kind);
         let Some(mut world) = world.clone() else {
             said.push(format!("{} couldn't read", spec.key));
+            not_read.push(Unread {
+                key: spec.key,
+                by_limit: false,
+            });
             continue;
         };
         if of.kinds_read().is_none() && !matches!(of, Of::Projects | Of::Pools) {
+            // Past the limit, a kind whose last listing was quick is still
+            // read (the reviewer's first condition: the quick parts are
+            // never cut); one known slow, or never timed, is left out.
+            if by.is_some_and(|by| std::time::Instant::now() >= by)
+                && listing_ms(spec.key).is_none_or(|ms| ms >= SLOW_LISTING_MS)
+            {
+                not_read.push(Unread {
+                    key: spec.key,
+                    by_limit: true,
+                });
+                unread.push(key_of(spec));
+                continue;
+            }
+            let read = std::time::Instant::now();
             world.listed = reads.listed(of).ok();
+            let ms = read.elapsed().as_millis();
+            listing_took(spec.key, u64::try_from(ms).unwrap_or(u64::MAX));
+            if ms >= u128::from(SLOW_LISTING_MS) {
+                crate::features::bot::debug_log::note(
+                    "card_slow",
+                    || serde_json::json!({ "kind": spec.key, "ms": u64::try_from(ms).unwrap_or(u64::MAX) }),
+                );
+            }
         }
         let Some(total) = counted(of, Said::Any, &world) else {
             said.push(format!("{} couldn't read", spec.key));
+            not_read.push(Unread {
+                key: spec.key,
+                by_limit: false,
+            });
             continue;
         };
         // Bot v3 §3.1 (the gate: "how are things" ended on "0 ports, 0
@@ -217,7 +517,10 @@ pub fn card(
     if !none.is_empty() {
         lines.push(format!("none: {}", none.join(", ")));
     }
-    (lines, counts)
+    if !unread.is_empty() {
+        lines.push(format!("not read yet: {}", unread.join(", ")));
+    }
+    (lines, counts, not_read)
 }
 
 /// The most projects the card names.

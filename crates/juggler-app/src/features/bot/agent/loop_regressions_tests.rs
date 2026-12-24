@@ -126,7 +126,9 @@ fn list_my_accounts_keeps_every_name() {
             "{name}: {said}"
         );
     }
-    assert!(said.starts_with("You have 4 accounts"), "{said}");
+    // D-200: "I have" stays as written (the tiers' holdings note sends it
+    // back once); every name stays, each cited.
+    assert!(said.starts_with("I have 4 accounts"), "{said}");
     assert_eq!(turn.rows.len(), 4, "{:?}", turn.rows);
 }
 
@@ -187,7 +189,8 @@ fn which_pool_has_the_most_tasks_keeps_a_right_draft() {
         fake.requests.borrow()[0].prompt
     );
     assert!(said.contains("Release"), "{}", why());
-    assert!(!said.contains("as shown in the records"), "{said}");
+    // D-200: the source clause stays as the model wrote it; the tiers'
+    // style note sends it back once, and the right draft stands.
     assert!(
         !said.contains("You made 2 pools"),
         "never the pools' count for a which question: {said}"
@@ -252,7 +255,9 @@ fn my_name_is_kept_after_an_unkept_claim() {
     let prompts = sent(&fake);
     assert!(prompts.len() >= 2, "{turn:?}");
     assert!(
-        prompts[1].contains("nothing was kept or forgotten"),
+        // Bot v3 §3.6: the tiers' done claim names the tool that didn't run.
+        prompts[1].contains("nothing was kept or forgotten")
+            || prompts[1].contains("remember did not run this turn"),
         "the unkept claim went back first: {}",
         prompts[1]
     );
@@ -467,6 +472,7 @@ fn a_stated_act_stands_only_with_its_call_in_the_log() {
                 memory_drafted: false,
                 acted: log.iter().any(|l| l.acts),
                 log,
+                refused_call: false,
                 listed: &[],
                 judge: Judge {
                     tone: true,
@@ -481,6 +487,7 @@ fn a_stated_act_stands_only_with_its_call_in_the_log() {
                 grounds: super::super::counted::Grounds::default(),
                 reports: None,
                 told: None,
+                tiers: false,
             },
         )
     };
@@ -640,7 +647,8 @@ fn a_clock_time_or_a_date_never_grounds_a_count() {
 /// the every-day schedule, then "I don't create reports on weekends
 /// anymore, as I've told you." (her old wish, kept only as a note). What
 /// Bot says of its own schedule is held to the Bot-reports node: that
-/// sentence never shows, the schedule's own sentences do.
+/// sentence never shows (0.5.11, D-200: nor the draft's other sentences,
+/// cut from it).
 #[test]
 fn a_schedule_claim_against_the_node_never_shows() {
     let (_dir, state) = crate::features::bot::tests::state();
@@ -661,8 +669,9 @@ fn a_schedule_claim_against_the_node_never_shows() {
         !said.contains("anymore") && !said.contains("no longer"),
         "{said}"
     );
+    // 0.5.11 (D-200): never the schedule's sentences cut from it either.
     assert!(
-        said.contains("9:00 AM, 1:00 PM, and 6:00 PM"),
+        !said.contains("9:00 AM, 1:00 PM, and 6:00 PM"),
         "{said} {turn:?}"
     );
     // 0.5.10 (run 10): the same claim said again never posts, and the

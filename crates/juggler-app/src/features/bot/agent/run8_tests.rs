@@ -92,6 +92,7 @@ impl Turn {
             memory_drafted: false,
             acted: false,
             log: &self.log,
+            refused_call: false,
             listed: &[],
             judge,
             accounts: &self.accounts,
@@ -103,6 +104,7 @@ impl Turn {
             grounds: super::super::counted::Grounds::default(),
             reports: None,
             told: self.told,
+            tiers: false,
         };
         if judge.fallback {
             return super::super::partial::passing(draft, &cx).ok_or(Refusal::Shape);

@@ -426,7 +426,12 @@ pub fn listed_for_bot(storage: &Storage, sort: &str, limit: u32, now_ms: i64) ->
         .page(&filter, None, limit)
         .unwrap_or_default();
     rows.sort_by(|a, b| b.rank().cmp(&a.rank()).then(b.id.cmp(&a.id)));
-    let (names, links) = names_for(storage, &rows);
+    bot_listed(storage, &rows, now_ms)
+}
+
+/// `rows` as the list shows each, with its predicate, in their order.
+fn bot_listed(storage: &Storage, rows: &[ItemRow], now_ms: i64) -> Vec<BotListed> {
+    let (names, links) = names_for(storage, rows);
     rows.iter()
         .filter_map(|row| {
             let item = row_of(storage, &names, &links, row, now_ms)?;
@@ -438,6 +443,24 @@ pub fn listed_for_bot(storage: &Storage, sort: &str, limit: u32, now_ms: i64) ->
             Some(BotListed { item, predicate })
         })
         .collect()
+}
+
+/// [`listed_for_bot`] for these nodes, in this order, as the list shows
+/// each (0.5.11: Bot's memory lines name the strongest Patterns,
+/// [`crate::features::ai::world::memories::strongest_patterns`], never the
+/// list's latest page re-sorted). Those the list doesn't show are left out.
+#[must_use]
+pub fn listed_for_bot_keys(storage: &Storage, keys: &[String], now_ms: i64) -> Vec<BotListed> {
+    if !storage.world().installed() {
+        return Vec::new();
+    }
+    let screen = storage.memory_screen();
+    let listed = screen.listed(listing());
+    let rows: Vec<ItemRow> = keys
+        .iter()
+        .filter_map(|key| listed.item(key).ok().flatten())
+        .collect();
+    bot_listed(storage, &rows, now_ms)
 }
 
 /// The filter the screen asked for.
@@ -1032,6 +1055,33 @@ pub fn node_key(storage: &Storage, key: &str) -> String {
     )
 }
 
+/// One memory the list shows, by its key, as the list shows it (0.5.11,
+/// item 7: Bot's last resort links it, and its link opens it here).
+/// `Ok(None)`: it is gone or isn't a memory the list shows.
+///
+/// # Errors
+///
+/// Storage failures.
+pub fn item(storage: &Storage, key: &str, now_ms: i64) -> AppResult<Option<BotMemoryItemInfo>> {
+    Ok(listed_item(storage, key, now_ms)?.map(|(_, item)| item))
+}
+
+fn listed_item(
+    storage: &Storage,
+    key: &str,
+    now_ms: i64,
+) -> AppResult<Option<(ItemRow, BotMemoryItemInfo)>> {
+    if !storage.world().installed() {
+        return Ok(None);
+    }
+    let screen = storage.memory_screen();
+    let Some(row) = screen.listed(listing()).item(key).map_err(storage_error)? else {
+        return Ok(None);
+    };
+    let (names, links) = names_for(storage, std::slice::from_ref(&row));
+    Ok(row_of(storage, &names, &links, &row, now_ms).map(|item| (row, item)))
+}
+
 /// One memory opened: read only now (the list never reads it).
 /// `Ok(None)`: it is gone (forgotten meanwhile) or isn't a memory.
 ///
@@ -1045,17 +1095,10 @@ pub fn detail(
     map: BotMemoryMapInfo,
     now_ms: i64,
 ) -> AppResult<Option<BotMemoryDetailInfo>> {
-    if !storage.world().installed() {
+    let Some((row, item)) = listed_item(storage, key, now_ms)? else {
         return Ok(None);
-    }
+    };
     let screen = storage.memory_screen();
-    let Some(row) = screen.listed(listing()).item(key).map_err(storage_error)? else {
-        return Ok(None);
-    };
-    let (names, links) = names_for(storage, std::slice::from_ref(&row));
-    let Some(item) = row_of(storage, &names, &links, &row, now_ms) else {
-        return Ok(None);
-    };
     let subject = row
         .record
         .as_ref()

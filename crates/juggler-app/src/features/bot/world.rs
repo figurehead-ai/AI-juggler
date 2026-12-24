@@ -204,6 +204,7 @@ pub(crate) fn empty_row(kind: BotRowKind, id: String, title: String) -> BotRowIn
         unlisted: None,
         about: None,
         memory_key: None,
+        noticed: false,
         need: None,
         windows: Vec::new(),
         used_note: None,
