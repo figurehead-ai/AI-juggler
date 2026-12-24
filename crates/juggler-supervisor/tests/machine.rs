@@ -97,7 +97,9 @@ fn live_reading() {
 /// machine counts other programs' turns: 2.6 ms at load 21, where alone it
 /// reads well under). Wall time is printed beside it. Under the lock the UI
 /// also reads: its CPU p95 inside the same budget, and never the disk
-/// listing (50–150 ms), which the wall-time maximum catches.
+/// listing (50–150 ms): no more than one tick over 20 ms of wall time
+/// (one pause of a loaded runner), and on the tick the listing is due, it
+/// runs in the disk half, after the lock.
 #[test]
 fn tick_cost_stays_inside_the_budget() {
     use cpu_time::ThreadTime;
@@ -140,10 +142,44 @@ fn tick_cost_stays_inside_the_budget() {
         "machine tick: CPU median {median} µs, p95 {p95} µs over 60 ticks (wall p95 {wall_p95} µs); under the lock p95 {locked_p95} µs, max {locked_max} µs"
     );
     assert!(p95 < 2_000, "p95 {p95} µs");
-    // Never the disk listing (50–150 ms) under the lock; the max allows
-    // scheduler jitter on a loaded machine.
     assert!(locked_p95 < 2_000, "lock held p95 {locked_p95} µs");
-    assert!(locked_max < 20_000, "lock held {locked_max} µs");
+    // Never the disk listing (50–150 ms) under the lock. In these 60 ticks
+    // the disk half is due on 4 (every 15th): a listing done under the
+    // lock on them reads over 20 ms on all 4, where one pause of a loaded
+    // runner reads so on one (main's CI once read 42 ms). So at most one
+    // tick may.
+    let slow = locked_wall.iter().filter(|&&wall| wall >= 20_000).count();
+    assert!(
+        slow <= 1,
+        "lock held over 20 ms on {slow} of 60 ticks (the longest {locked_max} µs)"
+    );
+    // The listing's own cadence (every 300th tick) falls in none of them,
+    // and would show in one tick only, which no count tells from a pause:
+    // on the 300th tick, the listing runs in the disk half, after the lock,
+    // and the lock's part costs no more CPU than any steady tick.
+    for i in 61..299 {
+        if let Some(mut work) = sampler.tick((i + 1) * 2_000) {
+            let volumes = work.volumes(&[std::env::temp_dir()]);
+            sampler.finish_disks(work, volumes);
+        }
+    }
+    let listed_before = sampler.relists();
+    let cpu = ThreadTime::now();
+    let work = sampler.tick(300 * 2_000);
+    let listing_tick_locked = cpu.elapsed().as_micros();
+    println!("the listing's tick: under the lock {listing_tick_locked} µs of CPU");
+    assert!(
+        listing_tick_locked < 2_000,
+        "the listing's tick held the lock {listing_tick_locked} µs of CPU"
+    );
+    let mut work = work.expect("the 300th tick hands out the disk half");
+    let volumes = work.volumes(&[std::env::temp_dir()]);
+    sampler.finish_disks(work, volumes);
+    assert_eq!(
+        sampler.relists(),
+        listed_before + 1,
+        "the 300th tick lists the disks, in the disk half"
+    );
 }
 
 /// Review of #67: a folder on a disk that isn't listed (here, a
