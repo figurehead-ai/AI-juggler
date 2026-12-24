@@ -643,6 +643,17 @@ pub fn run_from(
     }
     crate::features::bot::debug_log::note("context", || run.debug_context());
     let outcome = run.go(sink);
+    // The wall's own count at the end, beside the real time since the
+    // run began, so a log reader can check the two agree (the reviewer,
+    // 2026-12-23).
+    crate::features::bot::debug_log::note("run_used", || {
+        serde_json::json!({
+            "used_ms": run.used.ms,
+            "waited_ms": cx.waited_ms,
+            "run_ms": elapsed_ms(started),
+            "wall_ms": run.budget.wall_ms,
+        })
+    });
     let offset_hours = run.offset_with(cx.reads.world().ok().as_deref());
     let given = run.given_lines();
     RunEnd {
