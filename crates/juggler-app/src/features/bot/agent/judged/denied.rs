@@ -85,7 +85,6 @@ fn ends_word(low: &str, e: usize) -> bool {
     at(low, e).is_none_or(|c| !is_word(c))
 }
 
-/// One of `list` at `i`, in the list's order.
 /// A subject of `subjects` at `i`, a space, then one of `verbs` followed
 /// by a space: the verb's start and end.
 fn subject_then_verb(
@@ -128,6 +127,7 @@ fn negated_verb(
     }
 }
 
+/// One of `list` at `i`, in the list's order.
 fn one_of(low: &str, i: usize, list: &[&str]) -> Option<usize> {
     list.iter().find_map(|p| lit(low, i, p))
 }

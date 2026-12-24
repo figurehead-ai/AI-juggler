@@ -25,7 +25,6 @@ use super::types::{
     ASKED, ActForms, AliasKind, Family, KEEP, LinkKind, NodeKind, RecordKind, Said, Sort, Walk,
 };
 
-/// A project's sessions, two steps in.
 /// The run acts an App and a profile share, in this order (each kind adds
 /// its own after them).
 const RUN_ACTS_EN: [ActForms; 5] = [
@@ -36,6 +35,7 @@ const RUN_ACTS_EN: [ActForms; 5] = [
     ("close", "closed", "closing"),
 ];
 
+/// A project's sessions, two steps in.
 const SESSIONS_OF: Walk = Walk::inward("part_of", 2, 6).decay(0.6);
 
 /// Every node kind.

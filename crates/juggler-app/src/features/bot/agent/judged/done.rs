@@ -180,8 +180,8 @@ pub(super) fn act_forms(low: &str, lang: BotLang) -> Vec<ActForms> {
     out
 }
 
-/// Whether a tool other than the answer that reads nothing only (one that
-/// acts or drafts) ran this turn.
+/// Whether a tool that acts or drafts ran this turn (the answer itself
+/// doesn't count).
 pub(super) fn acted(ran: &BTreeSet<String>) -> bool {
     use crate::features::ai::tools::{Access, registry};
     let tools = registry::shared();
