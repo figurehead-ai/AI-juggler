@@ -65,11 +65,11 @@ export function loginStateCopy(state: string | null | undefined): {
         headline: "Can't check right now",
         detail: "The sign-in check couldn't run. Sign in when online; nothing was changed.",
       };
-    // 0.5.11: the sign-in is kept in the Mac's Keychain, and it couldn't be asked.
+    // 0.5.11: the sign-in is kept in the system Keychain, and it couldn't be asked.
     case "keychain_unknown":
       return {
         headline: "Can't check right now",
-        detail: "Your Mac's Keychain couldn't be asked about this sign-in (it may be locked). Unlock your Mac and check again; nothing was changed.",
+        detail: "This computer's Keychain couldn't be asked about this sign-in (it may be locked). Unlock this computer and check again; nothing was changed.",
       };
     default:
       return { headline: "Waiting…", detail: "Not signed in yet. We detect it here once you finish." };

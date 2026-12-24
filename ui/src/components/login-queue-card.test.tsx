@@ -31,7 +31,7 @@ describe("AJ-E308 loginStateCopy — the seven states", () => {
     // 0.5.11: a Keychain that couldn't be asked says so, never "when online".
     const keychain = loginStateCopy("keychain_unknown");
     expect(keychain.headline).toBe("Can't check right now");
-    expect(keychain.detail).toContain("Your Mac's Keychain couldn't be asked");
+    expect(keychain.detail).toContain("This computer's Keychain couldn't be asked");
     expect(keychain.detail).not.toContain("online");
     expect(keychain.detail).not.toMatch(/signed out|logged out/i);
   });
