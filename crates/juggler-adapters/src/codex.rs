@@ -262,9 +262,12 @@ pub fn codex_login_state(state_dir: &Path) -> LoginState {
         // Keychain storage (`cli_auth_credentials_store = "keyring"`)
         // leaves no file: the entry's existence is the answer.
         crate::sign_in::CodexAuth::Missing => {
+            // 0.5.11: a keychain that couldn't tell is never a sign-out.
             #[cfg(target_os = "macos")]
-            if keychain_entry_exists(state_dir) {
-                return LoginState::SignedIn;
+            match keychain_item(state_dir) {
+                juggler_adapter::keychain::Item::Found => return LoginState::SignedIn,
+                juggler_adapter::keychain::Item::CantTell => return LoginState::KeychainCantTell,
+                juggler_adapter::keychain::Item::Missing => {}
             }
             LoginState::LoggedOut
         }
@@ -313,12 +316,14 @@ fn classify_auth(shape: &crate::sign_in::AuthShape) -> LoginState {
 /// account `cli|<first 16 hex of sha256(canonical home)>` (codex-rs
 /// `login/src/auth/storage.rs`). Existence only — `-w` is never passed.
 #[cfg(target_os = "macos")]
-fn keychain_entry_exists(state_dir: &Path) -> bool {
+fn keychain_item(state_dir: &Path) -> juggler_adapter::keychain::Item {
+    // A home whose canonical path can't be read names no item: couldn't
+    // tell (its listing was read just before).
     let Some(account) = keychain_account(state_dir) else {
-        return false;
+        return juggler_adapter::keychain::Item::CantTell;
     };
     // The keychain's one door: nothing runs in a lab or replica run.
-    juggler_adapter::keychain::item_exists("Codex Auth", Some(&account))
+    juggler_adapter::keychain::item("Codex Auth", Some(&account))
 }
 
 /// The Keychain account name Codex derives from a home directory.
@@ -359,6 +364,12 @@ pub fn probe_codex_identity(state_dir: &Path) -> juggler_adapter::IdentityProbe 
         LoginState::Unknown => {
             return IdentityProbe::Unverifiable {
                 reason: "Codex's sign-in file couldn't be read".into(),
+            };
+        }
+        // 0.5.11: the cause said as it is.
+        LoginState::KeychainCantTell => {
+            return IdentityProbe::Unverifiable {
+                reason: juggler_adapter::keychain::CANT_TELL_REASON.into(),
             };
         }
         LoginState::Partial

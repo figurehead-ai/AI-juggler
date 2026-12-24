@@ -631,6 +631,11 @@ fn import_writes_provenance_and_degraded_import_flags_e307() {
 
 #[test]
 fn isolation_check_six_rows_and_a_forced_fail_e308() {
+    // 0.5.11: the keychain holds no item for the copy (its check faked on
+    // this thread: `security`'s item-not-found; nothing runs).
+    let _no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     let work = tempfile::tempdir().unwrap();
     let stub = claude_stub(work.path());
     let state = app_state(work.path(), &stub);

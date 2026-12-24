@@ -55,6 +55,11 @@ fn codex_is_a_listed_provider() {
 
 #[test]
 fn a_codex_account_gets_its_own_home_and_real_sign_in_state() {
+    // 0.5.11: the keychain holds no item for its home (its check faked on
+    // this thread: `security`'s item-not-found; nothing runs).
+    let _no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     let work = tempfile::tempdir().unwrap();
     let state = app_state(work.path());
     let created =
@@ -151,6 +156,11 @@ fn a_codex_shell_alias_becomes_a_codex_candidate() {
 
 #[test]
 fn importing_a_codex_home_copies_it_and_leaves_the_original_alone() {
+    // 0.5.11: the keychain holds no item for its home (its check faked on
+    // this thread: `security`'s item-not-found; nothing runs).
+    let _no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     let work = tempfile::tempdir().unwrap();
     let state = app_state(work.path());
     let source = work.path().join(".codex-side");

@@ -503,6 +503,7 @@ pub const ENTRIES: &[Entry] = &[
             "crates/juggler-account/src/secrets.rs:set",
             "crates/juggler-account/src/secrets.rs:delete",
             "crates/juggler-platform/src/keychain.rs:item_exists",
+            "crates/juggler-platform/src/keychain.rs:item",
         ],
         never_shown: true,
         needed: super::needs::never,

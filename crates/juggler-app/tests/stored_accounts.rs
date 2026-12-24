@@ -602,3 +602,112 @@ fn a_profiles_own_sign_in_written_into_its_folder_doesnt_move_its_cli_app() {
         row.apps
     );
 }
+
+/// An open session on folder `folder` (its launch settings made here).
+fn open_session(state: &Arc<AppState>, folder: &str, cwd: &Path) -> juggler_core::model::SessionId {
+    use juggler_core::model::{
+        AccountId, InstanceKind, InstanceRecord, LaunchRecipe, MachineId, ProfileId, SessionId,
+        SessionStatus, Timestamp,
+    };
+    let storage = state.storage.lock().unwrap();
+    storage
+        .profiles()
+        .insert(&LaunchRecipe {
+            id: ProfileId::new(format!("rec-{folder}")),
+            name: "Main".into(),
+            account: AccountId::new(folder),
+            settings_overlay: Default::default(),
+            default_cwd: None,
+        })
+        .unwrap();
+    let session = SessionId::new(format!("s-{folder}"));
+    storage
+        .sessions()
+        .insert(&InstanceRecord {
+            id: session.clone(),
+            conversation: None,
+            profile: ProfileId::new(format!("rec-{folder}")),
+            machine: MachineId::new("this-mac"),
+            kind: InstanceKind::Terminal,
+            project: None,
+            cwd: cwd.to_path_buf(),
+            status: SessionStatus::Running,
+            started_at: Timestamp::now(),
+            last_activity: Some(Timestamp::now()),
+            usage: Default::default(),
+            attention: None,
+            running: None,
+            transcript_ref: None,
+            window: None,
+        })
+        .unwrap();
+    session
+}
+
+/// 0.5.11 (the lost Account links): a state file that can't be read, and
+/// a folder that isn't there (a drive not mounted), are "couldn't tell":
+/// the folder keeps its Account, and its open session that Account's
+/// pools. Only a definite answer moves it.
+#[cfg(unix)]
+#[test]
+fn an_unreadable_sign_in_or_a_missing_folder_keeps_the_account_and_its_pools() {
+    use juggler_app::features::pools;
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    let work = folder(&state, "Work", Some(("subject-a", "org-a")));
+    list_impl(&state).unwrap();
+    let account = links(&state)[&work].clone().expect("linked");
+    let session = open_session(&state, &work, dir.path());
+    let info = pools::pool_create_impl(&state, "Work account", None).unwrap();
+    let pool = info
+        .pools
+        .iter()
+        .find(|p| p.name == "Work account")
+        .unwrap()
+        .id
+        .clone();
+    pools::model::join_impl(
+        &state,
+        &pool,
+        &format!("account:{account}"),
+        "member",
+        None,
+        &[],
+    )
+    .unwrap();
+    let pools_of = || -> Vec<String> {
+        let mut ids: Vec<String> = pools::model::session_pools_impl(&state, session.as_str())
+            .unwrap()
+            .pools
+            .into_iter()
+            .map(|p| p.pool_id)
+            .collect();
+        ids.sort();
+        ids
+    };
+    let before = pools_of();
+    assert!(before.contains(&pool), "{before:?}");
+
+    let file = state_file(&state, &work);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let listed = list_impl(&state);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+    listed.unwrap();
+    assert_eq!(links(&state)[&work].as_deref(), Some(account.as_str()));
+    assert_eq!(pools_of(), before, "its pools stay");
+
+    // The folder isn't there just now: kept too.
+    let folder_dir = commands::find_account_arc(&state, &work).unwrap().state_dir;
+    let away = dir.path().join("away");
+    std::fs::rename(&folder_dir, &away).unwrap();
+    list_impl(&state).unwrap();
+    std::fs::rename(&away, &folder_dir).unwrap();
+    assert_eq!(links(&state)[&work].as_deref(), Some(account.as_str()));
+    assert_eq!(pools_of(), before);
+
+    // A readable file with no sign-in still unlinks.
+    std::fs::write(&file, r#"{"numStartups":1}"#).unwrap();
+    list_impl(&state).unwrap();
+    assert_eq!(links(&state)[&work], None, "signed out: in none");
+}

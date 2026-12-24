@@ -65,6 +65,12 @@ export function loginStateCopy(state: string | null | undefined): {
         headline: "Can't check right now",
         detail: "The sign-in check couldn't run. Sign in when online; nothing was changed.",
       };
+    // 0.5.11: the sign-in is kept in the system Keychain, and it couldn't be asked.
+    case "keychain_unknown":
+      return {
+        headline: "Can't check right now",
+        detail: "This computer's Keychain couldn't be asked about this sign-in (it may be locked). Unlock this computer and check again; nothing was changed.",
+      };
     default:
       return { headline: "Waiting…", detail: "Not signed in yet. We detect it here once you finish." };
   }
@@ -167,7 +173,7 @@ export function LoginQueueCard({
     ? "bg-success"
     : state === "expired" || state === "partial"
       ? "bg-warning"
-      : state === "unknown"
+      : state === "unknown" || state === "keychain_unknown"
         ? "bg-faint"
         : "bg-live animate-breathe";
 
@@ -179,7 +185,7 @@ export function LoginQueueCard({
   const redo = state === "expired" || state === "partial";
   const open = !ready && state !== "api_key";
   // Not signed in yet: what Start sign-in does; any other state its own words.
-  const waiting = !ready && !redo && !["api_key", "sso_pending", "unknown"].includes(state ?? "");
+  const waiting = !ready && !redo && !["api_key", "sso_pending", "unknown", "keychain_unknown"].includes(state ?? "");
   return (
     <div className="flex flex-col gap-4" data-testid="login-queue-card" data-state={state ?? "unknown"}>
       <LoginStatus redo={redo} waiting={waiting} mark={mark} headline={copy.headline} detail={copy.detail} label={label} providerName={providerName} loginNote={loginNote} />

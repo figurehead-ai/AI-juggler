@@ -67,35 +67,167 @@ pub fn off() -> Option<&'static str> {
     })
 }
 
+/// 0.5.11: the words for a sign-in read the Keychain couldn't answer.
+pub const CANT_TELL_REASON: &str = "the Mac's Keychain couldn't be asked just now";
+
+/// What the keychain says of a generic password item, by its service and
+/// account only (its secret is never asked for).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Item {
+    /// It's there.
+    Found,
+    /// It isn't: the only definite "no".
+    Missing,
+    /// 0.5.11: this run couldn't tell (the keychain is [`off`], locked or
+    /// refusing to ask, the tool didn't start or didn't answer in time).
+    /// Never a "no": a sign-in read on it isn't a sign-out.
+    CantTell,
+}
+
 /// Whether the keychain holds a generic password item for `service` (and
 /// `account`, when given), without reading its secret (`-w` is never
-/// passed). `false` when the keychain is [`off`]: nothing is run.
+/// passed). `false` when the keychain is [`off`] or can't tell: nothing is
+/// run when it's off. A caller for whom "no" moves or unlinks something
+/// reads [`item`] instead.
 #[must_use]
 pub fn item_exists(service: &str, account: Option<&str>) -> bool {
-    if off().is_some() {
-        return false;
+    item(service, account) == Item::Found
+}
+
+/// [`item_exists`], three ways: [`Item::CantTell`] when the keychain is
+/// [`off`] (nothing is run) or the check fails.
+#[must_use]
+pub fn item(service: &str, account: Option<&str>) -> Item {
+    item_with(off(), || item_on_system(service, account))
+}
+
+/// [`item`]'s rule: `off` says nothing is run; a test's faked answer on
+/// this thread ([`answer_on_this_thread`]) stands first.
+fn item_with(off: Option<&'static str>, run: impl FnOnce() -> Item) -> Item {
+    #[cfg(any(test, feature = "test-support"))]
+    if let Some(item) = FAKE.with(std::cell::Cell::get) {
+        return item;
     }
-    item_exists_on_system(service, account)
+    if off.is_some() {
+        return Item::CantTell;
+    }
+    run()
+}
+
+/// Whether a test's answer stands on this thread
+/// (`answer_on_this_thread`, test builds only): a cache of answers
+/// neither reads nor keeps one then. Always `false` in a shipped build.
+#[must_use]
+pub fn faked_here() -> bool {
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        FAKE.with(std::cell::Cell::get).is_some()
+    }
+    #[cfg(not(any(test, feature = "test-support")))]
+    {
+        false
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+thread_local! {
+    static FAKE: std::cell::Cell<Option<Item>> = const { std::cell::Cell::new(None) };
+}
+
+/// Test only (the `test-support` feature, dev-dependencies alone turn it
+/// on): until the guard drops, every check on this thread answers `item`,
+/// running nothing and reaching no keychain (`Missing` is `security`'s
+/// item-not-found, exit 44).
+#[cfg(any(test, feature = "test-support"))]
+pub fn answer_on_this_thread(item: Item) -> Answering {
+    Answering(FAKE.with(|fake| fake.replace(Some(item))))
+}
+
+/// [`answer_on_this_thread`]'s guard: the answer before it comes back.
+#[cfg(any(test, feature = "test-support"))]
+#[derive(Debug)]
+#[must_use = "the faked answer ends when this is dropped"]
+pub struct Answering(Option<Item>);
+
+#[cfg(any(test, feature = "test-support"))]
+impl Drop for Answering {
+    fn drop(&mut self) {
+        FAKE.with(|fake| fake.set(self.0));
+    }
+}
+
+/// How a `security find-generic-password` run ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ran {
+    /// It exited with this code (`None`: stopped by a signal).
+    Exited(Option<i32>),
+    /// It didn't start.
+    NotStarted,
+    /// It didn't answer within [`WAIT`] (it was stopped).
+    TimedOut,
+}
+
+/// `security`'s exit code when the item isn't there. `security` exits
+/// with the low byte of the `OSStatus` it got; its man page doesn't list
+/// codes, so this is from `Security.framework/Headers/SecBase.h`:
+/// `errSecItemNotFound = -25300`, and `-25300 & 0xFF == 44`. Every other
+/// failure is "couldn't tell", e.g. `errSecInteractionNotAllowed`
+/// (-25308, exit 36: a locked keychain that may not ask) and
+/// `errSecAuthFailed` (-25293, exit 51).
+const ITEM_NOT_FOUND: i32 = 44;
+
+/// The longest a check may take: a keychain that hangs is "couldn't
+/// tell", never a hung read.
+#[cfg(target_os = "macos")]
+const WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// What a run's end says.
+const fn item_of(ran: Ran) -> Item {
+    match ran {
+        Ran::Exited(Some(0)) => Item::Found,
+        Ran::Exited(Some(ITEM_NOT_FOUND)) => Item::Missing,
+        Ran::Exited(_) | Ran::NotStarted | Ran::TimedOut => Item::CantTell,
+    }
 }
 
 #[cfg(target_os = "macos")]
-fn item_exists_on_system(service: &str, account: Option<&str>) -> bool {
+fn item_on_system(service: &str, account: Option<&str>) -> Item {
     let mut command = crate::process::helper(SECURITY);
     command.args(["find-generic-password", "-s", service]);
     if let Some(account) = account {
         command.args(["-a", account]);
     }
-    command
+    let child = command
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
+        .spawn();
+    let Ok(mut child) = child else {
+        return item_of(Ran::NotStarted);
+    };
+    let deadline = std::time::Instant::now() + WAIT;
+    let ran = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Ran::Exited(status.code()),
+            Ok(None) if std::time::Instant::now() < deadline => {
+                // poll: waits for `security` to answer, bounded by WAIT (5 s).
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Ok(None) | Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break Ran::TimedOut;
+            }
+        }
+    };
+    item_of(ran)
 }
 
+/// Off macOS there's no such keychain item to look for: a definite "no"
+/// (a sign-in read there is the files' alone).
 #[cfg(not(target_os = "macos"))]
-fn item_exists_on_system(_service: &str, _account: Option<&str>) -> bool {
-    false
+fn item_on_system(_service: &str, _account: Option<&str>) -> Item {
+    Item::Missing
 }
 
 /// macOS's keychain tool, by absolute path (existence probes only).
@@ -105,6 +237,36 @@ const SECURITY: &str = "/usr/bin/security";
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 0.5.11: only `security`'s item-not-found exit is a "no"; any other
+    /// failure, a tool that didn't start or answer, and a keychain kept
+    /// off (nothing run) are "couldn't tell". No real keychain is asked.
+    #[test]
+    fn only_item_not_found_says_an_item_isnt_there() {
+        assert_eq!(item_of(Ran::Exited(Some(0))), Item::Found);
+        assert_eq!(item_of(Ran::Exited(Some(44))), Item::Missing);
+        for code in [Some(36), Some(51), Some(1), Some(128), None] {
+            assert_eq!(item_of(Ran::Exited(code)), Item::CantTell, "{code:?}");
+        }
+        assert_eq!(item_of(Ran::NotStarted), Item::CantTell);
+        assert_eq!(item_of(Ran::TimedOut), Item::CantTell);
+        let mut ran = false;
+        let off = item_with(Some("AIJ_NO_KEYCHAIN is set"), || {
+            ran = true;
+            Item::Found
+        });
+        assert_eq!((off, ran), (Item::CantTell, false));
+        assert_eq!(item_with(None, || Item::Missing), Item::Missing);
+        // A test's faked answer stands first, and ends with its guard.
+        {
+            let _fake = answer_on_this_thread(Item::Missing);
+            assert_eq!(item_with(Some("off"), || Item::Found), Item::Missing);
+        }
+        assert_eq!(item_with(Some("off"), || Item::Found), Item::CantTell);
+        // Off macOS, "no item" stays definite.
+        #[cfg(not(target_os = "macos"))]
+        assert_eq!(item_on_system("svc", None), Item::Missing);
+    }
 
     #[test]
     fn a_lab_or_a_forced_run_never_reaches_the_keychain() {

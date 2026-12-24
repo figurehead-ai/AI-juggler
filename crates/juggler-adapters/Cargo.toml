@@ -44,6 +44,8 @@ juggler-platform = { version = "0.5.0", path = "../juggler-platform" }
 juggler-handover = { version = "0.5.0", path = "../juggler-handover" }
 # D-128: the compat tests resolve a remote section as the app does.
 juggler-remote-config = { version = "0.5.0", path = "../juggler-remote-config" }
+# 0.5.11: the keychain's answer faked on a test's thread (nothing run).
+juggler-platform = { version = "0.5.0", path = "../juggler-platform", features = ["test-support"] }
 tempfile = { workspace = true }
 
 [[bin]]

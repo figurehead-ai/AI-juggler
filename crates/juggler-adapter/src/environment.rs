@@ -50,6 +50,11 @@ pub enum LoginState {
     /// The probe itself failed (unreadable dir) — NEVER renders as
     /// [`LoginState::LoggedOut`] (AJ-E308 Req.1).
     Unknown,
+    /// 0.5.11: unknown because the Mac's Keychain, where the sign-in is
+    /// kept, couldn't be asked (locked, no answer, kept off): the cause
+    /// carried beside [`LoginState::Unknown`] so each reader says it
+    /// (never a sign-out, as Unknown).
+    KeychainCantTell,
 }
 
 impl LoginState {
@@ -58,9 +63,12 @@ impl LoginState {
     pub fn probe(self) -> LoginProbe {
         match self {
             Self::SignedIn | Self::ApiKey => LoginProbe::LoggedIn,
-            Self::Partial | Self::Expired | Self::SsoPending | Self::LoggedOut | Self::Unknown => {
-                LoginProbe::LoggedOut
-            }
+            Self::Partial
+            | Self::Expired
+            | Self::SsoPending
+            | Self::LoggedOut
+            | Self::Unknown
+            | Self::KeychainCantTell => LoginProbe::LoggedOut,
         }
     }
 
@@ -287,6 +295,7 @@ mod tests {
             LoginState::SsoPending,
             LoginState::LoggedOut,
             LoginState::Unknown,
+            LoginState::KeychainCantTell,
         ] {
             assert_eq!(state.probe(), LoginProbe::LoggedOut, "{state:?}");
         }

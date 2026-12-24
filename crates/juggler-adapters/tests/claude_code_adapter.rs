@@ -139,8 +139,50 @@ fn prepare_account_creates_private_isolated_dir() {
     assert_eq!(env, env_again);
 }
 
+/// 0.5.11: a Keychain that couldn't be asked is never a sign-out: a
+/// folder whose state file names a sign-in is "the Keychain can't tell";
+/// one whose state file says for sure no one is signed in here (none in
+/// the folder, or one with no `oauthAccount`) is signed out.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_keychain_that_cant_be_asked_leaves_only_the_state_file_to_settle_it() {
+    let _locked = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::CantTell,
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let adapter = ClaudeCodeAdapter::new();
+    let state = dir.path().join("cfg");
+    std::fs::create_dir_all(&state).unwrap();
+    assert_eq!(
+        adapter.login_state(&state),
+        LoginState::LoggedOut,
+        "no state file"
+    );
+    std::fs::write(
+        state.join(".claude.json"),
+        r#"{"hasCompletedOnboarding":true}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        adapter.login_state(&state),
+        LoginState::LoggedOut,
+        "no sign-in in it"
+    );
+    std::fs::write(
+        state.join(".claude.json"),
+        r#"{"oauthAccount":{"accountUuid":"u-1"}}"#,
+    )
+    .unwrap();
+    assert_eq!(adapter.login_state(&state), LoginState::KeychainCantTell);
+}
+
 #[test]
 fn login_state_is_metadata_only() {
+    // 0.5.11: the keychain holds no item for it (its check faked on this
+    // thread: `security`'s item-not-found; nothing runs).
+    let _no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     let dir = tempfile::tempdir().unwrap();
     let state = dir.path().join("acct");
     let adapter = ClaudeCodeAdapter::new();

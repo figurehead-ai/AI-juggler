@@ -510,12 +510,28 @@ fn wait_for(done: impl Fn() -> bool) {
     assert!(done(), "timed out");
 }
 
+/// The stand-in's worker pid, once its file holds one: the stand-in's
+/// shell makes the file before it writes the pid, so a read between the
+/// two found it empty (a busy machine). Waits at most 10 s.
 fn worker(dir: &Path) -> u32 {
-    std::fs::read_to_string(dir.join(".worker.pid"))
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap()
+    let read = || {
+        std::fs::read_to_string(dir.join(".worker.pid"))
+            .ok()?
+            .trim()
+            .parse()
+            .ok()
+    };
+    let until = Instant::now() + Duration::from_secs(10);
+    loop {
+        if let Some(pid) = read() {
+            return pid;
+        }
+        assert!(
+            Instant::now() < until,
+            "timed out: the worker's pid file held no pid after 10 s"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 #[test]

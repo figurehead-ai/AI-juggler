@@ -164,6 +164,11 @@ fn two_accounts_never_share_a_home() {
 
 #[test]
 fn login_state_reads_field_shape_only() {
+    // 0.5.11: the keychain holds no item for it (its check faked on this
+    // thread: `security`'s item-not-found; nothing runs).
+    let _no_item = juggler_platform::keychain::answer_on_this_thread(
+        juggler_platform::keychain::Item::Missing,
+    );
     let dir = tempfile::tempdir().unwrap();
     let state = dir.path().join("acct");
     let adapter = CodexAdapter::new();

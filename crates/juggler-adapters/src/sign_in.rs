@@ -330,9 +330,10 @@ pub(crate) fn hermes_signed_in(home: &Path) -> Option<bool> {
 
 /// Whether this Mac's Keychain holds Muse Code's sign-in item, by its
 /// service and account only: its secret is never asked for (no `-w`, no
-/// `-g`). `false` when this run keeps away from the keychain.
-pub(crate) fn muse_keychain_item() -> bool {
-    juggler_adapter::keychain::item_exists(MUSE_KEYCHAIN_SERVICE, Some(MUSE_KEYCHAIN_ACCOUNT))
+/// `-g`). Couldn't tell when this run keeps away from the keychain, or it
+/// didn't answer (0.5.11).
+pub(crate) fn muse_keychain_item() -> juggler_adapter::keychain::Item {
+    juggler_adapter::keychain::item(MUSE_KEYCHAIN_SERVICE, Some(MUSE_KEYCHAIN_ACCOUNT))
 }
 
 /// The shape of `auth.json` the probe needs — field names and presence;

@@ -25,6 +25,7 @@ pub(crate) fn in_place_isolation_rows(
         id: "in_place_folder_present",
         label: "Uses your folder where it is".into(),
         pass: dir.is_dir(),
+        cant_check: false,
         detail: format!("{}", dir.display()),
     }];
     let ours = [
@@ -38,6 +39,7 @@ pub(crate) fn in_place_isolation_rows(
         id: "in_place_no_juggler_files",
         label: "AI Juggler put nothing of its own in your folder".into(),
         pass: untouched,
+        cant_check: false,
         detail: "its launch settings and usage capture live in AI Juggler's own folder".into(),
     });
     let adapter = state
@@ -60,6 +62,7 @@ pub(crate) fn in_place_isolation_rows(
         id: "launch_env_managed_only",
         label: "Launch environment points only at this account's folder".into(),
         pass: env_ok,
+        cant_check: false,
         detail: if default_folder {
             format!(
                 "the default folder runs as {} runs it ({keys} unset)",
@@ -110,6 +113,7 @@ fn capture_row(
                 capture.key
             ),
             pass: value.as_deref() == Some(record.ours.as_str()) || !calls_us,
+            cant_check: false,
             detail: if value.as_deref() == Some(record.ours.as_str()) {
                 format!(
                     "{} in {} measures limits for terminal sessions",
@@ -126,6 +130,7 @@ fn capture_row(
             id: "in_place_settings_untouched",
             label: format!("Your {} doesn't call AI Juggler", capture.file),
             pass: !calls_us,
+            cant_check: false,
             detail: format!("{} is yours, as you set it", capture.key),
         },
     })
