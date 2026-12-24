@@ -1106,12 +1106,7 @@ fn update_live(state: &Arc<AppState>) -> AppResult<bool> {
     }
     // 0.5.16: the one decision of each session's state, now that both the
     // tools' words and the tails' are in: every reader takes it from here.
-    still_running::add_subagents(
-        &mut now,
-        &crate::features::subagents::count::running_since(state),
-        crate::commands::now_millis(),
-    );
-    still_running::decide(&mut now);
+    still_running::settle(state, &mut now);
     let idle = live::inactive_ids(&all, &model);
     // 0.5.2 G45: what the conversation-index sessions did since the
     // last look, once a look has been made over the whole index.

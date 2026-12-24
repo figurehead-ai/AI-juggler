@@ -365,11 +365,19 @@ pub fn add_subagents<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
     }
 }
 
+/// The last word on each session of a look: its own subagents added
+/// ([`add_subagents`]), then its state decided ([`decide`]).
+pub fn settle<S: std::hash::BuildHasher>(state: &AppState, live: &mut HashMap<Live, LiveEntry, S>) {
+    let since = crate::features::subagents::count::running_since(state);
+    add_subagents(live, &since, crate::commands::now_millis());
+    decide(live);
+}
+
 /// The one decision: a session between turns, with something it started
 /// still at work, works in the background. Asking, a turn running, and
 /// "done, review it" stay (what still runs is said beside the last one);
-/// a turn nobody knows stays unknown ([`LiveEntry::word`] says the rest). After the tails' word on each
-/// (`asks::apply`).
+/// a turn nobody knows stays unknown ([`LiveEntry::word`] says the rest).
+/// After the tails' word on each (`asks::apply`).
 pub fn decide<S: std::hash::BuildHasher>(live: &mut HashMap<Live, LiveEntry, S>) {
     for entry in live.values_mut() {
         if entry.state == Some(State::Working) {
@@ -418,100 +426,82 @@ mod tests {
         }
     }
 
+    /// What `still` says: at work or not, short, beside a state, whole.
+    fn says(still: StillRunning, at_work: bool, short: &str, note: &str, hint: &str) {
+        let info = still.info().unwrap();
+        assert_eq!(
+            (info.at_work, &*info.short, &*info.note, &*info.hint),
+            (at_work, short, note, hint)
+        );
+    }
+
     #[test]
     fn what_still_runs_is_said_in_plain_words() {
-        let words = |still: StillRunning| {
-            let info = still.info().unwrap();
-            (info.at_work, info.short, info.note, info.hint)
-        };
-        let of = |at_work: bool, short: &str, note: &str, hint: &str| {
-            (at_work, short.into(), note.into(), hint.into())
-        };
         assert_eq!(StillRunning::default().info(), None);
-        assert_eq!(
-            words(still(1, 0, 0)),
-            of(
-                true,
-                "1 running",
-                "1 command still running",
-                "It finished its reply, and 1 command it started is still running."
-            )
+        says(
+            still(1, 0, 0),
+            true,
+            "1 running",
+            "1 command still running",
+            "It finished its reply, and 1 command it started is still running.",
         );
-        assert_eq!(
-            words(still(2, 1, 0)),
-            of(
-                true,
-                "2 running",
-                "2 commands still running",
-                "It finished its reply, and 2 commands it started are still running."
-            )
+        says(
+            still(2, 1, 0),
+            true,
+            "2 running",
+            "2 commands still running",
+            "It finished its reply, and 2 commands it started are still running.",
         );
-        assert_eq!(
-            words(still(0, 1, 1)),
-            of(
-                false,
-                "server on",
-                "server running",
-                "It finished its reply. A server it started is still running."
-            )
+        says(
+            still(0, 1, 1),
+            false,
+            "server on",
+            "server running",
+            "It finished its reply. A server it started is still running.",
         );
-        assert_eq!(
-            words(still(0, 0, 1)),
-            of(
-                false,
-                "1 left on",
-                "1 command left running",
-                "It finished its reply. 1 command it started has been running for more than 12 hours."
-            )
+        says(
+            still(0, 0, 1),
+            false,
+            "1 left on",
+            "1 command left running",
+            "It finished its reply. 1 command it started has been running for more than 12 hours.",
         );
     }
 
     #[test]
     fn its_subagents_are_said_with_its_commands() {
-        let words = |subagents, commands, subagents_left, left_on| {
-            let still = StillRunning {
-                subagents,
-                commands,
-                subagents_left,
-                left_on,
-                servers: 0,
-            };
-            let info = still.info().unwrap();
-            (info.at_work, info.short, info.note, info.hint)
+        let with = |subagents, commands, subagents_left| StillRunning {
+            subagents,
+            subagents_left,
+            ..still(commands, 0, 0)
         };
-        let of = |at_work: bool, short: &str, note: &str, hint: &str| {
-            (at_work, short.into(), note.into(), hint.into())
-        };
-        assert_eq!(
-            words(3, 0, 1, 0),
-            of(
-                true,
-                "3 running",
-                "3 subagents still running",
-                "It finished its reply, and 3 subagents it started are still running."
-            )
+        says(
+            with(3, 0, 1),
+            true,
+            "3 running",
+            "3 subagents still running",
+            "It finished its reply, and 3 subagents it started are still running.",
         );
-        assert_eq!(
-            words(3, 1, 0, 0),
-            of(
-                true,
-                "4 running",
-                "3 subagents and 1 command still running",
-                "It finished its reply, and 3 subagents and 1 command it started are still running."
-            )
+        says(
+            with(3, 1, 0),
+            true,
+            "4 running",
+            "3 subagents and 1 command still running",
+            "It finished its reply, and 3 subagents and 1 command it started are still running.",
         );
-        assert_eq!(
-            words(1, 0, 0, 0).3,
-            "It finished its reply, and 1 subagent it started is still running."
+        says(
+            with(1, 0, 0),
+            true,
+            "1 running",
+            "1 subagent still running",
+            "It finished its reply, and 1 subagent it started is still running.",
         );
-        assert_eq!(
-            words(0, 0, 1, 0),
-            of(
-                false,
-                "1 left on",
-                "1 subagent left running",
-                "It finished its reply. 1 subagent it started has been running for more than 12 hours."
-            )
+        says(
+            with(0, 0, 1),
+            false,
+            "1 left on",
+            "1 subagent left running",
+            "It finished its reply. 1 subagent it started has been running for more than 12 hours.",
         );
     }
 

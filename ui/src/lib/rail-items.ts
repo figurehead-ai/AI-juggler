@@ -200,8 +200,7 @@ export function sessionItem(row: InstanceInfo, projectName: (id: string | null) 
     : attention === "waiting_user" ? (exact && exact !== "asks_you" && exact !== "ended" ? null : "asks") : needOfAttention(attention);
   // D-117, the one rule (as the backend's `session_kind`): a need at level 0 is no need; a
   // parked session is calm (CI run 43777785232: its limit lit the folded rail, uncounted).
-  const needs = said !== null && attentionLevel({ need: said, parked: row.parked != null }) > 0 ? said : null;
-  const need = snoozed ? null : needs;
+  const needs = said !== null && attentionLevel({ need: said, parked: row.parked != null }) > 0 ? said : null, need = snoozed ? null : needs;
   const guessed: RailState = need === "asks" || need === "stuck" || need === "limit" || need === "resume" || need === "cut_off" ? "asks_you" : ended ? "ended" : ACTIVE.has(row.status) ? "working" : "idle";
   const state: RailState = snoozed && needs !== null ? (ended ? "ended" : "idle") : exact && isRailState(exact) ? exact : guessed;
   return {
@@ -341,8 +340,7 @@ export function itemsOf({ sessions, conversations, projects, seen, snoozed = () 
     if (need === item.need && hushed === (item.snoozed ?? null) && guessed === item.probably) return item;
     // The row's word follows the need (the 0.2 walk, F4: "Done, review it" on Home and in
     // the centre, "Working" on its rail row); D-117: with none, calm (unlit, as uncounted).
-    // Snoozed, it keeps its word (its page's header says it too) and is calm: not at work, not asking.
-    const state: RailState = hushed ? (item.live && item.state !== "ended" ? "idle" : "ended") : need === null ? calmState(item) : (NEED_STATE[need] ?? item.state);
+    const state: RailState = hushed ? (item.live && item.state !== "ended" ? "idle" : "ended") : need === null ? calmState(item) : (NEED_STATE[need] ?? item.state); // snoozed, it keeps its word (its page's header says it too) and is calm
     return { ...item, need, snoozed: hushed, state, probably: guessed, live: item.live || (item.session !== null && need !== null) };
   });
 }

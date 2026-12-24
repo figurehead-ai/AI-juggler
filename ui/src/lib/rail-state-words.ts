@@ -21,6 +21,17 @@ export function stateWord(state: RailState, probably = false): string {
   return state === "asks_you" ? asksWord(probably) : probably ? `Probably ${WORDS[state].toLowerCase()}` : WORDS[state];
 }
 
+/** The rail's states, as the legend explains them (AJ-E2104 Req.3). */
+export const LEGEND_STATES: { state: RailState; probably?: boolean; meaning: string }[] = [
+  { state: "asks_you", meaning: "waits on you: a question, a permission, its limit" },
+  { state: "asks_you", probably: true, meaning: "looks like it waits on you (worked out, not said)" },
+  { state: "working", meaning: "doing something now" },
+  { state: "working_background", meaning: "its turn ended, and something it started is still running" },
+  { state: "idle", meaning: "open, nothing happening" },
+  { state: "done_review", meaning: "finished something for you to look at" },
+  { state: "ended", meaning: "closed; History has it" },
+];
+
 /** A word that is one of the rail's states (a tool's own word, checked). */
 export function isRailState(word: string): word is RailState {
   return word in WORDS;

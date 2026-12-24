@@ -468,9 +468,14 @@ fn the_rows_dont_depend_on_the_page_size_and_none_repeats() {
 /// Two sessions in one repo of an account, `side` with one subagent its
 /// records never saw end.
 fn lab(root: &std::path::Path) -> (Arc<AppState>, String) {
+    lab_at(root, &at(1))
+}
+
+/// [`lab`], its records written at `when`.
+fn lab_at(root: &std::path::Path, when: &str) -> (Arc<AppState>, String) {
     let state = crate::test_support::claude_repo(root, &["plan", "side"], &|id, repo| {
         let line = |kind: &str, content: serde_json::Value| {
-            serde_json::json!({"type": kind, "sessionId": id, "cwd": repo, "timestamp": at(1),
+            serde_json::json!({"type": kind, "sessionId": id, "cwd": repo, "timestamp": when,
                 "message": {"role": kind, "content": content}})
             .to_string()
                 + "\n"
@@ -762,25 +767,7 @@ fn a_session_with_only_its_subagents_running_works_in_the_background() {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     let now = jiff::Timestamp::now().to_string();
-    let line = |id: &str, kind: &str, content: serde_json::Value| {
-        serde_json::json!({"type": kind, "sessionId": id, "timestamp": now,
-            "cwd": root.join("Dev/app"), "message": {"role": kind, "content": content}})
-        .to_string()
-            + "\n"
-    };
-    let state = crate::test_support::claude_repo(&root, &["plan", "side"], &|id, _| {
-        let mut text = line(id, "user", id.into());
-        if id == "side" {
-            text += &line(
-                id,
-                "assistant",
-                serde_json::json!([{"type": "tool_use", "id": "t1", "name": "Agent",
-                    "input": {"description": "Map the parsers", "prompt": "p", "subagent_type": "worker"}}]),
-            );
-        }
-        text
-    });
-    crate::features::conversations::tick(&state).unwrap();
+    let (state, account) = lab_at(&root, &now);
     let conversation = state
         .conversations
         .all()
@@ -788,7 +775,6 @@ fn a_session_with_only_its_subagents_running_works_in_the_background() {
         .into_iter()
         .find(|one| one.summary.id == "side")
         .unwrap();
-    let account = conversation.account_id.clone();
     // Followed once it is seen open, then read by the next look.
     let looked = || {
         look(&state, &account, Some(State::Idle));
@@ -814,13 +800,15 @@ fn a_session_with_only_its_subagents_running_works_in_the_background() {
     assert_eq!((started.sessions, started.subagents), (1, 1));
     assert_eq!(summary.working, 2, "as the rail's 0 + 1 + 1");
 
-    let ended = line(
-        "side",
-        "user",
-        serde_json::json!([{"type": "tool_result", "tool_use_id": "t1", "content": "Mapped"}]),
-    );
+    let ended = serde_json::json!({"type": "user", "sessionId": "side", "timestamp": now,
+        "message": {"role": "user", "content":
+            [{"type": "tool_result", "tool_use_id": "t1", "content": "Mapped"}]}});
     let path = &conversation.path;
-    std::fs::write(path, std::fs::read_to_string(path).unwrap() + &ended).unwrap();
+    std::fs::write(
+        path,
+        std::fs::read_to_string(path).unwrap() + &format!("{ended}\n"),
+    )
+    .unwrap();
     let (plan, side, row, summary) = looked();
     assert_eq!(side.state.as_deref(), Some("idle"));
     assert!(side.still_running.is_none());

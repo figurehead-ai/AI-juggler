@@ -268,7 +268,6 @@ function rowsOf(parts: Part[], items: Item[], query: SubagentsQuery, active: boo
   return rows;
 }
 
-
 /** What is counted, whatever the query. */
 function summaryOf(roots: Parameters<typeof partsOf>[0], parts: Part[], items: Item[]): SubagentsInfo["summary"] {
   const own = items.filter((item) => item.agent && parts[item.part]!.counted).map((item) => item.agent!);

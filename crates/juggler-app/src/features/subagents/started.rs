@@ -229,9 +229,9 @@ fn own_rows(state: &Arc<AppState>, ids: &[String]) -> AppResult<Vec<InstanceInfo
 /// The row a session's rail row is made from.
 enum RailRow {
     /// A session of AI Juggler's list.
-    Own(InstanceInfo),
+    Own(Box<InstanceInfo>),
     /// A conversation another app runs.
-    Theirs(ConversationInfo),
+    Theirs(Box<ConversationInfo>),
 }
 
 /// Each of `wanted`'s (its account, and which session) as the rail has it.
@@ -260,7 +260,10 @@ fn rail_rows(
             let instance = row.session_id.as_deref().and_then(|id| own.remove(id));
             (
                 key,
-                instance.map_or_else(|| RailRow::Theirs(row), RailRow::Own),
+                instance.map_or_else(
+                    || RailRow::Theirs(Box::new(row)),
+                    |row| RailRow::Own(Box::new(row)),
+                ),
             )
         })
         .collect())
@@ -425,8 +428,8 @@ fn info(
     let word = entry.as_ref().and_then(LiveEntry::word);
     let probably = entry.as_ref().is_some_and(|entry| entry.probably);
     let (instance, theirs) = match row {
-        Some(RailRow::Own(row)) => (Some(Box::new(row)), None),
-        Some(RailRow::Theirs(row)) => (None, Some(Box::new(row))),
+        Some(RailRow::Own(row)) => (Some(row), None),
+        Some(RailRow::Theirs(row)) => (None, Some(row)),
         None => (None, None),
     };
     // What its rail row says, from the row that one is made from.

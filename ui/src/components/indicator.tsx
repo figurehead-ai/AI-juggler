@@ -10,7 +10,8 @@ import { renewalLabel, renewalRowVisible } from "../lib/renewal";
 import { accountNameOf, useSubscriptions } from "../lib/subscriptions";
 import { workingWords } from "../lib/subagents";
 import { workingForSession } from "../lib/working-for";
-import { STATE_TONE, stateWord, type RailState } from "../lib/rail-items";
+import { STATE_TONE, stateWord } from "../lib/rail-items";
+import { LEGEND_STATES } from "../lib/rail-state-words";
 import { LegendLevels } from "./LegendLevels";
 import {
   IconFork,
@@ -328,17 +329,6 @@ export const STATE_WORDS: Record<string, string> = {
   failed: "Stopped with an error",
   handed_over: "Ended",
 };
-
-/** The rail's states, in its words and colours (AJ-E2104 Req.3). */
-const LEGEND_STATES: { state: RailState; probably?: boolean; meaning: string }[] = [
-  { state: "asks_you", meaning: "waits on you: a question, a permission, its limit" },
-  { state: "asks_you", probably: true, meaning: "looks like it waits on you (worked out, not said)" },
-  { state: "working", meaning: "doing something now" },
-  { state: "working_background", meaning: "its turn ended, and something it started is still running" },
-  { state: "idle", meaning: "open, nothing happening" },
-  { state: "done_review", meaning: "finished something for you to look at" },
-  { state: "ended", meaning: "closed; History has it" },
-];
 
 /** The notes a rail row adds only when they matter (D-25). */
 const LEGEND_NOTES: { sample: string; tone: string; meaning: string }[] = [
