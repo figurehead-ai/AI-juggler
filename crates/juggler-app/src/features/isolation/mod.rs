@@ -224,7 +224,10 @@ pub(crate) fn probe_independence_row(state: &AppState, account: &Account) -> Iso
     }
 }
 
-#[cfg(test)]
+// macOS only: Claude Code's sign-in is asked of the Keychain only there
+// (`login_state`'s `cfg(target_os = "macos")` branch); elsewhere no
+// Keychain answer reaches check 5, so a locked one can't be shown.
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
 
