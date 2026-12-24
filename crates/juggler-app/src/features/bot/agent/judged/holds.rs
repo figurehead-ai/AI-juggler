@@ -323,11 +323,11 @@ pub fn wait_held<'a>(
             if let Some(per_c) = wait_unit(c, g) {
                 // The re-review, point 2: the line's own count is a wait
                 // only when led as one, by the draft's own rule.
-                let led = a_wait(c, &lead_words(lead, lead.len()), g);
+                let a_count_waits = a_wait(c, &lead_words(lead, lead.len()), g);
                 let Ok(v) = c.value.parse::<f64>() else {
                     return false;
                 };
-                if !led {
+                if !a_count_waits {
                     return false;
                 }
                 // Point 1: the same unit, the same number.

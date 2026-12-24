@@ -460,8 +460,9 @@ pub fn compounds(t: &str, lang: BotLang) -> String {
                         break;
                     };
                     let e = i + needle.len();
-                    let lead: Vec<String> = words(&low[..i]).into_iter().rev().take(4).collect();
-                    let led = g.leads_wait(&lead);
+                    let before_it: Vec<String> =
+                        words(&low[..i]).into_iter().rev().take(4).collect();
+                    let led = g.leads_wait(&before_it);
                     if led
                         && before(&low, i).is_none_or(|c| !is_word(c))
                         && at(&low, e).is_none_or(|c| !is_word(c))
