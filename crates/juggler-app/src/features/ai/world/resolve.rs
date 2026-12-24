@@ -268,7 +268,6 @@ fn resets_words(now_ms: i64, resets_at_ms: Option<i64>) -> String {
         .unwrap_or_default()
 }
 
-/// "in 2 hours", "in 40 minutes": how long until `at_ms`.
 /// [`until_words`], for the judge's tests of every form a reset is
 /// written in.
 #[cfg(test)]
@@ -276,6 +275,7 @@ pub(crate) fn until_words_of(now_ms: i64, at_ms: i64) -> String {
     until_words(now_ms, at_ms)
 }
 
+/// "in 2 hours", "in 40 minutes": how long until `at_ms`.
 fn until_words(now_ms: i64, at_ms: i64) -> String {
     let minutes = at_ms.saturating_sub(now_ms).max(0) / 60_000;
     match minutes {
