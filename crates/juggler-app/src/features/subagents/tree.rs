@@ -1,7 +1,7 @@
 //! Who works for a session, as one tree's rows: its subagents, the
 //! sessions it started and theirs, at any depth, for one query. What works
-//! now comes first, then the sessions waiting on the user, then the paused
-//! ones, then what has finished, a day at a time (the newest open). A project's page is the
+//! now comes first, then the subagents left running, then the sessions
+//! waiting on the user, then the paused ones, then what has finished, a day at a time (the newest open). A project's page is the
 //! same over its own sessions, each a row.
 //!
 //! Pure: it takes what the readers and the app's records found
@@ -210,10 +210,14 @@ impl<'a> Forest<'a> {
             let base = items.len();
             for (n, node) in tree.nodes.iter().enumerate() {
                 let agent = node.agent;
-                let running = node.status == "running";
-                let tucked = !running && !part.counted;
-                let section = if running {
-                    Some(Standing::Working)
+                let on = match node.status {
+                    "running" => Some(Standing::Working),
+                    "left" => Some(Standing::Left),
+                    _ => None,
+                };
+                let tucked = on.is_none() && !part.counted;
+                let section = if on.is_some() {
+                    on
                 } else if tucked {
                     // Where its session is.
                     head.and_then(|head| items[head].section)
@@ -496,7 +500,12 @@ impl Rows<'_, '_> {
                 .collect()
         };
         let finished = of(Standing::Finished);
-        for section in [Standing::Working, Standing::Waiting, Standing::Paused] {
+        for section in [
+            Standing::Working,
+            Standing::Left,
+            Standing::Waiting,
+            Standing::Paused,
+        ] {
             let members = of(section);
             let word = section.word();
             if members.iter().any(|n| self.listed(*n))

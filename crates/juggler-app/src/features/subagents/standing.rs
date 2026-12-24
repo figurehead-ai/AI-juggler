@@ -26,6 +26,9 @@ use crate::state::AppState;
 pub enum Standing {
     /// It works now.
     Working,
+    /// A subagent left running: it did nothing for 12 hours, and nothing
+    /// says it ended (`still_running::left_on`). No work, and not finished.
+    Left,
     /// It waits for the user: a need Needs you counts.
     Waiting,
     /// It stopped partway, out of usage: calm, and not finished.
@@ -41,6 +44,7 @@ impl Standing {
     pub const fn word(self) -> &'static str {
         match self {
             Self::Working => "working",
+            Self::Left => "left",
             Self::Waiting => "waiting",
             Self::Paused => "paused",
             Self::Finished => "finished",

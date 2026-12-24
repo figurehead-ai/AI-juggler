@@ -88,7 +88,7 @@ export function NeedRow({ compact = false, ...props }: RowProps): JSX.Element {
       {level >= 2 && <span aria-hidden="true" className="level-mark" data-level={level} data-probably={level === 2 && item.probably ? "true" : undefined} />}
       {level < 2 && item.need === "review" && <span aria-hidden="true" className="shrink-0 text-success">✓</span>}
       <span className="truncate">{word}</span>
-      {still && <span className="shrink-0 whitespace-nowrap" data-testid="need-still" title={still.hint}>· {still.short}</span>}
+      {still?.short && <span className="shrink-0 whitespace-nowrap" data-testid="need-still" title={still.hint}>· {still.short}</span>}
       {/* Compact has no place line: its App, named after why. */}
       {compact && item.place.app && <span className="truncate font-normal text-muted">· {item.place.app}</span>}
     </span>

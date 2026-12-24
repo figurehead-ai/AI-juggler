@@ -77,7 +77,7 @@ function info(seed: SeedAgent, live: boolean, all: SeedAgent[]): SubagentInfo {
     parent_unrecorded: (seed.depth ?? 1) > 1 && !all.some((other) => other.id === seed.parent),
     session: null,
     ...seed,
-    status: status === "running" && !live ? "unknown" : status,
+    status: (status === "running" || status === "left") && !live ? "unknown" : status,
     own_tokens: own,
     tokens: own === null ? null : own + below(seed.id),
     children: children.length,
@@ -164,9 +164,9 @@ function itemsOf(parts: Part[], query: SubagentsQuery): Item[] {
     for (const seed of seeded.items) {
       const agent = { ...seed, ...info(seed, live, seeded.items) };
       if (!part.own) agent.session = { account_id: session.account_id ?? "", conversation_id: session.conversation_id, title: session.title };
-      const running = agent.status === "running";
-      const tucked = !running && !part.counted;
-      byId.set(seed.id, { part: at, agent, parent: head, kids: [], section: running ? "working" : tucked ? head!.section : "finished", at: agent.ended_ms ?? agent.last_activity_ms ?? agent.started_ms, tucked, matched: false, key: part.own ? `a:${seed.id}` : `a:${session.conversation_id}/${seed.id}` });
+      const standing = agent.status === "running" ? "working" : agent.status === "left" ? "left" : null;
+      const tucked = !standing && !part.counted;
+      byId.set(seed.id, { part: at, agent, parent: head, kids: [], section: standing ?? (tucked ? head!.section : "finished"), at: agent.ended_ms ?? agent.last_activity_ms ?? agent.started_ms, tucked, matched: false, key: part.own ? `a:${seed.id}` : `a:${session.conversation_id}/${seed.id}` });
     }
     for (const item of byId.values()) {
       const parent = item.agent!.parent ? byId.get(item.agent!.parent) : undefined;
@@ -242,7 +242,7 @@ function rowsOf(parts: Part[], items: Item[], query: SubagentsQuery, active: boo
       });
     walk(kids.get(null) ?? [], []);
   };
-  for (const what of ["working", "waiting", "paused"] as const) {
+  for (const what of ["working", "left", "waiting", "paused"] as const) {
     const members = items.filter((item) => item.section === what);
     if (members.some(isListed) && heading(what, what, members, true)) forest(members, what, true);
   }

@@ -18,8 +18,9 @@ kind: string | null,
  */
 task: string | null, 
 /**
- * `running`, `done`, `failed`, `stopped` or `unknown` (D-06: never a
- * guess).
+ * `running`, `left` (no activity for 12 hours and no end on record:
+ * left running), `done`, `failed`, `stopped` or `unknown` (D-06: never
+ * a guess).
  */
 status: string, 
 /**

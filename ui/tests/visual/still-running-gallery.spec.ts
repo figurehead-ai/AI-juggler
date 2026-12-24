@@ -19,6 +19,7 @@ const DIR = process.env.AIJ_GALLERY_DIR ?? resolve(process.cwd(), "../docs/qa/ev
 const COMMAND = { at_work: true, subagents: 0, commands: 1, servers: 0, short: "1 running", note: "1 command still running", hint: "It finished its reply, and 1 command it started is still running." };
 const AGENTS = { at_work: true, subagents: 3, commands: 0, servers: 0, short: "3 running", note: "3 subagents still running", hint: "It finished its reply, and 3 subagents it started are still running." };
 const SERVER = { at_work: false, subagents: 0, commands: 0, servers: 1, short: "server on", note: "server running", hint: "It finished its reply. A server it started is still running." };
+const LEFT = { at_work: false, subagents: 0, commands: 0, servers: 1, short: null, note: "1 subagent left running", hint: "It finished its reply. 1 subagent it started has shown no activity for more than 12 hours." };
 
 /** Each state: what the backend says, and the words both places show. */
 const STATES = [
@@ -28,6 +29,7 @@ const STATES = [
   { id: "background", title: "Run the long checks", state: "working_background", still: COMMAND, row: "In background", header: /^Working in background$/ },
   { id: "agents", title: "Map the parsers", state: "working_background", still: AGENTS, row: "In background", header: /^Working in background$/ },
   { id: "server", title: "Try the new settings page", state: "idle", still: SERVER, row: "Idle · server on", header: /^Idle$/ },
+  { id: "left", title: "Sort the old reports", state: "idle", still: LEFT, row: "Idle", header: /^Idle$/, note: "1 subagent left running" },
   { id: "idle", title: "Tidy the changelog", state: "idle", still: undefined, row: "Idle", header: /^Idle$/ },
 ];
 
@@ -73,6 +75,7 @@ for (const theme of ["light", "dark"] as const) {
       const said = one.after ?? one;
       await expect(page.getByTestId("session-state-chip")).toHaveText(said.header);
       await expect(row.getByTestId("state-word")).toHaveText(said.row);
+      if (one.note) await expect(page.getByTestId("session-still")).toHaveText(one.note);
       await expect(page.getByText(/Continue here/)).toHaveCount(0);
       await page.mouse.move(700, 790);
       await page.screenshot({ path: resolve(DIR, `${one.id}-${theme}.png`) });

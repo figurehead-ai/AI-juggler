@@ -9,7 +9,7 @@ export type SubagentsSummaryInfo = {
  */
 total: number, 
 /**
- * Running now (only while the session is open).
+ * At work now (only while the session is open).
  */
 running: number, 
 /**

@@ -7,7 +7,9 @@
 //! It is looked at when the session's transcript grew (the message to it
 //! is written there) and when the folder is listed: one `stat` for each
 //! ended agent, and the end of its transcript only when that was written
-//! to since it ended and since the last look.
+//! to since it ended and since the last look. One still at work is looked
+//! at when the folder is listed: when it last wrote is how the app tells
+//! long work from one left on.
 
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::Path;
@@ -20,21 +22,23 @@ const SETTLING_MS: i64 = 5_000;
 /// while no dated line was found (a line can hold a whole file).
 const TAIL_BYTES: [u64; 3] = [64 * 1024, 1024 * 1024, 8 * 1024 * 1024];
 
-/// An ended agent's transcript as last looked at.
+/// An agent's transcript as last looked at.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct LastSeen {
     len: u64,
-    last_ms: Option<i64>,
+    /// Its last line's time.
+    pub(super) last_ms: Option<i64>,
 }
 
 impl LastSeen {
-    /// Looks at the transcript `path` of an agent that ended at
-    /// `ended_ms`: true when its last time moved.
-    pub(super) fn look(&mut self, path: &Path, ended_ms: i64) -> bool {
+    /// Looks at the transcript `path` of an agent that ended at `ended_ms`
+    /// (`None`: it hasn't): true when its last time moved.
+    pub(super) fn look(&mut self, path: &Path, ended_ms: Option<i64>) -> bool {
         let Ok(metadata) = std::fs::metadata(path) else {
             return false;
         };
-        if metadata.len() == self.len || super::modified_ms(&metadata) <= ended_ms + SETTLING_MS {
+        let written = super::modified_ms(&metadata);
+        if metadata.len() == self.len || ended_ms.is_some_and(|end| written <= end + SETTLING_MS) {
             return false;
         }
         self.len = metadata.len();

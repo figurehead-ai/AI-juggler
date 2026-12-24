@@ -221,7 +221,7 @@ const finished = (days: number, n: number, tokens: number, failed = 0) =>
 const HISTORY = [...finished(0, 1, 3_200_000), ...finished(4, 2, 46_000_000, 1), ...finished(6, 11, 344_000_000)];
 const KID = "started-1";
 
-type Case = { name: string; items: unknown[]; started?: Record<string, unknown>[]; subtasks: number; work?: { sessions: number; subagents: number }; counts: string | null; working: number };
+type Case = { name: string; items: unknown[]; started?: Record<string, unknown>[]; subtasks: number; work?: { sessions: number; subagents: number }; counts: string | null; working: number; left?: number };
 
 /** A session it started, with the conversation its rail row is made from. */
 const theirs = (id: string, title: string, minutes: number, row: Record<string, unknown>, says: Record<string, unknown>) => {
@@ -254,6 +254,18 @@ const CASES: Case[] = [
     work: { sessions: 1, subagents: 0 },
     counts: "1 working now · 14 subagents · 6 sessions it started",
     working: 1,
+  },
+  {
+    name: "left-running",
+    items: [
+      agent("w1", { task: "Check the build after the merge", status: "running", started_ms: T0 - 26 * 60 * MIN, ended_ms: null, last_activity_ms: T0 - MIN, duration_ms: 26 * 60 * MIN, own_tokens: 4_100_000 }),
+      agent("l1", { task: "Compare the two exports", status: "left", started_ms: T0 - 20 * 60 * MIN, ended_ms: null, last_activity_ms: T0 - 19 * 60 * MIN, duration_ms: 60 * MIN, own_tokens: 900_000 }),
+      ...HISTORY,
+    ],
+    subtasks: 1,
+    counts: "1 working now · 16 subagents",
+    working: 1,
+    left: 1,
   },
   { name: "nothing-working", items: HISTORY, subtasks: 0, counts: "14 subagents", working: 0 },
   { name: "finished-374", items: [...finished(0, 9, 21_000_000), ...finished(1, 48, 120_000_000), ...finished(2, 130, 410_000_000, 3), ...finished(5, 187, 640_000_000)], subtasks: 0, counts: "374 subagents", working: 0 },
@@ -297,6 +309,7 @@ for (const theme of ["dark", "light"] as const) {
       const list = page.getByTestId("switcher-list");
       if (one.working > 0) await expect(list.getByTestId("switcher-working").getByRole("heading")).toHaveText(`Working now · ${one.working}`);
       else await expect(list.getByTestId("switcher-working")).toHaveCount(0);
+      if (one.left) await expect(list.getByTestId("switcher-left").getByRole("heading")).toHaveText(`Left running · ${one.left}`);
       // The narrow list has the rail's short word, its hint the whole one.
       if (one.name === "started-states") {
         const state = list.getByTestId("switcher-working").getByTestId("row-state");
@@ -308,6 +321,7 @@ for (const theme of ["dark", "light"] as const) {
       const tab = page.getByTestId("session-subagents");
       await expect(tab.getByTestId("subagents-summary")).toHaveText(one.counts.replaceAll(" · ", "·"));
       if (one.working > 0) await expect(tab.getByTestId("tree-heading").first()).toHaveText(`Working now${one.working}`);
+      if (one.left) await expect(tab.getByTestId("tree-heading").nth(1)).toHaveText(`Left running${one.left}`);
       await shoot(page, `tab-${one.name}`, theme);
     });
   }

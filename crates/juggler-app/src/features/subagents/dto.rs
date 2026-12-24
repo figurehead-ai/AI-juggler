@@ -77,7 +77,7 @@ pub struct SubagentsInfo {
 pub struct SubagentsSummaryInfo {
     /// Every subagent.
     pub total: u32,
-    /// Running now (only while the session is open).
+    /// At work now (only while the session is open).
     pub running: u32,
     /// Ended with an error.
     pub failed: u32,
@@ -153,15 +153,16 @@ pub struct SubagentRowInfo {
 }
 
 /// A heading of the tree and the rows under it: what is working now, the
-/// sessions waiting on the user, the paused ones, what has finished, or one
+/// subagents left running, the sessions waiting on the user, the paused
+/// ones, what has finished, or one
 /// day of it.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct SubagentSectionInfo {
-    /// What `open` and `closed` name: `working`, `waiting`, `paused`, `finished`,
+    /// What `open` and `closed` name: `working`, `left`, `waiting`, `paused`, `finished`,
     /// `day:<yyyy-mm-dd>` (`day:none`: no time recorded).
     pub key: String,
-    /// `working`, `waiting`, `paused`, `finished` or `day`.
+    /// `working`, `left`, `waiting`, `paused`, `finished` or `day`.
     pub what: String,
     /// A moment of the day, on a day (`null`: no time recorded), epoch ms.
     #[ts(type = "number | null")]
@@ -277,8 +278,9 @@ pub struct SubagentInfo {
     pub kind: Option<String>,
     /// What it was asked to do, redacted (D-14), when recorded.
     pub task: Option<String>,
-    /// `running`, `done`, `failed`, `stopped` or `unknown` (D-06: never a
-    /// guess).
+    /// `running`, `left` (no activity for 12 hours and no end on record:
+    /// left running), `done`, `failed`, `stopped` or `unknown` (D-06: never
+    /// a guess).
     pub status: String,
     /// When it started, epoch ms.
     #[ts(type = "number | null")]

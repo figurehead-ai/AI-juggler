@@ -124,6 +124,16 @@ describe("0.3.4 the Overview's switcher", () => {
     expect((await screen.findByTestId("switcher-started-missing")).textContent).toContain("isn't in this computer's list");
   });
 
+  it("one left running has its own heading after what works, in the tab's words", async () => {
+    seed([row(agent("a1", "running", "Task a1")), section("left", 1), row(agent("a2", "left", "Task a2"))], [], { working: 1 });
+    render(<ConversationSwitcher model={model} visible own={<p data-testid="own">own</p>} />);
+    expect((await screen.findByTestId("switcher-working")).textContent).toMatch(/^Working now · 1/);
+    const left = screen.getByTestId("switcher-left");
+    expect(left.textContent).toMatch(/^Left running · 1/);
+    expect(left.textContent).toContain("Left running");
+    expect(screen.getByTestId("switcher-working").textContent).not.toContain("Task a2");
+  });
+
   it("with nothing working it opens on what finished, the latest few, the rest on the tab (AJ-E3106 R5)", async () => {
     seed([], Array.from({ length: 23 }, (_, n) => row(agent(`d${n}`, "done", `Task ${n}`))));
     render(<ConversationSwitcher model={model} visible own={<p data-testid="own">own</p>} />);

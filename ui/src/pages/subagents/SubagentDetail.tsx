@@ -182,7 +182,7 @@ function Head({ detail, agent, onConversation, now }: { detail: SubagentDetailIn
           </Pill>
         </span>
         {/* AJ-E2809 R8: a quiet running one says when it last did something. */}
-        {agent.status === "running" && agent.last_activity_ms !== null && now > 0 && now - agent.last_activity_ms >= 60_000 && (
+        {["running", "left"].includes(agent.status) && agent.last_activity_ms !== null && now > 0 && now - agent.last_activity_ms >= 60_000 && (
           <span className="text-meta text-muted" data-testid="subagent-last-activity">
             last activity {agoWords(agent.last_activity_ms, now)}
           </span>

@@ -23,6 +23,7 @@ const NOW = new Date(2026, 11, 24, 12, 0, 0).getTime();
 const CLI = cliApp("claude-code", "a1", "Work");
 const COMMAND: StillRunningInfo = { at_work: true, subagents: 0, commands: 1, servers: 0, short: "1 running", note: "1 command still running", hint: "It finished its reply, and 1 command it started is still running." };
 const AGENTS: StillRunningInfo = { at_work: true, subagents: 3, commands: 0, servers: 0, short: "3 running", note: "3 subagents still running", hint: "It finished its reply, and 3 subagents it started are still running." };
+const LEFT: StillRunningInfo = { at_work: false, subagents: 0, commands: 0, servers: 1, short: null, note: "1 subagent left running", hint: "It finished its reply. 1 subagent it started has shown no activity for more than 12 hours." };
 const SERVER: StillRunningInfo = { at_work: false, subagents: 0, commands: 0, servers: 1, short: "server on", note: "server running", hint: "It finished its reply. A server it started is still running." };
 
 function talk(state: string, still: StillRunningInfo | undefined): ConversationInfo {
@@ -74,6 +75,12 @@ describe("the rail and the header, together", () => {
 
   it("say Idle with a server left on, and that it runs", () => {
     expect(both(talk("idle", SERVER))).toMatchObject({ row: "Idle · server on", beside: " · server on", header: "Idle", note: "server running" });
+  });
+
+  it("say plain Idle on the rail with a subagent left running, which the header and the hover say", () => {
+    const said = both({ ...talk("idle", LEFT), subtask_count: 0 });
+    expect(said).toMatchObject({ row: "Idle", beside: null, header: "Idle", note: "1 subagent left running", hint: LEFT.hint });
+    expect(said.name).not.toContain('data-testid="row-subagents"');
   });
 
   it("say Asks you first, whatever still runs", () => {

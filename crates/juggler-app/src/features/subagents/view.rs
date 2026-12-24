@@ -17,6 +17,7 @@ use juggler_adapter::subagents::{
 
 use super::clean::Clean;
 use super::dto::{SubagentInfo, SubagentSessionInfo};
+use crate::features::conversations::still_running::left_on;
 
 /// Deeper than this, a loop in the records is assumed.
 const DEEPEST: usize = 32;
@@ -44,10 +45,12 @@ pub struct Found {
 }
 
 /// Where a status stands on the page: running only while the session is
-/// open (D-06).
+/// open (D-06), and `left` when it was left on (`still_running::left_on`,
+/// the rail's and the state's own rule).
 #[must_use]
-pub fn status_word(status: SubagentStatus, live: bool) -> &'static str {
+pub fn status_word(status: SubagentStatus, live: bool, left: bool) -> &'static str {
     match status {
+        SubagentStatus::Running if live && left => "left",
         SubagentStatus::Running if live => "running",
         SubagentStatus::Running | SubagentStatus::Unknown => "unknown",
         SubagentStatus::Done => "done",
@@ -98,10 +101,12 @@ impl<'a> Tree<'a> {
             .agents
             .iter()
             .map(|agent| {
-                let status = status_word(agent.status, found.live);
+                let seen = agent.last_seen_ms();
+                let status = status_word(agent.status, found.live, left_on(seen, found.now_ms));
                 let duration = match (agent.started_ms, agent.ended_ms) {
                     (Some(start), Some(end)) if agent.status.is_final() => Some(end - start),
                     (Some(start), _) if status == "running" => Some(found.now_ms - start),
+                    (Some(start), _) if status == "left" => seen.map(|seen| seen - start),
                     _ => agent.details.duration_ms,
                 }
                 .map(|ms| ms.max(0));

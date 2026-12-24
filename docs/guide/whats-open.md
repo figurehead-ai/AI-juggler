@@ -125,8 +125,11 @@ every list say the same word.
 - Only its own subagents count. A session it started has a state of its own.
 - A server it left on, such as a dev server or a database, runs until
   someone stops it, so it doesn't count as work: the session says **Idle**,
-  with "server running" beside it. A command or a subagent that has run
-  for more than 12 hours is said the same way.
+  with "server running" beside it.
+- A command that has run for more than 12 hours, or a subagent that has done
+  nothing for that long, was left on. It doesn't count as work either: the
+  list says **Idle**, and the session's page says "1 subagent left running".
+  A subagent that is still busy after a day still counts.
 - The tool's own helpers, such as MCP servers and Git status checks, are
   never counted.
 
@@ -225,6 +228,8 @@ started".
 
 - **Working now**: every subagent and every such session at work,
   together.
+- **Left running**: subagents that have done nothing for more than 12 hours
+  and that the records don't say ended. No count of what works has them.
 - **Waiting for you**: the sessions in the tree that need you, each with
   the word its row in the list has, such as **Limit reached**.
 - **Paused**: the ones that stopped partway because their account ran out
@@ -235,9 +240,9 @@ The newest come first, and a subagent that another subagent started sits
 under it.
 
 Each row says whether it is a subagent or a session, what it was asked to
-do, where it stands (**Working**, **Done**, **Failed**, **Stopped** or
-**Unknown** for a subagent), how long it took, and the tokens and model it
-used. A session's tokens are its own: they are never added to those of the
+do, where it stands (**Working**, **Left running**, **Done**, **Failed**,
+**Stopped** or **Unknown** for a subagent), how long it took, and the tokens
+and model it used. A session's tokens are its own: they are never added to those of the
 session it works for.
 
 Click a subagent to read its own conversation, in the same view as the
@@ -248,11 +253,12 @@ order, or show only what needs attention.
 The **Overview** and the project's page show the same rows, and the page's
 header the same counts. With **View › Show › sub-agents** on, a session's
 "+2 agents" in the list counts everything in its **Working now**, and opens
-this tab.
+this tab. The number on a group's heading is its sessions' numbers added up;
+a session listed under the one it works for is already in that one's number.
 
 AI Juggler reads all this from the tool's own records on your Mac, only
 reads them, and keeps nothing. "Working" means the records don't say it
-ended and the session is still open. Once the session has ended, such a
+ended, it did something in the last 12 hours, and the session is still open. Once the session has ended, such a
 subagent shows **Unknown**: AI Juggler never guesses.
 
 | Tool | Subagents | Their conversations |

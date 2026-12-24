@@ -29,7 +29,7 @@ import type { StartedSessionInfo } from "../../types/generated/StartedSessionInf
 import { subagentsFollow, type SubagentInfo, type SubagentRowInfo } from "../../lib/ipc/subagents";
 import { showTab } from "../PageShell";
 import { Elbows, factsOf, KindMark, KindTag, StateWords } from "../subagents/TreeParts";
-import { titleOf } from "../subagents/words";
+import { HEADINGS, titleOf } from "../subagents/words";
 import { LastMessages } from "./LastMessages";
 import { fromConversation, type SessionModel } from "./model";
 import type { FeedSource } from "./useConversation";
@@ -104,10 +104,10 @@ function nameOf(picked: Picked): string {
 }
 
 function SwitcherList({ model, ownWords, picked, onPick, lists }: { model: SessionModel; ownWords: string; picked: Picked; onPick: (next: Picked) => void; lists: SwitcherLists }): JSX.Element {
-  const { working, workingTotal, waiting, paused, finished, finishedTotal } = lists;
+  const { working, workingTotal, left, waiting, paused, finished, finishedTotal } = lists;
   // Folded while something works; with nothing working it is what there is
   // to see, so it opens on it. Decided once: it never opens by itself.
-  const [doneOpen, setDoneOpen] = useState(() => working.length + waiting.length + paused.length === 0);
+  const [doneOpen, setDoneOpen] = useState(() => working.length + left.length + waiting.length + paused.length === 0);
   const current = nameOf(picked);
   const leaf = (row: SubagentRowInfo, flat = false) => {
     const pick = pickOf(row);
@@ -118,12 +118,12 @@ function SwitcherList({ model, ownWords, picked, onPick, lists }: { model: Sessi
     <nav aria-label="This session and who works for it" className="flex max-h-40 min-h-0 flex-col overflow-y-auto rounded-card border border-hairline p-1.5 @xl:max-h-none @xl:rounded-none @xl:border-0 @xl:p-0 @xl:pr-1" data-testid="switcher-list">
       <Root model={model} picked={picked.kind === "own"} onClick={() => onPick({ kind: "own" })} meta={ownWords} />
       {workingTotal > 0 && (
-        <Heading words="Working now" count={workingTotal} testId="switcher-working">
+        <Heading words={HEADINGS.working!} count={workingTotal} testId="switcher-working">
           {working.map((row) => leaf(row))}
           {workingTotal > shownWorking && <MoreLine words={`All ${workingTotal.toLocaleString()} working in Subagents ›`} testId="switcher-working-all" />}
         </Heading>
       )}
-      {([["Waiting for you", waiting, "switcher-waiting"], ["Paused", paused, "switcher-paused"]] as const).map(([words, rows, testId]) =>
+      {([[HEADINGS.left!, left, "switcher-left"], [HEADINGS.waiting!, waiting, "switcher-waiting"], [HEADINGS.paused!, paused, "switcher-paused"]] as const).map(([words, rows, testId]) =>
         rows.length === 0 ? null : (
           <Heading key={testId} words={words} count={rows.filter((row) => !row.context).length} testId={testId}>
             {rows.map((row) => leaf(row))}
@@ -142,7 +142,7 @@ function SwitcherList({ model, ownWords, picked, onPick, lists }: { model: Sessi
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={"shrink-0 transition-transform " + (doneOpen ? "rotate-90" : "")}>
               <path d="M9 6l6 6-6 6" />
             </svg>
-            Finished · {finishedTotal.toLocaleString()}
+            {HEADINGS.finished} · {finishedTotal.toLocaleString()}
           </button>
           {doneOpen && (
             <ul className="flex flex-col">

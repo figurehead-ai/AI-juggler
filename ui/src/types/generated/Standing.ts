@@ -3,4 +3,4 @@
 /**
  * Where a session stands, in the tree's order.
  */
-export type Standing = "working" | "waiting" | "paused" | "finished";
+export type Standing = "working" | "left" | "waiting" | "paused" | "finished";

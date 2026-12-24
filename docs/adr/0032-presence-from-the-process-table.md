@@ -307,8 +307,10 @@ says nothing of any one of them.
   says "Idle · server on". The role guess of the Processes page isn't
   used: it matches words anywhere in the line, so `vitest` was "vite" and
   `gh pr checks --watch`, a real wait, was a file watcher.
-- A command or a subagent on for more than 12 hours: whatever it is, it reads as left
-  on. A night's build or test run fits inside 12 hours.
+- A command on for more than 12 hours, or a subagent that did nothing for
+  that long: whatever it is, it was left on. A night's build or test run
+  fits inside 12 hours. The rail says plain "Idle"; the header and the
+  tooltip say "1 subagent left running".
 
 **Cost (ADR-0033 §7).** No loop of its own. The live view's look asks at
 most every 5 s, only while a session is between turns, and takes the
@@ -321,7 +323,15 @@ says them. They are the ones the subagents count has running
 and they count as work like a command: "3 subagents and 1 command still
 running". The sessions it started don't: each has a state of its own. The
 12-hour limit holds here too, since an end that was never recorded would
-say work for ever; one whose start isn't recorded says nothing.
+say work for ever. It runs from the subagent's **last activity** (its own
+transcript's last line), else its start: one that has worked for a day
+isn't left on. One with neither time on record is what its records say.
+
+**One rule for a subagent left on** (`still_running::left_on`): the state,
+the count beside a row's icon (`subagents::count`), and the tree's rows and
+counts (`subagents::view`) all ask it. The tree lists one under **Left
+running**, after Working now. Before, the icon said "1 agent" on a row that
+said "Idle".
 
 **Not covered.** A scheduled wake-up: it has no process and no subagent.
 

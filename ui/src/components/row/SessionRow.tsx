@@ -176,7 +176,7 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
     <span className="ml-auto shrink-0 text-label text-muted" data-testid="rail-heavy">
       {heavy}
     </span>
-  ) : still && density === "list" ? (
+  ) : still?.short && density === "list" ? (
     <span className="ml-auto shrink-0 text-label text-muted" data-testid="row-still" title={still.hint}>
       {still.short}
     </span>
@@ -253,7 +253,7 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
   const word = (
     <span aria-hidden="true" className={"shrink-0 whitespace-nowrap text-label font-medium " + railWord} data-testid="state-word" title={stillHint ?? undefined}>
       {shortStateWord(state.word)}
-      {still && !still.at_work && <span data-testid="row-still"> · {still.short}</span>}
+      {still?.short && !still.at_work && <span data-testid="row-still"> · {still.short}</span>}
     </span>
   );
   // R3: what works for it, a way to its Subagents tab, always beside it.

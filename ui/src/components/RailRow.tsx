@@ -162,7 +162,7 @@ function StateLine({ session, parked, state, level, low, heavy, heavyNote, stale
       >
         {state}
       </span>
-      {beside && <span className="shrink-0 whitespace-nowrap" data-testid="rail-still" title={beside.hint}>· {beside.short}</span>}
+      {beside?.short && <span className="shrink-0 whitespace-nowrap" data-testid="rail-still" title={beside.hint}>· {beside.short}</span>}
       {/* AJ-E3603: low room and a heavy load are facts here, muted
           (their loud copy is the Needs you row, as in the App lens). */}
       {low && <span className="shrink-0 whitespace-nowrap">· {low}</span>}

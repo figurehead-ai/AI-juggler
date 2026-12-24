@@ -64,9 +64,12 @@ fn append(path: &Path, text: &str) {
     file.write_all(text.as_bytes()).unwrap();
 }
 
+/// A line written now: a subagent with no activity for 12 hours was left
+/// on, and isn't counted.
 fn line(cwd: &Path, content: &str, kind: &str) -> String {
+    let now = jiff::Timestamp::now();
     format!(
-        "{{\"type\":\"{kind}\",\"sessionId\":\"{CONVERSATION}\",\"cwd\":\"{}\",\"timestamp\":\"2026-10-27T10:00:00.000Z\",\"message\":{{\"role\":\"{kind}\",\"content\":{content}}}}}\n",
+        "{{\"type\":\"{kind}\",\"sessionId\":\"{CONVERSATION}\",\"cwd\":\"{}\",\"timestamp\":\"{now}\",\"message\":{{\"role\":\"{kind}\",\"content\":{content}}}}}\n",
         cwd.display()
     )
 }
@@ -278,7 +281,7 @@ fn counted_through_the_seam(registry: &AdapterRegistry, tool: &str, path: &Path,
         rounds += 1;
         assert!(rounds < 100, "{tool}: never caught up");
     }
-    count::running(&reader.subagents())
+    reader.running()
 }
 
 #[test]

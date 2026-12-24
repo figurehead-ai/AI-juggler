@@ -23,11 +23,15 @@ export type StateLook = { word: string; mark: string; text: string; icon: Icon; 
 
 export const STATUS: Record<string, StateLook> = {
   running: { word: "Working", mark: "text-live", text: "text-live", icon: IconStateRunning, hint: "Still working: nothing in its records says it ended." },
+  left: { word: "Left running", mark: "text-muted", text: "text-muted", icon: IconStateStuck, hint: "Nothing from it for more than 12 hours, and its records don't say it ended." },
   done: { word: "Done", mark: "text-success", text: "text-success", icon: IconStateFinished, hint: "It finished." },
   failed: { word: "Failed", mark: "text-danger", text: "text-danger", icon: IconStateFailed, hint: "It ended with an error." },
   stopped: { word: "Stopped", mark: "text-muted", text: "text-muted", icon: IconStateStopped, hint: "It was stopped before it finished." },
   unknown: { word: "Unknown", mark: "text-muted", text: "text-muted", icon: IconStateUnknown, hint: "Its records don't say how it ended (its session has ended)." },
 };
+
+/** The tree's headings, in the tab, the Overview and a project's page. */
+export const HEADINGS: Record<string, string> = { working: "Working now", left: "Left running", waiting: "Waiting for you", paused: "Paused", finished: "Finished" };
 
 /** What needs you, by the rail's need: its glyph and what to do. */
 const NEEDS: Record<string, { icon: Icon; hint: string }> = {

@@ -21,7 +21,7 @@ import { treeKey, windowRows } from "../../lib/tree-grid";
 import { agoWords, dayWords } from "../../lib/time-words";
 import { Elbows, factsOf, KindMark, KindTag, StateWords } from "./TreeParts";
 import { foldKey, hasNested, treeRows, type RootRow, type Row } from "./tree-rows";
-import { dayCounts, modelWords, timeWords, tokenWords } from "./words";
+import { HEADINGS, dayCounts, modelWords, timeWords, tokenWords } from "./words";
 
 const ROW_HEIGHT = 44;
 
@@ -192,8 +192,6 @@ function MainRow({ root, common }: { root: RootRow; common: Common }): JSX.Eleme
     </div>
   );
 }
-
-const HEADINGS: Record<string, string> = { working: "Working now", waiting: "Waiting for you", paused: "Paused", finished: "Finished" };
 
 /** A quiet heading, its count at the end. */
 function HeadingRow({ row, common }: { row: Row; common: Common }): JSX.Element {

@@ -24,9 +24,10 @@ commands: number,
  */
 servers: number, 
 /**
- * A few words, beside a state on a narrow row ("1 running", "server on").
+ * A few words, beside a state on a narrow row ("1 running", "server
+ * on"); `null`: nothing to say there (only the note and the hint do).
  */
-short: string, 
+short: string | null, 
 /**
  * Beside a state ("1 command still running", "server running").
  */

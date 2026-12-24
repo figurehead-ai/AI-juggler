@@ -380,8 +380,8 @@ fn a_cursor_from_elsewhere_is_refused_and_an_unknown_status_stays_unknown() {
         )
         .is_err()
     );
-    assert_eq!(status_word(SubagentStatus::Unknown, true), "unknown");
-    assert_eq!(status_word(SubagentStatus::Stopped, false), "stopped");
+    assert_eq!(status_word(SubagentStatus::Unknown, true, false), "unknown");
+    assert_eq!(status_word(SubagentStatus::Stopped, false, true), "stopped");
 }
 
 // AJ-E1520 (0.3): shares, a subagent's page and the saved index (the

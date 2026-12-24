@@ -229,8 +229,8 @@ fn one_sent_a_message_after_it_finished_runs_again_until_its_next_end() {
         let mut fresh = ClaudeSubagents::new(&session);
         fresh.refresh().unwrap();
         assert_eq!(fresh.subagents()[0].status, one.status);
-        assert_eq!(fresh.running_since(), reader.running_since());
-        (one.status, one.ended_ms, reader.running_since())
+        assert_eq!(fresh.running_seen(), reader.running_seen());
+        (one.status, one.ended_ms, reader.running_seen())
     };
     assert_eq!(stands(&[]), (SubagentStatus::Done, ms("10:05:00"), vec![]));
 
@@ -251,6 +251,35 @@ fn one_sent_a_message_after_it_finished_runs_again_until_its_next_end() {
         stands(&[end("10:12:00", "second")]),
         (SubagentStatus::Done, ms("10:12:00"), vec![])
     );
+}
+
+/// How long one has worked isn't when it was last seen at it: its own
+/// transcript says that, without its details being read.
+#[test]
+fn one_at_work_is_seen_at_its_last_line_not_its_start() {
+    let (_dir, session, folder) = session_with(&[
+        start("t1", "worker", "One", "2026-10-27T10:00:00Z"),
+        launched("t1", "a1", "async_launched", "2026-10-27T10:00:01Z"),
+    ]);
+    worker(&folder, "a1", "t1", false);
+    let line = |at: &str| bash("b1", "true", at);
+    own(&folder, "a1", &[line("2026-10-28T09:30:00Z")]);
+    let ms = juggler_core::time::timestamp_ms;
+    let mut reader = ClaudeSubagents::new(&session);
+    reader.refresh().unwrap();
+    assert_eq!(reader.running_seen(), [ms("2026-10-28T09:30:00Z")]);
+    // Its start is still what it says, in the list.
+    let one = reader.subagents().remove(0);
+    assert_eq!(one.started_ms, ms("2026-10-27T10:00:00Z"));
+    assert_eq!(one.last_seen_ms(), ms("2026-10-28T09:30:00Z"));
+    // What it writes next is seen at the next listing.
+    append(
+        &folder.join("agent-a1.jsonl"),
+        &[line("2026-10-28T09:45:00Z")],
+    );
+    reader.listed.1 = None;
+    reader.refresh().unwrap();
+    assert_eq!(reader.running_seen(), [ms("2026-10-28T09:45:00Z")]);
 }
 
 /// What 0.5.15 saved kept only the first end: the session is read again

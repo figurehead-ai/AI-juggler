@@ -242,6 +242,47 @@ fn a_session_waiting_on_the_user_and_a_closed_one_have_their_own_places() {
     );
 }
 
+/// One that did nothing for more than 12 hours was left on: after what
+/// works, under its own heading, and in no count of what works or needs
+/// attention. Its last activity says so, never its start.
+#[test]
+fn one_left_on_has_its_own_place_and_is_in_no_count_of_what_works() {
+    const HOUR: i64 = 60 * 60 * 1000;
+    let dir = tempfile::tempdir().unwrap();
+    let mut found = found_turns(dir.path());
+    let now = found.now_ms;
+    for agent in &mut found.agents {
+        if agent.status == SubagentStatus::Running {
+            agent.started_ms = Some(now - 40 * HOUR);
+            let quiet = if agent.id == "n1" { 1 } else { 13 };
+            agent.details.last_activity_ms = Some(now - quiet * HOUR);
+        }
+    }
+    let mut parts = alone(found);
+    parts.push(started("asks", Some("asks_you"), 0));
+    let (rows, info) = ask(&parts, SubagentsQuery::default());
+    assert_eq!(
+        rows[..7],
+        [
+            "g:working",
+            "a:a1@working",
+            "a:n1",
+            "g:left",
+            "a:a1",
+            "g:waiting",
+            "s:asks"
+        ]
+    );
+    let a1 = row(&info, "a:a1").agent.as_ref().unwrap();
+    assert_eq!(a1.status, "left");
+    assert_eq!(a1.duration_ms, Some(27 * HOUR), "to its last activity");
+    let summary = &info.summary;
+    assert_eq!((summary.working, summary.running, info.running), (1, 1, 1));
+    assert_eq!(summary.total, 4);
+    assert_eq!(row(&info, "g:left").section.as_ref().unwrap().count, 1);
+    assert_eq!(summary.attention, 2, "a2 failed and one waits");
+}
+
 #[test]
 fn a_finished_subagent_whose_parent_still_works_says_who_started_it() {
     let dir = tempfile::tempdir().unwrap();
@@ -466,12 +507,7 @@ fn the_rows_dont_depend_on_the_page_size_and_none_repeats() {
 }
 
 /// Two sessions in one repo of an account, `side` with one subagent its
-/// records never saw end.
-fn lab(root: &std::path::Path) -> (Arc<AppState>, String) {
-    lab_at(root, &at(1))
-}
-
-/// [`lab`], its records written at `when`.
+/// records never saw end, all written at `when`.
 fn lab_at(root: &std::path::Path, when: &str) -> (Arc<AppState>, String) {
     let state = crate::test_support::claude_repo(root, &["plan", "side"], &|id, repo| {
         let line = |kind: &str, content: serde_json::Value| {
@@ -537,7 +573,8 @@ fn look_at(state: &Arc<AppState>, account: &str, started: &[(&str, Option<State>
 #[test]
 fn the_rail_and_the_tab_count_a_started_session_the_same() {
     let root = tempfile::tempdir().unwrap();
-    let (state, account) = lab(&root.path().canonicalize().unwrap());
+    let when = jiff::Timestamp::now().to_string();
+    let (state, account) = lab_at(&root.path().canonicalize().unwrap(), &when);
     let rail = || {
         count::tick(&state);
         let rows = crate::features::conversations::commands::list_impl(&state).unwrap();
@@ -568,7 +605,7 @@ fn the_rail_and_the_tab_count_a_started_session_the_same() {
     assert_eq!(info.summary.working, 2, "as the rail's 0 + 1 + 1");
     let side = row(&info, "s:side").session.as_ref().unwrap();
     assert_eq!(side.title.as_deref(), Some("side"), "its name in the rail");
-    let start = juggler_core::time::timestamp_ms(&at(1)).unwrap();
+    let start = juggler_core::time::timestamp_ms(&when).unwrap();
     let ran = side.duration_ms.unwrap();
     let now = crate::commands::now_millis();
     assert!(
@@ -582,10 +619,10 @@ fn the_rail_and_the_tab_count_a_started_session_the_same() {
     );
     assert_eq!(side.state.as_deref(), Some("working"));
 
-    // Its turn ended, its subagent still runs: that one alone works.
+    // Its turn ended, its subagent still runs: it works in the background.
     look(&state, &account, Some(State::Idle));
-    assert_eq!(rail(), (Some(0), 0, 1));
-    assert_eq!(tab().summary.working, 1);
+    assert_eq!(rail(), (Some(0), 1, 1));
+    assert_eq!(tab().summary.working, 2);
 
     // Closed: nothing works, and it is still said to be there.
     look(&state, &account, None);
@@ -815,4 +852,43 @@ fn a_session_with_only_its_subagents_running_works_in_the_background() {
     assert_eq!(row.standing, Standing::Finished);
     assert!(plan.started_work.is_none());
     assert_eq!(summary.working, 0);
+}
+
+/// One decision for the icon, the state, the Overview and the tab: a
+/// subagent its records never saw end, last seen weeks ago, was left on in
+/// all of them. The rail said "1 agent" and "Idle" on one row.
+#[test]
+fn a_subagent_left_on_is_at_work_nowhere() {
+    let root = tempfile::tempdir().unwrap();
+    let (state, account) = lab_at(&root.path().canonicalize().unwrap(), &at(1));
+    let looked = || {
+        look(&state, &account, Some(State::Idle));
+        count::tick(&state);
+    };
+    looked();
+    looked();
+    let rows = crate::features::conversations::commands::list_impl(&state).unwrap();
+    let rows = count::counted_conversations(&state, rows);
+    let of = |id: &str| rows.iter().find(|row| row.id == id).unwrap();
+    let side = of("side");
+    assert_eq!(side.state.as_deref(), Some("idle"));
+    assert_eq!(
+        side.subtask_count,
+        Some(0),
+        "the icon agrees with the state"
+    );
+    let still = side.still_running.as_ref().unwrap();
+    assert_eq!((still.at_work, still.short.as_deref()), (false, None));
+    assert_eq!(still.note, "1 subagent left running");
+    assert!(of("plan").started_work.is_none(), "nor in what started it");
+    let tab = |id: &str| {
+        let page = PageRequest::first(50);
+        super::list_impl(&state, &account, id, &SubagentsQuery::default(), &page).unwrap()
+    };
+    let own = tab("side");
+    assert_eq!(own.summary.working, 0);
+    assert_eq!(keys(&own.page.items)[0], "g:left");
+    let above = tab("plan");
+    assert_eq!(above.summary.working, 0);
+    assert_eq!(keys(&above.page.items)[..2], ["g:left", "s:side@left"]);
 }

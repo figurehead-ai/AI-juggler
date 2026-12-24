@@ -403,15 +403,24 @@ impl SubagentSupport {
 /// What the app says for an adapter that hasn't answered.
 pub const UNANSWERED: &str = "This tool's adapter doesn't read its subagents yet.";
 
-/// When each running one of `agents` started: running is started, and
-/// nothing recorded says it ended.
+/// When each running one of `agents` was last seen at work: running is
+/// started, and nothing recorded says it ended.
 #[must_use]
-pub fn running_since(agents: &[Subagent]) -> Vec<Option<i64>> {
+pub fn running_seen(agents: &[Subagent]) -> Vec<Option<i64>> {
     agents
         .iter()
         .filter(|agent| agent.status == SubagentStatus::Running)
-        .map(|agent| agent.started_ms)
+        .map(Subagent::last_seen_ms)
         .collect()
+}
+
+impl Subagent {
+    /// When it was last seen at work, epoch ms: its last recorded activity,
+    /// else its start; `None` when neither is recorded.
+    #[must_use]
+    pub fn last_seen_ms(&self) -> Option<i64> {
+        self.details.last_activity_ms.max(self.started_ms)
+    }
 }
 
 /// A session's subagents, read as its records grow.
@@ -451,17 +460,17 @@ pub trait SubagentReader: Send {
     /// orders and pages them).
     fn subagents(&self) -> Vec<Subagent>;
 
-    /// AJ-E1520 (0.3): when each one running as far as read started
-    /// (`None`: not recorded), in no particular order: the rail's count,
+    /// AJ-E1520 (0.3): when each one running as far as read was last seen
+    /// at work ([`Subagent::last_seen_ms`]), in no particular order: the rail's count,
     /// read every few seconds (a reader that can answer without building
     /// every subagent's details should).
-    fn running_since(&self) -> Vec<Option<i64>> {
-        running_since(&self.subagents())
+    fn running_seen(&self) -> Vec<Option<i64>> {
+        running_seen(&self.subagents())
     }
 
-    /// How many [`Self::running_since`] has.
+    /// How many [`Self::running_seen`] has.
     fn running(&self) -> u64 {
-        self.running_since().len() as u64
+        self.running_seen().len() as u64
     }
 
     /// AJ-E1520 (0.3): reads what each subagent's own records gained

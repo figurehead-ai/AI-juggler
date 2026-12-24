@@ -23,10 +23,10 @@
 //! - a server (a dev server, a database, a file watcher's daemon, or
 //!   anything answering on a port picked for it): it runs until it's
 //!   stopped, so it never says the session isn't done;
-//! - a command or a subagent on for more than [`LEFT_ON_AFTER`]: whatever
-//!   it is, days of "working" would be wrong (a subagent whose end was
-//!   never recorded would say so for ever). All are said beside Idle
-//!   ("server running"), never hidden.
+//! - a command on for more than [`LEFT_ON_AFTER`], or a subagent that did
+//!   nothing for that long: whatever it is, days of "working" would be
+//!   wrong (a subagent whose end was never recorded would say so for ever).
+//!   All are said beside Idle ("server running"), never hidden.
 //!
 //! **The decision** ([`decide`]): asks you, then a turn running, then done
 //! and not looked at (what still runs is said beside it), then
@@ -47,7 +47,8 @@ use crate::features::processes::roles::{program_name, stands};
 use crate::state::AppState;
 
 /// How long a command counts as work. A night's build or test run is
-/// done by then; what still runs was left on.
+/// done by then; what still runs was left on. A subagent's is counted from
+/// its last activity ([`left_on`]).
 pub const LEFT_ON_AFTER: std::time::Duration = std::time::Duration::from_hours(12);
 
 /// The state word of a session at work in the background.
@@ -65,8 +66,8 @@ pub struct StillRunning {
     /// Its own subagents at work (never the sessions it started: each of
     /// those has a state of its own).
     pub subagents: u32,
-    /// Subagents its records never saw end, [`LEFT_ON_AFTER`] after they
-    /// started.
+    /// Subagents its records never saw end, and that did nothing for
+    /// [`LEFT_ON_AFTER`].
     pub subagents_left: u32,
 }
 
@@ -85,8 +86,9 @@ pub struct StillRunningInfo {
     /// Servers, and commands and subagents on for so long that they read
     /// as left on.
     pub servers: u32,
-    /// A few words, beside a state on a narrow row ("1 running", "server on").
-    pub short: String,
+    /// A few words, beside a state on a narrow row ("1 running", "server
+    /// on"); `null`: nothing to say there (only the note and the hint do).
+    pub short: Option<String>,
     /// Beside a state ("1 command still running", "server running").
     pub note: String,
     /// The whole of it, for a tooltip ("It finished its reply, and 1
@@ -133,63 +135,78 @@ impl StillRunning {
         }
     }
 
-    /// Its words; `None` when nothing still runs.
+    /// Its words; `None` when nothing still runs. What was left on is said
+    /// after what works and what serves, and never on a narrow row: it is
+    /// no reason to look.
     #[must_use]
     pub fn info(self) -> Option<StillRunningInfo> {
-        let left = self.servers + self.left_on + self.subagents_left;
-        let (short, note, hint) = if self.at_work() {
+        let mut notes: Vec<String> = Vec::new();
+        let mut hint = vec!["It finished its reply.".to_owned()];
+        let mut short = None;
+        if self.at_work() {
             let (what, count) = both(self.subagents, self.commands);
             let are = if count == 1 { "is" } else { "are" };
-            (
-                format!("{count} running"),
-                format!("{what} still running"),
-                format!("It finished its reply, and {what} it started {are} still running."),
-            )
+            short = Some(format!("{count} running"));
+            notes.push(format!("{what} still running"));
+            hint = vec![format!(
+                "It finished its reply, and {what} it started {are} still running."
+            )];
+        } else if self.servers == 1 {
+            short = Some("server on".to_owned());
+            notes.push("server running".to_owned());
+            hint.push("A server it started is still running.".to_owned());
         } else if self.servers > 0 {
-            let one = self.servers == 1;
+            short = Some(format!("{} servers on", self.servers));
+            notes.push(format!("{} servers running", self.servers));
+            hint.push(format!(
+                "{} servers it started are still running.",
+                self.servers
+            ));
+        }
+        let (left, count) = both(self.subagents_left, self.left_on);
+        if count > 0 {
+            notes.push(format!("{left} left running"));
+        }
+        for (count, one, many, said) in [
             (
-                if one {
-                    "server on".to_owned()
-                } else {
-                    format!("{} servers on", self.servers)
-                },
-                if one {
-                    "server running".to_owned()
-                } else {
-                    format!("{} servers running", self.servers)
-                },
-                if one {
-                    "It finished its reply. A server it started is still running.".to_owned()
-                } else {
-                    format!(
-                        "It finished its reply. {} servers it started are still running.",
-                        self.servers
-                    )
-                },
-            )
-        } else if left > 0 {
-            let (what, count) = both(self.subagents_left, self.left_on);
-            let has = if count == 1 { "has" } else { "have" };
-            (
-                format!("{count} left on"),
-                format!("{what} left running"),
-                format!(
-                    "It finished its reply. {what} it started {has} been running for more than 12 hours."
-                ),
-            )
-        } else {
-            return None;
-        };
-        Some(StillRunningInfo {
+                self.subagents_left,
+                "subagent",
+                "subagents",
+                "shown no activity",
+            ),
+            (self.left_on, "command", "commands", "been running"),
+        ] {
+            if count > 0 {
+                let what = counted(count, one, many);
+                let has = if count == 1 { "has" } else { "have" };
+                hint.push(format!(
+                    "{what} it started {has} {said} for more than 12 hours."
+                ));
+            }
+        }
+        (!notes.is_empty()).then(|| StillRunningInfo {
             at_work: self.at_work(),
             subagents: self.subagents,
             commands: self.commands,
-            servers: left,
+            servers: self.servers + self.left_on + self.subagents_left,
             short,
-            note,
-            hint,
+            note: notes.join(", "),
+            hint: hint.join(" "),
         })
     }
+}
+
+/// Whether a subagent its tool's records have running was left on: nothing
+/// it did in the last [`LEFT_ON_AFTER`] (`seen_ms`, when it was last seen
+/// at work: its last activity, else its start). It is no work anywhere: the
+/// session's state, the count beside its icon, and the tree of who works
+/// for it all ask this. One with neither time on record is what its
+/// records say it is.
+#[must_use]
+pub fn left_on(seen_ms: Option<i64>, now_ms: i64) -> bool {
+    seen_ms
+        .and_then(|seen| u64::try_from(now_ms.saturating_sub(seen)).ok())
+        .is_some_and(|quiet| u128::from(quiet) > LEFT_ON_AFTER.as_millis())
 }
 
 /// The program a process runs, by its executable or its first argument.
@@ -340,23 +357,21 @@ pub fn read<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
 }
 
 /// Adds to each session between turns its own subagents that still run, as
-/// the rail's count last read them (`subagents::count`: `since`, when each
-/// started): a tool's subagents run inside its own process, so the process
-/// table never shows them. One its records never saw end is left on after
-/// [`LEFT_ON_AFTER`], as a command is; one whose start isn't recorded
-/// can't be told from one left on, so it says nothing here.
+/// the rail's count last read them (`subagents::count`: `seen`, when each
+/// was last seen at work): a tool's subagents run inside its own process,
+/// so the process table never shows them. The count leaves out the ones
+/// [`left_on`] too: a row's icon and its state say one thing.
 pub fn add_subagents<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
     live: &mut HashMap<Live, LiveEntry, S>,
-    since: &HashMap<Live, std::sync::Arc<[Option<i64>]>, T>,
+    seen: &HashMap<Live, std::sync::Arc<[Option<i64>]>, T>,
     now_ms: i64,
 ) {
-    for (key, started) in since {
+    for (key, running) in seen {
         let Some(entry) = live.get_mut(key) else {
             continue;
         };
-        for start in started.iter().flatten() {
-            let age = u64::try_from(now_ms.saturating_sub(*start)).unwrap_or(0);
-            if u128::from(age) > LEFT_ON_AFTER.as_millis() {
+        for seen in running.iter() {
+            if left_on(*seen, now_ms) {
                 entry.still.subagents_left += 1;
             } else {
                 entry.still.subagents += 1;
@@ -368,8 +383,8 @@ pub fn add_subagents<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
 /// The last word on each session of a look: its own subagents added
 /// ([`add_subagents`]), then its state decided ([`decide`]).
 pub fn settle<S: std::hash::BuildHasher>(state: &AppState, live: &mut HashMap<Live, LiveEntry, S>) {
-    let since = crate::features::subagents::count::running_since(state);
-    add_subagents(live, &since, crate::commands::now_millis());
+    let seen = crate::features::subagents::count::running_seen(state);
+    add_subagents(live, &seen, crate::commands::now_millis());
     decide(live);
 }
 
@@ -429,8 +444,9 @@ mod tests {
     /// What `still` says: at work or not, short, beside a state, whole.
     fn says(still: StillRunning, at_work: bool, short: &str, note: &str, hint: &str) {
         let info = still.info().unwrap();
+        let said = info.short.as_deref().unwrap_or_default();
         assert_eq!(
-            (info.at_work, &*info.short, &*info.note, &*info.hint),
+            (info.at_work, said, &*info.note, &*info.hint),
             (at_work, short, note, hint)
         );
     }
@@ -456,13 +472,13 @@ mod tests {
             still(0, 1, 1),
             false,
             "server on",
-            "server running",
-            "It finished its reply. A server it started is still running.",
+            "server running, 1 command left running",
+            "It finished its reply. A server it started is still running. 1 command it started has been running for more than 12 hours.",
         );
         says(
             still(0, 0, 1),
             false,
-            "1 left on",
+            "",
             "1 command left running",
             "It finished its reply. 1 command it started has been running for more than 12 hours.",
         );
@@ -479,8 +495,8 @@ mod tests {
             with(3, 0, 1),
             true,
             "3 running",
-            "3 subagents still running",
-            "It finished its reply, and 3 subagents it started are still running.",
+            "3 subagents still running, 1 subagent left running",
+            "It finished its reply, and 3 subagents it started are still running. 1 subagent it started has shown no activity for more than 12 hours.",
         );
         says(
             with(3, 1, 0),
@@ -499,9 +515,9 @@ mod tests {
         says(
             with(0, 0, 1),
             false,
-            "1 left on",
+            "",
             "1 subagent left running",
-            "It finished its reply. 1 subagent it started has been running for more than 12 hours.",
+            "It finished its reply. 1 subagent it started has shown no activity for more than 12 hours.",
         );
     }
 
@@ -519,12 +535,8 @@ mod tests {
             "c-1".into(),
         );
         // The count's last pass, then a live look; as each tick does.
-        let look = |said: State, since: &[Option<i64>], commands: u32| {
-            crate::features::subagents::count::publish_since_for_test(
-                &state,
-                session.clone(),
-                since,
-            );
+        let look = |said: State, seen: &[Option<i64>], commands: u32| {
+            crate::features::subagents::count::publish_seen_for_test(&state, session.clone(), seen);
             crate::test_support::own_session_is(&state, "acct-work", said);
             let mut model = state.conversations.live_model();
             model.entries[0].still = still(commands, 0, 0);
@@ -557,12 +569,15 @@ mod tests {
         look(State::Idle, &three[..1], 0);
         assert_eq!(look(State::Idle, &[], 0), said("idle", None, false));
         // One whose end was never recorded doesn't hold it for ever; one
-        // whose start isn't recorded either says nothing.
+        // with no time on record is what its records say it is.
         assert_eq!(
             look(State::Idle, &[Some(now - 13 * HOUR)], 0),
             said("idle", Some("1 subagent left running"), false)
         );
-        assert_eq!(look(State::Idle, &[None], 0), said("idle", None, false));
+        assert_eq!(
+            look(State::Idle, &[None], 0),
+            said(WORD, Some("1 subagent still running"), true)
+        );
     }
 
     /// A session with a record of its own, by what its tool reports.

@@ -132,7 +132,7 @@ struct Entry {
     commands: Mutex<Arc<Vec<AgentCommand>>>,
     /// AJ-E805 R3: the count, by the reader's revision it was taken at
     /// (taken under the reader's lock).
-    counted: Mutex<Option<(u64, Since)>>,
+    counted: Mutex<Option<(u64, Seen)>>,
     /// AJ-E805 R3: the reader's revision and the last-messages setting
     /// the details pass last listed, redacted and kept the commands at.
     followed: Mutex<Option<(u64, bool)>>,
@@ -182,7 +182,7 @@ impl Entry {
     /// AJ-E805 R3: a reader that says its revision is counted again only
     /// when that moved (a session whose records stand still costs its
     /// reader's own check).
-    fn count(&self) -> Option<(std::io::Result<bool>, Since)> {
+    fn count(&self) -> Option<(std::io::Result<bool>, Seen)> {
         let mut reader = self.reader.lock().ok()?;
         let refreshed = reader.refresh();
         let revision = reader.revision();
@@ -190,7 +190,7 @@ impl Entry {
         let running = match (&*counted, revision) {
             (Some((at, running)), Some(now)) if *at == now => Arc::clone(running),
             _ => {
-                let running: Since = reader.running_since().into();
+                let running: Seen = reader.running_seen().into();
                 *counted = revision.map(|now| (now, Arc::clone(&running)));
                 running
             }
@@ -359,21 +359,23 @@ struct Kept {
     live: HashMap<count::Row, Arc<Entry>>,
 }
 
-/// When each running subagent of a session started (`None`: not recorded).
-pub(crate) type Since = Arc<[Option<i64>]>;
+/// When each running subagent of a session was last seen at work (`None`:
+/// not recorded).
+pub(crate) type Seen = Arc<[Option<i64>]>;
 
 /// Each session's subagent reader, for its tab and the rail's count, and
 /// the count each live session last read.
 #[derive(Default)]
 pub struct Readers {
     kept: Mutex<Kept>,
-    /// What the count last published: each live session's running
-    /// subagents, by its rail row.
+    /// What the count last published: each live session's subagents at
+    /// work, by its rail row.
     counts: Mutex<HashMap<count::Row, u64>>,
-    /// When each of those started, by its session's account, tool and the
-    /// tool's id for it: a session's state reads them
+    /// When each one was last seen at work, the ones left on too, by its
+    /// session's account, tool and the tool's id for it: a session's state
+    /// reads them
     /// (`conversations::still_running::add_subagents`).
-    since: Mutex<HashMap<crate::features::conversations::live::Live, Since>>,
+    seen: Mutex<HashMap<crate::features::conversations::live::Live, Seen>>,
     /// What works now in the sessions each session started, by the session
     /// that started them (its tool and the tool's id for it).
     started: Mutex<HashMap<started::SessionKey, dto::StartedWorkInfo>>,

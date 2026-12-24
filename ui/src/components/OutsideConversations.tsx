@@ -172,7 +172,7 @@ export function ConversationRow({
           {density === "comfortable" && (
             <span className="flex min-w-0 items-center gap-1 overflow-hidden text-label text-muted">
               <span className={"shrink-0 whitespace-nowrap " + (look.level >= 2 ? "font-medium text-ink-2" : "text-muted")} data-testid="rail-state-word" title={item.still?.hint}>{state}</span>
-              {still && <span className="shrink-0 whitespace-nowrap" data-testid="rail-still" title={still.hint}>· {still.short}</span>}
+              {still?.short && <span className="shrink-0 whitespace-nowrap" data-testid="rail-still" title={still.hint}>· {still.short}</span>}
               {places.length > 1 && (
                 <span className="shrink-0 whitespace-nowrap" data-testid="outside-places" title={`Open in ${where}`}>
                   · open in {places.length} places

@@ -219,6 +219,12 @@ impl SubtaskLog {
         self.own_model.as_deref()
     }
 
+    /// When the last dated line read was written, epoch ms.
+    #[must_use]
+    pub fn last_ms(&self) -> Option<i64> {
+        self.at
+    }
+
     /// A Codex line with the thread's running token total, or a turn's
     /// context (its model). Codex's classes nest (`input_tokens` holds
     /// the cached part): kept apart, as the usage pipeline keeps them.
@@ -226,6 +232,11 @@ impl SubtaskLog {
         let Ok(value) = serde_json::from_slice::<serde_json::Value>(line) else {
             return;
         };
+        self.at = value
+            .get("timestamp")
+            .and_then(serde_json::Value::as_str)
+            .and_then(juggler_core::time::timestamp_ms)
+            .or(self.at);
         let payload = value.get("payload").unwrap_or(&serde_json::Value::Null);
         if value.get("type").and_then(serde_json::Value::as_str) == Some("turn_context") {
             if let Some(model) = payload.get("model").and_then(serde_json::Value::as_str) {
