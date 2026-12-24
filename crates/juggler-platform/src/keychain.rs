@@ -115,8 +115,8 @@ fn item_with(off: Option<&'static str>, run: impl FnOnce() -> Item) -> Item {
 }
 
 /// Whether a test's answer stands on this thread
-/// ([`answer_on_this_thread`]): a cache of answers neither reads nor keeps
-/// one then. Always `false` in a shipped build.
+/// (`answer_on_this_thread`, test builds only): a cache of answers
+/// neither reads nor keeps one then. Always `false` in a shipped build.
 #[must_use]
 pub fn faked_here() -> bool {
     #[cfg(any(test, feature = "test-support"))]
