@@ -63,8 +63,30 @@ impl super::Run<'_, '_> {
         {
             self.counts.push(counted);
         }
+        // A kind the card left unread, counted in full now (`count`, or
+        // `records`' count action): a none of it is a fact, no longer a
+        // denial of what wasn't read ([`super::counted::denies_unread`]).
+        if result.is_ok()
+            && let Some(kind) = counted_kind(call)
+        {
+            self.unread_kinds &= !super::counted::kind_bit(kind);
+        }
         result
     }
+}
+
+/// The kind a `count` call, or a `records` count action, counts in full.
+fn counted_kind(call: &ToolCallDraft) -> Option<crate::features::ai::kinds::Kind> {
+    let args = &call.arguments;
+    let of = match call.name.as_str() {
+        "count" => args["of"].as_str(),
+        "records" if args["action"] == "count" && args["state"] != "needs_you" => {
+            args["kind"].as_str()
+        }
+        _ => None,
+    }?;
+    let of: crate::features::bot::count::Of = serde_json::from_value(serde_json::json!(of)).ok()?;
+    of.kind()
 }
 
 /// `call` on `tool`, or its answer from the context's `world` lines when

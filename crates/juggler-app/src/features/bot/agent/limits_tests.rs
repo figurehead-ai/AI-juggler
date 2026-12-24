@@ -11,11 +11,12 @@
     reason = "a test: a failed step fails the test"
 )]
 
-use super::tests::{ask_waited, goal};
+use super::tests::{ask_waited_in, goal};
 use super::{Outcome, RunEnd};
 use crate::features::bot::debug_log::{self, run_file};
 use crate::features::bot::dto::BotLang;
 use crate::features::bot::fake::{Fake, ScriptStep};
+use crate::features::bot::tools::tests::Fixture;
 
 /// A draft saying `text`.
 fn says(text: &str) -> ScriptStep {
@@ -30,12 +31,22 @@ fn refused() -> ScriptStep {
 /// `question` asked `waited_ms` after its send, on `fake`, and the
 /// turn's notes in the debug log, by kind.
 fn asked(question: &str, fake: &Fake, waited_ms: u64) -> (RunEnd, Vec<serde_json::Value>) {
+    asked_in(&Fixture::new(), question, fake, waited_ms)
+}
+
+/// As [`asked`], over `fixture`.
+fn asked_in(
+    fixture: &Fixture,
+    question: &str,
+    fake: &Fake,
+    waited_ms: u64,
+) -> (RunEnd, Vec<serde_json::Value>) {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("bot-debug.jsonl");
     run_file::set(Some(file.clone()));
     let end = {
         let _recording = debug_log::begin(dir.path(), true, || serde_json::json!({}));
-        ask_waited(&goal(question), fake, waited_ms)
+        ask_waited_in(fixture, &goal(question), fake, waited_ms)
     };
     run_file::set(None);
     let notes = std::fs::read_to_string(&file)
@@ -175,6 +186,30 @@ fn a_none_of_an_unread_kind_is_a_denial() {
         assert!(!denies_unread(fine, prs, BotLang::En), "{fine}");
     }
     assert!(!denies_unread("You have no PRs.", 0, BotLang::En));
+    // The reviewer's four (2026-12-23): the none must be the kind's own,
+    // and a clause about reading says it wasn't read.
+    for fine in [
+        "I haven't read any of your PRs yet.",
+        "No, your PRs haven't been read yet.",
+        "You have no watches, PRs not read yet.",
+        "You have no watches and your PRs aren't read yet.",
+    ] {
+        assert!(!denies_unread(fine, prs, BotLang::En), "{fine}");
+    }
+    assert!(!denies_unread(
+        "Ich habe noch keine Pull Requests gelesen.",
+        prs,
+        BotLang::De
+    ));
+    // Their real denials beside them.
+    for denial in [
+        "You don't have any PRs.",
+        "No PRs are open.",
+        "You have no watches and no PRs.",
+        "Your PRs: none.",
+    ] {
+        assert!(denies_unread(denial, prs, BotLang::En), "{denial}");
+    }
     // Another kind, by its own names in the pack, and in German.
     let watches = kind_bit(Kind::Watch);
     assert!(denies_unread(
@@ -227,4 +262,53 @@ fn an_embedding_ends_by_the_gathering_limit() {
         assert!(embed_stop().unwrap().deadline() <= by);
     }
     assert!(embed_stop().unwrap().deadline() > now + std::time::Duration::from_millis(200));
+}
+
+/// The reviewer (2026-12-23): a kind the card left unread and the model
+/// then counts in full is a kind read: "You have no PRs." after a count of
+/// 0 is a fact, and ships.
+#[test]
+fn a_kind_counted_after_the_card_may_be_none() {
+    let fixture = Fixture::new();
+    fixture
+        .listed_empty
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            serde_json::json!({"action": "count", "kind": "prs"}),
+        ),
+        says("You have no PRs."),
+    ]);
+    let (end, _) = asked_in(&fixture, "how many PRs do I have?", &fake, 26_000);
+    let prompt = &fake.requests.borrow()[0].prompt;
+    assert!(prompt.contains("not read yet: "), "{prompt}");
+    assert_eq!(shown(&end), "You have no PRs.", "{:#?}", end.steps);
+}
+
+/// The reviewer's first condition (2026-12-23): past the gathering limit
+/// a kind whose last listing was quick is still read; only the one known
+/// slow (or never timed) is left out.
+#[test]
+fn past_the_limit_only_the_slow_kind_is_left_out() {
+    use crate::features::ai::kinds::KINDS;
+    use crate::features::bot::tools::count::listing_took;
+    for spec in KINDS {
+        listing_took(spec.key, if spec.key == "prs" { 5_700 } else { 1 });
+    }
+    let fake = Fake::steps(vec![says("You have 2 sessions.")]);
+    let (_, notes) = asked("how many PRs do I have?", &fake, 26_000);
+    let prompt = &fake.requests.borrow()[0].prompt;
+    let unread: Vec<&str> = prompt
+        .lines()
+        .filter(|l| l.starts_with("not read yet: "))
+        .collect();
+    assert_eq!(unread, ["not read yet: prs"], "{prompt}");
+    let left: Vec<_> = of_kind(&notes, "left_out")
+        .into_iter()
+        .filter(|n| n["data"]["by"] == "gather_limit")
+        .map(|n| n["data"]["items"][0]["part"].as_str().unwrap().to_owned())
+        .filter(|p| KINDS.iter().any(|s| s.key == p))
+        .collect();
+    assert_eq!(left, ["prs"], "{notes:#?}");
 }

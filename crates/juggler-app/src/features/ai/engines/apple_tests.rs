@@ -588,3 +588,94 @@ fn the_real_helper_answers_on_this_mac() {
     }
     engine.release();
 }
+
+/// A fake helper that notes each start in `pids` and answers each request
+/// with its id after `pause` (a sleep(1) argument).
+#[cfg(unix)]
+fn noting_fake(dir: &Path, pids: &Path, pause: &str) -> PathBuf {
+    let path = dir.join("noting");
+    let hello = r#"{"hello":true,"protocol":4,"available":"available","context_size":8192}"#;
+    let script = format!(
+        "#!/bin/sh\necho $$ >> '{pids}'\necho '{hello}'\nwhile read line; do\n  \
+         case \"$line\" in *'\"op\":\"quit\"'*) exit 0;; esac\n  sleep {pause}\n  \
+         id=$(echo \"$line\" | sed 's/.*\"id\":\\([0-9]*\\).*/\\1/')\n  \
+         echo '{{\"id\":'$id',\"error\":null}}'\ndone\n",
+        pids = pids.display()
+    );
+    crate::test_support::script(&path, &script)
+}
+
+/// How many helpers started.
+#[cfg(unix)]
+fn starts(pids: &Path) -> usize {
+    std::fs::read_to_string(pids).map_or(0, |t| t.lines().count())
+}
+
+/// The reviewer (2026-12-23): a quick read the caller stopped waiting for
+/// leaves the helper running, but one that has answered nothing for the
+/// idle time since its oldest open request is stopped, and the next read
+/// starts another. (Scaled: 600 ms for the 60 s.)
+#[cfg(unix)]
+#[test]
+fn a_helper_that_never_answers_is_replaced() {
+    let dir = tempfile::tempdir().unwrap();
+    let pids = dir.path().join("pids");
+    let engine = Apple::with_idle(
+        Some(noting_fake(dir.path(), &pids, "5")),
+        Duration::from_millis(600),
+    );
+    engine.probe();
+    let quick = |ms: u64| {
+        engine.quick(
+            0,
+            vec![serde_json::json!({ "op": "embed" })],
+            &Stop::at(Instant::now() + Duration::from_millis(ms)),
+        )
+    };
+    let before = starts(&pids);
+    assert_eq!(quick(100), Err(EngineError::TimedOut));
+    assert!(engine.running(), "left behind, not stopped");
+    // Asked again while it owes the first: the clock keeps running from
+    // the oldest open request.
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(quick(100), Err(EngineError::TimedOut));
+    std::thread::sleep(Duration::from_millis(900));
+    assert!(!engine.running(), "nothing answered in the idle time");
+    assert_eq!(quick(100), Err(EngineError::TimedOut));
+    assert_eq!(starts(&pids), before + 2, "the next read started another");
+    engine.release();
+}
+
+/// One that answers late, though within the idle time of its request,
+/// is kept even after sitting idle before it: the ask starts the clock
+/// afresh, and its late answer is read past by id. (Scaled: 2.4 s for
+/// 60 s, a 1 s answer for 25 s.)
+#[cfg(unix)]
+#[test]
+fn a_helper_answering_late_is_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let pids = dir.path().join("pids");
+    let engine = Apple::with_idle(
+        Some(noting_fake(dir.path(), &pids, "1")),
+        Duration::from_millis(2_400),
+    );
+    engine.probe();
+    let quick = |ms: u64| {
+        engine.quick(
+            0,
+            vec![serde_json::json!({ "op": "embed" })],
+            &Stop::at(Instant::now() + Duration::from_millis(ms)),
+        )
+    };
+    // Started and idle for most of its idle time.
+    assert!(quick(3_000).is_ok());
+    let before = starts(&pids);
+    std::thread::sleep(Duration::from_millis(1_900));
+    assert_eq!(quick(100), Err(EngineError::TimedOut));
+    std::thread::sleep(Duration::from_millis(1_400));
+    assert!(engine.running(), "it answered within its idle time");
+    let answers = quick(3_000).unwrap();
+    assert_eq!(answers.len(), 1);
+    assert_eq!(starts(&pids), before, "the same helper answered");
+    engine.release();
+}

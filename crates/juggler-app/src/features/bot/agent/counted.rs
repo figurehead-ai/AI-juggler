@@ -216,39 +216,96 @@ fn kind_named(word: &str) -> Option<crate::features::ai::kinds::Kind> {
 
 /// Whether `text` says there is none of a kind in `unread` (bits as
 /// [`Grounds::unread_kinds`]). The kind is read from the pack's own names
-/// for it ([`kind_named`]); the none from the grammar of `lang`: a
-/// zero form before its noun (`zero_of`: "no PRs", "keine
-/// Erinnerungen"), "any" after a negation (`any_of`, `negation`: "You
-/// don't have any PRs"), or a none after it (`none_after`: "PRs:
-/// none"). Saying it wasn't read ("I haven't read your PRs yet") is no
-/// denial: the negation there is the reading's, not a quantity of the
-/// kind.
+/// for it ([`kind_named`]); the none from the grammar of `lang`, and only
+/// when it belongs to that kind's noun (the reviewer, 2026-12-23): in its
+/// clause (no clause mark, conjunction or clause end between them) with
+/// no other kind's noun between: a zero form before it (`zero_of`: "no
+/// PRs", "keine Erinnerungen"), "any" after a negation (`any_of`: "You
+/// don't have any PRs"), or a none after it (`none_after`: "PRs: none").
+/// A clause whose verb is reading or looking (`reading`: "I haven't read
+/// any of your PRs yet", "noch keine Pull Requests gelesen") says it
+/// wasn't read, and is never a denial.
 #[must_use]
 pub fn denies_unread(text: &str, unread: u32, lang: crate::features::bot::dto::BotLang) -> bool {
     if unread == 0 {
         return false;
     }
     let g = super::judged::grammar::of(lang);
-    let words = crate::features::ai::kinds::joined(&crate::features::bot::check::words(text));
-    let is = |list: &[&str], w: &str| list.contains(&w);
-    words.iter().enumerate().any(|(at, w)| {
-        let Some(kind) = kind_named(w) else {
-            return false;
-        };
-        if kind_bit(kind) & unread == 0 {
+    let unread_noun = |w: &str| kind_named(w).is_some_and(|k| kind_bit(k) & unread != 0);
+    // A list's label ("PRs: none"): the noun ends the part before a colon,
+    // a none starts the part after it.
+    for (label, rest) in text.split(':').zip(text.split(':').skip(1)) {
+        let label = crate::features::bot::check::words(label);
+        let rest = crate::features::bot::check::words(rest);
+        let label = crate::features::ai::kinds::joined(&label);
+        if label.last().is_some_and(|w| unread_noun(w))
+            && rest
+                .first()
+                .is_some_and(|w| g.none_after.contains(&w.as_str()))
+        {
+            return true;
+        }
+    }
+    clauses(text, g).iter().any(|clause| {
+        if clause.iter().any(|w| reads(w, g)) {
             return false;
         }
-        let before = &words[at.saturating_sub(3)..at];
-        let negated = |upto: usize| {
-            words[..upto]
+        clause.iter().enumerate().any(|(at, w)| {
+            if !unread_noun(w) {
+                return false;
+            }
+            let negated = |upto: usize| {
+                clause[..upto]
+                    .iter()
+                    .any(|w| g.negation.contains(&w.as_str()) || w.ends_with("n't"))
+            };
+            let before = (at.saturating_sub(3)..at)
+                .rev()
+                .take_while(|&k| kind_named(&clause[k]).is_none())
+                .any(|k| {
+                    let b = clause[k].as_str();
+                    g.zero_of.contains(&b) || (g.any_of.contains(&b) && negated(k))
+                });
+            let after = clause[at + 1..clause.len().min(at + 4)]
                 .iter()
-                .any(|w| is(g.negation, w) || w.ends_with("n't"))
-        };
-        let after = &words[at + 1..words.len().min(at + 4)];
-        before.iter().enumerate().any(|(k, b)| {
-            is(g.zero_of, b) || (is(g.any_of, b) && negated(at.saturating_sub(3) + k))
-        }) || after.iter().any(|a| is(g.none_after, a))
+                .take_while(|a| kind_named(a).is_none())
+                .any(|a| g.none_after.contains(&a.as_str()));
+            before || after
+        })
     })
+}
+
+/// `text`'s clauses, each its words (kinds' word pairs joined): split at
+/// every clause mark and at the grammar's conjunctions and clause ends.
+fn clauses(text: &str, g: &super::judged::grammar::Grammar) -> Vec<Vec<String>> {
+    let mut out: Vec<Vec<String>> = Vec::new();
+    for part in text.split([
+        ',', ';', ':', '.', '!', '?', '(', ')', '\u{2014}', '\u{2013}',
+    ]) {
+        let words = crate::features::ai::kinds::joined(&crate::features::bot::check::words(part));
+        let mut clause: Vec<String> = Vec::new();
+        for w in words {
+            if g.conj.contains(&w.as_str()) || g.clause_end.contains(&w.as_str()) {
+                out.push(std::mem::take(&mut clause));
+            } else {
+                clause.push(w);
+            }
+        }
+        out.push(clause);
+    }
+    out.retain(|c| !c.is_empty());
+    out
+}
+
+/// Whether `word` is a reading or looking verb of the grammar's (its stem,
+/// or a German participle's: "gelesen", "gesehen").
+fn reads(word: &str, g: &super::judged::grammar::Grammar) -> bool {
+    use super::judged::text::stem;
+    let of = |w: &str| g.reading.iter().any(|r| stem(r, g) == stem(w, g));
+    of(word)
+        || word
+            .strip_prefix("ge")
+            .is_some_and(|rest| rest.chars().count() >= 4 && of(rest))
 }
 
 /// Whether a draft claims a none it doesn't rest on (0.5.7, fact checks,

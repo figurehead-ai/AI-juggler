@@ -113,6 +113,8 @@ pub(crate) struct Fixture {
     /// How long its first world read takes (the wall's tests: a slow
     /// capability card at a run's start).
     pub first_world_ms: std::sync::atomic::AtomicU64,
+    /// Every listing holds none (a count of 0 read in full).
+    pub listed_empty: std::sync::atomic::AtomicBool,
 }
 
 impl Fixture {
@@ -126,6 +128,7 @@ impl Fixture {
             ],
             memories: Vec::new(),
             first_world_ms: std::sync::atomic::AtomicU64::new(0),
+            listed_empty: std::sync::atomic::AtomicBool::new(false),
         }
     }
 }
@@ -139,6 +142,26 @@ impl Reads for Fixture {
             std::thread::sleep(std::time::Duration::from_millis(wait));
         }
         Ok(Arc::clone(&self.world))
+    }
+
+    /// None of any kind when [`Fixture::listed_empty`]; else unread.
+    fn listed(
+        &self,
+        of: crate::features::bot::count::Of,
+    ) -> Result<crate::features::bot::world::Listed, ToolError> {
+        if !self.listed_empty.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(ToolError::Failed("that couldn't be read"));
+        }
+        Ok(crate::features::bot::world::Listed {
+            of,
+            total: 0,
+            names: Vec::new(),
+            stuck: 0,
+            left_behind: 0,
+            didnt_stop: 0,
+            newest: None,
+            rows: Vec::new(),
+        })
     }
 
     fn memories(&self, _query: &str) -> Result<Vec<BotRowInfo>, ToolError> {

@@ -158,10 +158,62 @@ pub fn card(
     (lines, counts)
 }
 
+/// A listing this long or more is slow (`card_slow` in the log).
+const SLOW_LISTING_MS: u64 = 100;
+
+/// How long each kind's last listing took, by its place in `KINDS`
+/// (`u64::MAX`: never timed): the app's, or a test thread's own (tests run
+/// at once).
+#[cfg(not(test))]
+static LISTINGS: [std::sync::atomic::AtomicU64; crate::features::ai::kinds::KINDS.len()] =
+    [const { std::sync::atomic::AtomicU64::new(u64::MAX) };
+        crate::features::ai::kinds::KINDS.len()];
+
+#[cfg(test)]
+thread_local! {
+    static LISTINGS: [std::cell::Cell<u64>; crate::features::ai::kinds::KINDS.len()] =
+        const { [const { std::cell::Cell::new(u64::MAX) }; crate::features::ai::kinds::KINDS.len()] };
+}
+
+/// `key`'s place in `KINDS`.
+fn place(key: &str) -> Option<usize> {
+    crate::features::ai::kinds::KINDS
+        .iter()
+        .position(|s| s.key == key)
+}
+
+/// Notes that `key`'s listing took `ms`.
+pub(crate) fn listing_took(key: &str, ms: u64) {
+    let Some(at) = place(key) else { return };
+    #[cfg(not(test))]
+    if let Some(slot) = LISTINGS.get(at) {
+        slot.store(ms, std::sync::atomic::Ordering::Relaxed);
+    }
+    #[cfg(test)]
+    LISTINGS.with(|all| {
+        if let Some(slot) = all.get(at) {
+            slot.set(ms);
+        }
+    });
+}
+
+/// How long `key`'s last listing took; `None`: never timed.
+fn listing_ms(key: &str) -> Option<u64> {
+    let at = place(key)?;
+    #[cfg(not(test))]
+    let ms = LISTINGS
+        .get(at)
+        .map(|slot| slot.load(std::sync::atomic::Ordering::Relaxed));
+    #[cfg(test)]
+    let ms = LISTINGS.with(|all| all.get(at).map(std::cell::Cell::get));
+    ms.filter(|ms| *ms != u64::MAX)
+}
+
 /// [`card`], its listings read only until `by` (a chat turn's gathering
-/// limit, the coordinator's ruling of 2026-12-23): a kind whose listing
-/// would start past it says "not read yet" on the card, never a count or
-/// none, and is returned by its key.
+/// limit, the coordinator's ruling of 2026-12-23): past it, a kind whose
+/// listing is known slow or was never timed says "not read yet" on the
+/// card, never a count or none, and is returned by its key; a quick one
+/// is still read.
 #[must_use]
 pub fn card_by(
     reads: &dyn crate::features::ai::tools::reads::Reads,
@@ -199,7 +251,12 @@ pub fn card_by(
             continue;
         };
         if of.kinds_read().is_none() && !matches!(of, Of::Projects | Of::Pools) {
-            if by.is_some_and(|by| std::time::Instant::now() >= by) {
+            // Past the limit, a kind whose last listing was quick is still
+            // read (the reviewer's first condition: the quick parts are
+            // never cut); one known slow, or never timed, is left out.
+            if by.is_some_and(|by| std::time::Instant::now() >= by)
+                && listing_ms(spec.key).is_none_or(|ms| ms >= SLOW_LISTING_MS)
+            {
                 not_read.push(spec.key);
                 unread.push(key_of(spec));
                 continue;
@@ -207,7 +264,8 @@ pub fn card_by(
             let read = std::time::Instant::now();
             world.listed = reads.listed(of).ok();
             let ms = read.elapsed().as_millis();
-            if ms >= 100 {
+            listing_took(spec.key, u64::try_from(ms).unwrap_or(u64::MAX));
+            if ms >= u128::from(SLOW_LISTING_MS) {
                 crate::features::bot::debug_log::note(
                     "card_slow",
                     || serde_json::json!({ "kind": spec.key, "ms": u64::try_from(ms).unwrap_or(u64::MAX) }),
