@@ -7,7 +7,7 @@
  */
 import type { StartedSessionInfo } from "../types/generated/StartedSessionInfo";
 import { itemsOf, type Need, type RailItem } from "./rail-items";
-import { isRailState, stateWord } from "./rail-state-words";
+import { isNeed, isRailState, stateWord } from "./rail-state-words";
 
 type OfRail = Pick<StartedSessionInfo, "instance" | "conversation">;
 
@@ -22,7 +22,7 @@ export function railItemOf(session: OfRail & Pick<StartedSessionInfo, "need" | "
   const key = railKeyOf(session);
   if (key === null) return null;
   const { instance, conversation, need, need_probably, snoozed } = session;
-  const said = new Map<string, Need>(need ? [[key, need as Need]] : []);
+  const said = new Map<string, Need>(need !== null && isNeed(need) ? [[key, need]] : []);
   const none = new Map<string, Need>();
   const needOf = Object.assign(snoozed ? none : said, { probably: new Set(need_probably ? [key] : []), snoozed: snoozed ? said : none });
   return itemsOf({ sessions: instance ? [instance] : [], conversations: conversation ? [conversation] : [], projects: [], seen: {}, needOf }).find((item) => item.key === key) ?? null;

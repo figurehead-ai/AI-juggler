@@ -9,6 +9,7 @@ import { IconPause } from "../../components/icons-controls";
 import { formatDuration } from "../../components/indicator";
 import { compactCount } from "../../lib/compact";
 import type { SubagentInfo } from "../../lib/ipc/subagents";
+import type { RailItem } from "../../lib/rail-items";
 import type { SubagentSectionInfo } from "../../types/generated/SubagentSectionInfo";
 import { rowState } from "../../components/row/SessionRow";
 import { railItemOf, sessionWorks, standingWord } from "../../lib/session-standing";
@@ -41,6 +42,13 @@ const NEEDS: Record<string, { icon: Icon; hint: string }> = {
   stuck: { icon: IconStateStuck, hint: "Nothing has come from it for a while: open it to look." },
 };
 
+/** One nothing waits on now: paused, done, or open and quiet. */
+function calmLook(session: StartedSessionInfo, item: RailItem | null, word: string): StateLook {
+  if (session.standing === "paused") return { word, mark: "text-muted", text: "text-muted", icon: IconPause, hint: `${word}. It stopped partway and can carry on after the reset.` };
+  if (item?.need === "review") return { word, mark: "text-success", text: "text-muted", icon: IconStateFinished, hint: item.still?.hint ?? "It finished something you haven't looked at yet." };
+  return { word, mark: "text-muted", text: "text-muted", icon: IconStateStopped, hint: item?.still?.hint ?? (session.live ? "It is open, with no turn running now." : "It isn't running now.") };
+}
+
 /** A session's, in its rail row's words and level (`lib/session-standing`). */
 export function sessionLook(session: StartedSessionInfo, now: number = Date.now()): StateLook {
   if (session.account_id === null && !session.live) return { ...STATUS.unknown!, hint: "It isn't in this computer's list of conversations yet." };
@@ -50,9 +58,7 @@ export function sessionLook(session: StartedSessionInfo, now: number = Date.now(
   if (level === 3) return { ...STATUS.failed!, word, hint: "It stopped with an error: open it to see why." };
   if (level === 2) return { word, mark: "text-warning", text: "text-ink-2", ...(NEEDS[item?.need ?? "asks"] ?? NEEDS.asks!) };
   if (item?.snoozed) return { word, mark: "text-muted", text: "text-muted", icon: (NEEDS[item.snoozed] ?? NEEDS.asks!).icon, hint: "You snoozed it: it still waits, and no count has it until the snooze ends." };
-  if (session.standing === "paused") return { word, mark: "text-muted", text: "text-muted", icon: IconPause, hint: `${word}. It stopped partway and can carry on after the reset.` };
-  if (item?.need === "review") return { word, mark: "text-success", text: "text-muted", icon: IconStateFinished, hint: item.still?.hint ?? "It finished something you haven't looked at yet." };
-  return { word, mark: "text-muted", text: "text-muted", icon: IconStateStopped, hint: item?.still?.hint ?? (session.live ? "It is open, with no turn running now." : "It isn't running now.") };
+  return calmLook(session, item, word);
 }
 
 /** What a session is called: its rail row's name. */

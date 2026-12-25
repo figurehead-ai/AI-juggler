@@ -21,7 +21,7 @@ import { rememberedTabId } from "../pages/registry";
 import { sessionItem, type RailItem } from "../lib/rail-items";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import * as ipc from "../lib/ipc/subagents";
-import { agent, listed, row, sessionRow, started } from "../pages/session/subagents.test-kit";
+import { agent, listed, row as agentRow, sessionRow, started } from "../pages/session/subagents.test-kit";
 import { BASE, useSubagentRows, type SubagentsSource } from "../pages/subagents/useSubagentRows";
 
 const SOURCE: SubagentsSource = { kind: "session", profileId: "work", conversationId: "c-s" };
@@ -146,7 +146,7 @@ describe("a group's number is its rows' numbers together", () => {
 
   it("while its page is open, both say that page's own read", async () => {
     const one = talk("s", 1);
-    vi.spyOn(ipc, "subagentsList").mockResolvedValue(listed([row(agent("a", { status: "running" })), row(agent("b", { status: "running" })), sessionRow(started("t"))]));
+    vi.spyOn(ipc, "subagentsList").mockResolvedValue(listed([agentRow(agent("a", { status: "running" })), agentRow(agent("b", { status: "running" })), sessionRow(started("t"))]));
     const Page = () => <>{useSubagentRows(SOURCE, BASE, true, true).rows.length}</>;
     render(<><Page />{heads([one])}<SessionRow item={one} density="compact" onSelect={() => {}} now={NOW} /></>);
     await waitFor(() => expect(number("row-subagents")).toBe("3"));

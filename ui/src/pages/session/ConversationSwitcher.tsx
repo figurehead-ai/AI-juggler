@@ -104,7 +104,7 @@ function nameOf(picked: Picked): string {
 }
 
 function SwitcherList({ model, ownWords, picked, onPick, lists }: { model: SessionModel; ownWords: string; picked: Picked; onPick: (next: Picked) => void; lists: SwitcherLists }): JSX.Element {
-  const { working, workingTotal, left, waiting, paused, finished, finishedTotal } = lists;
+  const { working, workingTotal, left, leftTotal, waiting, waitingTotal, paused, pausedTotal, finished, finishedTotal } = lists;
   // Folded while something works; with nothing working it is what there is
   // to see, so it opens on it. Decided once: it never opens by itself.
   const [doneOpen, setDoneOpen] = useState(() => working.length + left.length + waiting.length + paused.length === 0);
@@ -113,20 +113,21 @@ function SwitcherList({ model, ownWords, picked, onPick, lists }: { model: Sessi
     const pick = pickOf(row);
     return pick && <Leaf key={row.key} row={row} flat={flat} picked={nameOf(pick) === current} onClick={() => onPick(pick)} />;
   };
-  const shownWorking = working.filter((row) => !row.context).length;
+  const shownOf = (rows: readonly SubagentRowInfo[]) => rows.filter((row) => !row.context).length;
   return (
     <nav aria-label="This session and who works for it" className="flex max-h-40 min-h-0 flex-col overflow-y-auto rounded-card border border-hairline p-1.5 @xl:max-h-none @xl:rounded-none @xl:border-0 @xl:p-0 @xl:pr-1" data-testid="switcher-list">
       <Root model={model} picked={picked.kind === "own"} onClick={() => onPick({ kind: "own" })} meta={ownWords} />
       {workingTotal > 0 && (
         <Heading words={HEADINGS.working!} count={workingTotal} testId="switcher-working">
           {working.map((row) => leaf(row))}
-          {workingTotal > shownWorking && <MoreLine words={`All ${workingTotal.toLocaleString()} working in Subagents ›`} testId="switcher-working-all" />}
+          {workingTotal > shownOf(working) && <MoreLine words={`All ${workingTotal.toLocaleString()} working in Subagents ›`} testId="switcher-working-all" />}
         </Heading>
       )}
-      {([[HEADINGS.left!, left, "switcher-left"], [HEADINGS.waiting!, waiting, "switcher-waiting"], [HEADINGS.paused!, paused, "switcher-paused"]] as const).map(([words, rows, testId]) =>
+      {([[HEADINGS.left!, left, leftTotal, "switcher-left"], [HEADINGS.waiting!, waiting, waitingTotal, "switcher-waiting"], [HEADINGS.paused!, paused, pausedTotal, "switcher-paused"]] as const).map(([words, rows, total, testId]) =>
         rows.length === 0 ? null : (
-          <Heading key={testId} words={words} count={rows.filter((row) => !row.context).length} testId={testId}>
+          <Heading key={testId} words={words} count={total} testId={testId}>
             {rows.map((row) => leaf(row))}
+            {total > shownOf(rows) && <MoreLine words={`All ${total.toLocaleString()} in Subagents ›`} testId={`${testId}-all`} />}
           </Heading>
         ),
       )}

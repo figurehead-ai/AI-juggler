@@ -134,6 +134,15 @@ describe("0.3.4 the Overview's switcher", () => {
     expect(screen.getByTestId("switcher-working").textContent).not.toContain("Task a2");
   });
 
+  it.each([["left", "Left running"], ["waiting", "Waiting for you"], ["paused", "Paused"]])("more %s than it lists: its heading counts them all, as the tab's does, and a last line opens them", async (what, words) => {
+    seed([row(agent("a1", "running", "Task a1")), section(what, 42), ...Array.from({ length: 35 }, (_, n) => row(agent(`l${n}`, "left", `Task l${n}`)))], [], { working: 1 });
+    render(<ConversationSwitcher model={model} visible own={<p data-testid="own">own</p>} />);
+    const list = await screen.findByTestId(`switcher-${what}`);
+    expect(list.textContent).toMatch(new RegExp(`^${words} · 42`));
+    expect(within(list).getAllByTestId("switcher-subagent")).toHaveLength(30);
+    expect(screen.getByTestId(`switcher-${what}-all`).textContent).toBe("All 42 in Subagents ›");
+  });
+
   it("with nothing working it opens on what finished, the latest few, the rest on the tab (AJ-E3106 R5)", async () => {
     seed([], Array.from({ length: 23 }, (_, n) => row(agent(`d${n}`, "done", `Task ${n}`))));
     render(<ConversationSwitcher model={model} visible own={<p data-testid="own">own</p>} />);

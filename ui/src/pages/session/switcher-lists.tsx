@@ -28,6 +28,10 @@ export type SwitcherLists = {
   waiting: SubagentRowInfo[];
   /** The ones that stopped partway, out of usage. */
   paused: SubagentRowInfo[];
+  /** How many each of those three has in all, as the tab's headings say. */
+  leftTotal: number;
+  waitingTotal: number;
+  pausedTotal: number;
   /** The latest that finished, and how many in all. */
   finished: SubagentRowInfo[];
   finishedTotal: number;
@@ -61,6 +65,9 @@ export function useSwitcherLists(model: SessionModel, visible: boolean): Switche
     left: lists.left.slice(0, WORKING_SHOWN),
     waiting: lists.waiting.slice(0, WORKING_SHOWN),
     paused: lists.paused.slice(0, WORKING_SHOWN),
+    leftTotal: section("left"),
+    waitingTotal: section("waiting"),
+    pausedTotal: section("paused"),
     finished: lists.finished.slice(0, DONE_SHOWN),
     finishedTotal: section("finished"),
     summary: all > 0 ? counts : null,

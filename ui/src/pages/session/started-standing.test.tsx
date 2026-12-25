@@ -37,7 +37,7 @@ const own = (id: string, over: Parameters<typeof instance>[0]) => instance({ id:
 const theirs = (id: string, over: Partial<ConversationInfo>): ConversationInfo => ({ ...placesConversations(NOW)[0]!, id, title: id, session_id: null, live: true, state: "idle", ...over });
 
 /** What each is, where it must stand and the rail's word for it. */
-const CASES: { id: string; what: string; under: string; word: string; row: Partial<StartedSessionInfo> }[] = [
+const CASES: { id: string; what: string; under: string; word: string; row: Partial<Omit<StartedSessionInfo, "need">> & { need?: Need } }[] = [
   { id: "at-its-limit", what: "at its limit", under: "Waiting for you", word: "Limit reached", row: { standing: "waiting", need: "limit", instance: own("at-its-limit", { status: "quota_blocked", needs_attention: "quota_blocked" }) } },
   { id: "looks-stuck", what: "probably stuck", under: "Waiting for you", word: "Probably stuck", row: { standing: "waiting", need: "stuck", need_probably: true, instance: own("looks-stuck", { status: "running", needs_attention: "stuck" }) } },
   { id: "broke", what: "stopped with an error", under: "Waiting for you", word: "Stopped with an error", row: { standing: "waiting", need: "failed", live: false, state: null, instance: own("broke", { status: "failed", needs_attention: "failed" }) } },
@@ -58,7 +58,7 @@ function readTree(tree: HTMLElement): Record<string, [string, string]> {
   let heading = "";
   for (const node of tree.querySelectorAll<HTMLElement>("[data-testid=tree-heading],[data-testid=session-row]")) {
     if (node.dataset.testid === "tree-heading") heading = node.firstElementChild!.textContent!;
-    else out[within(node).getByTestId("subagent-task").textContent!] = [heading, within(node).getByTestId("session-state").textContent!];
+    else out[within(node).getByTestId("subagent-task").textContent] = [heading, within(node).getByTestId("session-state").textContent];
   }
   return out;
 }
@@ -69,7 +69,7 @@ describe("a started session stands and reads as its rail row", () => {
   it("the words here are the rail's own", () => {
     for (const { id, word, row } of CASES) {
       const key = row.instance ? `s:${row.instance.id}` : `c:${row.conversation!.account_id}/${id}`;
-      const needOf = Object.assign(new Map(row.need && !row.snoozed ? [[key, row.need as Need]] : []), { probably: new Set(row.need_probably ? [key] : []), snoozed: new Map(row.snoozed ? [[key, row.need as Need]] : []) });
+      const needOf = Object.assign(new Map(row.need && !row.snoozed ? [[key, row.need]] : []), { probably: new Set(row.need_probably ? [key] : []), snoozed: new Map(row.snoozed ? [[key, row.need!]] : []) });
       const [item] = itemsOf({ sessions: row.instance ? [row.instance] : [], conversations: row.conversation ? [row.conversation] : [], projects: [], seen: {}, needOf });
       expect(rowState(item!, NOW).word, id).toBe(word);
     }
@@ -108,7 +108,7 @@ describe("a started session stands and reads as its rail row", () => {
   it("is read again at once when Needs you moves for one it lists, never for another's", async () => {
     seed();
     const none = needsYou.useBackendNeeds;
-    const asRead = new Map(CASES.flatMap(({ row }) => (row.need && !row.snoozed ? [[row.instance ? `s:${row.instance.id}` : `c:${row.conversation!.account_id}/${row.conversation!.id}`, row.need as Need] as const] : [])));
+    const asRead = new Map(CASES.flatMap(({ row }) => (row.need && !row.snoozed ? [[row.instance ? `s:${row.instance.id}` : `c:${row.conversation!.account_id}/${row.conversation!.id}`, row.need] as const] : [])));
     let of = asRead;
     vi.spyOn(needsYou, "useBackendNeeds").mockImplementation(() => ({ ...none(), loading: false, needOf: Object.assign(of, { probably: new Set<string>() }) }));
     const read = vi.spyOn(ipc, "subagentsList");

@@ -23,9 +23,7 @@ import type { ConversationInfo } from "./ipc/conversations";
 import type { KnownPlaceInfo } from "./ipc/places";
 import { ownersOf } from "./rail-apps";
 import { counted, noticeLevel } from "./attention";
-
-/** The kinds that are a session's (the rail's Needs you shows them). */
-const SESSION_KINDS = new Set<string>(["asks", "stuck", "limit", "resume", "failed", "review"]);
+import { isNeed } from "./rail-state-words";
 
 /** Home's order: what blocks work first (lib/home-needs.ts). */
 const HOME_KIND: Record<string, HomeNeedKind> = { asks: "session", stuck: "session", review: "session", resume: "session", limit: "limit", failed: "failed", quota: "quota", signin: "signin", room: "mac", heavy: "heavy", leftovers: "leftovers" };
@@ -74,16 +72,16 @@ export function useBackendNeeds(): BackendNeeds {
     const byKey = new Map<string, Need>();
     const probably = new Set<string>();
     for (const row of rows) {
-      if (!SESSION_KINDS.has(row.kind)) continue;
-      byKey.set(row.subject, row.kind as Need);
+      if (!isNeed(row.kind)) continue;
+      byKey.set(row.subject, row.kind);
       if (row.facts.probably === true) probably.add(row.subject);
     }
     // A snoozed one is no need (nothing counts or lights it): its row
     // keeps the word its page's header has.
     const snoozed = new Map<string, Need>();
     for (const row of withoutArchived(list.items.filter((one) => one.snoozed), archived)) {
-      if (!SESSION_KINDS.has(row.kind)) continue;
-      snoozed.set(row.subject, row.kind as Need);
+      if (!isNeed(row.kind)) continue;
+      snoozed.set(row.subject, row.kind);
       if (row.facts.probably === true) probably.add(row.subject);
     }
     const needOf: NeedsOf = Object.assign(byKey, { probably, snoozed });
@@ -111,13 +109,13 @@ export function homeNeedsOf(rows: NoticeInfo[], items: RailItem[], accounts: Acc
   for (const row of rows) {
     const kind = HOME_KIND[row.kind];
     if (!kind) continue;
-    const item = SESSION_KINDS.has(row.kind) ? byKey.get(row.subject) : undefined;
+    const item = isNeed(row.kind) ? byKey.get(row.subject) : undefined;
     const level = noticeLevel(row); // D-117: the backend's row says it
     if (item) {
       out.push({ key: item.key, kind, title: item.title, detail: [item.project, ...placeWords(item.place)].filter(Boolean).join(" · "), severe: kind !== "session", item, level, need: row.kind });
       continue;
     }
-    if (SESSION_KINDS.has(row.kind)) {
+    if (isNeed(row.kind)) {
       // E3104: a session the list hasn't loaded (past its working set)
       // still needs you, as the bell counts it: the notice's own words,
       // opened by its ids.

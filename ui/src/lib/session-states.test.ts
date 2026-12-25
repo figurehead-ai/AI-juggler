@@ -61,13 +61,16 @@ describe("the header says the rail's word (0.5.16)", () => {
 describe("a snoozed need keeps its word, and nothing counts or lights it", () => {
   const asking = other(cases.other.find((c) => c.state === "asks_you" && !c.probably)!);
   const limited: InstanceInfo = { ...own(cases.own.find((c) => c.word === "Limit reached" && !c.snoozed)!) };
-  const both = () => itemsOf({
-    sessions: [limited],
-    conversations: [{ ...asking, session_id: null }],
-    projects: [],
-    seen: {},
-    needOf: Object.assign(new Map<string, Need>(), { snoozed: new Map<string, Need>([["s:s", "limit"], ["c:a1/c", "asks"]]) }),
-  }) as [RailItem, RailItem];
+  const both = (): [RailItem, RailItem] => {
+    const [session, conversation] = itemsOf({
+      sessions: [limited],
+      conversations: [{ ...asking, session_id: null }],
+      projects: [],
+      seen: {},
+      needOf: Object.assign(new Map<string, Need>(), { snoozed: new Map<string, Need>([["s:s", "limit"], ["c:a1/c", "asks"]]) }),
+    });
+    return [session!, conversation!];
+  };
 
   it("on the rail as in its page's header", () => {
     const [session, conversation] = both();
@@ -85,7 +88,7 @@ describe("a snoozed need keeps its word, and nothing counts or lights it", () =>
   });
 
   it("whose snooze ended with its need says what it is doing", () => {
-    const [item] = itemsOf({ sessions: [{ ...limited, status: "running" } as InstanceInfo], conversations: [], projects: [], seen: {}, snoozed: () => true, needOf: new Map() });
+    const [item] = itemsOf({ sessions: [{ ...limited, status: "running" }], conversations: [], projects: [], seen: {}, snoozed: () => true, needOf: new Map() });
     expect([item!.snoozed, needWord(item!)]).toEqual([null, "Working"]);
   });
 });

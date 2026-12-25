@@ -1457,8 +1457,7 @@
   "react(exhaustive-effect-dependencies)": 1
  },
  "src/lib/needs-you.ts": {
-  "react(refs)": 1,
-  "typescript(no-unsafe-type-assertion)": 1
+  "react(refs)": 1
  },
  "src/lib/new-pool-broad.test.ts": {
   "typescript(no-unsafe-type-assertion)": 4

@@ -4,7 +4,7 @@
  * re-exports it, so that list stays within its size).
  */
 import { asksWord } from "./attention";
-import type { RailState } from "./rail-items";
+import type { Need, RailState } from "./rail-items";
 import type { StillRunningInfo } from "../types/generated/StillRunningInfo";
 
 const WORDS: Record<RailState, string> = {
@@ -35,6 +35,13 @@ export const LEGEND_STATES: { state: RailState; probably?: boolean; meaning: str
 /** A word that is one of the rail's states (a tool's own word, checked). */
 export function isRailState(word: string): word is RailState {
   return word in WORDS;
+}
+
+const NEEDS = new Set<string>(["asks", "stuck", "limit", "resume", "failed", "review"]);
+
+/** A word that is a session's need in Needs you (the backend's, checked). */
+export function isNeed(word: string): word is Need {
+  return NEEDS.has(word);
 }
 
 /** The word where a row is narrow (the rail's): the state's own, but for
