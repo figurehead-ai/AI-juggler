@@ -1,8 +1,9 @@
 //! Who works for a session, as one tree's rows: its subagents, the
 //! sessions it started and theirs, at any depth, for one query. What works
 //! now comes first, then the subagents left running, then the sessions
-//! waiting on the user, then the paused ones, then what has finished, a day at a time (the newest open). A project's page is the
-//! same over its own sessions, each a row.
+//! waiting on the user, then the paused ones, then what has finished, a day
+//! at a time (the newest open). A project's page is the same over its own
+//! sessions, each a row.
 //!
 //! Pure: it takes what the readers and the app's records found
 //! (`mod.rs`, `started.rs`) and reads nothing. Who started whom is the

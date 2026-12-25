@@ -45,6 +45,9 @@ describe("AJ-E1520 (0.3) the Subagents words", () => {
     expect(kindWords("Explore")).toBe("Explore");
     expect(modelWords("claude-opus-4-1-20250805")).toBe("Opus 4.1");
     expect(modelWords("claude-haiku-4-5")).toBe("Haiku 4.5");
+    // Any family, a new one too: never the raw id.
+    expect(modelWords("claude-fable-5-2")).toBe("Fable 5.2");
+    expect(modelWords("claude-fable-5")).toBe("Fable 5");
     expect(modelWords("gpt-5-codex")).toBe("GPT-5 Codex");
     expect(modelWords("kimi-k2")).toBe("kimi-k2");
     expect(tokenWords(412_000)).toBe("412k");

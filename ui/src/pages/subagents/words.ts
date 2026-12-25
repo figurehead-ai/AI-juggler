@@ -71,11 +71,11 @@ export function kindWords(kind: string | null): string | null {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** A model in a word or two: `claude-opus-4-1-20250805` → "Opus 4.1",
- * `gpt-5-codex` → "GPT-5 Codex"; anything else as it is. */
+/** A model in a word or two: `claude-opus-4-1-20250805` → "Opus 4.1" (any
+ * family, by its name in the id), `gpt-5-codex` → "GPT-5 Codex"; anything else as it is. */
 export function modelWords(model: string | null): string | null {
   if (!model) return null;
-  const claude = /^claude-(opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(model);
+  const claude = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(model);
   if (claude) {
     const family = claude[1]!.charAt(0).toUpperCase() + claude[1]!.slice(1);
     return claude[3] ? `${family} ${claude[2]}.${claude[3]}` : `${family} ${claude[2]}`;
