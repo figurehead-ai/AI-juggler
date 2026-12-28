@@ -471,7 +471,7 @@ version = "2.5.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.field-offset]]
-version = "0.3.6"
+version = "0.3.8"
 criteria = "safe-to-deploy"
 
 [[exemptions.filedescriptor]]
