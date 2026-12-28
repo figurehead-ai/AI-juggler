@@ -23,6 +23,7 @@ pub mod count;
 pub mod facts;
 pub mod feed;
 pub mod fixed;
+pub mod forget;
 pub mod forget_reply;
 pub mod guide;
 pub mod more;
@@ -71,7 +72,7 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     registry.add(more::DraftWatch)?;
     registry.add(more::DraftReminder)?;
     registry.add(more::Remember)?;
-    registry.add(more::Forget)?;
+    registry.add(forget::Forget)?;
     // ADR-0042 §4.2: the report writer's reads.
     registry.add(reports::WindowFacts)?;
     registry.add(reports::ReportPrefsTool)?;

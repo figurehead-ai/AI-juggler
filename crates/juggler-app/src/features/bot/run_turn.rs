@@ -373,7 +373,7 @@ fn about_open_card(
     let super::dto::BotCard::Forget { keys, .. } = &open.card else {
         return false;
     };
-    super::tools::more::about_asked(reads, question, keys)
+    super::tools::forget::about_asked(reads, question, keys)
 }
 
 /// A run's outcome with its failure named. 0.5.11 (D-200; the

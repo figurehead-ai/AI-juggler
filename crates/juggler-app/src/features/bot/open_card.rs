@@ -142,7 +142,7 @@ pub fn closed_by(end: &RunEnd, open: &OpenCard) -> Option<&'static str> {
         .iter()
         .filter(|step| step.kind == Some(StepKind::Tool) && step.tool.as_deref() == Some("forget"))
         .find_map(|step| {
-            super::tools::more::CLOSES_CARD
+            super::tools::forget::CLOSES_CARD
                 .iter()
                 .find(|(key, _)| *key == step.line.key)
                 .map(|(_, why)| *why)

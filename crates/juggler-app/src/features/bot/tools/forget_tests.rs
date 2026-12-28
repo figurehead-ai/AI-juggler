@@ -196,9 +196,9 @@ fn no_match_says_where_everything_kept_is() -> Result<(), Box<dyn std::error::Er
     );
     assert_eq!(
         out.err(),
-        Some(ToolError::Refused(super::super::more::FORGET_NONE))
+        Some(ToolError::Refused(super::super::forget::FORGET_NONE))
     );
-    let none = super::super::more::FORGET_NONE;
+    let none = super::super::forget::FORGET_NONE;
     assert!(none.contains("What Bot remembers"), "{none}");
     assert!(none.contains("didn't find"), "{none}");
     assert!(!none.contains("nothing like that is kept"), "{none}");
@@ -456,7 +456,7 @@ fn more_than_three_matches_say_how_many_more_and_where() -> Result<(), Box<dyn s
         out.facts
     );
     assert!(matches!(out.draft, Some(ConfirmDraft::ForgetAsk { .. })));
-    assert_eq!(super::super::more::forget_more(&out), 1);
+    assert_eq!(super::super::forget::forget_more(&out), 1);
     Ok(())
 }
 
@@ -494,7 +494,7 @@ fn a_name_is_found_by_its_kinds_own_label_in_each_language()
     println!("\"forget what I like to be called\" -> {called:?}");
     assert_eq!(
         called.err(),
-        Some(ToolError::Refused(super::super::more::FORGET_NONE))
+        Some(ToolError::Refused(super::super::forget::FORGET_NONE))
     );
     Ok(())
 }
@@ -662,7 +662,7 @@ fn pointing_words_never_hide_the_subject() -> Result<(), Box<dyn std::error::Err
                 serde_json::json!({"words": words}),
             )
             .err(),
-            Some(ToolError::Refused(super::super::more::FORGET_NONE)),
+            Some(ToolError::Refused(super::super::forget::FORGET_NONE)),
             "{words}"
         );
     }
@@ -684,7 +684,7 @@ fn forget_me_points_at_nothing() -> Result<(), Box<dyn std::error::Error>> {
                 serde_json::json!({"words": ask}),
             )
             .err(),
-            Some(ToolError::Refused(super::super::more::FORGET_NONE)),
+            Some(ToolError::Refused(super::super::forget::FORGET_NONE)),
             "{ask}"
         );
     }
@@ -702,7 +702,7 @@ fn dont_forget_is_refused_as_something_to_keep() -> Result<(), Box<dyn std::erro
     ] {
         assert_eq!(
             forget_raw(kept(), &[], &[ask], serde_json::json!({"words": ask})).err(),
-            Some(ToolError::Refused(super::super::more::FORGET_KEEP)),
+            Some(ToolError::Refused(super::super::forget::FORGET_KEEP)),
             "{ask}"
         );
     }

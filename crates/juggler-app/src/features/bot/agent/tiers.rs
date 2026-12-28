@@ -43,7 +43,7 @@ use crate::features::bot::agent::judged::record::{self, Line, Section};
 use crate::features::bot::agent::judged::{self, Draft, Fault, Now, Verdict};
 use crate::features::bot::debug_log::note;
 use crate::features::bot::given_before::{GivenBefore, LINES_KEPT, Source, lead as lead_of};
-use crate::features::bot::tools::more;
+use crate::features::bot::tools::forget;
 
 /// The redrafts one chat turn may ask for, in all.
 pub(in crate::features::bot::agent) const REDRAFTS: u8 = 2;
@@ -206,7 +206,7 @@ impl Run<'_, '_> {
     /// to say is its question): whether this turn is the forget card's, and
     /// whether the card holds several memories. It is when this run's
     /// `forget` made the card, or when the card is still open, the message
-    /// answers it ([`more::about_asked`]: "yes", "no, keep it") and the
+    /// answers it ([`forget::about_asked`]: "yes", "no, keep it") and the
     /// model didn't call `forget`. A message about something else gets its
     /// own answer.
     pub(super) fn card_turn(&self) -> Option<bool> {
@@ -219,7 +219,7 @@ impl Run<'_, '_> {
                 let open = self.cx.reads.asked_forget();
                 (!open.is_empty()
                     && !self.forget_called()
-                    && more::about_asked(self.cx.reads, &self.goal.question, &open))
+                    && forget::about_asked(self.cx.reads, &self.goal.question, &open))
                 .then_some(open.len() > 1)
             }
         }
@@ -227,8 +227,8 @@ impl Run<'_, '_> {
 
     /// Whether this run called `forget` (run or refused).
     fn forget_called(&self) -> bool {
-        self.seen.iter().any(|s| s.0 == more::FORGET.name)
-            || self.failures.iter().any(|(t, _)| t == more::FORGET.name)
+        self.seen.iter().any(|s| s.0 == forget::FORGET.name)
+            || self.failures.iter().any(|(t, _)| t == forget::FORGET.name)
     }
 
     /// 0.5.11 (the coordinator's ruling on the rerun of d99524322: p2's
