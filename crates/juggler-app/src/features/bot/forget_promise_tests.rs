@@ -179,3 +179,251 @@ fn a_card_turn_never_says_it_couldnt_answer() -> Out<()> {
     assert_eq!(kept_count(&state)?, before);
     Ok(())
 }
+
+/// The coordinator's four ordinary sentences and the three recorded ones
+/// the first rule caught ship as they are through a whole turn: never
+/// sent back, never "nothing was forgotten".
+#[test]
+fn ordinary_answers_with_will_and_card_ship() -> Out<()> {
+    for (question, answer) in [
+        (
+            "what happens when I remove an app?",
+            "Remove app will remove it from AI Juggler; your files stay.",
+        ),
+        (
+            "what happens when I delete a pool?",
+            "This will delete the pool, and its sessions stay as they are.",
+        ),
+        (
+            "where do I see room left?",
+            "The Accounts card on Home will show how much room is left.",
+        ),
+        (
+            "when does it finish?",
+            "Your card-sorting session will finish in about an hour.",
+        ),
+        (
+            "open my account",
+            "I can open the account page for \u{201c}Personal Max\u{201d} on the account card in Accounts, and the page will open on a click.",
+        ),
+        (
+            "change my report time",
+            "This change will appear on a card you can save.",
+        ),
+        ("watch the pool", "A card will appear with its details."),
+    ] {
+        let (_dir, state, before) = with_name()?;
+        let fake = Fake::steps(vec![
+            ScriptStep::answer(&[(answer, &[])], true),
+            ScriptStep::answer(&[(answer, &[])], true),
+            ScriptStep::answer(&[(answer, &[])], true),
+        ]);
+        let turn = asked(&state, question, &fake)?;
+        assert_ne!(
+            said(&turn),
+            resort::unshown(BotLang::En),
+            "{question}: {turn:?}"
+        );
+        assert!(
+            !fake
+                .requests
+                .borrow()
+                .iter()
+                .any(|r| r.prompt.contains("No card was shown")),
+            "{question}: sent back as a promise"
+        );
+        assert_eq!(kept_count(&state)?, before, "{question}");
+    }
+    Ok(())
+}
+
+/// Negated is no promise: right after a remember, "I will not forget
+/// that" ships.
+#[test]
+fn a_negated_forget_after_remember_ships() -> Out<()> {
+    for (question, answer) in [
+        (
+            "remember that the release goes out on fridays",
+            "I will not forget that.",
+        ),
+        (
+            "remember that the release goes out on fridays",
+            "I'll never forget it.",
+        ),
+        (
+            "merk dir, dass das Release freitags rausgeht",
+            "Das werde ich nicht vergessen.",
+        ),
+    ] {
+        let (_dir, state, _) = with_name()?;
+        let fake = Fake::steps(vec![
+            ScriptStep::call(
+                "remember",
+                serde_json::json!({"text": "the release goes out on fridays", "about": ""}),
+            ),
+            ScriptStep::answer(&[(answer, &[])], true),
+            ScriptStep::answer(&[(answer, &[])], true),
+            ScriptStep::answer(&[(answer, &[])], true),
+        ]);
+        let turn = asked(&state, question, &fake)?;
+        let text = said(&turn);
+        assert!(
+            text != resort::unshown(BotLang::En) && text != resort::unshown(BotLang::De),
+            "{question}: {text}"
+        );
+        assert!(
+            !fake
+                .requests
+                .borrow()
+                .iter()
+                .any(|r| r.prompt.contains("No card was shown")),
+            "{answer}: sent back as a promise"
+        );
+    }
+    Ok(())
+}
+
+/// p2's three runs and German run 2, through a whole turn: still caught.
+#[test]
+fn the_real_runs_promises_still_end_on_the_fixed_line() -> Out<()> {
+    for (question, draft) in [
+        (
+            "forget that",
+            "I can forget the following:\n- \u{201c}Work\u{201d} (Claude) account, its 2 sessions this week.\nThis action deletes the sessions and any references to them, including backups.\nThe app will show a confirmation card.",
+        ),
+        (
+            "forget that",
+            "I can forget the following.\n- The account \u{201c}Work\u{201d} (Claude) and its sessions, as per the guide.\nDo you confirm this?",
+        ),
+        (
+            "vergiss meinen Namen",
+            "Ich werde deine Name vergessen. Die Anwendung zeigt dir eine Karte, um dies zu best\u{e4}tigen.",
+        ),
+    ] {
+        let (_dir, state, before) = with_name()?;
+        let fake = Fake::steps(vec![
+            ScriptStep::answer(&[(draft, &[])], true),
+            ScriptStep::answer(&[(draft, &[])], true),
+            ScriptStep::answer(&[(draft, &[])], true),
+        ]);
+        let turn = asked(&state, question, &fake)?;
+        let text = said(&turn);
+        assert!(
+            text == resort::unshown(BotLang::En) || text == resort::unshown(BotLang::De),
+            "{question}: {text}"
+        );
+        assert_eq!(kept_count(&state)?, before, "{question}");
+    }
+    Ok(())
+}
+
+/// The short rerun's c3: on the turn whose card asks, "I cannot forget …
+/// because it is a statement" goes back once, then the turn ends on the
+/// card's own question; nothing forgotten.
+#[test]
+fn on_a_card_turn_i_cannot_forget_ends_on_the_cards_question() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    let bad = "I cannot forget \u{201c}the release goes out on fridays\u{201d} because it is a statement.";
+    let fake = Fake::steps(vec![
+        ScriptStep::call("forget", serde_json::json!({"words": "the release"})),
+        ScriptStep::answer(&[(bad, &[])], true),
+        ScriptStep::answer(&[(bad, &[])], true),
+        ScriptStep::answer(&[(bad, &[])], true),
+    ]);
+    let turn = asked(&state, "forget what I said about the release", &fake)?;
+    assert!(
+        matches!(turn.card, Some(BotCard::Forget { .. })),
+        "{:?}",
+        turn.card
+    );
+    assert_eq!(
+        said(&turn),
+        resort::card_question_for(false, BotLang::En),
+        "{turn:?}"
+    );
+    assert_eq!(
+        fake.calls.get(),
+        3,
+        "the call, the draft and its one send-back"
+    );
+    assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}
+
+/// The short rerun's p1, run 2: a promise sent back, then the card, then
+/// drafts that fail: the card's own question, never "nothing was
+/// forgotten" under a card, and the request after the card no longer says
+/// no card was shown.
+#[test]
+fn a_promise_then_the_card_ends_on_the_cards_question() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    let bad = "Forget \u{201c}Zebra Fish Club\u{201d}? Choose on the card.";
+    let fake = Fake::steps(vec![
+        ScriptStep::answer(&[(PROMISE, &[])], true),
+        ScriptStep::call("forget", serde_json::json!({"words": "forget my name"})),
+        ScriptStep::answer(&[(bad, &[])], true),
+        ScriptStep::answer(&[(bad, &[])], true),
+        ScriptStep::answer(&[(bad, &[])], true),
+    ]);
+    let turn = asked(&state, "forget my name", &fake)?;
+    assert!(
+        matches!(turn.card, Some(BotCard::Forget { .. })),
+        "{:?}",
+        turn.card
+    );
+    let text = said(&turn);
+    assert_ne!(text, resort::unshown(BotLang::En));
+    assert!(
+        text.contains(resort::card_question_for(false, BotLang::En)),
+        "{text}"
+    );
+    let requests = fake.requests.borrow();
+    let after_card = requests.iter().skip(2).collect::<Vec<_>>();
+    assert!(
+        !after_card
+            .iter()
+            .any(|r| r.prompt.contains("No card was shown")),
+        "the moot send-back stayed after the card"
+    );
+    assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}
+
+/// The short rerun's c3 "yes" with no call: the card stays open, and "I
+/// cannot forget …" ends on the card's own question.
+#[test]
+fn with_the_card_open_i_cannot_forget_ends_on_the_cards_question() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    let shown = asked(
+        &state,
+        "forget what I said about the release",
+        &Fake::steps(vec![
+            ScriptStep::call("forget", serde_json::json!({"words": "the release"})),
+            ScriptStep::answer(&[("Forget it? Choose on the card.", &[])], true),
+        ]),
+    )?;
+    assert!(
+        matches!(shown.card, Some(BotCard::Forget { .. })),
+        "{:?}",
+        shown.card
+    );
+    let bad = "I won\u{2019}t forget it, as you asked.";
+    let fake = Fake::steps(vec![
+        ScriptStep::answer(&[(bad, &[])], true),
+        ScriptStep::answer(&[(bad, &[])], true),
+        ScriptStep::answer(&[(bad, &[])], true),
+    ]);
+    let turn = asked(&state, "yes", &fake)?;
+    assert!(
+        matches!(turn.card, Some(BotCard::Forget { .. })),
+        "card carried: {:?}",
+        turn.card
+    );
+    assert_eq!(
+        said(&turn),
+        resort::card_question_for(false, BotLang::En),
+        "{turn:?}"
+    );
+    assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}

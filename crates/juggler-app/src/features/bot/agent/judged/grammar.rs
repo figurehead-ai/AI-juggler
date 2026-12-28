@@ -263,6 +263,17 @@ pub struct Grammar {
     pub training: &'static [&'static str],
     /// A question back asking the user what they meant.
     pub clarify: &'static [&'static str],
+    /// 0.5.11: forget's own verb, as Bot says it of itself ("I will
+    /// forget"); never "remove" or "delete" ([`super::card`]).
+    pub forget_verb: &'static [&'static str],
+    /// 0.5.11: the card, as a whole word ("cards", never "cardinal" or
+    /// "card-sorting").
+    pub card: &'static [&'static str],
+    /// 0.5.11: confirming, as whole words.
+    pub confirm: &'static [&'static str],
+    /// 0.5.11: the future said of anything ("the app will show"), apart
+    /// from [`Self::will`], said of oneself.
+    pub future: &'static [&'static str],
 }
 
 use Slot::{Mon, N, NDot, Opt, W};
@@ -846,6 +857,16 @@ pub static EN: Grammar = Grammar {
         "can you be more specific",
         "could you be more specific",
     ],
+    forget_verb: &["forget", "forgetting", "forgot", "forgotten"],
+    card: &["card", "cards"],
+    confirm: &[
+        "confirm",
+        "confirms",
+        "confirmed",
+        "confirming",
+        "confirmation",
+    ],
+    future: &["will", "shall", "'ll", "going to"],
 };
 
 /// German.
@@ -1084,6 +1105,16 @@ pub static DE: Grammar = Grammar {
         "welche meinst du",
         "welchen meinst du",
     ],
+    forget_verb: &["vergessen", "vergesse", "vergiss", "vergaß"],
+    card: &["karte", "karten"],
+    confirm: &[
+        "bestätigen",
+        "bestätige",
+        "bestätigst",
+        "bestätigt",
+        "bestätigung",
+    ],
+    future: &["wird", "werde", "werden", "wirst"],
 };
 
 /// The grammar of `lang`.

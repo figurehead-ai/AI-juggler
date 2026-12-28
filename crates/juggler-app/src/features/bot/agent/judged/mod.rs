@@ -85,6 +85,9 @@ pub enum Class {
     /// 0.5.11: a card or a forget promised on a turn that shows no card
     /// ([`card`]).
     Unshown,
+    /// 0.5.11: Bot's own forgetting said ("I cannot forget …", "I will
+    /// forget …") while the forget card asks the user ([`card`]).
+    CardTalk,
 }
 
 impl Class {
@@ -115,6 +118,7 @@ impl Class {
             Self::AskedBack => "asked_back",
             Self::Holdings => "holdings",
             Self::Unshown => "card_unshown",
+            Self::CardTalk => "card_talk",
         }
     }
 
@@ -625,6 +629,7 @@ pub fn fix_line(f: &Fault, denial_is_all: bool) -> String {
         }
         Class::Acting => format!("{q} says you will do something no tool did this turn ({d})."),
         Class::Unshown => format!("{q}: {}", card::UNSHOWN_NOTE),
+        Class::CardTalk => format!("{q}: {}", card::CARD_TALK_NOTE),
         Class::Ability => format!(
             "{q} says you can do this, but the line given says how it is done: \u{201c}{d}\u{201d}."
         ),

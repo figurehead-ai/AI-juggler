@@ -66,10 +66,17 @@ pub(in crate::features::bot::agent) struct Kept {
     answers: bool,
 }
 
+/// 0.5.11: a note on a sentence misstating the card ([`judged::card`]): a
+/// card promised that isn't there, or Bot's own forgetting said while the
+/// card asks.
+fn misstates_the_card(n: &Fault) -> bool {
+    matches!(n.class, judged::Class::Unshown | judged::Class::CardTalk)
+}
+
 impl Kept {
-    /// It promises a card that isn't there ([`judged::card`]).
+    /// It misstates the card ([`misstates_the_card`]).
     fn promises(&self) -> bool {
-        self.notes.iter().any(|n| n.class == judged::Class::Unshown)
+        self.notes.iter().any(misstates_the_card)
     }
 
     fn open(&self) -> usize {
@@ -161,17 +168,35 @@ impl Run<'_, '_> {
             earlier: &earlier,
             reread: &reread,
         });
-        if !self.shows_a_card() {
-            let unshown = judged::card::unshown(&text, self.goal.lang);
-            // The promise's own note replaces the will-do note on the same
-            // sentence ("I will forget your name").
-            verdict.notes.retain(|n| {
-                n.class != judged::Class::Acting
-                    || !unshown.iter().any(|u| u.sentence == n.sentence)
-            });
-            verdict.notes.extend(unshown);
-        }
+        let misstated = if self.forget_card_shown().is_some() {
+            judged::card::talks_of_forgetting(&text, self.goal.lang)
+        } else if self.shows_a_card() {
+            Vec::new()
+        } else {
+            judged::card::unshown(&text, self.goal.lang)
+        };
+        // Its own note replaces the will-do note on the same sentence ("I
+        // will forget your name").
+        verdict.notes.retain(|n| {
+            n.class != judged::Class::Acting || !misstated.iter().any(|u| u.sentence == n.sentence)
+        });
+        verdict.notes.extend(misstated);
         verdict
+    }
+
+    /// 0.5.11: whether the forget card shows this turn (one this run made,
+    /// or the one still open), and whether it holds several memories.
+    pub(super) fn forget_card_shown(&self) -> Option<bool> {
+        match &self.draft {
+            Some(crate::features::ai::tools::ConfirmDraft::ForgetAsk { keys, .. }) => {
+                Some(keys.len() > 1)
+            }
+            Some(_) => None,
+            None => {
+                let open = self.cx.reads.asked_forget();
+                (!open.is_empty()).then_some(open.len() > 1)
+            }
+        }
     }
 
     /// 0.5.11: whether the user sees a card this turn: one this run made,
@@ -180,20 +205,28 @@ impl Run<'_, '_> {
         self.draft.is_some() || !self.cx.reads.asked_forget().is_empty()
     }
 
-    /// 0.5.11 (the coordinator's ruling): a draft still promising a card
-    /// that isn't there, after its one send-back, ends on one fixed line
-    /// in the turn's language: nothing was forgotten, and where everything
-    /// kept is.
-    fn unshown_end(&mut self, sink: &mut dyn RunSink) -> Outcome {
+    /// 0.5.11 (the coordinator's ruling): a draft still misstating the
+    /// card after its one send-back ends on one fixed line in the turn's
+    /// language: with the forget card on screen, the card's own question;
+    /// with none, that nothing was forgotten and where everything kept is.
+    fn card_end(&mut self, sink: &mut dyn RunSink) -> Outcome {
+        use crate::features::bot::agent::resort;
+        let (text, code) = match self.forget_card_shown() {
+            Some(several) => (
+                resort::card_question_for(several, self.goal.lang),
+                "answer_card_question",
+            ),
+            None => (resort::unshown(self.goal.lang), "answer_unshown"),
+        };
         let out = Checked {
             parts: vec![crate::features::bot::dto::BotWrittenPart {
-                text: crate::features::bot::agent::resort::unshown(self.goal.lang).to_owned(),
+                text: text.to_owned(),
                 cites: Vec::new(),
             }],
             rows: Vec::new(),
             general: true,
         };
-        self.record_answer(sink, &Value::Null, "answer_unshown", &[]);
+        self.record_answer(sink, &Value::Null, code, &[]);
         Outcome::Answered(out)
     }
 
@@ -317,13 +350,10 @@ impl Run<'_, '_> {
         // a turn whose only open notes are style ones gets one, not two.
         // The reviewer's code review, point 5: a kept check's note is sent
         // back once, as a style note is.
-        let unshown = verdict
-            .notes
-            .iter()
-            .any(|n| n.class == judged::Class::Unshown);
-        if unshown && self.unshown_told {
+        let misstates = verdict.notes.iter().any(misstates_the_card);
+        if misstates && self.card_told {
             self.record_answer(sink, args, "judged_note", &[]);
-            return Next::Done(self.unshown_end(sink));
+            return Next::Done(self.card_end(sink));
         }
         let style_only = !hard && verdict.notes.iter().all(|n| n.class.is_style());
         let budget_left = if style_only {
@@ -371,7 +401,7 @@ impl Run<'_, '_> {
                 // a read.
                 self.redraft_only = false;
                 self.asked_run_on |= run_on;
-                self.unshown_told |= unshown;
+                self.card_told |= misstates;
                 self.retry = told;
                 if self.first_draft.is_none() {
                     self.first_draft = Some(args.clone());
@@ -435,8 +465,8 @@ impl Run<'_, '_> {
         if let Some(fixed) = self.setup_said(sink, true) {
             return Outcome::Answered(fixed);
         }
-        // 0.5.11: a kept draft promising a card that isn't there never
-        // ships; with only those, the fixed line.
+        // 0.5.11: a kept draft misstating the card never ships; with only
+        // those, the fixed line.
         let best = self
             .kept
             .iter()
@@ -444,8 +474,8 @@ impl Run<'_, '_> {
             .filter(|(_, k)| !k.promises())
             .min_by_key(|(at, k)| (!k.answers, k.open(), std::cmp::Reverse(*at)))
             .map(|(at, _)| at);
-        if best.is_none() && (self.unshown_told || self.kept.iter().any(Kept::promises)) {
-            return self.unshown_end(sink);
+        if best.is_none() && (self.card_told || self.kept.iter().any(Kept::promises)) {
+            return self.card_end(sink);
         }
         if let Some(at) = best {
             let kept = self.kept.swap_remove(at);

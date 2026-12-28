@@ -486,7 +486,11 @@ impl Run<'_, '_> {
     fn unanswered(&self) -> Checked {
         Checked {
             parts: vec![BotWrittenPart {
-                text: super::resort::unanswered_with(self.draft.as_ref(), self.goal.lang)
+                text: self
+                    .forget_card_shown()
+                    .map_or(super::resort::unanswered(self.goal.lang), |several| {
+                        super::resort::card_question_for(several, self.goal.lang)
+                    })
                     .to_owned(),
                 cites: Vec::new(),
             }],

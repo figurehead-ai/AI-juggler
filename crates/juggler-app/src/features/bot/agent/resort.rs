@@ -56,12 +56,18 @@ pub fn card_question(
     let Some(crate::features::ai::tools::ConfirmDraft::ForgetAsk { keys, .. }) = draft else {
         return None;
     };
-    Some(match (keys.len() > 1, lang) {
+    Some(card_question_for(keys.len() > 1, lang))
+}
+
+/// The forget card's own question, for one memory or several.
+#[must_use]
+pub const fn card_question_for(several: bool, lang: BotLang) -> &'static str {
+    match (several, lang) {
         (false, BotLang::En) => "Forget this? Choose on the card.",
         (false, BotLang::De) => "Das vergessen? Wähle auf der Karte.",
         (true, BotLang::En) => "Which one should I forget? Pick it on the card.",
         (true, BotLang::De) => "Was soll ich vergessen? Wähle es auf der Karte.",
-    })
+    }
 }
 
 /// The line when nothing passed and nothing was found: the card's own
