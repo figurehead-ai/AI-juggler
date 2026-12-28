@@ -47,6 +47,17 @@ fn bare_ask<'a>(question: &'a str, world: &'a World, observed: bool) -> Ask<'a> 
 
 const NOW: i64 = 1_795_521_600_000;
 
+/// The app's clock in the run with Bot memory: 28 days after the shape's
+/// own time, as it stood when the budgets below were measured (22 Dec
+/// 2026). On the real clock the test failed by itself from 25 Dec, once
+/// the shape's records were over 30 days old and its projects dormant.
+///
+/// Known gap, not covered here: with the clock at [`NOW`] (habits just
+/// kept) the ten lines fill before "usually runs on" is said, and one
+/// build reads up to 3,924 statements and 7,472 rows. The context without
+/// a line cap (Bot v3) must pass at [`NOW`].
+const MEASURED: i64 = NOW + 28 * 86_400_000;
+
 // 0.5.11: the budgets were this thread's CPU time (0.5.10: its wall time
 // failed under the shared Mac's load), and that failed too: a first
 // context build read 416 to 664 ms of CPU in loaded full runs (2026-12-19
@@ -188,6 +199,7 @@ fn shape() -> World {
 
 #[test]
 fn the_context_stays_within_its_budget_on_the_maintainers_shape() {
+    let _clock = juggler_core::clock::pin(NOW, None);
     let (_dir, state) = state();
     // What SQLite reads counts on this thread.
     state.storage.lock().unwrap().count_reads().unwrap();
@@ -274,6 +286,7 @@ fn the_context_stays_within_its_budget_on_the_maintainers_shape() {
 /// short questions.
 #[test]
 fn a_turn_with_bot_memory_stays_within_its_budget() {
+    let _clock = juggler_core::clock::pin(MEASURED, None);
     let (_dir, state) = state();
     // What SQLite reads counts on this thread.
     state.storage.lock().unwrap().count_reads().unwrap();
