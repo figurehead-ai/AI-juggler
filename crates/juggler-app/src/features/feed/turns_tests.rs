@@ -1147,3 +1147,40 @@ fn a_turn_at_work_is_read_for_its_facts_only_when_a_post_asks() {
     assert!(!kept.last().unwrap().pending, "kept once read");
     assert_eq!(kept.last().unwrap().facts, facts);
 }
+
+/// 0.5.11 (the installed app's reports stuck for days on one session): a
+/// transcript ending on one line longer than the largest read window (a
+/// huge tool output). The turn ends are read from before it and the read
+/// ends; before, the scan read the same 16 MB window forever.
+#[test]
+fn a_transcript_ending_on_a_line_past_the_largest_window_still_gives_its_turn_ends() {
+    let Written { _dir, path, .. } = written(turns, 8);
+    let expected = super::whole(&path).unwrap();
+    let head = r#"{"type":"progress","data":{"text":""#;
+    let tail = "\"}}\n";
+    let mut line = String::with_capacity(17 * 1024 * 1024 + 64);
+    line.push_str(head);
+    line.push_str(&"p".repeat(17 * 1024 * 1024));
+    line.push_str(tail);
+    append_bytes(&path, line.as_bytes());
+    let (tx, rx) = std::sync::mpsc::channel();
+    let at = path.clone();
+    std::thread::spawn(move || {
+        let budget = super::Budget::of(std::time::Duration::from_secs(60));
+        let _ = tx.send(super::ends_while(&at, &budget, false));
+    });
+    let ends = rx
+        .recv_timeout(std::time::Duration::from_secs(60))
+        .expect("the read ends")
+        .expect("turn ends");
+    assert_eq!(
+        ends.iter()
+            .map(|end| &end.facts.request)
+            .collect::<Vec<_>>(),
+        expected
+            .iter()
+            .map(|end| &end.facts.request)
+            .collect::<Vec<_>>()
+    );
+    assert!(!ends.is_empty());
+}
