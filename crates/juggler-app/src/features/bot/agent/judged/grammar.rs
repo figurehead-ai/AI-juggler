@@ -95,6 +95,17 @@ pub enum DenyForm {
 pub struct Grammar {
     /// Forms that negate.
     pub negation: &'static [&'static str],
+    /// 0.5.11: a real yes to what Bot just asked; a two-word entry counts
+    /// only as the pair ("go ahead").
+    pub agrees: &'static [&'static str],
+    /// 0.5.11: words set aside beside a yes, never a yes themselves
+    /// ("please", "that one").
+    pub asides: &'static [&'static str],
+    /// 0.5.11: words that decline it, beside `negation` (read with it;
+    /// nothing in both).
+    pub declines: &'static [&'static str],
+    /// 0.5.11: the words that make a question (a question never agrees).
+    pub asks: &'static [&'static str],
     /// "Can't" forms.
     pub can_not: &'static [&'static str],
     /// The first person.
@@ -485,6 +496,14 @@ pub static EN: Grammar = Grammar {
         "not", "n't", "no", "never", "none", "cannot", "nothing", "without", "nobody", "neither",
         "nor",
     ],
+    agrees: &[
+        "yes", "yeah", "yep", "yup", "ok", "okay", "sure", "fine", "go ahead", "do it",
+    ],
+    asides: &["please", "one", "ones", "do", "go", "ahead"],
+    declines: &[
+        "keep", "don't", "dont", "stop", "cancel", "wait", "nope", "nah",
+    ],
+    asks: &["what", "which", "who", "how", "why", "when", "where"],
     can_not: &["cannot", "can't", "couldn't", "unable", "not able"],
     i: &["i", "i've", "i'm", "i'd", "i'll"],
     self_forms: &[
@@ -813,6 +832,33 @@ pub static DE: Grammar = Grammar {
     negation: &[
         "nicht", "kein", "keine", "keinen", "keiner", "keines", "nie", "niemals", "nichts", "ohne",
     ],
+    agrees: &[
+        "ja",
+        "jawohl",
+        "klar",
+        "gern",
+        "gerne",
+        "einverstanden",
+        "genau",
+        "mach das",
+        "mach's",
+        "machs",
+    ],
+    asides: &["bitte", "mach", "los"],
+    declines: &[
+        "nein",
+        "behalten",
+        "behalte",
+        "behalt",
+        "lass",
+        "stopp",
+        "abbrechen",
+        "warte",
+        "nee",
+    ],
+    asks: &[
+        "was", "welche", "welcher", "welches", "wer", "wie", "warum", "wann", "wo",
+    ],
     can_not: &["kann nicht", "kann ich nicht", "nicht möglich"],
     i: &["ich"],
     self_forms: &["ich", "mir", "mich", "mein", "meine", "bot", "ai juggler"],
@@ -1068,3 +1114,7 @@ pub fn both(lang: BotLang) -> Vec<&'static Grammar> {
         BotLang::De => vec![&DE, &EN],
     }
 }
+
+#[cfg(test)]
+#[path = "agree_tests.rs"]
+mod agree_tests;
