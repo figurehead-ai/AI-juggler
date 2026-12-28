@@ -403,14 +403,9 @@ fn fn_body<'a>(text: &'a str, name: &str) -> &'a str {
     &text[at..end]
 }
 
-/// 0.5.9 (AJ-E3873, the coordinator's ruling): Bot's one write, the way
-/// the progress note is its one send. The user asked for memory that
-/// lasts, kept at once with Edit and Undo (the guide). `remember` and
-/// `forget` only draft (`ConfirmDraft`); after the run the turn applies
-/// that draft to Bot's own memory store, and nothing else: no settings,
-/// accounts, tasks, sessions or any other feature's state.
-#[test]
-fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
+/// `remember` and `forget` only draft, each in its own files, and none
+/// of them reaches the store.
+fn bots_memory_tools_only_draft() {
     // The tools only draft: no tool file writes (bot-tools also holds
     // this, path by path).
     // 0.5.11: forget has files of its own; it drafts the card that asks
@@ -437,6 +432,17 @@ fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
             assert!(!tool.contains(needle), "{name} reaches the store: {needle}");
         }
     }
+}
+
+/// 0.5.9 (AJ-E3873, the coordinator's ruling): Bot's one write, the way
+/// the progress note is its one send. The user asked for memory that
+/// lasts, kept at once with Edit and Undo (the guide). `remember` and
+/// `forget` only draft (`ConfirmDraft`); after the run the turn applies
+/// that draft to Bot's own memory store, and nothing else: no settings,
+/// accounts, tasks, sessions or any other feature's state.
+#[test]
+fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
+    bots_memory_tools_only_draft();
     // The draft is applied in one place, once the turn is kept.
     assert_eq!(
         sorted(files_with("kept_memory(")),
