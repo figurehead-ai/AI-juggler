@@ -449,6 +449,16 @@ fn when(words: &[String], text: &str) -> When {
     }
 }
 
+/// 0.5.11: whether `text` asks Bot not to forget something ("don't
+/// forget …", "vergiss nicht …"): the remember cues that name forgetting.
+pub(crate) fn asks_not_to_forget(text: &str) -> bool {
+    let lower = text.to_lowercase().replace(['\u{2019}', '\u{2018}'], "'");
+    REMEMBER
+        .iter()
+        .filter(|cue| cue.contains("forget") || cue.contains("vergiss"))
+        .any(|cue| lower.contains(cue))
+}
+
 /// The words after a remember cue, when the message is one.
 fn remember(text: &str) -> Option<String> {
     let trimmed = text.trim();

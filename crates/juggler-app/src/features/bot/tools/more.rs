@@ -7,6 +7,7 @@
 
 use serde::Deserialize;
 
+use super::forget::FORGET_ACT;
 use super::{handle_shape, records_of_refs};
 use crate::features::ai::tools::{
     ConfirmDraft, Cost, RefKind, Row, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool,
@@ -988,186 +989,9 @@ impl TypedTool for Remember {
     }
 }
 
-/// `forget`'s arguments: the memory's handle when a result gave one, else
-/// the user's words about it.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-pub struct ForgetArgs {
-    /// A memory row's handle (from a result), or blank.
-    #[serde(rename = "ref")]
-    pub handle: String,
-    /// The user's words about the memory ("that I like short answers").
-    pub words: String,
-}
-
-/// `forget`'s act, said.
-pub const FORGET_ACT: ActWords = ActWords {
-    tool: FORGET.name,
-    done: &[
-        (
-            "en",
-            &["forgot", "forgotten", "removed", "deleted", "dropped"],
-        ),
-        ("de", &["vergessen", "gelöscht", "entfernt"]),
-    ],
-    will: &[
-        ("en", &["forget", "remove", "delete"]),
-        ("de", &["vergessen", "löschen"]),
-    ],
-    held_by_record: false,
-};
-
-/// `forget` (0.5.6): the user asked Bot to forget something it was told;
-/// the memory (by its handle, or the one of the user's own that best
-/// matches their words) is forgotten, every version, when the turn is
-/// kept, and the answer says which one.
-pub struct Forget;
-
-const FORGET: ToolSpec = ToolSpec::draft(
-    "forget",
-    "The user asks you to forget something they told you: pass their words or its handle, then say what you forgot. \"Don't forget\" is remember.",
-    || {
-        shape::object(
-            "Forget",
-            &[
-                ("words", "The user's words about the memory.", shape::text()),
-                ("ref", "The memory's handle, or blank.", handle_shape()),
-            ],
-        )
-    },
-);
-
-impl TypedTool for Forget {
-    type Args = ForgetArgs;
-
-    fn spec(&self) -> &ToolSpec {
-        &FORGET
-    }
-
-    fn run(&self, args: ForgetArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        let by_handle = given(&args.handle).and_then(|handle| {
-            let issued = cx.resolve(handle).ok()?;
-            let key = cx.refs.row(handle)?.memory_key.clone()?;
-            (issued.kind == crate::features::ai::tools::RefKind::Memory
-                && crate::features::bot::memory::forgettable(&key))
-            .then(|| (key, issued.name.clone()))
-        });
-        let (key, text) = match by_handle {
-            Some(found) => found,
-            None => found_memory(&args, cx)?.ok_or(ToolError::Refused(FORGET_NONE))?,
-        };
-        Ok(kept_out(
-            ConfirmDraft::Forget {
-                key,
-                text: text.clone(),
-            },
-            "forgot",
-            format!(
-                "- Forgotten: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Done, I've forgotten about {}.",
-                lowered(&text)
-            ),
-            &text,
-        ))
-    }
-}
-
-/// `forget`'s refusal when nothing matches: it also says what "don't
-/// forget" asks (the gate: the model took it for forget).
-pub(super) const FORGET_NONE: &str = "no memory the user gave matches those words; \"don't forget X\" asks you to keep X: call remember with their words";
-
-/// The memory `forget` means when no handle named one: by the user's
-/// words, else by the name passed as a handle ("blog-rss"), else, when
-/// the words only point ("forget that"), by what the user said before,
-/// newest first. 0.5.7 (P3 run, must 19: "forget that", right after
-/// "remember: call blog-rss the feed thing", was refused: the model
-/// passed the session's name, and "forget that" shares no word with it).
-fn found_memory(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Option<(String, String)>, ToolError> {
-    if let Some(found) = best_memory(&args.words, cx)? {
-        return Ok(Some(found));
-    }
-    if let Some(name) = given(&args.handle)
-        && let Some(found) = best_memory(name, cx)?
-    {
-        return Ok(Some(found));
-    }
-    if !only_points(&args.words) {
-        return Ok(None);
-    }
-    for said in cx.user_words.iter().rev().skip(1) {
-        if let Some(found) = best_memory(said, cx)? {
-            return Ok(Some(found));
-        }
-    }
-    Ok(None)
-}
-
-/// Whether a request to forget names nothing of its own ("forget that",
-/// "please forget it").
-fn only_points(words: &str) -> bool {
-    const POINTING: [&str; 14] = [
-        "forget",
-        "remove",
-        "stop",
-        "remembering",
-        "that",
-        "this",
-        "it",
-        "those",
-        "these",
-        "them",
-        "please",
-        "the",
-        "last",
-        "one",
-    ];
-    words
-        .split(|c: char| !c.is_alphanumeric() && c != '\'')
-        .filter(|w| !w.is_empty())
-        .all(|w| POINTING.contains(&w.to_lowercase().as_str()))
-}
-
-/// The user's own memory (key and words) sharing the most words with
-/// `words` (the first read on a tie); `None` when none shares one.
-fn best_memory(words: &str, cx: &ToolCx<'_>) -> Result<Option<(String, String)>, ToolError> {
-    // 0.5.7 (the ablation run: "forget that" after "remember: call blog-rss
-    // the feed thing" forgot "the stripe one", sharing "the"): whole
-    // words, and none of the little ones every note has.
-    const LITTLE: [&str; 12] = [
-        "the", "and", "for", "that", "this", "with", "you", "your", "call", "remember", "forget",
-        "about",
-    ];
-    let wanted: Vec<String> = words
-        .split(|c: char| !c.is_alphanumeric())
-        .map(str::to_lowercase)
-        .filter(|w| w.chars().count() > 2 && !LITTLE.contains(&w.as_str()))
-        .collect();
-    if wanted.is_empty() {
-        return Ok(None);
-    }
-    let mut best: Option<(usize, String, String)> = None;
-    for row in cx.reads.memories(words)? {
-        let Some(key) = row.memory_key.clone() else {
-            continue;
-        };
-        if !crate::features::bot::memory::forgettable(&key) {
-            continue;
-        }
-        let title: Vec<String> = row
-            .title
-            .split(|c: char| !c.is_alphanumeric())
-            .map(str::to_lowercase)
-            .collect();
-        let shared = wanted.iter().filter(|w| title.contains(w)).count();
-        if shared > 0 && best.as_ref().is_none_or(|(most, ..)| shared > *most) {
-            best = Some((shared, key, row.title.clone()));
-        }
-    }
-    Ok(best.map(|(_, key, text)| (key, text)))
-}
-
 /// `text` with its first letter lowered, to follow "that" in a sentence
 /// (a word in capitals, "API", stays as it is).
-fn lowered(text: &str) -> String {
+pub(super) fn lowered(text: &str) -> String {
     let mut chars = text.chars();
     match (chars.next(), chars.clone().next()) {
         (Some(first), Some(second)) if !second.is_uppercase() => {
@@ -1177,7 +1001,12 @@ fn lowered(text: &str) -> String {
     }
 }
 
-fn kept_out(card: ConfirmDraft, key: &'static str, fact: String, name: &str) -> ToolOutput {
+pub(super) fn kept_out(
+    card: ConfirmDraft,
+    key: &'static str,
+    fact: String,
+    name: &str,
+) -> ToolOutput {
     ToolOutput {
         draft: Some(card),
         facts: vec![fact],

@@ -481,11 +481,17 @@ impl Run<'_, '_> {
     }
 
     /// The one fixed line when nothing passed and nothing was found: an
-    /// error state in the turn's language, never an answer.
+    /// error state in the turn's language, never an answer; on a turn that
+    /// shows the forget card, the card's own question (0.5.11).
     fn unanswered(&self) -> Checked {
         Checked {
             parts: vec![BotWrittenPart {
-                text: super::resort::unanswered(self.goal.lang).to_owned(),
+                text: self
+                    .card_turn()
+                    .map_or(super::resort::unanswered(self.goal.lang), |several| {
+                        super::resort::card_question_for(several, self.goal.lang)
+                    })
+                    .to_owned(),
                 cites: Vec::new(),
             }],
             rows: Vec::new(),
@@ -710,10 +716,10 @@ impl Run<'_, '_> {
             given: &self.given_text(),
             read: &self.sent().replace(&self.now_line(), ""),
             listed: &self.listed,
-            memory_drafted: matches!(
-                self.draft,
-                Some(ConfirmDraft::Remember { .. } | ConfirmDraft::Forget { .. })
-            ),
+            memory_drafted: self
+                .draft
+                .as_ref()
+                .is_some_and(ConfirmDraft::changes_memory),
             // 0.5.9 (the coordinator's ruling): an act is judged against
             // this turn's tool log: a tool that acts ran here, and ran.
             acted: self.steps.iter().any(|step| {

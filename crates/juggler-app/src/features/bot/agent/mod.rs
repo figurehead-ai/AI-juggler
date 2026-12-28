@@ -35,6 +35,7 @@ mod handed;
 mod in_front;
 pub mod judged;
 mod mend;
+mod one_card;
 pub(crate) mod own_schedule;
 mod partial;
 pub mod prompt;
@@ -230,6 +231,11 @@ pub struct StepRecord {
     pub untrusted: bool,
     /// The step list's words.
     pub line: StepLine,
+    /// 0.5.11: a drafting tool ran and keeping the turn changes nothing
+    /// (its card only asks, or it left no card: "no, keep it"); an answer
+    /// can't say it was done ([`ConfirmDraft::changes_on_keep`]).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub changed_nothing: bool,
 }
 
 impl StepRecord {
@@ -502,6 +508,14 @@ struct Run<'a, 'm> {
     drafts_seen: Vec<serde_json::Value>,
     /// Bot v3 §3.6: the run-on was asked about (once a turn).
     asked_run_on: bool,
+    /// 0.5.11: a draft misstating the card was sent back (once a turn; the
+    /// next such draft ends on the fixed line).
+    card_told: bool,
+    /// 0.5.11: a `forget` call this turn found nothing.
+    found_nothing: bool,
+    /// 0.5.11: what the one-card rule refused this turn, as
+    /// [`resort::refused_half`] names it (its half is said).
+    card_refused: Option<&'static str>,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
     redraft_only: bool,
@@ -641,6 +655,9 @@ pub fn run_from(
         kept: Vec::new(),
         drafts_seen: Vec::new(),
         asked_run_on: false,
+        card_told: false,
+        found_nothing: false,
+        card_refused: None,
         redraft_only: false,
         first_draft: None,
         you: Vec::new(),
@@ -701,6 +718,7 @@ pub fn run_from(
     });
     crate::features::bot::debug_log::note("context", || run.debug_context());
     let outcome = run.go(sink);
+    let outcome = run.with_refused_half(outcome);
     run.ended_noted(started);
     let offset_hours = run.offset_with(cx.reads.world().ok().as_deref());
     let given = run.given_lines();
@@ -1299,6 +1317,28 @@ impl Run<'_, '_> {
                 _ => force |= self.tool(call, sink),
             }
         }
+        // 0.5.11 (the coordinator's ruling on the short rerun: under the
+        // card the model wrote "I cannot forget …" or "I will forget …"):
+        // the forget card a call made ends the turn on the card's own
+        // question (D-200: a fixed line saying what a tool did), as a
+        // watch's form does. The model decided the call and its words.
+        if self.cx.kind == RunKind::Turn
+            && matches!(self.draft, Some(ConfirmDraft::ForgetAsk { .. }))
+        {
+            return Next::Done(self.card_end(sink));
+        }
+        // 0.5.11 (the coordinator's ruling on z3's p2: after `forget`
+        // found nothing the model pointed at the project menu's Forget):
+        // nothing found and no card up ends on one fixed line. Never when
+        // a card is up (a second card is refused for that, not for nothing
+        // found).
+        if self.cx.kind == RunKind::Turn
+            && self.found_nothing
+            && self.draft.is_none()
+            && self.cx.reads.asked_forget().is_empty()
+        {
+            return Next::Done(self.found_none_end(sink));
+        }
         if aside {
             self.last.push(
                 "Your answer came in the same step as a read, before its result, so it was set aside. Answer from the result above, in a step of its own."
@@ -1319,6 +1359,11 @@ impl Run<'_, '_> {
     /// A refused call: said to the model, counted as an error.
     fn refused(&mut self, sink: &mut dyn RunSink, call: &ToolCallDraft, error: &ToolError) {
         self.used.errors = self.used.errors.saturating_add(1);
+        if call.name == crate::features::bot::tools::forget::FORGET.name
+            && *error == ToolError::Refused(crate::features::bot::tools::forget::FORGET_NONE)
+        {
+            self.found_nothing = true;
+        }
         self.read_refused = true;
         let told = match error {
             ToolError::Candidates { of, .. } => self.refs.offer(of),
@@ -1444,51 +1489,6 @@ impl Run<'_, '_> {
             return Some(times >= 3);
         }
         None
-    }
-
-    /// A call's result taken in: its draft card, its rows issued, its
-    /// block for the next step, its summary, ledger line and step.
-    /// 0.5.7 (class H: "make them only about tidewater on weekdays" is
-    /// two report settings): a second report setting joins the card
-    /// already drafted, one card still; the same setting is replaced.
-    /// Whether `card` joined it.
-    fn joined_card(&mut self, card: Option<&ConfirmDraft>) -> bool {
-        let (
-            Some(ConfirmDraft::ReportPrefs { changes }),
-            Some(ConfirmDraft::ReportPrefs { changes: more }),
-        ) = (&mut self.draft, card)
-        else {
-            return false;
-        };
-        for change in more {
-            changes.retain(|c| c.slot != change.slot || c.subject != change.subject);
-            changes.push(change.clone());
-        }
-        true
-    }
-
-    /// A result's card kept (one a conversation turn at most; a second
-    /// report setting joins the first); `false`: refused.
-    fn kept_card(
-        &mut self,
-        call: &ToolCallDraft,
-        card: Option<&ConfirmDraft>,
-        sink: &mut dyn RunSink,
-    ) -> bool {
-        if self.joined_card(card) {
-            return true;
-        }
-        let Some(card) = card else { return true };
-        if self.draft.is_some() || self.cx.kind == RunKind::Sub {
-            self.refused(
-                sink,
-                call,
-                &ToolError::Refused("one card a conversation turn at most"),
-            );
-            return false;
-        }
-        self.draft = Some(card.clone());
-        true
     }
 }
 

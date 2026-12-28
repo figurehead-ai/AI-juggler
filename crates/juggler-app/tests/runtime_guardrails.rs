@@ -403,6 +403,37 @@ fn fn_body<'a>(text: &'a str, name: &str) -> &'a str {
     &text[at..end]
 }
 
+/// `remember` and `forget` only draft, each in its own files, and none
+/// of them reaches the store.
+fn bots_memory_tools_only_draft() {
+    // The tools only draft: no tool file writes (bot-tools also holds
+    // this, path by path).
+    // 0.5.11: forget has files of its own; it drafts the card that asks
+    // (`ForgetAsk`) and, on the user's yes to it, the one `Forget`.
+    let more = file("features/bot/tools/more.rs");
+    let forget = file("features/bot/tools/forget.rs");
+    let reply = file("features/bot/tools/forget_reply.rs");
+    assert!(more.contains("ConfirmDraft::Remember {"), "remember drafts");
+    assert!(
+        forget.contains("ConfirmDraft::ForgetAsk {"),
+        "forget asks first"
+    );
+    assert_eq!(
+        forget.matches("ConfirmDraft::Forget {").count(),
+        1,
+        "forget drafts the deletion in one place, the user's yes"
+    );
+    for (name, tool) in [
+        ("more.rs", &more),
+        ("forget.rs", &forget),
+        ("forget_reply.rs", &reply),
+    ] {
+        for needle in [".storage", "memory_writers", ".lock(", "memory::forget("] {
+            assert!(!tool.contains(needle), "{name} reaches the store: {needle}");
+        }
+    }
+}
+
 /// 0.5.9 (AJ-E3873, the coordinator's ruling): Bot's one write, the way
 /// the progress note is its one send. The user asked for memory that
 /// lasts, kept at once with Edit and Undo (the guide). `remember` and
@@ -411,18 +442,7 @@ fn fn_body<'a>(text: &'a str, name: &str) -> &'a str {
 /// accounts, tasks, sessions or any other feature's state.
 #[test]
 fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
-    // The tools only draft: no tool file writes (bot-tools also holds
-    // this, path by path).
-    let tools = file("features/bot/tools/more.rs");
-    for draft in ["ConfirmDraft::Remember {", "ConfirmDraft::Forget {"] {
-        assert!(tools.contains(draft), "the tool drafts {draft}");
-    }
-    for needle in [".storage", "memory_writers", ".lock("] {
-        assert!(
-            !tools.contains(needle),
-            "more.rs reaches the store: {needle}"
-        );
-    }
+    bots_memory_tools_only_draft();
     // The draft is applied in one place, once the turn is kept.
     assert_eq!(
         sorted(files_with("kept_memory(")),

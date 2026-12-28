@@ -744,8 +744,9 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
 
 /// 0.5.6 (the coordinator's ruling): "note that …" and "forget …" are
 /// the model's `remember` and `forget` calls, not words code looks for;
-/// the memory found with `world` is forgotten when the turn is kept, and
-/// the step says which.
+/// the step says which. 0.5.11 (the coordinator's ruling: nothing goes
+/// before the user's yes): the memory found with `world` is asked about
+/// on a card, and forgotten only when the next message's yes is kept.
 #[test]
 fn remember_and_forget_are_the_models_calls() {
     use super::fake::{Fake, ScriptStep};
@@ -760,9 +761,9 @@ fn remember_and_forget_are_the_models_calls() {
     let fake = Fake::steps(vec![
         ScriptStep::call("world", serde_json::json!({"words": "release"})),
         ScriptStep::call("forget", serde_json::json!({"ref": "r1"})),
-        ScriptStep::answer(&[("I\u{2019}ve forgotten it.", &[])], true),
+        ScriptStep::answer(&[("Forget it? Say yes, or use the card.", &[])], true),
     ]);
-    let gone = super::commands::bot_ask_with(
+    let asked = super::commands::bot_ask_with(
         &state,
         &BotAskInput {
             question: "Forget what I said about the release".into(),
@@ -775,6 +776,21 @@ fn remember_and_forget_are_the_models_calls() {
         &fake,
     )
     .unwrap();
+    assert_eq!(
+        super::memory::list(&state).unwrap().items.len(),
+        1,
+        "forgotten unasked: {asked:?}"
+    );
+    assert!(
+        matches!(&asked.card, Some(super::dto::BotCard::Forget { keys, .. }) if keys.len() == 1),
+        "{:?}",
+        asked.card
+    );
+    let yes = Fake::steps(vec![
+        ScriptStep::call("forget", serde_json::json!({"words": "yes"})),
+        ScriptStep::answer(&[("I\u{2019}ve forgotten it.", &[])], true),
+    ]);
+    let gone = super::commands::bot_ask_with(&state, &BotAskInput::asking("yes"), &yes).unwrap();
     assert!(
         super::memory::list(&state).unwrap().items.is_empty(),
         "forgotten: {gone:?}"
@@ -794,11 +810,17 @@ fn a_forget_bot_did_is_never_a_cant_yet() {
         "Note that the release goes out on fridays",
         "the release goes out on fridays",
     );
+    // 0.5.11 (nothing goes before the user's yes): "forget that" asks on
+    // a card; the yes in the next message forgets, and that answer says
+    // so. Neither turn is a can't-yet.
+    // The coordinator's ruling on the short rerun: the card ends its turn
+    // on its own question, so no answer is scripted after the call.
     let fake = Fake::steps(vec![
         ScriptStep::call("forget", serde_json::json!({"words": "release"})),
+        ScriptStep::call("forget", serde_json::json!({"words": "yes"})),
         ScriptStep::answer(&[("Done, I\u{2019}ve forgotten it.", &[])], true),
     ]);
-    let gone = super::commands::bot_ask_with(
+    let asked = super::commands::bot_ask_with(
         &state,
         &BotAskInput {
             question: "forget that".into(),
@@ -811,6 +833,13 @@ fn a_forget_bot_did_is_never_a_cant_yet() {
         &fake,
     )
     .unwrap();
+    assert!(
+        serde_json::to_string(&asked)
+            .unwrap()
+            .contains("Forget this? Choose on the card."),
+        "{asked:?}"
+    );
+    let gone = super::commands::bot_ask_with(&state, &BotAskInput::asking("yes"), &fake).unwrap();
     let shown = serde_json::to_string(&gone).unwrap();
     assert!(shown.contains("forgotten it"), "{shown}");
     let prompts: Vec<String> = fake
@@ -859,6 +888,25 @@ fn remember_ignores_a_stray_link_forget_takes_words_and_unkept_claims_are_refuse
                 serde_json::json!({"words": "short answers", "ref": "about_bot"}),
             ),
             ScriptStep::answer(
+                &[(
+                    "Forget \u{201c}I like short answers\u{201d}? Say yes, or use the card.",
+                    &[],
+                )],
+                true,
+            ),
+        ],
+    );
+    // 0.5.11: asked first; the yes forgets.
+    assert_eq!(
+        super::memory::list(&state).unwrap().items.len(),
+        1,
+        "{gone:?}"
+    );
+    let yes = ask(
+        "yes",
+        vec![
+            ScriptStep::call("forget", serde_json::json!({"words": "yes"})),
+            ScriptStep::answer(
                 &[("I forgot \u{201c}I like short answers\u{201d}.", &[])],
                 true,
             ),
@@ -866,7 +914,7 @@ fn remember_ignores_a_stray_link_forget_takes_words_and_unkept_claims_are_refuse
     );
     assert!(
         super::memory::list(&state).unwrap().items.is_empty(),
-        "forgotten: {gone:?}"
+        "forgotten: {yes:?}"
     );
     // Nothing called: "I kept …" is refused at each try, never shown.
     let claimed = ask(
@@ -1259,3 +1307,10 @@ fn the_records_hold_the_sessions_ai_juggler_didnt_start_in_their_rail_state() {
     });
     assert_eq!(read(&row), Some(BotState::Idle));
 }
+
+#[path = "forget_ask_tests.rs"]
+mod forget_ask_tests;
+#[path = "forget_open_card_tests.rs"]
+mod forget_open_card_tests;
+#[path = "forget_promise_tests.rs"]
+mod forget_promise_tests;

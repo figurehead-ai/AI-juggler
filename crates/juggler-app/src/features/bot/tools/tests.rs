@@ -118,6 +118,11 @@ pub(crate) struct Fixture {
     /// Called as each listing starts (the listing timer's tests: count
     /// them, or hold one).
     pub on_listed: Option<ListedHook>,
+    /// The memories the last answer's forget card showed (none unless a
+    /// test adds some).
+    pub asked_forget: Vec<String>,
+    /// 0.5.11: whether a bare yes may answer that card.
+    pub forget_fresh: bool,
 }
 
 /// [`Fixture::on_listed`].
@@ -136,6 +141,8 @@ impl Fixture {
             first_world_ms: std::sync::atomic::AtomicU64::new(0),
             listed_empty: std::sync::atomic::AtomicBool::new(false),
             on_listed: None,
+            asked_forget: Vec::new(),
+            forget_fresh: true,
         }
     }
 }
@@ -176,6 +183,14 @@ impl Reads for Fixture {
 
     fn memories(&self, _query: &str) -> Result<Vec<BotRowInfo>, ToolError> {
         Ok(self.memories.clone())
+    }
+
+    fn asked_forget(&self) -> Vec<String> {
+        self.asked_forget.clone()
+    }
+
+    fn forget_card_fresh(&self) -> bool {
+        self.forget_fresh
     }
 
     fn feed_item(&self, id: &str) -> Result<Option<FeedItemInfo>, ToolError> {
@@ -1049,7 +1064,7 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
             .get("forget")
             .unwrap()
             .call(&serde_json::json!({"ref": "r1"}), &said_cx),
-        Err(ToolError::Refused(super::more::FORGET_NONE))
+        Err(ToolError::Refused(super::forget::FORGET_NONE))
     );
     assert!(matches!(
         registry.get("draft_watch").unwrap().call(
@@ -1071,38 +1086,6 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
             .unwrap_err(),
         ToolError::NotOffered
     );
-}
-
-/// AJ-E3819 R4: `memory_recall`'s rows fit its result size (ADR-0040
-/// §3.4, 250 tokens) as the step shows them: a page of the longest
-/// memories (280 characters each) is cut to what fits, the first always
-/// kept, `more` set; a page of short ones is kept whole.
-#[test]
-fn memory_recall_fits_its_result_size() {
-    let memory = |n: usize, words: &str| {
-        let mut row = row(BotRowKind::Memory, words, None);
-        row.id = format!("m{n}");
-        row.at_ms = Some(NOW - 3 * 86_400_000);
-        row
-    };
-    let long = "a".repeat(40) + &" and the longer part of the note".repeat(8);
-    let long = long.chars().take(280).collect::<String>();
-    let longs: Vec<BotRowInfo> = (0..8).map(|n| memory(n, &long)).collect();
-    let kept = super::more::within_result(longs, 250);
-    assert!(!kept.is_empty() && kept.len() < 8, "{}", kept.len());
-    let shown: Vec<String> = kept
-        .iter()
-        .enumerate()
-        .map(|(n, row)| {
-            crate::features::bot::agent::prompt::row_line(&format!("r{n}"), row, NOW, 0)
-        })
-        .collect();
-    let tokens = crate::features::ai::run::estimate(&shown.join("\n"));
-    assert!(tokens <= 250, "{tokens} tokens for {} rows", kept.len());
-    let shorts: Vec<BotRowInfo> = (0..8)
-        .map(|n| memory(n, "call api the payments agent"))
-        .collect();
-    assert_eq!(super::more::within_result(shorts, 250).len(), 8);
 }
 
 /// The fixture's world with these `sessions`, no Accounts, and two
@@ -1491,5 +1474,7 @@ fn open_reads_the_record_its_words_name_and_says_its_row_opens_it() {
     ));
 }
 
+#[path = "forget_tests.rs"]
+mod forget_tests;
 #[path = "remember_tests.rs"]
 mod remember_tests;

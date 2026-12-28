@@ -19,6 +19,7 @@ impl Run<'_, '_> {
         if !self.kept_card(call, out.draft.as_ref(), sink) {
             return;
         }
+        let changed_nothing = self.changed_nothing(&call.name, out.draft.as_ref());
         if let Some((_, n)) = self.failures.iter_mut().find(|(t, _)| *t == call.name) {
             *n = 0;
         }
@@ -117,10 +118,21 @@ impl Run<'_, '_> {
                 summary: Some(cut_bytes(&summary, 2048)),
                 ms,
                 untrusted: out.untrusted,
+                changed_nothing,
                 line: out.line,
                 ..StepRecord::default()
             },
         );
+    }
+
+    /// 0.5.11: whether `tool` drafts and keeping its result changes
+    /// nothing (a card that only asks, or no card at all): it backs no
+    /// claim that it was done.
+    fn changed_nothing(&self, tool: &str, draft: Option<&ConfirmDraft>) -> bool {
+        let drafts = self.cx.registry.specs().any(|spec| {
+            spec.name == tool && spec.access == crate::features::ai::tools::Access::Draft
+        });
+        drafts && !draft.is_some_and(ConfirmDraft::changes_on_keep)
     }
 
     /// A `note` (§2.5): the model's working memory, cut, masked and

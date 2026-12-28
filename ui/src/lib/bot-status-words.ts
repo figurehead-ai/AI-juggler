@@ -191,6 +191,9 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   drafted_memory: () => "Drafted something to remember",
   remembered: ([text]) => `Kept ${quoted(text)} in mind`,
   forgot: ([text]) => `Forgot ${quoted(text)}`,
+  // 0.5.11: a forget asks first, on a card.
+  asked_forget: (texts) => (texts.length === 1 ? `Asked before forgetting ${quoted(texts[0])}` : `Asked which of ${texts.length} memories to forget`),
+  kept_memory: () => "Kept the memory, as asked",
   drafted_report_prefs: ([label]) => (label ? `Drafted a report setting: ${quoted(label)}` : "Drafted a report setting"),
   drafted_setup: ([title]) => (title ? `Offered a setup step: ${quoted(title)}` : "Changed how setup goes"),
   asked_helper: ([task]) => `Looked into ${quoted(task)} on its own`,

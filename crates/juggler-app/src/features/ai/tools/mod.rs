@@ -244,12 +244,25 @@ pub enum ConfirmDraft {
         slot: Option<String>,
     },
     /// 0.5.6: forget a memory the user stated, by its key; applied when
-    /// the turn is kept (the user asked for it in this turn).
+    /// the turn is kept. 0.5.11: only for the user's yes to the card that
+    /// asked ([`ConfirmDraft::ForgetAsk`]).
     Forget {
         /// The memory's key.
         key: String,
         /// Its words, said back.
         text: String,
+    },
+    /// 0.5.11 (the coordinator's ruling: nothing goes before the user's
+    /// yes): the memories a forget might mean, best first, at most three,
+    /// by key only (their words stay in the store); the card shows each
+    /// in its own words with Forget and Keep it.
+    ForgetAsk {
+        /// The memories' keys.
+        keys: Vec<String>,
+        /// How many more matched than the card shows (they are in What
+        /// Bot remembers).
+        #[serde(default)]
+        more: u32,
     },
     /// "Work on this in the background?": the goal is the user's
     /// question, never model text.
@@ -267,6 +280,38 @@ pub enum ConfirmDraft {
         /// What it asks for.
         act: crate::features::bot::setup::SetupAct,
     },
+}
+
+impl ConfirmDraft {
+    /// 0.5.11: whether keeping the turn changes something, so an answer
+    /// may say it was done. Every kind is named (no catch-all), so a new
+    /// card can't be added without answering this.
+    #[must_use]
+    pub const fn changes_on_keep(&self) -> bool {
+        match self {
+            // Only asks: nothing goes before the user's yes.
+            Self::ForgetAsk { .. } => false,
+            // Applied when the turn is kept.
+            Self::Remember { .. }
+            | Self::Forget { .. }
+            // Today's behaviour, kept in this change: these cards also
+            // only ask (the user's click writes), so "I've set a
+            // reminder" over one is the same false claim; that belongs to
+            // the forms change ("a claimed reminder no tool made").
+            | Self::Watch { .. }
+            | Self::Reminder { .. }
+            | Self::BackgroundJob
+            | Self::ReportPrefs { .. }
+            | Self::Setup { .. } => true,
+        }
+    }
+
+    /// Whether keeping the turn changes a memory (a remember or a forget
+    /// the user agreed to).
+    #[must_use]
+    pub const fn changes_memory(&self) -> bool {
+        self.changes_on_keep() && matches!(self, Self::Remember { .. } | Self::Forget { .. })
+    }
 }
 
 /// What one call returns (ADR-0040 §3.1).
