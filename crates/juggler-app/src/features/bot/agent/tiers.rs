@@ -198,14 +198,30 @@ impl Run<'_, '_> {
             Some(_) => None,
             None => {
                 let open = self.cx.reads.asked_forget();
-                let called = self.seen.iter().any(|s| s.0 == more::FORGET.name)
-                    || self.failures.iter().any(|(t, _)| t == more::FORGET.name);
                 (!open.is_empty()
-                    && !called
+                    && !self.forget_called()
                     && more::about_asked(self.cx.reads, &self.goal.question, &open))
                 .then_some(open.len() > 1)
             }
         }
+    }
+
+    /// Whether this run called `forget` (run or refused).
+    fn forget_called(&self) -> bool {
+        self.seen.iter().any(|s| s.0 == more::FORGET.name)
+            || self.failures.iter().any(|(t, _)| t == more::FORGET.name)
+    }
+
+    /// 0.5.11 (the coordinator's ruling on the rerun of d99524322: p2's
+    /// drafts after the send-back said the same in other words, "I cannot
+    /// forget what the user said …", an account offered to confirm in the
+    /// project menu): once a draft misstating forget was sent back, the
+    /// next draft of a turn with no `forget` call ends on the fixed line,
+    /// whatever it says. The note leaves two ways: call `forget`, or say
+    /// none was found, and the fixed line is true for the second too. A
+    /// draft after a `forget` call (nothing found) stands.
+    fn forget_note_unheeded(&self) -> bool {
+        self.card_told && !self.forget_called()
     }
 
     /// 0.5.11: whether the user sees a card this turn: one this run made,
@@ -333,6 +349,10 @@ impl Run<'_, '_> {
         }
         if self.card_turn().is_some() {
             self.record_answer(sink, args, "card_asks", &[]);
+            return Next::Done(self.card_end(sink));
+        }
+        if self.forget_note_unheeded() {
+            self.record_answer(sink, args, "judged_note", &[]);
             return Next::Done(self.card_end(sink));
         }
         let (checked, front) = match self.check_noted_with(args, tone) {

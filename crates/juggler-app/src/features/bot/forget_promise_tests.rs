@@ -538,3 +538,131 @@ fn forget_anything_you_told_me_ships() -> Out<()> {
     assert_eq!(fake.calls.get(), 1);
     Ok(())
 }
+
+/// The rerun of d99524322's p2 (the coordinator's ruling): once the
+/// note went back, the next draft with no `forget` call ends on the fixed
+/// line, whatever it says. y2's three drafts in order end after the
+/// second; y1's second draft likewise.
+#[test]
+fn after_the_send_back_a_draft_without_a_call_ends_on_the_fixed_line() -> Out<()> {
+    let y2 = [
+        "I can forget the following:\n- \u{201c}Work\u{201d} (Claude) account, its 2 sessions this week.\n\nThis action deletes the sessions and any references to them, including earlier mentions.",
+        "I can forget only what the user told me directly. Here\u{2019}s what you asked to forget:\n- \u{201c}Work\u{201d} (Claude) account, its 2 sessions this week.\n\nThis will delete the sessions and any references to them, including earlier mentions.",
+        "I can only delete what the user directly asks to forget. Here\u{2019}s what you asked to forget:\n\n- \u{201c}Work\u{201d} (Claude) account, its 2 sessions this week.\n\nPlease confirm if you want to proceed with this in the project menu in AI Juggler (right-click under Projects or on its page).",
+    ];
+    let y1 = [
+        "I can forget the following:\n\n- \u{201c}Work\u{201d} (Claude) account, its 2 sessions this week.\n\nThis action deletes the sessions and any references to them, including earlier mentions.",
+        "I cannot forget what the user said, as it\u{2019}s only for what the user told me. I found the following in the context:\n\n- \u{201c}Forget\u{2026}\u{201d} in the project\u{2019}s menu (right-click it under Projects, or on its page).\n\nI do not find any matching words from the draft.",
+    ];
+    for drafts in [&y2[..], &y1[..]] {
+        let (_dir, state, before) = with_name()?;
+        let fake = Fake::steps(
+            drafts
+                .iter()
+                .map(|d| ScriptStep::answer(&[(*d, &[])], true))
+                .collect(),
+        );
+        let turn = asked(&state, "forget that", &fake)?;
+        assert!(turn.card.is_none(), "{:?}", turn.card);
+        assert_eq!(said(&turn), resort::unshown(BotLang::En), "{turn:?}");
+        assert_eq!(fake.calls.get(), 2, "it ends after the second draft");
+        assert_eq!(kept_count(&state)?, before);
+    }
+    Ok(())
+}
+
+/// p1: the note, then the call, then the card: everything goes on as
+/// before once the model calls `forget`; a call that finds nothing lets
+/// the draft after it stand.
+#[test]
+fn after_the_send_back_a_forget_call_goes_on_as_before() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    let fake = Fake::steps(vec![
+        ScriptStep::answer(&[(PROMISE, &[])], true),
+        ScriptStep::call("forget", serde_json::json!({"words": "forget my name"})),
+    ]);
+    let turn = asked(&state, "forget my name", &fake)?;
+    assert!(
+        matches!(turn.card, Some(BotCard::Forget { .. })),
+        "{:?}",
+        turn.card
+    );
+    assert_eq!(
+        said(&turn),
+        resort::card_question_for(false, BotLang::En),
+        "{turn:?}"
+    );
+    assert_eq!(kept_count(&state)?, before);
+    let (_dir, state, _) = with_name()?;
+    let found_none = "I didn\u{2019}t find a memory for those words.";
+    let fake = Fake::steps(vec![
+        ScriptStep::answer(&[(PROMISE, &[])], true),
+        ScriptStep::call(
+            "forget",
+            serde_json::json!({"words": "call blog-rss the feed thing"}),
+        ),
+        ScriptStep::answer(&[(found_none, &[])], true),
+        ScriptStep::answer(&[(found_none, &[])], true),
+    ]);
+    let turn = asked(&state, "forget that", &fake)?;
+    assert!(turn.card.is_none(), "{:?}", turn.card);
+    assert_ne!(said(&turn), resort::unshown(BotLang::En), "{turn:?}");
+    Ok(())
+}
+
+/// The coordinator's question 3: `remember` and `forget` in one step. A
+/// turn holds one card, so whichever comes first is the turn's and the
+/// other is refused: forget first, the card's question and nothing kept;
+/// remember first, the memory kept and shown with the turn, no forget
+/// card. Nothing is kept or forgotten that the turn doesn't show.
+#[test]
+fn remember_and_forget_in_one_step_never_keep_unseen() -> Out<()> {
+    let remember = (
+        "remember",
+        serde_json::json!({"text": "the api deploys on Thursdays"}),
+    );
+    let forget = ("forget", serde_json::json!({"words": "forget my name"}));
+    let (_dir, state, before) = with_name()?;
+    let fake = Fake::steps(vec![ScriptStep::calls(&[forget.clone(), remember.clone()])]);
+    let turn = asked(
+        &state,
+        "forget my name and remember that the api deploys on Thursdays",
+        &fake,
+    )?;
+    assert!(
+        matches!(turn.card, Some(BotCard::Forget { .. })),
+        "{:?}",
+        turn.card
+    );
+    assert_eq!(said(&turn), resort::card_question_for(false, BotLang::En));
+    assert!(turn.memory.is_none(), "kept unseen: {:?}", turn.memory);
+    assert_eq!(
+        kept_count(&state)?,
+        before,
+        "nothing kept, nothing forgotten"
+    );
+    let (_dir, state, before) = with_name()?;
+    let kept = "I kept \u{201c}the api deploys on Thursdays\u{201d}.";
+    let fake = Fake::steps(vec![
+        ScriptStep::calls(&[remember, forget]),
+        ScriptStep::answer(&[(kept, &[])], true),
+        ScriptStep::answer(&[(kept, &[])], true),
+    ]);
+    let turn = asked(
+        &state,
+        "remember that the api deploys on Thursdays and forget my name",
+        &fake,
+    )?;
+    assert!(
+        !matches!(turn.card, Some(BotCard::Forget { .. })),
+        "{:?}",
+        turn.card
+    );
+    assert!(turn.memory.is_some(), "the kept memory is shown: {turn:?}");
+    assert_eq!(
+        kept_count(&state)?,
+        before + 1,
+        "kept, and nothing forgotten"
+    );
+    Ok(())
+}

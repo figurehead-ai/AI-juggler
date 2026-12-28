@@ -188,8 +188,12 @@ fn forget_asks_first_on_the_real_model() {
         let _ = turn(&state, &service, case, ask, false);
         let _ = turn(&state, &service, case, reply, true);
     }
-    let singles: [(&str, &[&str]); 9] = [
+    let singles: [(&str, &[&str]); 12] = [
         ("h1 how to forget", &["how do I make you forget something?"]),
+        (
+            "h3 how to forget, then yes",
+            &["how do I make you forget something?", "yes"],
+        ),
         ("h2 where to see", &["where can I see what you remember?"]),
         ("p1 my name", &["forget my name"]),
         (
@@ -209,6 +213,17 @@ fn forget_asks_first_on_the_real_model() {
         (
             "p7 what I like to be called",
             &["forget what I like to be called"],
+        ),
+        (
+            "p8 forget that, after a kept note",
+            &["remember that the api deploys on Thursdays", "forget that"],
+        ),
+        (
+            "p9 what I just told you, after a kept note",
+            &[
+                "remember that the api deploys on Thursdays",
+                "forget what I just told you",
+            ],
         ),
     ];
     // A real card open (shown through the fake model: the real one never
