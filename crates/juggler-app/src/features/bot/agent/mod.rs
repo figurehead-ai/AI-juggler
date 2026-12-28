@@ -507,6 +507,9 @@ struct Run<'a, 'm> {
     drafts_seen: Vec<serde_json::Value>,
     /// Bot v3 §3.6: the run-on was asked about (once a turn).
     asked_run_on: bool,
+    /// 0.5.11: a draft promising a card that isn't there was sent back
+    /// (once a turn; the next such draft ends on the fixed line).
+    unshown_told: bool,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
     redraft_only: bool,
@@ -646,6 +649,7 @@ pub fn run_from(
         kept: Vec::new(),
         drafts_seen: Vec::new(),
         asked_run_on: false,
+        unshown_told: false,
         redraft_only: false,
         first_draft: None,
         you: Vec::new(),

@@ -1098,8 +1098,10 @@ fn by_handle(args: &ForgetArgs, cx: &ToolCx<'_>) -> Option<(String, String)> {
 }
 
 /// The card that asks: each memory said back in its own words, how many
-/// more there are and where; nothing is forgotten until the user says yes.
-/// `again`: why it asks again, in the answer's words.
+/// more there are and where. `again`: why it asks again, in the answer's
+/// words. 0.5.11 (the real model's three runs): no "nothing is forgotten
+/// until…" (the model said it as "I cannot forget …"), and no "say yes"
+/// (a typed yes gets no call on the real model yet): the card is the way.
 fn asked(found: &Found, again: Option<&str>) -> ToolOutput {
     let said: Vec<String> = found
         .choices
@@ -1113,14 +1115,14 @@ fn asked(found: &Found, again: Option<&str>) -> ToolOutput {
     };
     let fact = match (said.len(), again) {
         (_, Some(why)) => format!(
-            "- Asked again on the card: {}{more}; nothing is forgotten until the user says yes. Answer in one sentence: {why}",
+            "- Asked again on the card: {}{more}. Answer in one sentence: {why}",
             said.join(", ")
         ),
         (1, None) => format!(
-            "- Asked on a card: forget {first}?{more} nothing is forgotten until the user says yes, on the card or in their next message. Answer in one sentence, such as: Forget {first}? Say yes, or use the card."
+            "- Asked on a card: forget {first}?{more} Answer in one sentence, such as: Forget {first}? Choose on the card."
         ),
         _ => format!(
-            "- Asked on a card which to forget: {}{more}; nothing is forgotten until the user picks one and says yes. Answer in one sentence, such as: Which one should I forget? Pick it on the card.",
+            "- Asked on a card which to forget: {}{more}. Answer in one sentence, such as: Which one should I forget? Pick it on the card.",
             said.join(", ")
         ),
     };
@@ -1289,7 +1291,8 @@ pub const CLOSES_CARD: [(&str, &str); 2] = [("forgot", "forgotten"), (KEPT_MEMOR
 pub(super) const FORGET_NONE: &str = "no memory the user gave was found for those words: say you didn't find one, and that everything you keep is in What Bot remembers; \"don't forget X\" asks you to keep X: call remember with their words";
 
 /// The memory `forget` means when no handle named one: by the user's
-/// words, else by the name passed as a handle ("blog-rss"), else, when
+/// words, else by their own last message, else by the name passed as a
+/// handle when they said it ("blog-rss"), else, when
 /// the words only point ("forget that"), by what the user said before,
 /// newest first. 0.5.7 (P3 run, must 19: "forget that", right after
 /// "remember: call blog-rss the feed thing", was refused: the model
@@ -1299,7 +1302,19 @@ fn found_memories(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Found, ToolError
     if !found.choices.is_empty() {
         return Ok(found);
     }
-    if let Some(name) = given(&args.handle) {
+    // 0.5.11 (the coordinator, after the real runs: "forget what I like to
+    // be called" came with words that matched nothing and the made-up
+    // handle "Work", and the card showed the two work notes): the user's
+    // own last message, read the same way (the model may have shortened or
+    // translated it); then the handle's name only when the user said its
+    // words in this conversation ("blog-rss", a message earlier).
+    if let Some(last) = cx.user_words.last() {
+        let found = best_memories(last, cx)?;
+        if !found.choices.is_empty() {
+            return Ok(found);
+        }
+    }
+    if let Some(name) = given(&args.handle).filter(|name| said_by_user(name, cx.user_words)) {
         let found = best_memories(name, cx)?;
         if !found.choices.is_empty() {
             return Ok(found);
@@ -1315,6 +1330,17 @@ fn found_memories(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Found, ToolError
         }
     }
     Ok(found)
+}
+
+/// Whether every word of `name` is in one thing the user said in this
+/// conversation (a name the model made up is not: p7's "Work").
+fn said_by_user(name: &str, said: &[String]) -> bool {
+    let wanted = super::forget_reply::words(name);
+    !wanted.is_empty()
+        && said.iter().any(|s| {
+            let theirs = super::forget_reply::words(s);
+            wanted.iter().all(|w| theirs.contains(w))
+        })
 }
 
 /// Whether a request to forget names nothing of its own ("forget that",

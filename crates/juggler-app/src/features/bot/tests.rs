@@ -1309,3 +1309,5 @@ fn the_records_hold_the_sessions_ai_juggler_didnt_start_in_their_rail_state() {
 mod forget_ask_tests;
 #[path = "forget_open_card_tests.rs"]
 mod forget_open_card_tests;
+#[path = "forget_promise_tests.rs"]
+mod forget_promise_tests;

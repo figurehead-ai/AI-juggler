@@ -7,9 +7,11 @@
  * Forget… opens the memory screen's own sheet (the same words, the same
  * component); Keep it closes the card and nothing changes. A yes in the
  * next message does what Forget does. More matches than it shows are
- * counted, with the way to What Bot remembers.
+ * counted, with the way to What Bot remembers. Once every memory on it is
+ * gone (by Forget…, or on What Bot remembers) it says only "Forgotten.",
+ * with no question and no Keep it; with some gone, it asks about the rest.
  */
-import { useEffect, useState, type JSX } from "react";
+import { useCallback, useEffect, useState, type JSX } from "react";
 import { ConfirmShell } from "./BotConfirmParts";
 import { Bar } from "../skeleton/Bones";
 import { askForget, MEMORY_CHANGED } from "../../lib/bot-memory";
@@ -20,6 +22,9 @@ import type { BotMemoryInfo } from "../../types/generated/BotMemoryInfo";
 
 export const FORGET_CARD = {
   eyebrow: "Confirm · Forget",
+  /** Once everything on it is gone: nothing left to confirm. */
+  doneEyebrow: "Forget",
+  close: "Close",
   label: "Forget a memory",
   one: "Forget this?",
   several: "Which one should Bot forget?",
@@ -63,13 +68,16 @@ function useMemory(key: string): Read {
   return read;
 }
 
-function Choice({ memoryKey }: { memoryKey: string }): JSX.Element {
+function Choice({ memoryKey, onGone }: { memoryKey: string; onGone: (key: string, gone: boolean) => void }): JSX.Element {
   const [tries, setTries] = useState(0);
-  return <ChoiceRead key={tries} memoryKey={memoryKey} retry={() => setTries((n) => n + 1)} />;
+  return <ChoiceRead key={tries} memoryKey={memoryKey} retry={() => setTries((n) => n + 1)} onGone={onGone} />;
 }
 
-function ChoiceRead({ memoryKey, retry }: { memoryKey: string; retry: () => void }): JSX.Element {
+function ChoiceRead({ memoryKey, retry, onGone }: { memoryKey: string; retry: () => void; onGone: (key: string, gone: boolean) => void }): JSX.Element {
   const read = useMemory(memoryKey);
+  // Only the store saying the key is gone counts: a failed read keeps it.
+  const gone = read.state === "gone";
+  useEffect(() => onGone(memoryKey, gone), [memoryKey, gone, onGone]);
   return (
     <li className="flex min-h-11 items-center gap-2 rounded-[10px] bg-surface px-3 py-2.5 inset-ring-1 inset-ring-hairline/75 [[data-theme=dark]_&]:bg-surface-2" data-testid="bot-forget-choice" aria-busy={read.state === "loading"}>
       {read.state === "loading" && (
@@ -111,19 +119,38 @@ function openMemories(): void {
  * a failed save says so with the same button to try again. */
 export function BotForgetCard({ keys, more, onClose }: { keys: string[]; more: number; onClose: () => Promise<void> }): JSX.Element {
   const [unsaved, setUnsaved] = useState(false);
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  const onGone = useCallback((key: string, isGone: boolean) => {
+    setGone((was) => {
+      if (was.has(key) === isGone) return was;
+      const next = new Set(was);
+      if (isGone) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+  const left = keys.filter((key) => !gone.has(key)).length;
+  const done = left === 0;
   const close = () => {
     setUnsaved(false);
     onClose().catch(() => setUnsaved(true));
   };
   return (
-    <ConfirmShell label={FORGET_CARD.label} testId="bot-forget-card" eyebrow={FORGET_CARD.eyebrow} onClose={close}>
-      <p className="text-[15px] text-ink-2">{keys.length === 1 ? FORGET_CARD.one : FORGET_CARD.several}</p>
-      <ul className="flex flex-col gap-2">
+    <ConfirmShell label={FORGET_CARD.label} testId="bot-forget-card" eyebrow={done ? FORGET_CARD.doneEyebrow : FORGET_CARD.eyebrow} {...(done ? { closeLabel: FORGET_CARD.close } : {})} onClose={close}>
+      {done ? (
+        <p className="text-[15px] text-muted" data-testid="bot-forget-done">
+          {FORGET_CARD.gone}
+        </p>
+      ) : (
+        <p className="text-[15px] text-ink-2">{left === 1 ? FORGET_CARD.one : FORGET_CARD.several}</p>
+      )}
+      {/* The reads stay mounted once all are gone, so the card follows the store. */}
+      <ul className="flex flex-col gap-2" hidden={done}>
         {keys.map((key) => (
-          <Choice key={key} memoryKey={key} />
+          <Choice key={key} memoryKey={key} onGone={onGone} />
         ))}
       </ul>
-      {more > 0 && (
+      {more > 0 && !done && (
         <p className="flex flex-wrap items-center gap-x-2 text-meta text-ink-2" data-testid="bot-forget-more">
           {FORGET_CARD.more(more)}
           <button type="button" className="font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" onClick={openMemories}>
@@ -136,11 +163,13 @@ export function BotForgetCard({ keys, more, onClose }: { keys: string[]; more: n
           {FORGET_CARD.unsaved}
         </p>
       )}
-      <div className="flex items-center gap-2">
-        <button type="button" className="inline-flex h-7 items-center rounded-lg bg-accent-fill px-2.5 text-meta font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-accent/60" onClick={close} data-testid="bot-forget-keep">
-          {keys.length > 1 ? FORGET_CARD.keepAll : FORGET_CARD.keep}
-        </button>
-      </div>
+      {!done && (
+        <div className="flex items-center gap-2">
+          <button type="button" className="inline-flex h-7 items-center rounded-lg bg-accent-fill px-2.5 text-meta font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-accent/60" onClick={close} data-testid="bot-forget-keep">
+            {left > 1 ? FORGET_CARD.keepAll : FORGET_CARD.keep}
+          </button>
+        </div>
+      )}
     </ConfirmShell>
   );
 }

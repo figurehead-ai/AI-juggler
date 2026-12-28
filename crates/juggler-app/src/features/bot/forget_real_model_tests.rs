@@ -148,6 +148,15 @@ fn turn(
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; the forget card's real-model run"]
 fn forget_asks_first_on_the_real_model() {
+    // AIJ_FORGET_CASES: the cases to run, by their first word ("p1,c3");
+    // unset: every case.
+    let only = std::env::var("AIJ_FORGET_CASES").ok();
+    let wanted = |case: &str| {
+        only.as_deref().is_none_or(|o| {
+            o.split(',')
+                .any(|c| case.split(' ').next() == Some(c.trim()))
+        })
+    };
     let service = super::service();
     let conversations: [(&str, &str, &str); 4] = [
         (
@@ -172,6 +181,9 @@ fn forget_asks_first_on_the_real_model() {
         ),
     ];
     for (case, ask, reply) in conversations {
+        if !wanted(case) {
+            continue;
+        }
         let (_dir, state) = seeded();
         let _ = turn(&state, &service, case, ask, false);
         let _ = turn(&state, &service, case, reply, true);
@@ -210,6 +222,9 @@ fn forget_asks_first_on_the_real_model() {
             "yes, the nine one",
         ),
     ] {
+        if !wanted(case) {
+            continue;
+        }
         let (_dir, state) = seeded();
         crate::features::bot::commands::bot_new_topic_impl(&state).unwrap();
         let shown = crate::features::bot::commands::bot_ask_with(
@@ -230,22 +245,27 @@ fn forget_asks_first_on_the_real_model() {
         let _ = turn(&state, &service, case, reply, true);
     }
     // Ask, Keep it on the card (saved on the turn), then "ok".
-    let (_dir, state) = seeded();
     let case = "c5 ask, Keep it, then ok";
-    let asked = turn(
-        &state,
-        &service,
-        case,
-        "forget what I said about the release",
-        false,
-    );
-    let closed = crate::features::bot::commands::bot_card_closed_impl(&state, &asked);
-    println!(
-        "FORGET {}",
-        serde_json::json!({"case": case, "keep_it": format!("{closed:?}")})
-    );
-    let _ = turn(&state, &service, case, "ok", true);
+    if wanted(case) {
+        let (_dir, state) = seeded();
+        let asked = turn(
+            &state,
+            &service,
+            case,
+            "forget what I said about the release",
+            false,
+        );
+        let closed = crate::features::bot::commands::bot_card_closed_impl(&state, &asked);
+        println!(
+            "FORGET {}",
+            serde_json::json!({"case": case, "keep_it": format!("{closed:?}")})
+        );
+        let _ = turn(&state, &service, case, "ok", true);
+    }
     for (case, said) in singles {
+        if !wanted(case) {
+            continue;
+        }
         let (_dir, state) = seeded();
         for (n, question) in said.iter().enumerate() {
             let _ = turn(&state, &service, case, question, n > 0);

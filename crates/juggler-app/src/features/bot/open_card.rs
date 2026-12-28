@@ -44,6 +44,41 @@ pub fn of(turns: &[Turn]) -> Option<OpenCard> {
     })
 }
 
+/// The open card with only the memories still kept: one forgotten by the
+/// card's own Forget button or on What Bot remembers is gone from it.
+/// `read` reads a memory's words by key; only a read that says it is
+/// gone (`Ok(None)`) drops it, and a failed read keeps it. With none
+/// left the card is closed (logged `forgotten_elsewhere`), so a later
+/// forget is a new ask. 0.5.11 (the coordinator's reading of 2ac371cc9:
+/// the button forgot, the card was carried on, and every later forget was
+/// refused against the gone keys).
+pub fn still_kept(
+    state: &Arc<AppState>,
+    open: OpenCard,
+    read: &dyn Fn(&str) -> Result<Option<String>, crate::features::ai::tools::ToolError>,
+) -> Option<OpenCard> {
+    let BotCard::Forget { keys, more } = &open.card else {
+        return Some(open);
+    };
+    let left: Vec<String> = keys
+        .iter()
+        .filter(|key| !matches!(read(key), Ok(None)))
+        .cloned()
+        .collect();
+    if left.len() == keys.len() {
+        return Some(open);
+    }
+    if left.is_empty() {
+        log_closed(state, &open.turn, "forgotten_elsewhere");
+        return None;
+    }
+    let more = *more;
+    Some(OpenCard {
+        card: BotCard::Forget { keys: left, more },
+        ..open
+    })
+}
+
 /// The open forget card's keys, and whether a bare yes may answer it;
 /// none for no forget card.
 #[must_use]
@@ -178,7 +213,7 @@ pub fn carry_onto(state: &Arc<AppState>, turn: &str, open: Option<&OpenCard>) {
 }
 
 /// Logs the card on `turn` closed, with `why` (`forgotten`, `kept`,
-/// `replaced`, `keep_it`, `new_topic`).
+/// `replaced`, `keep_it`, `new_topic`, `forgotten_elsewhere`).
 pub fn log_closed(state: &Arc<AppState>, turn: &str, why: &'static str) {
     let Ok(storage) = state.storage.lock() else {
         return;

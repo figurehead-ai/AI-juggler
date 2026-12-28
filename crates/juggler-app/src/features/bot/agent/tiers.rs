@@ -67,6 +67,11 @@ pub(in crate::features::bot::agent) struct Kept {
 }
 
 impl Kept {
+    /// It promises a card that isn't there ([`judged::card`]).
+    fn promises(&self) -> bool {
+        self.notes.iter().any(|n| n.class == judged::Class::Unshown)
+    }
+
     fn open(&self) -> usize {
         self.notes.len() + usize::from(self.front.is_some()) + usize::from(self.run_on)
     }
@@ -146,7 +151,7 @@ impl Run<'_, '_> {
                 .find(|g| g.line.text == l.text)
                 .map_or(Now::Unreadable, |g| self.reread(g))
         };
-        judged::judge(&Draft {
+        let mut verdict = judged::judge(&Draft {
             prompt: &self.sent(),
             text: &text,
             cited: &cited,
@@ -155,7 +160,41 @@ impl Run<'_, '_> {
             ran,
             earlier: &earlier,
             reread: &reread,
-        })
+        });
+        if !self.shows_a_card() {
+            let unshown = judged::card::unshown(&text, self.goal.lang);
+            // The promise's own note replaces the will-do note on the same
+            // sentence ("I will forget your name").
+            verdict.notes.retain(|n| {
+                n.class != judged::Class::Acting
+                    || !unshown.iter().any(|u| u.sentence == n.sentence)
+            });
+            verdict.notes.extend(unshown);
+        }
+        verdict
+    }
+
+    /// 0.5.11: whether the user sees a card this turn: one this run made,
+    /// or the forget card still open from an earlier turn.
+    fn shows_a_card(&self) -> bool {
+        self.draft.is_some() || !self.cx.reads.asked_forget().is_empty()
+    }
+
+    /// 0.5.11 (the coordinator's ruling): a draft still promising a card
+    /// that isn't there, after its one send-back, ends on one fixed line
+    /// in the turn's language: nothing was forgotten, and where everything
+    /// kept is.
+    fn unshown_end(&mut self, sink: &mut dyn RunSink) -> Outcome {
+        let out = Checked {
+            parts: vec![crate::features::bot::dto::BotWrittenPart {
+                text: crate::features::bot::agent::resort::unshown(self.goal.lang).to_owned(),
+                cites: Vec::new(),
+            }],
+            rows: Vec::new(),
+            general: true,
+        };
+        self.record_answer(sink, &Value::Null, "answer_unshown", &[]);
+        Outcome::Answered(out)
     }
 
     /// An earlier turn's line, read again by its key: a record's line from
@@ -278,6 +317,14 @@ impl Run<'_, '_> {
         // a turn whose only open notes are style ones gets one, not two.
         // The reviewer's code review, point 5: a kept check's note is sent
         // back once, as a style note is.
+        let unshown = verdict
+            .notes
+            .iter()
+            .any(|n| n.class == judged::Class::Unshown);
+        if unshown && self.unshown_told {
+            self.record_answer(sink, args, "judged_note", &[]);
+            return Next::Done(self.unshown_end(sink));
+        }
         let style_only = !hard && verdict.notes.iter().all(|n| n.class.is_style());
         let budget_left = if style_only {
             self.redrafts_left.saturating_sub(REDRAFTS - 1)
@@ -324,6 +371,7 @@ impl Run<'_, '_> {
                 // a read.
                 self.redraft_only = false;
                 self.asked_run_on |= run_on;
+                self.unshown_told |= unshown;
                 self.retry = told;
                 if self.first_draft.is_none() {
                     self.first_draft = Some(args.clone());
@@ -387,12 +435,18 @@ impl Run<'_, '_> {
         if let Some(fixed) = self.setup_said(sink, true) {
             return Outcome::Answered(fixed);
         }
+        // 0.5.11: a kept draft promising a card that isn't there never
+        // ships; with only those, the fixed line.
         let best = self
             .kept
             .iter()
             .enumerate()
+            .filter(|(_, k)| !k.promises())
             .min_by_key(|(at, k)| (!k.answers, k.open(), std::cmp::Reverse(*at)))
             .map(|(at, _)| at);
+        if best.is_none() && (self.unshown_told || self.kept.iter().any(Kept::promises)) {
+            return self.unshown_end(sink);
+        }
         if let Some(at) = best {
             let kept = self.kept.swap_remove(at);
             for open in &kept.notes {

@@ -90,13 +90,24 @@ fn forget_never_deletes_without_a_yes() -> Result<(), Box<dyn std::error::Error>
             "{said}: no card: {:?}",
             out.draft
         );
+        // 0.5.11 (the coordinator's ruling after the three real runs): the
+        // fact says it was asked on the card, and never "nothing is
+        // forgotten until…" (said back as "I cannot forget"), "say yes" or
+        // "next message" (a typed yes gets no call on the real model yet).
         assert!(
             out.facts
                 .iter()
-                .any(|f| f.contains("nothing is forgotten until")),
+                .any(|f| f.contains("on the card") || f.contains("on a card")),
             "{said}: {:?}",
             out.facts
         );
+        for gone in ["nothing is forgotten", "Say yes", "next message"] {
+            assert!(
+                !out.facts.iter().any(|f| f.contains(gone)),
+                "{said}: says {gone:?}: {:?}",
+                out.facts
+            );
+        }
     }
     Ok(())
 }
@@ -485,5 +496,72 @@ fn a_name_is_found_by_its_kinds_own_label_in_each_language()
         called.err(),
         Some(ToolError::Refused(super::super::more::FORGET_NONE))
     );
+    Ok(())
+}
+
+/// The real runs' p7, its exact call: words that match nothing and a
+/// handle the model made up ("Work", never said by the user). No card of
+/// the two work notes: Bot didn't find one, with What Bot remembers.
+#[test]
+fn a_made_up_handle_finds_nothing() -> Result<(), Box<dyn std::error::Error>> {
+    let mut mine = kept();
+    mine.push(memory(
+        &crate::features::bot::memory::name_fact("Rosa"),
+        "name:user",
+    ));
+    mine.push(memory("work starts at nine", "note:nine"));
+    let out = forget_raw(
+        mine,
+        &[],
+        &["forget what I like to be called"],
+        serde_json::json!({"words": "what I like to be called", "ref": "Work"}),
+    );
+    match out {
+        Err(ToolError::Refused(why)) => {
+            assert!(why.contains("didn't find one"), "{why}");
+            assert!(why.contains("What Bot remembers"), "{why}");
+        }
+        other => return Err(format!("a card from a made-up handle: {other:?}").into()),
+    }
+    Ok(())
+}
+
+/// A handle's name the user did say finds its memory ("forget that"
+/// right after "remember: call blog-rss the feed thing", the model passing
+/// "blog-rss").
+#[test]
+fn a_handle_the_user_said_still_finds_its_memory() -> Result<(), Box<dyn std::error::Error>> {
+    let mut mine = kept();
+    mine.push(memory("call blog-rss the feed thing", "alias:blog-rss"));
+    let out = forget_with(
+        mine,
+        &[],
+        &["remember: call blog-rss the feed thing", "forget it please"],
+        serde_json::json!({"words": "forget it please", "ref": "blog-rss"}),
+    )?;
+    assert_eq!(asked_keys(&out), ["alias:blog-rss"]);
+    Ok(())
+}
+
+/// "vergiss meinen Namen" with the handle "name" (never said: the user
+/// said "Namen"): the name's card, from the words or the user's message.
+#[test]
+fn vergiss_meinen_namen_with_the_handle_name_shows_the_name()
+-> Result<(), Box<dyn std::error::Error>> {
+    let mut mine = kept();
+    mine.push(memory(
+        &crate::features::bot::memory::name_fact("Rosa"),
+        "name:user",
+    ));
+    mine.push(memory("work starts at nine", "note:nine"));
+    for words in ["vergiss meinen Namen", "Namen", "my name", ""] {
+        let out = forget_with(
+            mine.clone(),
+            &[],
+            &["vergiss meinen Namen"],
+            serde_json::json!({"words": words, "ref": "name"}),
+        )?;
+        assert_eq!(asked_keys(&out), ["name:user"], "words {words:?}");
+    }
     Ok(())
 }

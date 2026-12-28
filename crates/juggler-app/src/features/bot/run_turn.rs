@@ -177,7 +177,8 @@ pub(super) fn shown(end: &RunEnd, model_name: String) -> Shown {
             if rows.is_empty() {
                 out.outcome = BotOutcome::General;
                 out.general = Some(BotGeneral {
-                    text: super::agent::resort::unanswered(end.lang).to_owned(),
+                    text: super::agent::resort::unanswered_with(end.draft.as_ref(), end.lang)
+                        .to_owned(),
                     model_name,
                     off_topic: false,
                 });
@@ -330,19 +331,26 @@ fn reads_in_topic(
     recent: &[(String, String)],
     (turns, open): (
         &[juggler_core::storage::memory::Turn],
-        Option<&super::open_card::OpenCard>,
+        Option<super::open_card::OpenCard>,
     ),
-) -> super::tools::app_reads::AppReads {
-    let (keys, fresh) = super::open_card::forget_keys(open);
+) -> (
+    super::tools::app_reads::AppReads,
+    Option<super::open_card::OpenCard>,
+) {
+    use crate::features::ai::tools::reads::Reads;
     let mut given = recent.to_vec();
     for question in super::ledger::covered(turns, super::talked::RECENT) {
         if !given.iter().any(|(q, _)| *q == question) {
             given.push((question, String::new()));
         }
     }
-    super::tools::app_reads::AppReads::new(state, now)
-        .in_topic(turns.first().map(|t| t.topic.as_str()), &given)
-        .with_asked_forget(keys, fresh)
+    let reads = super::tools::app_reads::AppReads::new(state, now)
+        .in_topic(turns.first().map(|t| t.topic.as_str()), &given);
+    // 0.5.11: the open card, with only the memories still kept.
+    let open =
+        open.and_then(|o| super::open_card::still_kept(state, o, &|key| reads.memory_text(key)));
+    let (keys, fresh) = super::open_card::forget_keys(open.as_ref());
+    (reads.with_asked_forget(keys, fresh), open)
 }
 
 /// 0.5.11 (the seeded-card run): the open card's line, first on the
@@ -456,7 +464,7 @@ pub fn answer(
     }
     // 0.5.10 (AJ-E3886): the conversation's topic seeds the context with
     // its own earlier turns (production passed none, so none ever did).
-    let reads_now = reads_in_topic(state, now, &goal.thread.recent, (&turns, open.as_ref()));
+    let (reads_now, open) = reads_in_topic(state, now, &goal.thread.recent, (&turns, open));
     if let Some(line) = open_card_line(&reads_now, open.as_ref()) {
         goal.here.insert(0, line);
     }

@@ -252,3 +252,137 @@ fn new_topic_closes_the_card_and_each_close_is_logged() -> Out<()> {
     assert_eq!(closed_why(&state, &open.id)?, ["keep_it"]);
     Ok(())
 }
+
+/// The card's keys on `turn`.
+fn card_keys(turn: &BotTurnInfo) -> Vec<String> {
+    match &turn.card {
+        Some(BotCard::Forget { keys, .. }) => keys.clone(),
+        _ => Vec::new(),
+    }
+}
+
+/// A store with `notes` kept and a forget card shown for `words`.
+fn shown_for(notes: &[&str], words: &str) -> Out<(tempfile::TempDir, Arc<AppState>, BotTurnInfo)> {
+    let dir = tempfile::tempdir()?;
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    for note in notes {
+        let _ = told(&state, &format!("Note that {note}"), note);
+    }
+    let shown = ask(
+        &state,
+        &format!("forget what I said about {words}"),
+        vec![
+            ScriptStep::call("forget", serde_json::json!({"words": words})),
+            ScriptStep::answer(
+                &[("Which one should I forget? Pick it on the card.", &[])],
+                true,
+            ),
+        ],
+    )?;
+    Ok((dir, state, shown))
+}
+
+/// The coordinator's reading of 2ac371cc9: the card's Forget button
+/// (`bot_forget`, `memory::forget`) forgets, and the card is not carried on after it; the
+/// next request names no open card.
+#[test]
+fn forgotten_by_the_button_the_card_is_not_carried_on() -> Out<()> {
+    for restart in [false, true] {
+        let (dir, state, shown) = shown_for(&[KEPT], "release")?;
+        let keys = card_keys(&shown);
+        assert_eq!(keys.len(), 1, "one on the card: {shown:?}");
+        crate::features::bot::memory::forget(&state, &keys[0])?;
+        let state = restarted(&dir, state, restart);
+        let fake = Fake::steps(vec![ScriptStep::answer(&[("Here it is.", &[])], true)]);
+        let next = crate::features::bot::commands::bot_ask_with(
+            &state,
+            &BotAskInput::asking("what's running?"),
+            &fake,
+        )?;
+        assert!(
+            !is_forget_card(&next),
+            "restart {restart}: card after the button: {next:?}"
+        );
+        let requests = fake.requests.borrow();
+        let prompt = &requests.first().ok_or("no request")?.prompt;
+        assert!(
+            !prompt.contains("Open card:"),
+            "restart {restart}: {prompt}"
+        );
+    }
+    Ok(())
+}
+
+/// After the button, a forget of another kept memory is a new ask with
+/// its own card, never refused against the gone one.
+#[test]
+fn after_the_button_another_forget_shows_its_card() -> Out<()> {
+    for restart in [false, true] {
+        let (dir, state, shown) = shown_for(&[KEPT, "work starts at nine"], "release")?;
+        let keys = card_keys(&shown);
+        assert_eq!(keys.len(), 1, "one on the card: {shown:?}");
+        crate::features::bot::memory::forget(&state, &keys[0])?;
+        let state = restarted(&dir, state, restart);
+        let _ = words_only("what's running?", &state)?;
+        let other = ask(
+            &state,
+            "forget that work starts at nine",
+            vec![
+                ScriptStep::call(
+                    "forget",
+                    serde_json::json!({"words": "work starts at nine"}),
+                ),
+                ScriptStep::answer(&[("Forget it? Say yes, or use the card.", &[])], true),
+            ],
+        )?;
+        let now = card_keys(&other);
+        assert_eq!(now.len(), 1, "restart {restart}: its card: {other:?}");
+        assert_ne!(now, keys, "restart {restart}: not the gone one");
+    }
+    Ok(())
+}
+
+/// Two on the card, one forgotten by the button: the next turn carries
+/// only the other, and a yes to it forgets that one.
+#[test]
+fn two_on_the_card_one_by_the_button_carries_only_the_other() -> Out<()> {
+    for restart in [false, true] {
+        let notes = [KEPT, "the release notes go to the blog"];
+        let (dir, state, shown) = shown_for(&notes, "release")?;
+        let keys = card_keys(&shown);
+        assert_eq!(keys.len(), 2, "two on the card: {shown:?}");
+        crate::features::bot::memory::forget(&state, &keys[0])?;
+        let before = kept_count(&state)?;
+        let state = restarted(&dir, state, restart);
+        let next = words_only("yes", &state)?;
+        assert_eq!(
+            card_keys(&next),
+            [keys[1].clone()],
+            "restart {restart}: only the other: {next:?}"
+        );
+        let _ = calls_forget("yes", &state)?;
+        assert_eq!(
+            kept_count(&state)?,
+            before - 1,
+            "restart {restart}: the other forgotten"
+        );
+    }
+    Ok(())
+}
+
+/// A memory read that fails is never taken as gone: the card stays.
+#[test]
+fn a_failed_read_keeps_the_card() -> Out<()> {
+    let (_dir, state, shown) = shown_for(&[KEPT], "release")?;
+    let card = shown.card.clone().ok_or("no card")?;
+    let open = crate::features::bot::open_card::OpenCard {
+        turn: shown.id.clone(),
+        card: card.clone(),
+        fresh: true,
+    };
+    let failed = |_: &str| Err(crate::features::ai::tools::ToolError::Failed("store"));
+    let kept =
+        crate::features::bot::open_card::still_kept(&state, open, &failed).ok_or("closed")?;
+    assert_eq!(kept.card, card);
+    Ok(())
+}

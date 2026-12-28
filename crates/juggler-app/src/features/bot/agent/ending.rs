@@ -481,11 +481,13 @@ impl Run<'_, '_> {
     }
 
     /// The one fixed line when nothing passed and nothing was found: an
-    /// error state in the turn's language, never an answer.
+    /// error state in the turn's language, never an answer; on a turn that
+    /// shows the forget card, the card's own question (0.5.11).
     fn unanswered(&self) -> Checked {
         Checked {
             parts: vec![BotWrittenPart {
-                text: super::resort::unanswered(self.goal.lang).to_owned(),
+                text: super::resort::unanswered_with(self.draft.as_ref(), self.goal.lang)
+                    .to_owned(),
                 cites: Vec::new(),
             }],
             rows: Vec::new(),
