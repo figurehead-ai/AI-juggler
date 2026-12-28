@@ -43,6 +43,7 @@ use crate::features::bot::agent::judged::record::{self, Line, Section};
 use crate::features::bot::agent::judged::{self, Draft, Fault, Now, Verdict};
 use crate::features::bot::debug_log::note;
 use crate::features::bot::given_before::{GivenBefore, LINES_KEPT, Source, lead as lead_of};
+use crate::features::bot::tools::more;
 
 /// The redrafts one chat turn may ask for, in all.
 pub(in crate::features::bot::agent) const REDRAFTS: u8 = 2;
@@ -66,11 +67,11 @@ pub(in crate::features::bot::agent) struct Kept {
     answers: bool,
 }
 
-/// 0.5.11: a note on a sentence misstating the card ([`judged::card`]): a
-/// card promised that isn't there, or Bot's own forgetting said while the
-/// card asks.
+/// 0.5.11: a note on a sentence misstating forget on a turn without a
+/// card ([`judged::card`]): a card promised that isn't there, or a record
+/// that isn't a memory offered for forgetting.
 fn misstates_the_card(n: &Fault) -> bool {
-    matches!(n.class, judged::Class::Unshown | judged::Class::CardTalk)
+    matches!(n.class, judged::Class::Unshown | judged::Class::NotMemory)
 }
 
 impl Kept {
@@ -168,9 +169,7 @@ impl Run<'_, '_> {
             earlier: &earlier,
             reread: &reread,
         });
-        let misstated = if self.forget_card_shown().is_some() {
-            judged::card::talks_of_forgetting(&text, self.goal.lang)
-        } else if self.shows_a_card() {
+        let misstated = if self.shows_a_card() {
             Vec::new()
         } else {
             judged::card::unshown(&text, self.goal.lang)
@@ -184,9 +183,14 @@ impl Run<'_, '_> {
         verdict
     }
 
-    /// 0.5.11: whether the forget card shows this turn (one this run made,
-    /// or the one still open), and whether it holds several memories.
-    pub(super) fn forget_card_shown(&self) -> Option<bool> {
+    /// 0.5.11 (the coordinator's ruling: under a card the only true thing
+    /// to say is its question): whether this turn is the forget card's, and
+    /// whether the card holds several memories. It is when this run's
+    /// `forget` made the card, or when the card is still open, the message
+    /// answers it ([`more::about_asked`]: "yes", "no, keep it") and the
+    /// model didn't call `forget`. A message about something else gets its
+    /// own answer.
+    pub(super) fn card_turn(&self) -> Option<bool> {
         match &self.draft {
             Some(crate::features::ai::tools::ConfirmDraft::ForgetAsk { keys, .. }) => {
                 Some(keys.len() > 1)
@@ -194,7 +198,12 @@ impl Run<'_, '_> {
             Some(_) => None,
             None => {
                 let open = self.cx.reads.asked_forget();
-                (!open.is_empty()).then_some(open.len() > 1)
+                let called = self.seen.iter().any(|s| s.0 == more::FORGET.name)
+                    || self.failures.iter().any(|(t, _)| t == more::FORGET.name);
+                (!open.is_empty()
+                    && !called
+                    && more::about_asked(self.cx.reads, &self.goal.question, &open))
+                .then_some(open.len() > 1)
             }
         }
     }
@@ -209,9 +218,9 @@ impl Run<'_, '_> {
     /// card after its one send-back ends on one fixed line in the turn's
     /// language: with the forget card on screen, the card's own question;
     /// with none, that nothing was forgotten and where everything kept is.
-    fn card_end(&mut self, sink: &mut dyn RunSink) -> Outcome {
+    pub(in crate::features::bot::agent) fn card_end(&mut self, sink: &mut dyn RunSink) -> Outcome {
         use crate::features::bot::agent::resort;
-        let (text, code) = match self.forget_card_shown() {
+        let (text, code) = match self.card_turn() {
             Some(several) => (
                 resort::card_question_for(several, self.goal.lang),
                 "answer_card_question",
@@ -321,6 +330,10 @@ impl Run<'_, '_> {
     ) -> Next {
         if let Some(fixed) = self.setup_said(sink, true) {
             return Next::Done(Outcome::Answered(fixed));
+        }
+        if self.card_turn().is_some() {
+            self.record_answer(sink, args, "card_asks", &[]);
+            return Next::Done(self.card_end(sink));
         }
         let (checked, front) = match self.check_noted_with(args, tone) {
             Ok((checked, front)) => (Ok(checked), front),

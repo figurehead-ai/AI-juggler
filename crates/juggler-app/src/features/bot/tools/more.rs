@@ -1031,7 +1031,7 @@ pub const FORGET_ACT: ActWords = ActWords {
 /// it, every version, when that turn is kept.
 pub struct Forget;
 
-const FORGET: ToolSpec = ToolSpec::draft(
+pub(crate) const FORGET: ToolSpec = ToolSpec::draft(
     "forget",
     "The user asks you to forget something they told you: pass their words or its handle. The app then shows them a card to confirm. \"Don't forget\" is remember.",
     || {
@@ -1277,6 +1277,21 @@ pub fn about_card(reply: &str, shown: &[(String, String)]) -> bool {
         super::forget_reply::read(reply, &card_words(shown), &act_words()),
         super::forget_reply::Reply::Elsewhere | super::forget_reply::Reply::Asks
     )
+}
+
+/// 0.5.11: whether `question` answers the open forget card asking for
+/// `keys` ([`about_card`], with each memory's words read by key).
+#[must_use]
+pub fn about_asked(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    question: &str,
+    keys: &[String],
+) -> bool {
+    let shown: Vec<(String, String)> = keys
+        .iter()
+        .filter_map(|key| Some((key.clone(), reads.memory_text(key).ok().flatten()?)))
+        .collect();
+    about_card(question, &shown)
 }
 
 /// The step-line keys of forget's outcomes that close its card: forgotten

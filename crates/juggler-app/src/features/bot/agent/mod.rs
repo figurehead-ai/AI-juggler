@@ -1308,6 +1308,16 @@ impl Run<'_, '_> {
                 _ => force |= self.tool(call, sink),
             }
         }
+        // 0.5.11 (the coordinator's ruling on the short rerun: under the
+        // card the model wrote "I cannot forget …" or "I will forget …"):
+        // the forget card a call made ends the turn on the card's own
+        // question (D-200: a fixed line saying what a tool did), as a
+        // watch's form does. The model decided the call and its words.
+        if self.cx.kind == RunKind::Turn
+            && matches!(self.draft, Some(ConfirmDraft::ForgetAsk { .. }))
+        {
+            return Next::Done(self.card_end(sink));
+        }
         if aside {
             self.last.push(
                 "Your answer came in the same step as a read, before its result, so it was set aside. Answer from the result above, in a step of its own."
@@ -1497,15 +1507,6 @@ impl Run<'_, '_> {
             return false;
         }
         self.draft = Some(card.clone());
-        // 0.5.11 (the short rerun): the send-back saying no card was shown
-        // is moot once one is: the model echoed it under the card.
-        if self
-            .retry
-            .as_deref()
-            .is_some_and(|r| r.contains(judged::card::UNSHOWN_NOTE))
-        {
-            self.retry = None;
-        }
         true
     }
 }

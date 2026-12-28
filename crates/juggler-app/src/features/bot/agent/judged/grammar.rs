@@ -274,6 +274,12 @@ pub struct Grammar {
     /// 0.5.11: the future said of anything ("the app will show"), apart
     /// from [`Self::will`], said of oneself.
     pub future: &'static [&'static str],
+    /// 0.5.11: words pointing on to what comes next ("I can forget the
+    /// following:").
+    pub pointer: &'static [&'static str],
+    /// 0.5.11: what the user told Bot to keep, by its own names ("your
+    /// note about the api project" is a memory, not a project).
+    pub memory_word: &'static [&'static str],
 }
 
 use Slot::{Mon, N, NDot, Opt, W};
@@ -867,6 +873,8 @@ pub static EN: Grammar = Grammar {
         "confirmation",
     ],
     future: &["will", "shall", "'ll", "going to"],
+    pointer: &["following"],
+    memory_word: &["memory", "memories", "note", "notes"],
 };
 
 /// German.
@@ -1115,6 +1123,8 @@ pub static DE: Grammar = Grammar {
         "bestätigung",
     ],
     future: &["wird", "werde", "werden", "wirst"],
+    pointer: &["folgende", "folgendes", "folgenden"],
+    memory_word: &["erinnerung", "erinnerungen", "notiz", "notizen"],
 };
 
 /// The grammar of `lang`.

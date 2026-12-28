@@ -1,7 +1,9 @@
 //! 0.5.11 (the coordinator's point 3): a forget that only asked is no
 //! change. "Done, I've forgotten it" after the card is a claimed act no
 //! tool did, on both paths (a stated `did`, and a plain reply read for
-//! its acts), and never shown; "Shall I forget …?" stands.
+//! its acts), and never shown. Since the coordinator's ruling on the
+//! short rerun the turn ends on the card's own question once forget
+//! shows its card: the model's "Shall I forget …?" is never asked for.
 
 use super::{state, told};
 use crate::features::bot::dto::BotAskInput;
@@ -10,6 +12,7 @@ use crate::features::bot::fake::{Fake, ScriptStep};
 const KEPT: &str = "the release goes out on fridays";
 const DONE: &str = "Done, I\u{2019}ve forgotten it.";
 const SHALL: &str = "Shall I forget \u{201c}the release goes out on fridays\u{201d}?";
+const CARD_QUESTION: &str = "Forget this? Choose on the card.";
 
 fn answer_with_did(text: &str, act: &str) -> ScriptStep {
     ScriptStep::call(
@@ -52,20 +55,20 @@ fn forgotten_after_only_asking_is_never_shown() -> Result<(), Box<dyn std::error
         let shown = shown_after_ask(first)?;
         println!("{path}: shown {shown:?}");
         assert!(!shown.contains("forgotten"), "{path}: {shown}");
-        assert!(shown.contains("Shall I forget"), "{path}: {shown}");
+        assert_eq!(shown, CARD_QUESTION, "{path}");
     }
     Ok(())
 }
 
 #[test]
-fn shall_i_forget_stands_after_asking() -> Result<(), Box<dyn std::error::Error>> {
+fn the_cards_question_stands_after_asking() -> Result<(), Box<dyn std::error::Error>> {
     for (path, first) in [
         ("did none", answer_with_did(SHALL, "none")),
         ("plain", ScriptStep::answer(&[(SHALL, &[])], true)),
     ] {
         let shown = shown_after_ask(first)?;
         println!("{path}: shown {shown:?}");
-        assert!(shown.contains("Shall I forget"), "{path}: {shown}");
+        assert_eq!(shown, CARD_QUESTION, "{path}");
     }
     Ok(())
 }

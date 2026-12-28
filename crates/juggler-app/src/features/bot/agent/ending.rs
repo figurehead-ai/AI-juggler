@@ -487,7 +487,7 @@ impl Run<'_, '_> {
         Checked {
             parts: vec![BotWrittenPart {
                 text: self
-                    .forget_card_shown()
+                    .card_turn()
                     .map_or(super::resort::unanswered(self.goal.lang), |several| {
                         super::resort::card_question_for(several, self.goal.lang)
                     })

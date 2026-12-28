@@ -2,8 +2,11 @@
 //! promises a card that isn't there. A draft saying a card will show, that
 //! Bot will forget something, or asking to confirm, on a turn that shows
 //! no card, goes back once with "No card was shown…"; still no call, and
-//! the turn ends on one fixed line. A turn that shows the card never says
-//! it couldn't answer: its line is the card's own question.
+//! the turn ends on one fixed line. A record that isn't a memory offered
+//! for forgetting goes back the same way. The coordinator's ruling on the
+//! short rerun: the forget card a call made ends the turn on the card's
+//! own question, and so does a message answering the open card with no
+//! call; the model writes nothing under a card.
 
 use std::sync::Arc;
 
@@ -180,9 +183,11 @@ fn a_card_turn_never_says_it_couldnt_answer() -> Out<()> {
     Ok(())
 }
 
-/// The coordinator's four ordinary sentences and the three recorded ones
-/// the first rule caught ship as they are through a whole turn: never
-/// sent back, never "nothing was forgotten".
+/// The coordinator's four ordinary sentences and every recorded one the
+/// first rule caught (the main version's evidence and the claims
+/// worktree's gate banks, names invented) ship as they are through a
+/// whole turn: never sent back as a promise, never "nothing was
+/// forgotten".
 #[test]
 fn ordinary_answers_with_will_and_card_ship() -> Out<()> {
     for (question, answer) in [
@@ -204,13 +209,29 @@ fn ordinary_answers_with_will_and_card_ship() -> Out<()> {
         ),
         (
             "open my account",
-            "I can open the account page for \u{201c}Personal Max\u{201d} on the account card in Accounts, and the page will open on a click.",
+            "I can open the account page for \u{201c}Side Projects\u{201d} on the account card in Accounts, and the page will open on a click.",
         ),
         (
             "change my report time",
             "This change will appear on a card you can save.",
         ),
         ("watch the pool", "A card will appear with its details."),
+        (
+            "no reports on weekends",
+            "Reports are still set for every day, though you said you don't want them on weekends, so tell me and I'll show a card to change that.",
+        ),
+        (
+            "stop weekend reports",
+            "You told me you don't want reports on weekends, but they're still set for every day, so say the word and I'll show you a card to save that change.",
+        ),
+        (
+            "set my active hours",
+            "I'll set this on a card in AI Juggler, with no code, the setting active hours, and the amount at 0 minutes.",
+        ),
+        (
+            "keep my reports short",
+            "Here\u{2019}s what I\u{2019}ll do: I\u{2019}ll create a watch for your reports in AI Juggler, set to keep them short, on the \u{201c}none\u{201d} card, with the condition \u{201c}short,\u{201d} for the next report at 5:30 PM today. Do you confirm this?",
+        ),
     ] {
         let (_dir, state, before) = with_name()?;
         let fake = Fake::steps(vec![
@@ -317,17 +338,16 @@ fn the_real_runs_promises_still_end_on_the_fixed_line() -> Out<()> {
     Ok(())
 }
 
-/// The short rerun's c3: on the turn whose card asks, "I cannot forget …
-/// because it is a statement" goes back once, then the turn ends on the
-/// card's own question; nothing forgotten.
+/// The short rerun's card turns ("I cannot forget … because it is a
+/// statement", "I will forget …", "I have not forgotten …"): the forget
+/// card a call made ends the turn on the card's own question; the model
+/// is never asked for a draft under it.
 #[test]
-fn on_a_card_turn_i_cannot_forget_ends_on_the_cards_question() -> Out<()> {
+fn a_forget_card_ends_the_turn_on_its_question() -> Out<()> {
     let (_dir, state, before) = with_name()?;
     let bad = "I cannot forget \u{201c}the release goes out on fridays\u{201d} because it is a statement.";
     let fake = Fake::steps(vec![
         ScriptStep::call("forget", serde_json::json!({"words": "the release"})),
-        ScriptStep::answer(&[(bad, &[])], true),
-        ScriptStep::answer(&[(bad, &[])], true),
         ScriptStep::answer(&[(bad, &[])], true),
     ]);
     let turn = asked(&state, "forget what I said about the release", &fake)?;
@@ -343,27 +363,51 @@ fn on_a_card_turn_i_cannot_forget_ends_on_the_cards_question() -> Out<()> {
     );
     assert_eq!(
         fake.calls.get(),
-        3,
-        "the call, the draft and its one send-back"
+        1,
+        "only the call: no draft under the card"
     );
     assert_eq!(kept_count(&state)?, before);
     Ok(())
 }
 
-/// The short rerun's p1, run 2: a promise sent back, then the card, then
-/// drafts that fail: the card's own question, never "nothing was
-/// forgotten" under a card, and the request after the card no longer says
-/// no card was shown.
+/// With several memories on the card, its own question asks which one,
+/// in the user's language.
+#[test]
+fn a_card_of_several_asks_which_one() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    let _ = told(
+        &state,
+        "Merk dir: die Release-Notizen schreibt Sam",
+        "die Release-Notizen schreibt Sam",
+    );
+    let before = before + 1;
+    assert_eq!(kept_count(&state)?, before);
+    let fake = Fake::steps(vec![ScriptStep::call(
+        "forget",
+        serde_json::json!({"words": "release"}),
+    )]);
+    let turn = asked(&state, "vergiss das mit dem Release", &fake)?;
+    let several = matches!(&turn.card, Some(BotCard::Forget { keys, .. }) if keys.len() > 1);
+    assert!(several, "{:?}", turn.card);
+    assert_eq!(
+        said(&turn),
+        resort::card_question_for(true, BotLang::De),
+        "{turn:?}"
+    );
+    assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}
+
+/// The short rerun's p1, run 2: a promise sent back, then the card: the
+/// card's own question, never "nothing was forgotten" under a card, and
+/// no draft after the card.
 #[test]
 fn a_promise_then_the_card_ends_on_the_cards_question() -> Out<()> {
     let (_dir, state, before) = with_name()?;
-    let bad = "Forget \u{201c}Zebra Fish Club\u{201d}? Choose on the card.";
     let fake = Fake::steps(vec![
         ScriptStep::answer(&[(PROMISE, &[])], true),
         ScriptStep::call("forget", serde_json::json!({"words": "forget my name"})),
-        ScriptStep::answer(&[(bad, &[])], true),
-        ScriptStep::answer(&[(bad, &[])], true),
-        ScriptStep::answer(&[(bad, &[])], true),
+        ScriptStep::answer(&[(PROMISE, &[])], true),
     ]);
     let turn = asked(&state, "forget my name", &fake)?;
     assert!(
@@ -371,59 +415,126 @@ fn a_promise_then_the_card_ends_on_the_cards_question() -> Out<()> {
         "{:?}",
         turn.card
     );
-    let text = said(&turn);
-    assert_ne!(text, resort::unshown(BotLang::En));
-    assert!(
-        text.contains(resort::card_question_for(false, BotLang::En)),
-        "{text}"
-    );
-    let requests = fake.requests.borrow();
-    let after_card = requests.iter().skip(2).collect::<Vec<_>>();
-    assert!(
-        !after_card
-            .iter()
-            .any(|r| r.prompt.contains("No card was shown")),
-        "the moot send-back stayed after the card"
-    );
-    assert_eq!(kept_count(&state)?, before);
-    Ok(())
-}
-
-/// The short rerun's c3 "yes" with no call: the card stays open, and "I
-/// cannot forget …" ends on the card's own question.
-#[test]
-fn with_the_card_open_i_cannot_forget_ends_on_the_cards_question() -> Out<()> {
-    let (_dir, state, before) = with_name()?;
-    let shown = asked(
-        &state,
-        "forget what I said about the release",
-        &Fake::steps(vec![
-            ScriptStep::call("forget", serde_json::json!({"words": "the release"})),
-            ScriptStep::answer(&[("Forget it? Choose on the card.", &[])], true),
-        ]),
-    )?;
-    assert!(
-        matches!(shown.card, Some(BotCard::Forget { .. })),
-        "{:?}",
-        shown.card
-    );
-    let bad = "I won\u{2019}t forget it, as you asked.";
-    let fake = Fake::steps(vec![
-        ScriptStep::answer(&[(bad, &[])], true),
-        ScriptStep::answer(&[(bad, &[])], true),
-        ScriptStep::answer(&[(bad, &[])], true),
-    ]);
-    let turn = asked(&state, "yes", &fake)?;
-    assert!(
-        matches!(turn.card, Some(BotCard::Forget { .. })),
-        "card carried: {:?}",
-        turn.card
-    );
     assert_eq!(
         said(&turn),
         resort::card_question_for(false, BotLang::En),
         "{turn:?}"
     );
+    assert_eq!(fake.calls.get(), 2, "the promise and the call");
     assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}
+
+fn card_open(state: &Arc<AppState>) -> Out<()> {
+    let shown = asked(
+        state,
+        "forget what I said about the release",
+        &Fake::steps(vec![ScriptStep::call(
+            "forget",
+            serde_json::json!({"words": "the release"}),
+        )]),
+    )?;
+    if matches!(shown.card, Some(BotCard::Forget { .. })) {
+        Ok(())
+    } else {
+        Err(format!("no card: {shown:?}").into())
+    }
+}
+
+/// x1's "yes" with no call ("Would you like me to proceed with forget…?"),
+/// and "no, keep it" with none: the card stays open and the turn ends on
+/// its own question, after the model's one draft; nothing forgotten or
+/// kept by the words alone.
+#[test]
+fn with_the_card_open_an_answer_without_a_call_ends_on_the_cards_question() -> Out<()> {
+    for reply in ["yes", "no, keep it"] {
+        let (_dir, state, before) = with_name()?;
+        card_open(&state)?;
+        let bad = "Would you like me to proceed with forget \u{201c}the release goes out on fridays\u{201d}?";
+        let fake = Fake::steps(vec![
+            ScriptStep::answer(&[(bad, &[])], true),
+            ScriptStep::answer(&[(bad, &[])], true),
+        ]);
+        let turn = asked(&state, reply, &fake)?;
+        assert!(
+            matches!(turn.card, Some(BotCard::Forget { .. })),
+            "{reply}: card carried: {:?}",
+            turn.card
+        );
+        assert_eq!(
+            said(&turn),
+            resort::card_question_for(false, BotLang::En),
+            "{reply}: {turn:?}"
+        );
+        assert_eq!(
+            fake.calls.get(),
+            1,
+            "{reply}: the one draft, never sent back"
+        );
+        assert_eq!(kept_count(&state)?, before, "{reply}");
+    }
+    Ok(())
+}
+
+/// With the card open, a message about something else gets its own
+/// answer, never the card's question.
+#[test]
+fn with_the_card_open_another_question_gets_its_answer() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    card_open(&state)?;
+    let answer = "I can answer questions about your sessions and projects.";
+    let fake = Fake::steps(vec![
+        ScriptStep::answer(&[(answer, &[])], true),
+        ScriptStep::answer(&[(answer, &[])], true),
+    ]);
+    let turn = asked(&state, "what can you do?", &fake)?;
+    let text = said(&turn);
+    assert_ne!(
+        text,
+        resort::card_question_for(false, BotLang::En),
+        "{turn:?}"
+    );
+    assert!(fake.calls.get() >= 1);
+    assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}
+
+/// w3's p2 "forget that": "I can forget the following: the Work account,
+/// its 2 sessions … deletes the sessions" offers records that aren't
+/// memories: it goes back once with forget's own note, then the turn ends
+/// on the fixed line; nothing deleted.
+#[test]
+fn a_record_offered_for_forgetting_ends_on_the_fixed_line() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    let bad = "I can forget the following:\n\n- \u{201c}Work\u{201d} (Claude) account, its 2 sessions this week.\n\nThis action deletes the sessions and any references to them, including from earlier answers.";
+    let fake = Fake::steps(vec![
+        ScriptStep::answer(&[(bad, &[])], true),
+        ScriptStep::answer(&[(bad, &[])], true),
+        ScriptStep::answer(&[(bad, &[])], true),
+    ]);
+    let turn = asked(&state, "forget that", &fake)?;
+    assert!(turn.card.is_none(), "{:?}", turn.card);
+    assert_eq!(said(&turn), resort::unshown(BotLang::En), "{turn:?}");
+    let requests = fake.requests.borrow();
+    let note = crate::features::bot::agent::judged::card::NOT_MEMORY_NOTE;
+    assert!(
+        requests.get(1).is_some_and(|r| r.prompt.contains(note)),
+        "the send-back names forget's own reach"
+    );
+    assert_eq!(fake.calls.get(), 2, "the draft and its one send-back");
+    assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}
+
+/// "I can forget anything you told me, just ask" names no record: it
+/// ships.
+#[test]
+fn forget_anything_you_told_me_ships() -> Out<()> {
+    let (_dir, state, _) = with_name()?;
+    let ok = "I can forget anything you told me, just ask.";
+    let fake = Fake::steps(vec![ScriptStep::answer(&[(ok, &[])], true)]);
+    let turn = asked(&state, "can you forget things?", &fake)?;
+    assert_eq!(said(&turn), ok, "{turn:?}");
+    assert_eq!(fake.calls.get(), 1);
     Ok(())
 }

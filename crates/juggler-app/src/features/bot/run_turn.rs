@@ -370,15 +370,10 @@ fn about_open_card(
     question: &str,
     open: &super::open_card::OpenCard,
 ) -> bool {
-    use crate::features::ai::tools::reads::Reads;
     let super::dto::BotCard::Forget { keys, .. } = &open.card else {
         return false;
     };
-    let shown: Vec<(String, String)> = keys
-        .iter()
-        .filter_map(|key| Some((key.clone(), reads.memory_text(key).ok().flatten()?)))
-        .collect();
-    super::tools::more::about_card(question, &shown)
+    super::tools::more::about_asked(reads, question, keys)
 }
 
 /// A run's outcome with its failure named. 0.5.11 (D-200; the

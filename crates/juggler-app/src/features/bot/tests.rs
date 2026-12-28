@@ -813,9 +813,10 @@ fn a_forget_bot_did_is_never_a_cant_yet() {
     // 0.5.11 (nothing goes before the user's yes): "forget that" asks on
     // a card; the yes in the next message forgets, and that answer says
     // so. Neither turn is a can't-yet.
+    // The coordinator's ruling on the short rerun: the card ends its turn
+    // on its own question, so no answer is scripted after the call.
     let fake = Fake::steps(vec![
         ScriptStep::call("forget", serde_json::json!({"words": "release"})),
-        ScriptStep::answer(&[("Forget it? Say yes, or use the card.", &[])], true),
         ScriptStep::call("forget", serde_json::json!({"words": "yes"})),
         ScriptStep::answer(&[("Done, I\u{2019}ve forgotten it.", &[])], true),
     ]);
@@ -833,7 +834,9 @@ fn a_forget_bot_did_is_never_a_cant_yet() {
     )
     .unwrap();
     assert!(
-        serde_json::to_string(&asked).unwrap().contains("Say yes"),
+        serde_json::to_string(&asked)
+            .unwrap()
+            .contains("Forget this? Choose on the card."),
         "{asked:?}"
     );
     let gone = super::commands::bot_ask_with(&state, &BotAskInput::asking("yes"), &fake).unwrap();
