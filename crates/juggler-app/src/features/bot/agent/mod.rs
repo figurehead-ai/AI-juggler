@@ -510,6 +510,11 @@ struct Run<'a, 'm> {
     /// 0.5.11: a draft misstating the card was sent back (once a turn; the
     /// next such draft ends on the fixed line).
     card_told: bool,
+    /// 0.5.11: a `forget` call this turn found nothing.
+    found_nothing: bool,
+    /// 0.5.11: what the one-card rule refused this turn, as
+    /// [`resort::refused_half`] names it (its half is said).
+    card_refused: Option<&'static str>,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
     redraft_only: bool,
@@ -650,6 +655,8 @@ pub fn run_from(
         drafts_seen: Vec::new(),
         asked_run_on: false,
         card_told: false,
+        found_nothing: false,
+        card_refused: None,
         redraft_only: false,
         first_draft: None,
         you: Vec::new(),
@@ -710,6 +717,7 @@ pub fn run_from(
     });
     crate::features::bot::debug_log::note("context", || run.debug_context());
     let outcome = run.go(sink);
+    let outcome = run.with_refused_half(outcome);
     run.ended_noted(started);
     let offset_hours = run.offset_with(cx.reads.world().ok().as_deref());
     let given = run.given_lines();
@@ -1318,6 +1326,18 @@ impl Run<'_, '_> {
         {
             return Next::Done(self.card_end(sink));
         }
+        // 0.5.11 (the coordinator's ruling on z3's p2: after `forget`
+        // found nothing the model pointed at the project menu's Forget):
+        // nothing found and no card up ends on one fixed line. Never when
+        // a card is up (a second card is refused for that, not for nothing
+        // found).
+        if self.cx.kind == RunKind::Turn
+            && self.found_nothing
+            && self.draft.is_none()
+            && self.cx.reads.asked_forget().is_empty()
+        {
+            return Next::Done(self.found_none_end(sink));
+        }
         if aside {
             self.last.push(
                 "Your answer came in the same step as a read, before its result, so it was set aside. Answer from the result above, in a step of its own."
@@ -1338,6 +1358,11 @@ impl Run<'_, '_> {
     /// A refused call: said to the model, counted as an error.
     fn refused(&mut self, sink: &mut dyn RunSink, call: &ToolCallDraft, error: &ToolError) {
         self.used.errors = self.used.errors.saturating_add(1);
+        if call.name == crate::features::bot::tools::more::FORGET.name
+            && *error == ToolError::Refused(crate::features::bot::tools::more::FORGET_NONE)
+        {
+            self.found_nothing = true;
+        }
         self.read_refused = true;
         let told = match error {
             ToolError::Candidates { of, .. } => self.refs.offer(of),
@@ -1486,6 +1511,46 @@ impl Run<'_, '_> {
         true
     }
 
+    /// 0.5.11 (the coordinator's reading of the refused half): what the
+    /// card `refused`, a call's under the one-card rule, leaves unsaid. A
+    /// second `forget` under the forget card that finds only memories on
+    /// it leaves nothing; one finding another leaves "the other one"; a
+    /// `forget` under another card leaves "nothing forgotten"; a
+    /// `remember`, "not kept".
+    fn refused_half(&self, call: &ToolCallDraft, refused: &ConfirmDraft) -> Option<&'static str> {
+        if call.name == crate::features::bot::tools::more::FORGET.name {
+            return match (&self.draft, refused) {
+                (
+                    Some(ConfirmDraft::ForgetAsk { keys: shown, .. }),
+                    ConfirmDraft::ForgetAsk { keys, .. },
+                ) => (!keys.iter().all(|k| shown.contains(k))).then_some("forget_other"),
+                _ => Some("forget"),
+            };
+        }
+        (call.name == "remember").then_some("remember")
+    }
+
+    /// 0.5.11 (the coordinator's ruling: an act nobody mentions isn't
+    /// allowed): the half the one-card rule refused is said, one sentence
+    /// after the answer.
+    fn with_refused_half(&self, outcome: Outcome) -> Outcome {
+        let Outcome::Answered(mut checked) = outcome else {
+            return outcome;
+        };
+        if let Some(line) = self
+            .card_refused
+            .and_then(|half| resort::refused_half(half, self.goal.lang))
+        {
+            checked
+                .parts
+                .push(crate::features::bot::dto::BotWrittenPart {
+                    text: line.to_owned(),
+                    cites: Vec::new(),
+                });
+        }
+        Outcome::Answered(checked)
+    }
+
     /// A result's card kept (one a conversation turn at most; a second
     /// report setting joins the first); `false`: refused.
     fn kept_card(
@@ -1499,6 +1564,9 @@ impl Run<'_, '_> {
         }
         let Some(card) = card else { return true };
         if self.draft.is_some() || self.cx.kind == RunKind::Sub {
+            if let Some(half) = self.refused_half(call, card) {
+                self.card_refused.get_or_insert(half);
+            }
             self.refused(
                 sink,
                 call,

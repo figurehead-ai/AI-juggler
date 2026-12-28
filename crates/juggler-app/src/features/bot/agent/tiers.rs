@@ -71,7 +71,10 @@ pub(in crate::features::bot::agent) struct Kept {
 /// card ([`judged::card`]): a card promised that isn't there, or a record
 /// that isn't a memory offered for forgetting.
 fn misstates_the_card(n: &Fault) -> bool {
-    matches!(n.class, judged::Class::Unshown | judged::Class::NotMemory)
+    matches!(
+        n.class,
+        judged::Class::Unshown | judged::Class::NotMemory | judged::Class::KeptQuoted
+    )
 }
 
 impl Kept {
@@ -172,7 +175,23 @@ impl Run<'_, '_> {
         let misstated = if self.shows_a_card() {
             Vec::new()
         } else {
-            judged::card::unshown(&text, self.goal.lang)
+            let mut faults = judged::card::unshown(&text, self.goal.lang);
+            if !self.forget_called() {
+                let kept: Vec<String> = self
+                    .cx
+                    .reads
+                    .memories("")
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|row| row.title)
+                    .collect();
+                for f in judged::card::quotes_kept(&text, self.goal.lang, &kept) {
+                    if !faults.iter().any(|u| u.sentence == f.sentence) {
+                        faults.push(f);
+                    }
+                }
+            }
+            faults
         };
         // Its own note replaces the will-do note on the same sentence ("I
         // will forget your name").
@@ -243,6 +262,25 @@ impl Run<'_, '_> {
             ),
             None => (resort::unshown(self.goal.lang), "answer_unshown"),
         };
+        self.fixed_end(sink, text, code)
+    }
+
+    /// 0.5.11: `forget` found nothing and no card is up: one fixed line
+    /// (D-200: a fixed line saying what a tool did).
+    pub(in crate::features::bot::agent) fn found_none_end(
+        &mut self,
+        sink: &mut dyn RunSink,
+    ) -> Outcome {
+        use crate::features::bot::agent::resort;
+        self.fixed_end(
+            sink,
+            resort::found_none(self.goal.lang),
+            "answer_found_none",
+        )
+    }
+
+    /// The turn ends on one fixed line, recorded under `code`.
+    fn fixed_end(&mut self, sink: &mut dyn RunSink, text: &str, code: &str) -> Outcome {
         let out = Checked {
             parts: vec![crate::features::bot::dto::BotWrittenPart {
                 text: text.to_owned(),

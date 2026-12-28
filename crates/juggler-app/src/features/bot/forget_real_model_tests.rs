@@ -277,6 +277,27 @@ fn forget_asks_first_on_the_real_model() {
         );
         let _ = turn(&state, &service, case, "ok", true);
     }
+    // p8 and p9 with the note kept through the fake model (the real one
+    // refused its own remember: the keep work's item), then "forget that"
+    // and "forget what I just told you" on the real model.
+    for (case, question) in [
+        ("p8k forget that, after a note kept", "forget that"),
+        (
+            "p9k what I just told you, after a note kept",
+            "forget what I just told you",
+        ),
+    ] {
+        if !wanted(case) {
+            continue;
+        }
+        let (_dir, state) = seeded();
+        keep(
+            &state,
+            "remember that the api deploys on Thursdays",
+            "the api deploys on Thursdays",
+        );
+        let _ = turn(&state, &service, case, question, true);
+    }
     for (case, said) in singles {
         if !wanted(case) {
             continue;
@@ -285,6 +306,63 @@ fn forget_asks_first_on_the_real_model() {
         for (n, question) in said.iter().enumerate() {
             let _ = turn(&state, &service, case, question, n > 0);
         }
+    }
+    service.release();
+}
+
+/// The coordinator's keep measure: twelve ordinary requests to keep
+/// something, each on a fresh fixture with nothing kept, on the real
+/// model; what was kept is printed beside the answer.
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; the keep measure"]
+fn keep_on_the_real_model() {
+    let only = std::env::var("AIJ_KEEP_CASES").ok();
+    let service = super::service();
+    let asks: [(&str, &str); 12] = [
+        ("k1 project", "remember that the api deploys on Thursdays"),
+        ("k2 work", "note that I'm on call this week"),
+        (
+            "k3 account",
+            "keep in mind that the Work account is for client work",
+        ),
+        ("k4 answers short", "remember: keep your answers short"),
+        (
+            "k5 answers bullets",
+            "please answer me in bullet points from now on",
+        ),
+        ("k6 name", "my name is Dana"),
+        ("k7 nickname", "call me Dee"),
+        ("k8 project nickname", "call the web project the storefront"),
+        ("k9 alias", "remember that blog-rss is the feed thing"),
+        (
+            "k10 don't forget",
+            "don't forget that the release goes out on Fridays",
+        ),
+        (
+            "k11 German project",
+            "Merk dir, dass das api-Projekt donnerstags deployt",
+        ),
+        (
+            "k12 German work",
+            "Merk dir: ich arbeite montags von zu Hause",
+        ),
+    ];
+    for (case, ask) in asks {
+        if only.as_deref().is_some_and(|o| {
+            !o.split(',')
+                .any(|c| case.split(' ').next() == Some(c.trim()))
+        }) {
+            continue;
+        }
+        let (_dir, state) = super::fixture_state();
+        let _ = turn(&state, &service, case, ask, true);
+        let texts: Vec<String> = crate::features::bot::memory::list(&state)
+            .map(|m| m.items.into_iter().map(|i| i.text).collect())
+            .unwrap_or_default();
+        println!(
+            "KEEP {}",
+            serde_json::json!({"case": case, "ask": ask, "kept_texts": texts})
+        );
     }
     service.release();
 }

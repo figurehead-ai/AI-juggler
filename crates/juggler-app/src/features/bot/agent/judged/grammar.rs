@@ -280,6 +280,22 @@ pub struct Grammar {
     /// 0.5.11: what the user told Bot to keep, by its own names ("your
     /// note about the api project" is a memory, not a project).
     pub memory_word: &'static [&'static str],
+    /// 0.5.11 (the coordinator's ruling on p9): the words of a request to
+    /// forget that names nothing of its own ("forget that", "forget what I
+    /// just told you"); `forget` takes what was said before for it. Very
+    /// common words (i, you, me, what, das, ich): read only by `forget`'s
+    /// order of finding and its ranking, never for general matching.
+    pub points_back: &'static [&'static str],
+    /// 0.5.11 (the coordinator's reading: "forget me" is all pointing
+    /// words but points at nothing): the words of [`Self::points_back`]
+    /// that stand for the thing; a request points back only with one.
+    pub points_at: &'static [&'static str],
+    /// 0.5.11 (the coordinator's ruling on the p9k replay): removing, read
+    /// only by the kept-memory rule ([`super::card::quotes_kept`]) in a
+    /// sentence where Bot says "I" and quotes a memory it keeps; never as
+    /// forget's verb ("This will remove the app from your list" answers
+    /// another question).
+    pub removal: &'static [&'static str],
 }
 
 use Slot::{Mon, N, NDot, Opt, W};
@@ -875,6 +891,36 @@ pub static EN: Grammar = Grammar {
     future: &["will", "shall", "'ll", "going to"],
     pointer: &["following"],
     memory_word: &["memory", "memories", "note", "notes"],
+    points_back: &[
+        "forget",
+        "remove",
+        "stop",
+        "remembering",
+        "that",
+        "this",
+        "it",
+        "those",
+        "these",
+        "them",
+        "please",
+        "the",
+        "last",
+        "one",
+        "what",
+        "i",
+        "just",
+        "told",
+        "said",
+        "you",
+        "me",
+    ],
+    points_at: &[
+        "that", "this", "it", "those", "these", "them", "one", "what",
+    ],
+    removal: &[
+        "remove", "removes", "removing", "removed", "delete", "deletes", "deleting", "deleted",
+        "erase", "erases", "erasing", "erased",
+    ],
 };
 
 /// German.
@@ -1125,6 +1171,38 @@ pub static DE: Grammar = Grammar {
     future: &["wird", "werde", "werden", "wirst"],
     pointer: &["folgende", "folgendes", "folgenden"],
     memory_word: &["erinnerung", "erinnerungen", "notiz", "notizen"],
+    points_back: &[
+        "vergiss",
+        "vergessen",
+        "bitte",
+        "das",
+        "dies",
+        "es",
+        "die",
+        "den",
+        "letzte",
+        "letzten",
+        "was",
+        "ich",
+        "gerade",
+        "eben",
+        "dir",
+        "mir",
+        "gesagt",
+        "erzählt",
+        "habe",
+        "hab",
+    ],
+    points_at: &["das", "dies", "es", "was"],
+    removal: &[
+        "löschen",
+        "lösche",
+        "löscht",
+        "gelöscht",
+        "entfernen",
+        "entferne",
+        "entfernt",
+    ],
 };
 
 /// The grammar of `lang`.

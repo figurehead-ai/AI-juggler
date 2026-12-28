@@ -1071,7 +1071,7 @@ fn new_ask(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> 
         None => found_memories(args, cx)?,
     };
     if found.choices.is_empty() {
-        return Err(ToolError::Refused(FORGET_NONE));
+        return Err(none_found(cx));
     }
     Ok(asked(&found, None))
 }
@@ -1197,7 +1197,7 @@ fn answered(args: &ForgetArgs, open: &[String], cx: &ToolCx<'_>) -> Result<ToolO
         }
     }
     if shown.is_empty() {
-        return Err(ToolError::Refused(FORGET_NONE));
+        return Err(none_found(cx));
     }
     let words = card_words(&shown);
     let act = act_words();
@@ -1303,7 +1303,24 @@ pub const CLOSES_CARD: [(&str, &str); 2] = [("forgot", "forgotten"), (KEPT_MEMOR
 /// word with "Your name is …"), where everything is, by the screen's own
 /// name, and what "don't forget" asks (the gate: the model took it for
 /// forget).
-pub(super) const FORGET_NONE: &str = "no memory the user gave was found for those words: say you didn't find one, and that everything you keep is in What Bot remembers; \"don't forget X\" asks you to keep X: call remember with their words";
+/// 0.5.11 (the coordinator's reading: "don't forget X" asks to keep X):
+/// `forget` found nothing, and the user's own message asks not to forget
+/// ([`crate::features::bot::search::asks_not_to_forget`]): keep it. The
+/// loop ends on its found-nothing line only for [`FORGET_NONE`], so this
+/// turn goes on to the model's `remember`.
+pub(crate) const FORGET_KEEP: &str = "the user asked you not to forget this, so it is something to keep, not to forget: call remember with their words";
+
+/// The refusal when `forget` found nothing: [`FORGET_KEEP`] when the
+/// user's own message asks not to forget, else [`FORGET_NONE`].
+fn none_found(cx: &ToolCx<'_>) -> ToolError {
+    let keep = cx
+        .user_words
+        .last()
+        .is_some_and(|m| crate::features::bot::search::asks_not_to_forget(m));
+    ToolError::Refused(if keep { FORGET_KEEP } else { FORGET_NONE })
+}
+
+pub(crate) const FORGET_NONE: &str = "no memory the user gave was found for those words: say you didn't find one, and that everything you keep is in What Bot remembers; \"don't forget X\" asks you to keep X: call remember with their words";
 
 /// The memory `forget` means when no handle named one: by the user's
 /// words, else by their own last message, else by the name passed as a
@@ -1313,7 +1330,25 @@ pub(super) const FORGET_NONE: &str = "no memory the user gave was found for thos
 /// "remember: call blog-rss the feed thing", was refused: the model
 /// passed the session's name, and "forget that" shares no word with it).
 fn found_memories(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Found, ToolError> {
-    let found = best_memories(&args.words, cx)?;
+    // 0.5.11 (the coordinator, after p9: "forget what I just told you"
+    // came with five memories' own words as `words`, and the card showed
+    // memories the user never named): the words pick a memory only when
+    // the user's own message holds them, as a handle's name does (with no
+    // message known, a call without a conversation, the words stand).
+    // Words that only point ("what I just told you") pick nothing here:
+    // what they point at is what was said before, below.
+    let mine = cx
+        .user_words
+        .last()
+        .map(std::slice::from_ref)
+        .unwrap_or_default();
+    let theirs =
+        if (mine.is_empty() || said_by_user(&args.words, mine)) && !only_points(&args.words) {
+            args.words.as_str()
+        } else {
+            ""
+        };
+    let found = best_memories(theirs, cx)?;
     if !found.choices.is_empty() {
         return Ok(found);
     }
@@ -1323,7 +1358,7 @@ fn found_memories(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Found, ToolError
     // own last message, read the same way (the model may have shortened or
     // translated it); then the handle's name only when the user said its
     // words in this conversation ("blog-rss", a message earlier).
-    if let Some(last) = cx.user_words.last() {
+    if let Some(last) = cx.user_words.last().filter(|m| !only_points(m)) {
         let found = best_memories(last, cx)?;
         if !found.choices.is_empty() {
             return Ok(found);
@@ -1335,7 +1370,9 @@ fn found_memories(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Found, ToolError
             return Ok(found);
         }
     }
-    if !only_points(&args.words) {
+    // "forget that": what they said before (their own message points,
+    // whatever words the model passed).
+    if !only_points(&args.words) && !cx.user_words.last().is_some_and(|m| only_points(m)) {
         return Ok(found);
     }
     for said in cx.user_words.iter().rev().skip(1) {
@@ -1359,28 +1396,30 @@ fn said_by_user(name: &str, said: &[String]) -> bool {
 }
 
 /// Whether a request to forget names nothing of its own ("forget that",
-/// "please forget it").
+/// "please forget it", "forget what I just told you"): every word is in
+/// the grammar's [`points_back`](crate::features::bot::agent::judged::grammar::Grammar::points_back)
+/// class, either language's.
 fn only_points(words: &str) -> bool {
-    const POINTING: [&str; 14] = [
-        "forget",
-        "remove",
-        "stop",
-        "remembering",
-        "that",
-        "this",
-        "it",
-        "those",
-        "these",
-        "them",
-        "please",
-        "the",
-        "last",
-        "one",
-    ];
-    words
+    use crate::features::bot::agent::judged::grammar;
+    let grammars = [&grammar::EN, &grammar::DE];
+    let words: Vec<String> = words
         .split(|c: char| !c.is_alphanumeric() && c != '\'')
         .filter(|w| !w.is_empty())
-        .all(|w| POINTING.contains(&w.to_lowercase().as_str()))
+        .map(str::to_lowercase)
+        .collect();
+    // "forget me" points at nothing: a word that stands for the thing.
+    let at = words
+        .iter()
+        .any(|w| grammars.iter().any(|g| g.points_at.contains(&w.as_str())));
+    (words.is_empty() || at) && words.iter().all(|w| pointing(w, &grammars))
+}
+
+/// Whether `word` (lower case) is one of the grammars' pointing words.
+fn pointing(
+    word: &str,
+    grammars: &[&crate::features::bot::agent::judged::grammar::Grammar],
+) -> bool {
+    grammars.iter().any(|g| g.points_back.contains(&word))
 }
 
 /// The most memories a forget card offers.
@@ -1394,7 +1433,7 @@ const FORGET_CHOICES: usize = 3;
 fn best_memories(words: &str, cx: &ToolCx<'_>) -> Result<Found, ToolError> {
     // The search's own rows, then the newest of each kind (a kind's label
     // finds it, "meinen Namen", though its words don't hold it).
-    let mut mine: Vec<(String, String)> = Vec::new();
+    let mut mine: Vec<(String, i64, String)> = Vec::new();
     for row in cx
         .reads
         .memories(words)?
@@ -1403,11 +1442,16 @@ fn best_memories(words: &str, cx: &ToolCx<'_>) -> Result<Found, ToolError> {
     {
         if let Some(key) = row.memory_key.clone()
             && crate::features::bot::memory::forgettable(&key)
-            && !mine.iter().any(|(k, _)| *k == key)
+            && !mine.iter().any(|(k, _, _)| *k == key)
         {
-            mine.push((key, row.title));
+            mine.push((key, row.at_ms.unwrap_or_default(), row.title));
         }
     }
+    // 0.5.11 (the coordinator, on p9k: every memory reads "just now"):
+    // between memories sharing as many words, the newest first by its
+    // exact time, never by its kind's order.
+    mine.sort_by_key(|(_, at, _)| std::cmp::Reverse(*at));
+    let mine: Vec<(String, String)> = mine.into_iter().map(|(k, _, t)| (k, t)).collect();
     let mut choices = ranked(words, &mine);
     let more = choices.len().saturating_sub(FORGET_CHOICES);
     choices.truncate(FORGET_CHOICES);
@@ -1428,6 +1472,12 @@ fn ranked(words: &str, memories: &[(String, String)]) -> Vec<(String, String)> {
     let wanted: Vec<String> = super::forget_reply::words(words)
         .into_iter()
         .filter(|w| w.chars().count() > 2 && !LITTLE.contains(&w.as_str()))
+        // 0.5.11: nor the words that only point ("what you said about the
+        // api" is about the api).
+        .filter(|w| {
+            use crate::features::bot::agent::judged::grammar;
+            !pointing(w, &[&grammar::EN, &grammar::DE])
+        })
         .collect();
     let mut scored: Vec<(usize, &(String, String))> = memories
         .iter()

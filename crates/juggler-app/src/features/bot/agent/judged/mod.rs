@@ -89,6 +89,9 @@ pub enum Class {
     /// offered as what Bot would forget, on a turn that shows no card
     /// ([`card`]).
     NotMemory,
+    /// 0.5.11: a memory Bot keeps, quoted as what Bot would forget, on a
+    /// turn with no card and no `forget` call ([`card::quotes_kept`]).
+    KeptQuoted,
 }
 
 impl Class {
@@ -120,6 +123,7 @@ impl Class {
             Self::Holdings => "holdings",
             Self::Unshown => "card_unshown",
             Self::NotMemory => "forget_not_memory",
+            Self::KeptQuoted => "forget_kept_quoted",
         }
     }
 
@@ -631,6 +635,7 @@ pub fn fix_line(f: &Fault, denial_is_all: bool) -> String {
         Class::Acting => format!("{q} says you will do something no tool did this turn ({d})."),
         Class::Unshown => format!("{q}: {}", card::UNSHOWN_NOTE),
         Class::NotMemory => format!("{q}: {}", card::NOT_MEMORY_NOTE),
+        Class::KeptQuoted => format!("{q}: {}", card::KEPT_NOTE),
         Class::Ability => format!(
             "{q} says you can do this, but the line given says how it is done: \u{201c}{d}\u{201d}."
         ),

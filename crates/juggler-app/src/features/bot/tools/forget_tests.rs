@@ -565,3 +565,146 @@ fn vergiss_meinen_namen_with_the_handle_name_shows_the_name()
     }
     Ok(())
 }
+
+/// The coordinator's point 2 (p9k: every memory reads "just now"):
+/// between memories sharing as many words, the card puts the newest first
+/// by its exact time. The older one is a focus, a kind read before notes,
+/// so the kinds' order would put it first.
+#[test]
+fn between_equal_matches_the_newest_comes_first() -> Result<(), Box<dyn std::error::Error>> {
+    let mut older = memory("the api project deploys first", "focus:api");
+    older.at_ms = Some(1_000);
+    let mut newer = memory("the api deploys on thursdays", "note:api");
+    newer.at_ms = Some(2_000);
+    let out = forget_with(
+        vec![older, newer],
+        &[],
+        &["forget the api deploys one"],
+        serde_json::json!({"words": "api deploys"}),
+    )?;
+    assert_eq!(asked_keys(&out), vec!["note:api", "focus:api"]);
+    Ok(())
+}
+
+/// p9k (the coordinator's ruling): "forget what I just told you" came with
+/// other memories' own words; words the user didn't say pick nothing, and
+/// what they point at is what they said before.
+#[test]
+fn words_the_user_never_said_pick_nothing() -> Result<(), Box<dyn std::error::Error>> {
+    let mut memories = kept();
+    memories.push(memory("the api deploys on thursdays", "note:api"));
+    let said = [
+        "remember that the api deploys on thursdays",
+        "forget what I just told you",
+    ];
+    for words in [
+        "work max is for client work only",
+        "shop matters most",
+        "forget what I just told you",
+    ] {
+        let out = forget_with(
+            memories.clone(),
+            &[],
+            &said,
+            serde_json::json!({"words": words}),
+        )?;
+        assert_eq!(asked_keys(&out), vec!["note:api"], "{words}");
+    }
+    Ok(())
+}
+
+/// The coordinator's point 3: the pointing words are a class, so a
+/// request that also names its subject finds that memory by it; "what I
+/// just told you" takes what was said just before; p7's "what I like to
+/// be called" names something no memory holds and stays not found, never
+/// the newest.
+#[test]
+fn pointing_words_never_hide_the_subject() -> Result<(), Box<dyn std::error::Error>> {
+    let mut memories = kept();
+    let mut api = memory("the api deploys on thursdays", "note:api");
+    api.at_ms = Some(9_000);
+    memories.push(api);
+    let before = "remember that the api deploys on thursdays";
+    for (said, words, want) in [
+        (
+            "forget what you said about the api",
+            "what you said about the api",
+            vec!["note:api"],
+        ),
+        (
+            "forget what I told you about work",
+            "what I told you about work",
+            vec!["note:work"],
+        ),
+        (
+            "forget what I just told you",
+            "forget what I just told you",
+            vec!["note:api"],
+        ),
+    ] {
+        let out = forget_with(
+            memories.clone(),
+            &[],
+            &["note that shop matters most", before, said],
+            serde_json::json!({"words": words}),
+        )?;
+        assert_eq!(asked_keys(&out), want, "{said}");
+    }
+    for words in [
+        "what I like to be called",
+        "forget what I like to be called",
+    ] {
+        assert_eq!(
+            forget_raw(
+                memories.clone(),
+                &[],
+                &[before, "forget what I like to be called"],
+                serde_json::json!({"words": words}),
+            )
+            .err(),
+            Some(ToolError::Refused(super::super::more::FORGET_NONE)),
+            "{words}"
+        );
+    }
+    Ok(())
+}
+
+/// The coordinator's reading: "forget me" is all pointing words but
+/// points at nothing, so it never takes what was said last.
+#[test]
+fn forget_me_points_at_nothing() -> Result<(), Box<dyn std::error::Error>> {
+    let mut memories = kept();
+    memories.push(memory("the api deploys on thursdays", "note:api"));
+    for ask in ["forget me", "vergiss mich"] {
+        assert_eq!(
+            forget_raw(
+                memories.clone(),
+                &[],
+                &["remember that the api deploys on thursdays", ask],
+                serde_json::json!({"words": ask}),
+            )
+            .err(),
+            Some(ToolError::Refused(super::super::more::FORGET_NONE)),
+            "{ask}"
+        );
+    }
+    Ok(())
+}
+
+/// The coordinator's reading: "don't forget X" with nothing like X kept
+/// gets the refusal that asks for `remember`, never the found-nothing one
+/// that ends the turn.
+#[test]
+fn dont_forget_is_refused_as_something_to_keep() -> Result<(), Box<dyn std::error::Error>> {
+    for ask in [
+        "don't forget that the demo is on Monday",
+        "Vergiss nicht, dass die Demo am Montag ist",
+    ] {
+        assert_eq!(
+            forget_raw(kept(), &[], &[ask], serde_json::json!({"words": ask})).err(),
+            Some(ToolError::Refused(super::super::more::FORGET_KEEP)),
+            "{ask}"
+        );
+    }
+    Ok(())
+}

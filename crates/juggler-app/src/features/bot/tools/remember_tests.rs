@@ -79,8 +79,28 @@ fn forget_that_takes_the_note_just_given() {
             out.facts
         );
     }
+    // 0.5.11 (the coordinator's ruling on p9): words the user didn't say
+    // pick nothing, so after their own "forget that" the made-up words
+    // still find the note they point at.
+    let out = forget(serde_json::json!({"ref": "", "words": "forget my pizza order"})).unwrap();
+    assert!(
+        out.facts[0].contains("call blog-rss the feed thing"),
+        "{:?}",
+        out.facts
+    );
+    // Words that name something else of their own, in their own message,
+    // still find nothing.
+    let mut theirs = said.clone();
+    theirs.push("forget my pizza order".to_owned());
+    let cx = ToolCx {
+        user_words: &theirs,
+        ..cx(&fixture, &refs, &stop, true)
+    };
     assert_eq!(
-        forget(serde_json::json!({"ref": "", "words": "forget my pizza order"})),
+        registry.get("forget").unwrap().call(
+            &serde_json::json!({"ref": "", "words": "forget my pizza order"}),
+            &cx
+        ),
         Err(ToolError::Refused(super::super::more::FORGET_NONE))
     );
 }

@@ -59,6 +59,45 @@ pub fn card_question(
     Some(card_question_for(keys.len() > 1, lang))
 }
 
+/// 0.5.11 (the coordinator's ruling): the line when `forget` found nothing
+/// and no card is up.
+#[must_use]
+pub const fn found_none(lang: BotLang) -> &'static str {
+    match lang {
+        BotLang::En => {
+            "I didn't find that in what I keep. Everything I keep is in What Bot remembers."
+        }
+        BotLang::De => {
+            "Das habe ich in dem, was ich mir merke, nicht gefunden. Alles, was ich mir merke, steht in What Bot remembers."
+        }
+    }
+}
+
+/// 0.5.11 (the coordinator's ruling): the sentence for the half the
+/// one-card rule refused: a `remember` after the forget card, a `forget`
+/// under another card, a `forget` finding a memory that isn't on the
+/// forget card (`forget_other`).
+#[must_use]
+pub fn refused_half(tool: &str, lang: BotLang) -> Option<&'static str> {
+    match (tool, lang) {
+        ("remember", BotLang::En) => {
+            Some("I haven't kept the other thing: tell me again after this.")
+        }
+        ("remember", BotLang::De) => {
+            Some("Das andere habe ich mir nicht gemerkt: sag es mir danach noch einmal.")
+        }
+        ("forget", BotLang::En) => Some("I haven't forgotten anything: ask me again."),
+        ("forget_other", BotLang::En) => {
+            Some("The other one isn't on this card: ask me again after this.")
+        }
+        ("forget_other", BotLang::De) => {
+            Some("Das andere ist nicht auf dieser Karte: frag mich danach noch einmal.")
+        }
+        ("forget", BotLang::De) => Some("Ich habe nichts vergessen: frag mich noch einmal."),
+        _ => None,
+    }
+}
+
 /// The forget card's own question, for one memory or several.
 #[must_use]
 pub const fn card_question_for(several: bool, lang: BotLang) -> &'static str {

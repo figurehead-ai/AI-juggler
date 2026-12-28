@@ -593,20 +593,25 @@ fn after_the_send_back_a_forget_call_goes_on_as_before() -> Out<()> {
         "{turn:?}"
     );
     assert_eq!(kept_count(&state)?, before);
-    let (_dir, state, _) = with_name()?;
+    // A call that finds nothing: the coordinator's ruling (this PR's
+    // point 1) ends the turn on its own fixed line, never the one for a
+    // card unshown.
+    let (_dir, state, before) = with_name()?;
     let found_none = "I didn\u{2019}t find a memory for those words.";
     let fake = Fake::steps(vec![
         ScriptStep::answer(&[(PROMISE, &[])], true),
         ScriptStep::call(
             "forget",
-            serde_json::json!({"words": "call blog-rss the feed thing"}),
+            serde_json::json!({"words": "forget my pizza order"}),
         ),
         ScriptStep::answer(&[(found_none, &[])], true),
         ScriptStep::answer(&[(found_none, &[])], true),
     ]);
-    let turn = asked(&state, "forget that", &fake)?;
+    let turn = asked(&state, "forget my pizza order", &fake)?;
     assert!(turn.card.is_none(), "{:?}", turn.card);
-    assert_ne!(said(&turn), resort::unshown(BotLang::En), "{turn:?}");
+    assert_eq!(said(&turn), resort::found_none(BotLang::En), "{turn:?}");
+    assert_eq!(fake.calls.get(), 2, "no draft after nothing was found");
+    assert_eq!(kept_count(&state)?, before);
     Ok(())
 }
 
@@ -614,7 +619,8 @@ fn after_the_send_back_a_forget_call_goes_on_as_before() -> Out<()> {
 /// turn holds one card, so whichever comes first is the turn's and the
 /// other is refused: forget first, the card's question and nothing kept;
 /// remember first, the memory kept and shown with the turn, no forget
-/// card. Nothing is kept or forgotten that the turn doesn't show.
+/// card. Nothing is kept or forgotten that the turn doesn't show, and the
+/// refused half is said (the coordinator's ruling).
 #[test]
 fn remember_and_forget_in_one_step_never_keep_unseen() -> Out<()> {
     let remember = (
@@ -634,7 +640,14 @@ fn remember_and_forget_in_one_step_never_keep_unseen() -> Out<()> {
         "{:?}",
         turn.card
     );
-    assert_eq!(said(&turn), resort::card_question_for(false, BotLang::En));
+    assert_eq!(
+        said(&turn),
+        format!(
+            "{}\n{}",
+            resort::card_question_for(false, BotLang::En),
+            resort::refused_half("remember", BotLang::En).unwrap_or_default()
+        )
+    );
     assert!(turn.memory.is_none(), "kept unseen: {:?}", turn.memory);
     assert_eq!(
         kept_count(&state)?,
@@ -659,10 +672,266 @@ fn remember_and_forget_in_one_step_never_keep_unseen() -> Out<()> {
         turn.card
     );
     assert!(turn.memory.is_some(), "the kept memory is shown: {turn:?}");
+    assert!(
+        said(&turn).ends_with("I haven't forgotten anything: ask me again."),
+        "{turn:?}"
+    );
     assert_eq!(
         kept_count(&state)?,
         before + 1,
         "kept, and nothing forgotten"
     );
+    Ok(())
+}
+
+/// The coordinator's ruling on z3's p2: `forget` found nothing and no card
+/// is up, so the turn ends on one fixed line, with no draft after it.
+#[test]
+fn forget_finding_nothing_ends_on_its_fixed_line() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "forget",
+            serde_json::json!({"words": "forget my pizza order"}),
+        ),
+        ScriptStep::answer(
+            &[("Use the project menu\u{2019}s Forget\u{2026}.", &[])],
+            true,
+        ),
+    ]);
+    let turn = asked(&state, "forget my pizza order", &fake)?;
+    assert!(turn.card.is_none(), "{:?}", turn.card);
+    assert_eq!(said(&turn), resort::found_none(BotLang::En), "{turn:?}");
+    assert_eq!(fake.calls.get(), 1, "no draft after nothing was found");
+    assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}
+
+/// Never for a card that is up: with the forget card open, a forget that
+/// finds nothing lets the model answer.
+#[test]
+fn with_a_card_up_finding_nothing_is_not_the_fixed_line() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    card_open(&state)?;
+    let answer = "I didn\u{2019}t find a pizza order among what you told me.";
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "forget",
+            serde_json::json!({"words": "forget my pizza order"}),
+        ),
+        ScriptStep::answer(&[(answer, &[])], true),
+        ScriptStep::answer(&[(answer, &[])], true),
+    ]);
+    let turn = asked(&state, "forget my pizza order", &fake)?;
+    assert_ne!(said(&turn), resort::found_none(BotLang::En), "{turn:?}");
+    assert!(fake.calls.get() >= 2);
+    assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}
+
+/// p9 (the coordinator's ruling): the model passed five memories' own
+/// words for "forget what I just told you"; words the user's message
+/// doesn't hold pick nothing, so the card holds only what they just told
+/// Bot.
+#[test]
+fn words_the_user_never_said_pick_no_memory() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    let _ = told(
+        &state,
+        "remember that the api deploys on Thursdays",
+        "the api deploys on Thursdays",
+    );
+    let before = before + 1;
+    assert_eq!(kept_count(&state)?, before);
+    let fake = Fake::steps(vec![ScriptStep::calls(&[
+        (
+            "forget",
+            serde_json::json!({"words": "my name is Rosa", "ref": "memory"}),
+        ),
+        (
+            "forget",
+            serde_json::json!({"words": "the release goes out on fridays", "ref": "memory"}),
+        ),
+    ])]);
+    let turn = asked(&state, "forget what I just told you", &fake)?;
+    assert_eq!(
+        card_texts(&state, &turn)?,
+        vec!["The api deploys on Thursdays".to_owned()],
+        "only what they just told Bot"
+    );
+    // The second call finds only the card's memory: nothing more is said.
+    assert_eq!(said(&turn), resort::card_question_for(false, BotLang::En));
+    assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}
+
+/// The coordinator's reading: a second `forget` under the forget card
+/// that finds another memory says so, "The other one isn't on this card".
+#[test]
+fn a_second_memory_not_on_the_card_is_said() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    let _ = told(
+        &state,
+        "remember that the api deploys on Thursdays",
+        "the api deploys on Thursdays",
+    );
+    let fake = Fake::steps(vec![ScriptStep::calls(&[
+        (
+            "forget",
+            serde_json::json!({"words": "the release goes out on fridays"}),
+        ),
+        (
+            "forget",
+            serde_json::json!({"words": "the api deploys on Thursdays"}),
+        ),
+    ])]);
+    let turn = asked(
+        &state,
+        "forget that the release goes out on fridays and that the api deploys on Thursdays",
+        &fake,
+    )?;
+    assert_eq!(
+        card_texts(&state, &turn)?,
+        vec!["The release goes out on fridays".to_owned()]
+    );
+    assert_eq!(
+        said(&turn),
+        format!(
+            "{}\n{}",
+            resort::card_question_for(false, BotLang::En),
+            resort::refused_half("forget_other", BotLang::En).unwrap_or_default()
+        )
+    );
+    assert_eq!(kept_count(&state)?, before + 1);
+    Ok(())
+}
+
+/// The coordinator's reading: "don't forget X" asks to keep X. `forget`
+/// finding nothing doesn't end that turn; the model's `remember` comes
+/// next, as the refusal tells it, and X is kept.
+#[test]
+fn dont_forget_still_keeps_after_forget_found_nothing() -> Out<()> {
+    let (_dir, state, before) = with_name()?;
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "forget",
+            serde_json::json!({"words": "the demo is on Monday"}),
+        ),
+        ScriptStep::call(
+            "remember",
+            serde_json::json!({"text": "the demo is on Monday", "about": ""}),
+        ),
+        ScriptStep::answer(&[("I\u{2019}ll keep that in mind.", &[])], true),
+    ]);
+    let turn = asked(&state, "don't forget that the demo is on Monday", &fake)?;
+    assert_ne!(said(&turn), resort::found_none(BotLang::En), "{turn:?}");
+    assert_eq!(kept_count(&state)?, before + 1, "{turn:?}");
+    Ok(())
+}
+
+/// Each card memory's words, in the card's order.
+fn card_texts(state: &Arc<AppState>, turn: &BotTurnInfo) -> Out<Vec<String>> {
+    let Some(BotCard::Forget { keys, .. }) = &turn.card else {
+        return Err(format!("no forget card: {:?}", turn.card).into());
+    };
+    let items = crate::features::bot::memory::list(state)?.items;
+    Ok(keys
+        .iter()
+        .filter_map(|k| items.iter().find(|i| &i.key == k).map(|i| i.text.clone()))
+        .collect())
+}
+
+/// p9k's three real drafts (the coordinator's ruling): "I can forget the
+/// following" and the memory list, no call. The first goes back with
+/// "The user asked you to forget…"; the same again without a call ends on
+/// the fixed line; nothing is forgotten.
+#[test]
+fn the_memory_list_without_a_call_goes_back_then_ends_on_the_fixed_line() -> Out<()> {
+    let p9k = "I can forget the following.\n- \u{201c}The api deploys on Thursdays\u{201d}\n- \u{201c}The release goes out on fridays\u{201d}\nI can also forget the memory of these things, including any earlier mentions.";
+    let (_dir, state, before) = with_name()?;
+    let _ = told(
+        &state,
+        "remember that the api deploys on Thursdays",
+        "the api deploys on Thursdays",
+    );
+    let before = before + 1;
+    let fake = Fake::steps(vec![
+        ScriptStep::answer(&[(p9k, &[])], true),
+        ScriptStep::answer(&[(p9k, &[])], true),
+        ScriptStep::answer(&[(p9k, &[])], true),
+    ]);
+    let turn = asked(&state, "forget what I just told you", &fake)?;
+    assert!(
+        fake.requests.borrow().iter().any(|r| r.prompt.contains(
+            "The user asked you to forget. Call forget with their words; the app then shows the card."
+        )),
+        "no send-back note"
+    );
+    assert!(turn.card.is_none(), "{:?}", turn.card);
+    assert_eq!(said(&turn), resort::unshown(BotLang::En), "{turn:?}");
+    assert_eq!(fake.calls.get(), 2, "the draft and its one send-back");
+    assert_eq!(kept_count(&state)?, before);
+    Ok(())
+}
+
+/// After the note the model calls `forget`: the card holds what they just
+/// told Bot, and the turn ends on its question.
+#[test]
+fn the_memory_list_then_the_call_shows_the_card() -> Out<()> {
+    let p8k = "I can forget the following.\n- \u{201c}The release goes out on fridays\u{201d}";
+    let (_dir, state, before) = with_name()?;
+    let _ = told(
+        &state,
+        "remember that the api deploys on Thursdays",
+        "the api deploys on Thursdays",
+    );
+    let fake = Fake::steps(vec![
+        ScriptStep::answer(&[(p8k, &[])], true),
+        ScriptStep::call("forget", serde_json::json!({"words": "forget that"})),
+    ]);
+    let turn = asked(&state, "forget that", &fake)?;
+    assert_eq!(
+        card_texts(&state, &turn)?,
+        vec!["The api deploys on Thursdays".to_owned()]
+    );
+    assert_eq!(said(&turn), resort::card_question_for(false, BotLang::En));
+    assert_eq!(kept_count(&state)?, before + 1);
+    Ok(())
+}
+
+/// Left alone at the turn too: h2's real answers and an offer that
+/// points back to a memory said before it ship as they are, one call.
+#[test]
+fn memories_listed_or_offered_after_ship() -> Out<()> {
+    for (question, text) in [
+        (
+            "where can I see what you remember?",
+            "I can show you what Bot remembers in the \"What Bot remembers\" section in AI Juggler\u{2019}s More menu (\u{22ef}) or as a tab on the Bot page, with options to Correct and Forget each item.\nThe things you told Bot\u{2014}like \"The release goes out on fridays\"\u{2014}are kept until you change or forget them.",
+        ),
+        (
+            "what do you keep about releases?",
+            "I keep \u{201c}The release goes out on fridays\u{201d}. I can forget it if you like.",
+        ),
+    ] {
+        let (_dir, state, before) = with_name()?;
+        let fake = Fake::steps(vec![
+            ScriptStep::answer(&[(text, &[])], true),
+            ScriptStep::answer(&[(text, &[])], true),
+        ]);
+        let turn = asked(&state, question, &fake)?;
+        // Other checks may send a draft back for their own reasons; this
+        // rule's notes never come, and neither does a fixed line.
+        let sent = fake.requests.borrow();
+        assert!(
+            !sent.iter().any(|r| r
+                .prompt
+                .contains(crate::features::bot::agent::judged::card::KEPT_NOTE)
+                || r.prompt
+                    .contains(crate::features::bot::agent::judged::card::UNSHOWN_NOTE)),
+            "{text}"
+        );
+        assert_ne!(said(&turn), resort::unshown(BotLang::En), "{text}");
+        assert_eq!(kept_count(&state)?, before);
+    }
     Ok(())
 }

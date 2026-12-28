@@ -25,6 +25,7 @@ use crate::error::AppResult;
 use crate::state::AppState;
 
 mod reader;
+pub(crate) use reader::asks_not_to_forget;
 
 #[cfg(test)]
 pub(crate) use reader::read;
