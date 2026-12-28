@@ -286,6 +286,28 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// 0.5.11: one memory's words by its key, as it stands now; none:
+    /// gone. The list above is capped, so a card's older memory is read
+    /// here.
+    ///
+    /// # Errors
+    ///
+    /// As [`Reads::memories`].
+    fn memory_text(&self, key: &str) -> Result<Option<String>, ToolError> {
+        Ok(self
+            .memories("")?
+            .into_iter()
+            .find(|row| row.memory_key.as_deref() == Some(key))
+            .map(|row| row.title))
+    }
+
+    /// 0.5.11: the memories the conversation's last answer asked to
+    /// forget (its card's keys), for the user's yes or no in this message;
+    /// none by default.
+    fn asked_forget(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// A session's last `last` turns, oldest first; `None` when it has no
     /// transcript on this computer. With `words` false (Last messages
     /// off) only the structure: times, calls, counts.

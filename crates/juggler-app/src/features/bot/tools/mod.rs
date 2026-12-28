@@ -23,6 +23,7 @@ pub mod count;
 pub mod facts;
 pub mod feed;
 pub mod fixed;
+pub mod forget_reply;
 pub mod guide;
 pub mod more;
 pub mod pool_messages;

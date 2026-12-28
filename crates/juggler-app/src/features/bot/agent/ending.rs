@@ -710,10 +710,10 @@ impl Run<'_, '_> {
             given: &self.given_text(),
             read: &self.sent().replace(&self.now_line(), ""),
             listed: &self.listed,
-            memory_drafted: matches!(
-                self.draft,
-                Some(ConfirmDraft::Remember { .. } | ConfirmDraft::Forget { .. })
-            ),
+            memory_drafted: self
+                .draft
+                .as_ref()
+                .is_some_and(ConfirmDraft::changes_memory),
             // 0.5.9 (the coordinator's ruling): an act is judged against
             // this turn's tool log: a tool that acts ran here, and ran.
             acted: self.steps.iter().any(|step| {

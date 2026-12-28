@@ -230,6 +230,11 @@ pub struct StepRecord {
     pub untrusted: bool,
     /// The step list's words.
     pub line: StepLine,
+    /// 0.5.11: a drafting tool ran and keeping the turn changes nothing
+    /// (its card only asks, or it left no card: "no, keep it"); an answer
+    /// can't say it was done ([`ConfirmDraft::changes_on_keep`]).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub changed_nothing: bool,
 }
 
 impl StepRecord {

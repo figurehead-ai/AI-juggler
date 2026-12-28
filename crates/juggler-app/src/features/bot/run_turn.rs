@@ -220,6 +220,12 @@ fn turn_card(state: &AppState, world: &World, end: &RunEnd) -> Option<super::dto
         Some(crate::features::ai::tools::ConfirmDraft::Setup { act }) => {
             super::setup_commands::card_for(state, world, act)
         }
+        Some(crate::features::ai::tools::ConfirmDraft::ForgetAsk { keys, more }) => {
+            Some(super::dto::BotCard::Forget {
+                keys: keys.clone(),
+                more: *more,
+            })
+        }
         _ => card_of(end),
     }
 }
@@ -332,6 +338,21 @@ fn reads_in_topic(
     }
     super::tools::app_reads::AppReads::new(state, now)
         .in_topic(turns.first().map(|t| t.topic.as_str()), &given)
+        .with_asked_forget(asked_forget(turns))
+}
+
+/// 0.5.11: the memories the topic's last answer asked to forget (its
+/// card's keys), for the user's yes or no now; none when it showed no
+/// forget card.
+fn asked_forget(turns: &[juggler_core::storage::memory::Turn]) -> Vec<String> {
+    turns
+        .first()
+        .and_then(|turn| serde_json::from_str::<Meta>(&turn.entities).ok())
+        .and_then(|meta| match meta.card {
+            Some(super::dto::BotCard::Forget { keys, .. }) => Some(keys),
+            _ => None,
+        })
+        .unwrap_or_default()
 }
 
 /// A run's outcome with its failure named. 0.5.11 (D-200; the

@@ -277,6 +277,7 @@ macro_rules! app_commands {
             Write features::bot::commands::bot_new_topic,
             Write features::bot::commands::bot_clear,
             Write features::bot::commands::bot_wrong,
+            Write features::bot::commands::bot_card_closed,
             Read  features::bot::commands::bot_memories,
             Write features::bot::commands::bot_forget,
             Read  features::bot::memory_commands::bot_memory_summary,

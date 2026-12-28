@@ -20,7 +20,9 @@ import { BotActions, BotStatusLine, BotWorkingLine } from "./BotStatus";
 import { RefChipsSent } from "./BotRefChip";
 import { BotJobRow, JOB } from "./BotJob";
 import { BotReportCard } from "./BotReportCard";
+import { botCardClosed } from "../../lib/ipc/bot";
 import { BotSetupCard } from "./BotSetupCard";
+import { BotForgetCard } from "./BotForgetCard";
 import { BotSetupFoot } from "./BotSetupParts";
 import { useHarness } from "../../lib/bot-harness";
 import { Marked } from "./Marked";
@@ -238,6 +240,20 @@ function CardOrActions({ turn, latest, said, onWatch }: { turn: BotTurnInfo; lat
   if (card && latest && !closed) return <BotReportCard changes={card.changes} labels={card.labels} onClose={() => setClosed(true)} />;
   // AJ-E3871: a step of setting AI Juggler up with Bot.
   if (turn.card?.card === "setup" && latest && !closed) return <BotSetupCard card={turn.card} onClose={() => setClosed(true)} />;
+  // 0.5.11: a forget asks first; nothing goes before the user's yes.
+  // 0.5.11: closing the forget card is kept on the turn, so a later "ok"
+  // can't answer a card the user already closed.
+  if (turn.card?.card === "forget" && latest && !closed)
+    return (
+      <BotForgetCard
+        keys={turn.card.keys}
+        more={turn.card.more}
+        onClose={async () => {
+          await botCardClosed(turn.id);
+          setClosed(true);
+        }}
+      />
+    );
   return <BotActions turn={turn} latest={latest} said={said} onWatch={onWatch} />;
 }
 

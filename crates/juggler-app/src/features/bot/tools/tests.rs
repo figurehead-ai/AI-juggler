@@ -118,6 +118,9 @@ pub(crate) struct Fixture {
     /// Called as each listing starts (the listing timer's tests: count
     /// them, or hold one).
     pub on_listed: Option<ListedHook>,
+    /// The memories the last answer's forget card showed (none unless a
+    /// test adds some).
+    pub asked_forget: Vec<String>,
 }
 
 /// [`Fixture::on_listed`].
@@ -136,6 +139,7 @@ impl Fixture {
             first_world_ms: std::sync::atomic::AtomicU64::new(0),
             listed_empty: std::sync::atomic::AtomicBool::new(false),
             on_listed: None,
+            asked_forget: Vec::new(),
         }
     }
 }
@@ -176,6 +180,10 @@ impl Reads for Fixture {
 
     fn memories(&self, _query: &str) -> Result<Vec<BotRowInfo>, ToolError> {
         Ok(self.memories.clone())
+    }
+
+    fn asked_forget(&self) -> Vec<String> {
+        self.asked_forget.clone()
     }
 
     fn feed_item(&self, id: &str) -> Result<Option<FeedItemInfo>, ToolError> {
@@ -1491,5 +1499,7 @@ fn open_reads_the_record_its_words_name_and_says_its_row_opens_it() {
     ));
 }
 
+#[path = "forget_tests.rs"]
+mod forget_tests;
 #[path = "remember_tests.rs"]
 mod remember_tests;

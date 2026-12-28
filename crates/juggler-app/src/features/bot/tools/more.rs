@@ -1012,20 +1012,28 @@ pub const FORGET_ACT: ActWords = ActWords {
     ],
     will: &[
         ("en", &["forget", "remove", "delete"]),
-        ("de", &["vergessen", "löschen"]),
+        // 0.5.11: and the imperatives a reply to the card says ("vergiss es").
+        (
+            "de",
+            &["vergessen", "löschen", "vergiss", "lösche", "lösch"],
+        ),
     ],
     held_by_record: false,
 };
 
-/// `forget` (0.5.6): the user asked Bot to forget something it was told;
-/// the memory (by its handle, or the one of the user's own that best
-/// matches their words) is forgotten, every version, when the turn is
-/// kept, and the answer says which one.
+/// `forget` (0.5.6): the user asked Bot to forget something it was told.
+/// 0.5.11 (the coordinator's ruling: the released code deleted the best
+/// one-word match unasked): nothing goes before the user's yes. A new ask
+/// gives a card with the memory in its own words (by its handle, else the
+/// user's own memories sharing the most words with theirs, at most three,
+/// best first); the user's yes, on the card or in their next message
+/// (the model calls `forget` again and their own words agree), forgets
+/// it, every version, when that turn is kept.
 pub struct Forget;
 
 const FORGET: ToolSpec = ToolSpec::draft(
     "forget",
-    "The user asks you to forget something they told you: pass their words or its handle, then say what you forgot. \"Don't forget\" is remember.",
+    "The user asks you to forget something they told you, or answers your card: pass their words or its handle; you ask on a card first. \"Don't forget\" is remember.",
     || {
         shape::object(
             "Forget",
@@ -1045,35 +1053,208 @@ impl TypedTool for Forget {
     }
 
     fn run(&self, args: ForgetArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        let by_handle = given(&args.handle).and_then(|handle| {
-            let issued = cx.resolve(handle).ok()?;
-            let key = cx.refs.row(handle)?.memory_key.clone()?;
-            (issued.kind == crate::features::ai::tools::RefKind::Memory
-                && crate::features::bot::memory::forgettable(&key))
-            .then(|| (key, issued.name.clone()))
-        });
-        let (key, text) = match by_handle {
-            Some(found) => found,
-            None => found_memory(&args, cx)?.ok_or(ToolError::Refused(FORGET_NONE))?,
-        };
-        Ok(kept_out(
-            ConfirmDraft::Forget {
-                key,
-                text: text.clone(),
-            },
-            "forgot",
-            format!(
-                "- Forgotten: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Done, I've forgotten about {}.",
-                lowered(&text)
-            ),
-            &text,
-        ))
+        let open = cx.reads.asked_forget();
+        if open.is_empty() {
+            return new_ask(&args, cx);
+        }
+        answered(&args, &open, cx)
     }
 }
 
-/// `forget`'s refusal when nothing matches: it also says what "don't
-/// forget" asks (the gate: the model took it for forget).
-pub(super) const FORGET_NONE: &str = "no memory the user gave matches those words; \"don't forget X\" asks you to keep X: call remember with their words";
+/// A new ask: the card with the memories the user's words or handle mean.
+fn new_ask(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+    let found = match by_handle(args, cx) {
+        Some(memory) => Found {
+            choices: vec![memory],
+            more: 0,
+        },
+        None => found_memories(args, cx)?,
+    };
+    if found.choices.is_empty() {
+        return Err(ToolError::Refused(FORGET_NONE));
+    }
+    Ok(asked(&found, None))
+}
+
+const ASKED_FORGET: &str = "asked_forget";
+const KEPT_MEMORY: &str = "kept_memory";
+const OTHER_ASK: &str = "forget_other_ask";
+
+/// The memories a forget might mean (key and words, best first) and how
+/// many more matched than the card shows.
+struct Found {
+    choices: Vec<(String, String)>,
+    more: usize,
+}
+
+/// The memory a handle names, when it is one of the user's own.
+fn by_handle(args: &ForgetArgs, cx: &ToolCx<'_>) -> Option<(String, String)> {
+    let handle = given(&args.handle)?;
+    let issued = cx.resolve(handle).ok()?;
+    let key = cx.refs.row(handle)?.memory_key.clone()?;
+    (issued.kind == crate::features::ai::tools::RefKind::Memory
+        && crate::features::bot::memory::forgettable(&key))
+    .then(|| (key, issued.name.clone()))
+}
+
+/// The card that asks: each memory said back in its own words, how many
+/// more there are and where; nothing is forgotten until the user says yes.
+/// `again`: why it asks again, in the answer's words.
+fn asked(found: &Found, again: Option<&str>) -> ToolOutput {
+    let said: Vec<String> = found
+        .choices
+        .iter()
+        .map(|(_, text)| format!("\u{201c}{text}\u{201d}"))
+        .collect();
+    let first = said.first().cloned().unwrap_or_default();
+    let more = match found.more {
+        0 => String::new(),
+        n => format!(" ({n} more like it are in What Bot remembers)"),
+    };
+    let fact = match (said.len(), again) {
+        (_, Some(why)) => format!(
+            "- Asked again on the card: {}{more}; nothing is forgotten until the user says yes. Answer in one sentence: {why}",
+            said.join(", ")
+        ),
+        (1, None) => format!(
+            "- Asked on a card: forget {first}?{more} nothing is forgotten until the user says yes, on the card or in their next message. Answer in one sentence, such as: Forget {first}? Say yes, or use the card."
+        ),
+        _ => format!(
+            "- Asked on a card which to forget: {}{more}; nothing is forgotten until the user picks one and says yes. Answer in one sentence, such as: Which one should I forget? Pick it on the card.",
+            said.join(", ")
+        ),
+    };
+    ToolOutput {
+        draft: Some(ConfirmDraft::ForgetAsk {
+            keys: found.choices.iter().map(|(key, _)| key.clone()).collect(),
+            more: u32::try_from(found.more).unwrap_or(u32::MAX),
+        }),
+        facts: vec![fact],
+        line: StepLine {
+            key: ASKED_FORGET,
+            args: found
+                .choices
+                .iter()
+                .map(|(_, text)| line_quote(text))
+                .collect(),
+        },
+        ..ToolOutput::default()
+    }
+}
+
+/// How many more matched than a forget card shows.
+#[must_use]
+pub fn forget_more(out: &ToolOutput) -> u32 {
+    match &out.draft {
+        Some(ConfirmDraft::ForgetAsk { more, .. }) => *more,
+        _ => 0,
+    }
+}
+
+/// The user's message asks something else: nothing forgotten, and the
+/// card is closed (this turn shows none), so the model answers that.
+fn asked_else() -> ToolOutput {
+    ToolOutput {
+        facts: vec![
+            "- Nothing was forgotten: the user's message asks something else, not about the forget card. Answer what they asked.".to_owned(),
+        ],
+        line: StepLine {
+            key: OTHER_ASK,
+            args: Vec::new(),
+        },
+        ..ToolOutput::default()
+    }
+}
+
+/// The user's no to the card: nothing forgotten.
+fn kept_back() -> ToolOutput {
+    ToolOutput {
+        facts: vec![
+            "- Nothing was forgotten: the user said to keep it. Answer in one short sentence that it stays.".to_owned(),
+        ],
+        line: StepLine {
+            key: KEPT_MEMORY,
+            args: Vec::new(),
+        },
+        ..ToolOutput::default()
+    }
+}
+
+/// The user's reply to the card the last answer showed (`open`, its
+/// keys). The model called `forget`; the user's own last message decides
+/// ([`super::forget_reply`]): a yes forgets the one shown; with several,
+/// only their own words pick, one clearly ahead. A no keeps it; forget's
+/// verb with words of their own is a new ask; a question or words of
+/// their own get their answer; anything else shows the card again.
+fn answered(args: &ForgetArgs, open: &[String], cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+    use super::forget_reply::Reply;
+    let mut shown = Vec::new();
+    for key in open {
+        if let Some(text) = cx.reads.memory_text(key)? {
+            shown.push((key.clone(), text));
+        }
+    }
+    if shown.is_empty() {
+        return Err(ToolError::Refused(FORGET_NONE));
+    }
+    let words: Vec<Vec<String>> = shown
+        .iter()
+        .map(|(key, text)| {
+            let mut words = super::forget_reply::words(text);
+            words.extend(crate::features::bot::memory::labels_of(key).map(str::to_owned));
+            words
+        })
+        .collect();
+    let act: Vec<&str> = FORGET_ACT
+        .will
+        .iter()
+        .flat_map(|(_, verbs)| verbs.iter().copied())
+        .collect();
+    let reply = cx.user_words.last().map_or("", String::as_str);
+    let found = |choices: Vec<(String, String)>| Found { choices, more: 0 };
+    let pick = match super::forget_reply::read(reply, &words, &act) {
+        Reply::Declines => return Ok(kept_back()),
+        Reply::Asks => return new_ask(args, cx),
+        Reply::Elsewhere => return Ok(asked_else()),
+        Reply::Agrees if shown.len() == 1 => shown.first().cloned(),
+        Reply::Picks(at) => shown.get(at).cloned(),
+        Reply::All => {
+            return Ok(asked(
+                &found(shown),
+                Some("Pick each one on the card: one answer forgets one memory."),
+            ));
+        }
+        Reply::Agrees => {
+            return Ok(asked(
+                &found(shown),
+                Some("Which one should I forget? Pick it on the card."),
+            ));
+        }
+        Reply::Again => None,
+    };
+    let Some((key, text)) = pick else {
+        return Ok(asked(&found(shown), None));
+    };
+    Ok(kept_out(
+        ConfirmDraft::Forget {
+            key,
+            text: text.clone(),
+        },
+        "forgot",
+        format!(
+            "- Forgotten: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Done, I've forgotten about {}.",
+            lowered(&text)
+        ),
+        &text,
+    ))
+}
+
+/// `forget`'s refusal when nothing matches: Bot didn't find one (never
+/// that nothing like it is kept: "what I like to be called" shares no
+/// word with "Your name is …"), where everything is, by the screen's own
+/// name, and what "don't forget" asks (the gate: the model took it for
+/// forget).
+pub(super) const FORGET_NONE: &str = "no memory the user gave was found for those words: say you didn't find one, and that everything you keep is in What Bot remembers; \"don't forget X\" asks you to keep X: call remember with their words";
 
 /// The memory `forget` means when no handle named one: by the user's
 /// words, else by the name passed as a handle ("blog-rss"), else, when
@@ -1081,24 +1262,27 @@ pub(super) const FORGET_NONE: &str = "no memory the user gave matches those word
 /// newest first. 0.5.7 (P3 run, must 19: "forget that", right after
 /// "remember: call blog-rss the feed thing", was refused: the model
 /// passed the session's name, and "forget that" shares no word with it).
-fn found_memory(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Option<(String, String)>, ToolError> {
-    if let Some(found) = best_memory(&args.words, cx)? {
-        return Ok(Some(found));
+fn found_memories(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Found, ToolError> {
+    let found = best_memories(&args.words, cx)?;
+    if !found.choices.is_empty() {
+        return Ok(found);
     }
-    if let Some(name) = given(&args.handle)
-        && let Some(found) = best_memory(name, cx)?
-    {
-        return Ok(Some(found));
-    }
-    if !only_points(&args.words) {
-        return Ok(None);
-    }
-    for said in cx.user_words.iter().rev().skip(1) {
-        if let Some(found) = best_memory(said, cx)? {
-            return Ok(Some(found));
+    if let Some(name) = given(&args.handle) {
+        let found = best_memories(name, cx)?;
+        if !found.choices.is_empty() {
+            return Ok(found);
         }
     }
-    Ok(None)
+    if !only_points(&args.words) {
+        return Ok(found);
+    }
+    for said in cx.user_words.iter().rev().skip(1) {
+        let found = best_memories(said, cx)?;
+        if !found.choices.is_empty() {
+            return Ok(found);
+        }
+    }
+    Ok(found)
 }
 
 /// Whether a request to forget names nothing of its own ("forget that",
@@ -1126,9 +1310,41 @@ fn only_points(words: &str) -> bool {
         .all(|w| POINTING.contains(&w.to_lowercase().as_str()))
 }
 
-/// The user's own memory (key and words) sharing the most words with
-/// `words` (the first read on a tie); `None` when none shares one.
-fn best_memory(words: &str, cx: &ToolCx<'_>) -> Result<Option<(String, String)>, ToolError> {
+/// The most memories a forget card offers.
+const FORGET_CHOICES: usize = 3;
+
+/// The user's own memories (key and words) sharing words with `words`,
+/// the most shared first (the first read on a tie), at most
+/// [`FORGET_CHOICES`], and how many more matched; none when none shares
+/// one. The count only orders the card: the user picks, so no threshold
+/// decides.
+fn best_memories(words: &str, cx: &ToolCx<'_>) -> Result<Found, ToolError> {
+    // The search's own rows, then the newest of each kind (a kind's label
+    // finds it, "meinen Namen", though its words don't hold it).
+    let mut mine: Vec<(String, String)> = Vec::new();
+    for row in cx
+        .reads
+        .memories(words)?
+        .into_iter()
+        .chain(cx.reads.memories("")?)
+    {
+        if let Some(key) = row.memory_key.clone()
+            && crate::features::bot::memory::forgettable(&key)
+            && !mine.iter().any(|(k, _)| *k == key)
+        {
+            mine.push((key, row.title));
+        }
+    }
+    let mut choices = ranked(words, &mine);
+    let more = choices.len().saturating_sub(FORGET_CHOICES);
+    choices.truncate(FORGET_CHOICES);
+    Ok(Found { choices, more })
+}
+
+/// `memories` sharing whole words with `words` (none of the little ones
+/// every note has), the most shared first, ties in their order. A
+/// memory's words include its kind's labels (the kind table's own data).
+fn ranked(words: &str, memories: &[(String, String)]) -> Vec<(String, String)> {
     // 0.5.7 (the ablation run: "forget that" after "remember: call blog-rss
     // the feed thing" forgot "the stripe one", sharing "the"): whole
     // words, and none of the little ones every note has.
@@ -1136,33 +1352,24 @@ fn best_memory(words: &str, cx: &ToolCx<'_>) -> Result<Option<(String, String)>,
         "the", "and", "for", "that", "this", "with", "you", "your", "call", "remember", "forget",
         "about",
     ];
-    let wanted: Vec<String> = words
-        .split(|c: char| !c.is_alphanumeric())
-        .map(str::to_lowercase)
+    let wanted: Vec<String> = super::forget_reply::words(words)
+        .into_iter()
         .filter(|w| w.chars().count() > 2 && !LITTLE.contains(&w.as_str()))
         .collect();
-    if wanted.is_empty() {
-        return Ok(None);
-    }
-    let mut best: Option<(usize, String, String)> = None;
-    for row in cx.reads.memories(words)? {
-        let Some(key) = row.memory_key.clone() else {
-            continue;
-        };
-        if !crate::features::bot::memory::forgettable(&key) {
-            continue;
-        }
-        let title: Vec<String> = row
-            .title
-            .split(|c: char| !c.is_alphanumeric())
-            .map(str::to_lowercase)
-            .collect();
-        let shared = wanted.iter().filter(|w| title.contains(w)).count();
-        if shared > 0 && best.as_ref().is_none_or(|(most, ..)| shared > *most) {
-            best = Some((shared, key, row.title.clone()));
-        }
-    }
-    Ok(best.map(|(_, key, text)| (key, text)))
+    let mut scored: Vec<(usize, &(String, String))> = memories
+        .iter()
+        .map(|memory| {
+            let mut title = super::forget_reply::words(&memory.1);
+            title.extend(crate::features::bot::memory::labels_of(&memory.0).map(str::to_owned));
+            (wanted.iter().filter(|w| title.contains(w)).count(), memory)
+        })
+        .filter(|(shared, _)| *shared > 0)
+        .collect();
+    scored.sort_by_key(|(shared, _)| std::cmp::Reverse(*shared));
+    scored
+        .into_iter()
+        .map(|(_, memory)| memory.clone())
+        .collect()
 }
 
 /// `text` with its first letter lowered, to follow "that" in a sentence

@@ -127,6 +127,9 @@ impl Run<'_, '_> {
             .steps
             .iter()
             .filter(|s| s.kind == Some(StepKind::Tool) && s.outcome == "ok")
+            // 0.5.11: a drafting step whose keep changes nothing backs no
+            // claim that it was done.
+            .filter(|s| !s.changed_nothing)
             .filter_map(|s| s.tool.clone())
             .collect();
         let given = &self.goal.thread.given;

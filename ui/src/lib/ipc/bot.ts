@@ -234,6 +234,18 @@ export async function botWrong(turn: string, wrong = true): Promise<void> {
   return call("bot_wrong", { turn, wrong });
 }
 
+/** The user closed a turn's card (Keep it, or its close button): the turn
+ * keeps no card, so nothing on it is open any more, after a restart too. */
+export async function botCardClosed(turn: string): Promise<void> {
+  if (!hasLiveBackend()) {
+    note("bot_card_closed", { turn });
+    const kept = seam().turns?.find((t) => t.id === turn);
+    if (kept) kept.card = null;
+    return;
+  }
+  return call("bot_card_closed", { turn });
+}
+
 /** What Bot remembers: the user's names, focus and notes. */
 export async function botMemories(): Promise<BotMemoriesInfo> {
   if (!hasLiveBackend()) {

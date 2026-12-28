@@ -548,6 +548,41 @@ pub fn bot_wrong_impl(state: &Arc<AppState>, turn: &str, wrong: bool) -> AppResu
     Ok(())
 }
 
+/// 0.5.11: the user closed the card Bot's turn `turn` showed (Keep it, or
+/// its close button): the turn keeps no card, so nothing on it is open
+/// any more, after a restart too, and a later "ok" can't answer it.
+///
+/// # Errors
+///
+/// No such turn; storage failures.
+pub fn bot_card_closed_impl(state: &Arc<AppState>, turn: &str) -> AppResult<()> {
+    let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
+    let chat = storage.chat();
+    let Some(kept) = chat.turn(turn).map_err(memory_error)? else {
+        return Err(AppError::Validation {
+            subject: "bot",
+            message: "no_such_turn".to_owned(),
+        });
+    };
+    let mut meta: Meta = serde_json::from_str(&kept.entities).unwrap_or_default();
+    if meta.card.take().is_none() {
+        return Ok(());
+    }
+    chat.annotate(
+        turn,
+        &serde_json::to_string(&meta).unwrap_or_else(|_| "{}".to_owned()),
+    )
+    .map_err(memory_error)?;
+    let now = state.notifier.clock().now;
+    let mut event = NewEvent::new(now, Stream::Chat, "card_closed", Actor::User);
+    event.subject = Some(("chat_turn", turn.to_owned()));
+    storage
+        .ai_log()
+        .append(&event, None)
+        .map_err(memory_error)?;
+    Ok(())
+}
+
 /// 0.5.2 G30: the user set the reminder Bot's turn `turn` drafted: the
 /// turn keeps the reminder's id, so read back it says it set one and opens
 /// it. A turn that drafted none (or is gone) is left as it is.
@@ -785,6 +820,22 @@ pub async fn bot_wrong(
 ) -> AppResult<()> {
     crate::ipc::blocking(state.inner(), "Bot", move |state| {
         bot_wrong_impl(state, &turn, wrong.unwrap_or(true))
+    })
+    .await
+}
+
+/// The user closed a turn's card (see [`bot_card_closed_impl`]).
+///
+/// # Errors
+///
+/// As [`bot_card_closed_impl`].
+#[tauri::command]
+pub async fn bot_card_closed(
+    state: tauri::State<'_, Arc<AppState>>,
+    turn: String,
+) -> AppResult<()> {
+    crate::ipc::blocking(state.inner(), "Bot", move |state| {
+        bot_card_closed_impl(state, &turn)
     })
     .await
 }

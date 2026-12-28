@@ -98,11 +98,21 @@ pub struct Grammar {
     /// 0.5.11: a real yes to what Bot just asked; a two-word entry counts
     /// only as the pair ("go ahead").
     pub agrees: &'static [&'static str],
+    /// 0.5.11: the clear yes among `agrees` (never "ok" or "fine", which
+    /// beside "forget it" commonly mean "never mind").
+    pub affirms: &'static [&'static str],
+    /// 0.5.11: "forget it": a forget that commonly means "never mind",
+    /// so only a clear yes beside it agrees (two-word entries, read as
+    /// the pair).
+    pub dismissals: &'static [&'static str],
+    /// 0.5.11: thanks: set aside beside a yes, never consent.
+    pub thanks: &'static [&'static str],
     /// 0.5.11: words set aside beside a yes, never a yes themselves
     /// ("please", "that one").
     pub asides: &'static [&'static str],
     /// 0.5.11: words that decline it, beside `negation` (read with it;
-    /// nothing in both).
+    /// nothing in both); a two-word entry counts only as the pair ("never
+    /// mind").
     pub declines: &'static [&'static str],
     /// 0.5.11: the words that make a question (a question never agrees).
     pub asks: &'static [&'static str],
@@ -499,9 +509,20 @@ pub static EN: Grammar = Grammar {
     agrees: &[
         "yes", "yeah", "yep", "yup", "ok", "okay", "sure", "fine", "go ahead", "do it",
     ],
+    affirms: &["yes", "yeah", "yep", "yup", "sure"],
+    thanks: &["thanks", "thank", "thx", "cheers"],
+    dismissals: &["forget it"],
     asides: &["please", "one", "ones", "do", "go", "ahead"],
     declines: &[
-        "keep", "don't", "dont", "stop", "cancel", "wait", "nope", "nah",
+        "keep",
+        "don't",
+        "dont",
+        "stop",
+        "cancel",
+        "wait",
+        "nope",
+        "nah",
+        "never mind",
     ],
     asks: &["what", "which", "who", "how", "why", "when", "where"],
     can_not: &["cannot", "can't", "couldn't", "unable", "not able"],
@@ -844,7 +865,10 @@ pub static DE: Grammar = Grammar {
         "mach's",
         "machs",
     ],
-    asides: &["bitte", "mach", "los"],
+    affirms: &["ja", "jawohl"],
+    thanks: &["danke", "dankeschön"],
+    dismissals: &["vergiss es", "vergessen es"],
+    asides: &["bitte", "mach", "los", "einfach"],
     declines: &[
         "nein",
         "behalten",
