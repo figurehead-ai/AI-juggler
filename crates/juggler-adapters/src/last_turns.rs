@@ -376,4 +376,4 @@ pub fn stamp(path: &Path) -> std::io::Result<String> {
 
 #[cfg(test)]
 #[path = "last_turns_tests.rs"]
-mod tests;
+pub(crate) mod tests;

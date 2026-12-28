@@ -623,7 +623,7 @@ fn a_follow_reads_only_what_was_appended_and_never_a_file_written_over() {
 
 /// `read` run on its own thread: `None` when it takes over `secs`, so a
 /// scan that never ends fails its test instead of hanging the run.
-fn within_secs<T: Send + 'static>(
+pub(crate) fn within_secs<T: Send + 'static>(
     secs: u64,
     read: impl FnOnce() -> T + Send + 'static,
 ) -> Option<T> {
@@ -635,7 +635,7 @@ fn within_secs<T: Send + 'static>(
 }
 
 /// One line of `bytes` bytes holding no turn (a huge tool output).
-fn long_line(bytes: usize) -> String {
+pub(crate) fn long_line(bytes: usize) -> String {
     let head = r#"{"type":"progress","data":{"text":""#;
     let tail = r#""}}"#;
     format!(
@@ -646,23 +646,37 @@ fn long_line(bytes: usize) -> String {
 
 const MIB: usize = 1024 * 1024;
 
+/// A transcript of an ask, its answer, one line of `mib` MB, then `after`.
+fn past_a_long_line(mib: usize, after: &[String]) -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut lines = vec![
+        claude("user", "an ask"),
+        claude("assistant", "an answer"),
+        long_line(mib * MIB),
+    ];
+    lines.extend_from_slice(after);
+    let path = write(dir.path(), "s.jsonl", &lines);
+    (dir, path)
+}
+
+/// The turns before the long line, as [`past_a_long_line`] wrote them.
+fn the_turns_before(found: &[FeedTurn]) {
+    assert_eq!(
+        texts(found),
+        vec![
+            (Speaker::You, "an ask".to_owned()),
+            (Speaker::Assistant, "an answer".to_owned()),
+        ]
+    );
+}
+
 /// 0.5.11 (reports stuck for days on a 9.9 GB session): a window lying
 /// inside one line longer than the largest window holds no line start;
 /// the scan goes on from the window's own start and passes the line, so
 /// the turns before it are found and the read ends.
 #[test]
 fn a_line_longer_than_the_largest_window_is_passed_not_read_forever() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = write(
-        dir.path(),
-        "s.jsonl",
-        &[
-            claude("user", "an early ask"),
-            claude("assistant", "an early answer"),
-            long_line(17 * MIB),
-            claude("user", "the last prompt"),
-        ],
-    );
+    let (_dir, path) = past_a_long_line(17, &[claude("user", "the last prompt")]);
     let read = within_secs(60, move || {
         let open = page(&path, None, 4);
         let cursor = open.log.earlier();
@@ -675,13 +689,7 @@ fn a_line_longer_than_the_largest_window_is_passed_not_read_forever() {
         vec![(Speaker::You, "the last prompt".to_owned())]
     );
     assert!(read.1.is_some(), "more before");
-    assert_eq!(
-        texts(&read.2.unwrap()),
-        vec![
-            (Speaker::You, "an early ask".to_owned()),
-            (Speaker::Assistant, "an early answer".to_owned()),
-        ]
-    );
+    the_turns_before(&read.2.unwrap());
 }
 
 /// 0.5.11: the file's own last line alone longer than the largest window
@@ -689,41 +697,16 @@ fn a_line_longer_than_the_largest_window_is_passed_not_read_forever() {
 /// it and finds the turns before it.
 #[test]
 fn a_last_line_longer_than_the_largest_window_is_passed_from_the_end() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = write(
-        dir.path(),
-        "s.jsonl",
-        &[
-            claude("user", "an ask"),
-            claude("assistant", "an answer"),
-            long_line(17 * MIB),
-        ],
-    );
+    let (_dir, path) = past_a_long_line(17, &[]);
     let read = within_secs(60, move || turns(&page(&path, None, 4))).expect("the read ends");
-    assert_eq!(
-        texts(&read),
-        vec![
-            (Speaker::You, "an ask".to_owned()),
-            (Speaker::Assistant, "an answer".to_owned()),
-        ]
-    );
+    the_turns_before(&read);
 }
 
 /// 0.5.11: a line spanning several of the largest windows is passed
 /// window by window, and the turns before it are still found.
 #[test]
 fn a_line_spanning_several_windows_is_passed_and_the_turns_before_it_found() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = write(
-        dir.path(),
-        "s.jsonl",
-        &[
-            claude("user", "an ask"),
-            claude("assistant", "an answer"),
-            long_line(34 * MIB),
-            claude("user", "the last prompt"),
-        ],
-    );
+    let (_dir, path) = past_a_long_line(34, &[claude("user", "the last prompt")]);
     let read = within_secs(60, move || {
         let open = page(&path, None, 4);
         open.log
@@ -731,13 +714,7 @@ fn a_line_spanning_several_windows_is_passed_and_the_turns_before_it_found() {
             .map(|before| turns(&page(&path, Some(before), 4)))
     })
     .expect("the read ends");
-    assert_eq!(
-        texts(&read.expect("more before")),
-        vec![
-            (Speaker::You, "an ask".to_owned()),
-            (Speaker::Assistant, "an answer".to_owned()),
-        ]
-    );
+    the_turns_before(&read.expect("more before"));
 }
 
 /// 0.5.11: a line longer than the scan's budget: the read stops with no
@@ -746,16 +723,7 @@ fn a_line_spanning_several_windows_is_passed_and_the_turns_before_it_found() {
 /// the same bytes.
 #[test]
 fn a_line_past_the_budget_answers_no_turns_with_a_cursor_further_back() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = write(
-        dir.path(),
-        "s.jsonl",
-        &[
-            claude("user", "an ask"),
-            claude("assistant", "an answer"),
-            long_line(60 * MIB),
-        ],
-    );
+    let (_dir, path) = past_a_long_line(60, &[]);
     let len = std::fs::metadata(&path).unwrap().len();
     let read = within_secs(60, move || {
         let mut before = None;
@@ -779,11 +747,5 @@ fn a_line_past_the_budget_answers_no_turns_with_a_cursor_further_back() {
         .expect("an empty read says where it got to");
     assert!(first < len);
     assert!(cursors.windows(2).all(|w| w[1] < w[0]), "{cursors:?}");
-    assert_eq!(
-        texts(&found),
-        vec![
-            (Speaker::You, "an ask".to_owned()),
-            (Speaker::Assistant, "an answer".to_owned()),
-        ]
-    );
+    the_turns_before(&found);
 }
