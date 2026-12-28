@@ -708,3 +708,73 @@ fn dont_forget_is_refused_as_something_to_keep() -> Result<(), Box<dyn std::erro
     }
     Ok(())
 }
+
+/// The final p9k runs (the coordinator's ruling): with "call me Rosa" and
+/// the work max note said earlier, the model's three call shapes for
+/// "forget what I just told you" each give only the note told just
+/// before; what was said before comes ahead of a handle's name.
+#[test]
+fn what_was_said_before_comes_ahead_of_an_earlier_name() -> Result<(), Box<dyn std::error::Error>> {
+    let mut memories = kept();
+    memories.push(memory(
+        "Your name is Rosa.",
+        crate::features::bot::memory::NAME_KEY,
+    ));
+    memories.push(memory("the api deploys on thursdays", "note:api"));
+    let said = [
+        "note that work starts at nine",
+        "call me Rosa",
+        "note that work max is for client work only",
+        "remember that the api deploys on thursdays",
+        "forget what I just told you",
+    ];
+    for args in [
+        serde_json::json!({"words": "The api deploys on Thursdays", "ref": "Rosa"}),
+        serde_json::json!({"words": "Work starts at nine", "ref": "work max is for client work only"}),
+        serde_json::json!({"words": "- \u{201c}The api deploys on Thursdays\u{201d}\n- \u{201c}Work starts at nine\u{201d}", "ref": "memory"}),
+    ] {
+        let out = forget_with(memories.clone(), &[], &said, args.clone())?;
+        assert_eq!(asked_keys(&out), vec!["note:api"], "{args}");
+    }
+    Ok(())
+}
+
+/// The walk back keeps what the handle's name got right: "call me Rosa",
+/// then "forget that" finds the name; a note, then a message matching no
+/// memory ("thanks"), then "forget that" goes on to the note.
+#[test]
+fn forget_that_walks_back_to_what_it_points_at() -> Result<(), Box<dyn std::error::Error>> {
+    let mut memories = kept();
+    memories.push(memory(
+        "Your name is Rosa.",
+        crate::features::bot::memory::NAME_KEY,
+    ));
+    memories.push(memory("the api deploys on thursdays", "note:api"));
+    for (said, want) in [
+        (
+            vec![
+                "remember that the api deploys on thursdays",
+                "call me Rosa",
+                "forget that",
+            ],
+            crate::features::bot::memory::NAME_KEY,
+        ),
+        (
+            vec![
+                "remember that the api deploys on thursdays",
+                "thanks",
+                "forget that",
+            ],
+            "note:api",
+        ),
+    ] {
+        let out = forget_with(
+            memories.clone(),
+            &[],
+            &said,
+            serde_json::json!({"words": "forget that", "ref": "Rosa"}),
+        )?;
+        assert_eq!(asked_keys(&out), vec![want], "{said:?}");
+    }
+    Ok(())
+}

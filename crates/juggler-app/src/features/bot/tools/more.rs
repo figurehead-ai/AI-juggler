@@ -1364,24 +1364,44 @@ fn found_memories(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Found, ToolError
             return Ok(found);
         }
     }
+    // 0.5.11 (the coordinator, after the final p9k runs: the model's ref
+    // "Rosa", said earlier in the conversation, won over the api note the
+    // user had just told Bot): when the user's own message only points
+    // ("forget that", "forget what I just told you"), what they said
+    // before comes first, newest first, and a handle's name only after.
+    let points = cx.user_words.last().is_some_and(|m| only_points(m));
+    if points {
+        if let Some(found) = said_before(cx)? {
+            return Ok(found);
+        }
+    }
     if let Some(name) = given(&args.handle).filter(|name| said_by_user(name, cx.user_words)) {
         let found = best_memories(name, cx)?;
         if !found.choices.is_empty() {
             return Ok(found);
         }
     }
-    // "forget that": what they said before (their own message points,
-    // whatever words the model passed).
-    if !only_points(&args.words) && !cx.user_words.last().is_some_and(|m| only_points(m)) {
-        return Ok(found);
-    }
-    for said in cx.user_words.iter().rev().skip(1) {
-        let found = best_memories(said, cx)?;
-        if !found.choices.is_empty() {
+    // Only the model's words point (the message didn't): what they said
+    // before.
+    if only_points(&args.words) && !points {
+        if let Some(found) = said_before(cx)? {
             return Ok(found);
         }
     }
     Ok(found)
+}
+
+/// The memories the user's messages before the last one find, the newest
+/// message first ("forget that" after "call me Rosa" finds the name; after
+/// a note, then "thanks", the note).
+fn said_before(cx: &ToolCx<'_>) -> Result<Option<Found>, ToolError> {
+    for said in cx.user_words.iter().rev().skip(1) {
+        let found = best_memories(said, cx)?;
+        if !found.choices.is_empty() {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
 }
 
 /// Whether every word of `name` is in one thing the user said in this
