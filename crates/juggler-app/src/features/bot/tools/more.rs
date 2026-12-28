@@ -1033,7 +1033,7 @@ pub struct Forget;
 
 const FORGET: ToolSpec = ToolSpec::draft(
     "forget",
-    "The user asks you to forget something they told you, or answers your card: pass their words or its handle; you ask on a card first. \"Don't forget\" is remember.",
+    "The user asks you to forget something they told you: pass their words or its handle. The app then shows them a card to confirm. \"Don't forget\" is remember.",
     || {
         shape::object(
             "Forget",
@@ -1151,12 +1151,12 @@ pub fn forget_more(out: &ToolOutput) -> u32 {
     }
 }
 
-/// The user's message asks something else: nothing forgotten, and the
-/// card is closed (this turn shows none), so the model answers that.
+/// The user's message asks something else: nothing forgotten, the card
+/// stays open (0.5.11: carried to this turn), and the model answers that.
 fn asked_else() -> ToolOutput {
     ToolOutput {
         facts: vec![
-            "- Nothing was forgotten: the user's message asks something else, not about the forget card. Answer what they asked.".to_owned(),
+            "- Nothing was forgotten: the user's message asks something else, not about the forget card, which stays open. Answer what they asked.".to_owned(),
         ],
         line: StepLine {
             key: OTHER_ASK,
@@ -1197,25 +1197,19 @@ fn answered(args: &ForgetArgs, open: &[String], cx: &ToolCx<'_>) -> Result<ToolO
     if shown.is_empty() {
         return Err(ToolError::Refused(FORGET_NONE));
     }
-    let words: Vec<Vec<String>> = shown
-        .iter()
-        .map(|(key, text)| {
-            let mut words = super::forget_reply::words(text);
-            words.extend(crate::features::bot::memory::labels_of(key).map(str::to_owned));
-            words
-        })
-        .collect();
-    let act: Vec<&str> = FORGET_ACT
-        .will
-        .iter()
-        .flat_map(|(_, verbs)| verbs.iter().copied())
-        .collect();
+    let words = card_words(&shown);
+    let act = act_words();
     let reply = cx.user_words.last().map_or("", String::as_str);
     let found = |choices: Vec<(String, String)>| Found { choices, more: 0 };
+    // 0.5.11 (the coordinator's ruling on the card carried over): after
+    // something else was asked, a bare yes may answer Bot's last words, so
+    // it shows the card again; the act or the memory's words still decide.
+    let bare = !cx.reads.forget_card_fresh() && !super::forget_reply::backed(reply, &words, &act);
     let pick = match super::forget_reply::read(reply, &words, &act) {
         Reply::Declines => return Ok(kept_back()),
         Reply::Asks => return new_ask(args, cx),
         Reply::Elsewhere => return Ok(asked_else()),
+        Reply::Agrees if bare => None,
         Reply::Agrees if shown.len() == 1 => shown.first().cloned(),
         Reply::Picks(at) => shown.get(at).cloned(),
         Reply::All => {
@@ -1248,6 +1242,44 @@ fn answered(args: &ForgetArgs, open: &[String], cx: &ToolCx<'_>) -> Result<ToolO
         &text,
     ))
 }
+
+/// Each memory's own words and its kind's labels, as the reply reader
+/// reads a card.
+fn card_words(shown: &[(String, String)]) -> Vec<Vec<String>> {
+    shown
+        .iter()
+        .map(|(key, text)| {
+            let mut words = super::forget_reply::words(text);
+            words.extend(crate::features::bot::memory::labels_of(key).map(str::to_owned));
+            words
+        })
+        .collect()
+}
+
+/// Forget's own verbs, every language.
+fn act_words() -> Vec<&'static str> {
+    FORGET_ACT
+        .will
+        .iter()
+        .flat_map(|(_, verbs)| verbs.iter().copied())
+        .collect()
+}
+
+/// 0.5.11: whether the user's `reply` reads as an answer to the open
+/// forget card (`shown`: its keys and words): a yes, a no, a pick, or
+/// nothing that decides; not a question or words of their own. A card
+/// carried past a reply about it still takes a bare yes next.
+#[must_use]
+pub fn about_card(reply: &str, shown: &[(String, String)]) -> bool {
+    !matches!(
+        super::forget_reply::read(reply, &card_words(shown), &act_words()),
+        super::forget_reply::Reply::Elsewhere | super::forget_reply::Reply::Asks
+    )
+}
+
+/// The step-line keys of forget's outcomes that close its card: forgotten
+/// and kept (a new ask shows a card of its own).
+pub const CLOSES_CARD: [(&str, &str); 2] = [("forgot", "forgotten"), (KEPT_MEMORY, "kept")];
 
 /// `forget`'s refusal when nothing matches: Bot didn't find one (never
 /// that nothing like it is kept: "what I like to be called" shares no

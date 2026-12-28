@@ -175,6 +175,29 @@ pub fn read(reply: &str, shown: &[Vec<String>], act: &[&str]) -> Reply {
     }
 }
 
+/// Whether the `reply` says what it agrees to: forget's own verb ("yes,
+/// forget it", "delete it") or a word of a memory shown ("the release
+/// one"). 0.5.11 (the coordinator's ruling on the card carried over): once
+/// the user asked something else, a bare "yes", "ok" or "sure" may answer
+/// Bot's last words rather than the card, so only a backed yes forgets.
+#[must_use]
+pub fn backed(reply: &str, shown: &[Vec<String>], act: &[&str]) -> bool {
+    let said = words(reply);
+    let several = shown.len() > 1;
+    said.iter().enumerate().any(|(at, word)| {
+        let pair = said
+            .get(at + 1)
+            .map(|next| format!("{word} {next}"))
+            .unwrap_or_default();
+        in_class(&pair, |g| g.dismissals)
+            || match part(word, act, several) {
+                Part::Act => true,
+                Part::Other => shown.iter().any(|memory| memory.iter().any(|m| m == word)),
+                _ => false,
+            }
+    })
+}
+
 /// The one memory named most, strictly ahead of the rest; none on a tie
 /// or when none is named.
 fn leader(named: &[usize]) -> Option<usize> {

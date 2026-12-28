@@ -328,8 +328,12 @@ fn reads_in_topic(
     state: &Arc<AppState>,
     now: i64,
     recent: &[(String, String)],
-    turns: &[juggler_core::storage::memory::Turn],
+    (turns, open): (
+        &[juggler_core::storage::memory::Turn],
+        Option<&super::open_card::OpenCard>,
+    ),
 ) -> super::tools::app_reads::AppReads {
+    let (keys, fresh) = super::open_card::forget_keys(open);
     let mut given = recent.to_vec();
     for question in super::ledger::covered(turns, super::talked::RECENT) {
         if !given.iter().any(|(q, _)| *q == question) {
@@ -338,21 +342,35 @@ fn reads_in_topic(
     }
     super::tools::app_reads::AppReads::new(state, now)
         .in_topic(turns.first().map(|t| t.topic.as_str()), &given)
-        .with_asked_forget(asked_forget(turns))
+        .with_asked_forget(keys, fresh)
 }
 
-/// 0.5.11: the memories the topic's last answer asked to forget (its
-/// card's keys), for the user's yes or no now; none when it showed no
-/// forget card.
-fn asked_forget(turns: &[juggler_core::storage::memory::Turn]) -> Vec<String> {
-    turns
-        .first()
-        .and_then(|turn| serde_json::from_str::<Meta>(&turn.entities).ok())
-        .and_then(|meta| match meta.card {
-            Some(super::dto::BotCard::Forget { keys, .. }) => Some(keys),
-            _ => None,
-        })
-        .unwrap_or_default()
+/// 0.5.11 (the seeded-card run): the open card's line, first on the
+/// screen part (its fixed lines are never cut), so a reply can answer it.
+fn open_card_line(
+    reads: &super::tools::app_reads::AppReads,
+    open: Option<&super::open_card::OpenCard>,
+) -> Option<String> {
+    use crate::features::ai::tools::reads::Reads;
+    super::open_card::line(&open?.card, &|key| reads.memory_text(key).ok().flatten())
+}
+
+/// 0.5.11: whether the user's `question` reads as about the open forget
+/// card (its memories read now).
+fn about_open_card(
+    reads: &super::tools::app_reads::AppReads,
+    question: &str,
+    open: &super::open_card::OpenCard,
+) -> bool {
+    use crate::features::ai::tools::reads::Reads;
+    let super::dto::BotCard::Forget { keys, .. } = &open.card else {
+        return false;
+    };
+    let shown: Vec<(String, String)> = keys
+        .iter()
+        .filter_map(|key| Some((key.clone(), reads.memory_text(key).ok().flatten()?)))
+        .collect();
+    super::tools::more::about_card(question, &shown)
 }
 
 /// A run's outcome with its failure named. 0.5.11 (D-200; the
@@ -401,8 +419,9 @@ pub fn answer(
     // 0.5.6: the screen first; its records are chips a tool may open.
     let here = screen_lines(&ask, &mut chips, status.on_this_computer());
     let turns = super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default();
+    let open = super::open_card::of(&turns);
     let (lang, asked) = lang_and_asked(state, model, &ask, (now, &turns));
-    let goal = Goal {
+    let mut goal = Goal {
         question: ask.asked.trim().chars().take(GOAL_MAX).collect(),
         lang,
         chips,
@@ -437,7 +456,10 @@ pub fn answer(
     }
     // 0.5.10 (AJ-E3886): the conversation's topic seeds the context with
     // its own earlier turns (production passed none, so none ever did).
-    let reads_now = reads_in_topic(state, now, &goal.thread.recent, &turns);
+    let reads_now = reads_in_topic(state, now, &goal.thread.recent, (&turns, open.as_ref()));
+    if let Some(line) = open_card_line(&reads_now, open.as_ref()) {
+        goal.here.insert(0, line);
+    }
     let registry = crate::features::ai::tools::registry::shared();
     let cx = RunCx {
         reads: &reads_now,
@@ -465,6 +487,7 @@ pub fn answer(
     if end.outcome == Outcome::Stopped || stop.stopped() {
         super::debug_log::ended(&end, None, Some("stopped"));
         let info = super::commands::stopped_turn(state, ask.world, ask.question, ask.scope)?;
+        super::open_card::carry_onto(state, &info.id, open.as_ref());
         keep(state, &info.id, &goal, &end);
         return Ok(info);
     }
@@ -477,6 +500,7 @@ pub fn answer(
     {
         super::debug_log::ended(&end, None, Some("watch_form"));
         let info = super::commands::watch_turn(state, ask.world, ask.question, drafted)?;
+        super::open_card::carry_onto(state, &info.id, open.as_ref());
         keep(state, &info.id, &goal, &end);
         return Ok(info);
     }
@@ -506,7 +530,10 @@ pub fn answer(
         ..ask.meta
     };
     meta.answered_by(shown.written.as_ref(), shown.general.as_ref());
-    meta.card = turn_card(state, ask.world, &end);
+    // 0.5.11: a card stays open until answered ([`super::open_card`]).
+    let about = |o: &super::open_card::OpenCard| about_open_card(&reads_now, ask.asked, o);
+    let new_card = turn_card(state, ask.world, &end);
+    super::open_card::this_turns(state, &mut meta, new_card, &end, open.as_ref(), &about);
     if shown.unknown.is_none() {
         meta.shortcut = about_bot_link(&end, shown.general.is_some());
     }

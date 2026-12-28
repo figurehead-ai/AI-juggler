@@ -440,6 +440,14 @@ pub fn bot_page_impl(state: &Arc<AppState>, request: &PageRequest) -> AppResult<
 ///
 /// Storage failures.
 pub fn bot_new_topic_impl(state: &Arc<AppState>) -> AppResult<BotTopicInfo> {
+    // 0.5.11: the user pressed New topic, so the old conversation's open
+    // card is over (logged; it stays on its turn, no longer the latest).
+    let turns = topic_turns(state, 1).unwrap_or_default();
+    if let Some(open) =
+        super::open_card::of(&turns).filter(|o| super::open_card::stays_open(&o.card))
+    {
+        super::open_card::log_closed(state, &open.turn, "new_topic");
+    }
     let now = state.notifier.clock().now;
     let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
     let topic = storage.chat().new_topic(now).map_err(memory_error)?;
@@ -568,18 +576,14 @@ pub fn bot_card_closed_impl(state: &Arc<AppState>, turn: &str) -> AppResult<()> 
     if meta.card.take().is_none() {
         return Ok(());
     }
+    meta.carried = None;
     chat.annotate(
         turn,
         &serde_json::to_string(&meta).unwrap_or_else(|_| "{}".to_owned()),
     )
     .map_err(memory_error)?;
     let now = state.notifier.clock().now;
-    let mut event = NewEvent::new(now, Stream::Chat, "card_closed", Actor::User);
-    event.subject = Some(("chat_turn", turn.to_owned()));
-    storage
-        .ai_log()
-        .append(&event, None)
-        .map_err(memory_error)?;
+    super::open_card::append_closed(&storage, now, turn, "keep_it").map_err(memory_error)?;
     Ok(())
 }
 

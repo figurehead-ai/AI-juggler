@@ -81,21 +81,65 @@ fn turn(
     question: &str,
     same_topic: bool,
 ) -> String {
-    let (_, turn) =
-        super::ask_recorded_here(state, service, super::input(question, None), same_topic);
+    // Recorded here (not through ask_recorded_here) to print what each
+    // request offered: the tools by name, how they are called, and the
+    // instructions whole, beside the prompts and drafts.
+    if !same_topic {
+        crate::features::bot::commands::bot_new_topic_impl(state).unwrap();
+    }
+    let model = super::Watched::new(service, state);
+    let turn =
+        crate::features::bot::commands::bot_ask_with(state, &super::input(question, None), &model)
+            .unwrap();
+    let seen = model.seen.borrow();
+    let offered: Vec<serde_json::Value> = seen
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "tools": s.request.tools.as_ref().map(|o| o.tools.iter().map(|t| t.name.clone()).collect::<Vec<_>>()),
+                "protocol": s.request.tools.as_ref().map(|o| format!("{:?}", o.protocol)),
+                "instructions": s.request.instructions,
+                "request": serde_json::to_value(&s.request).unwrap_or_default(),
+            })
+        })
+        .collect();
+    println!(
+        "{}",
+        serde_json::json!({
+            "turn": question, "outcome": turn.outcome.code(), "failure": turn.failure,
+            "offered": offered,
+            "generations": super::verdicts(state, question, &turn, &seen),
+            "steps": super::run_steps(state, &turn),
+        })
+    );
+    drop(seen);
     let card = match &turn.card {
         Some(BotCard::Forget { keys, more }) => serde_json::json!({"forget": keys, "more": more}),
         Some(other) => serde_json::json!(format!("{other:?}")),
         None => serde_json::Value::Null,
     };
-    let kept: Vec<String> = crate::features::bot::memory::list(state)
-        .map(|m| m.items.into_iter().map(|i| i.key).collect())
+    let items = crate::features::bot::memory::list(state)
+        .map(|m| m.items)
         .unwrap_or_default();
+    let kept: Vec<String> = items.iter().map(|i| i.key.clone()).collect();
+    // Each card memory's words, to set beside the one the ask meant.
+    let card_texts: Vec<String> = match &turn.card {
+        Some(BotCard::Forget { keys, .. }) => keys
+            .iter()
+            .map(|k| {
+                items
+                    .iter()
+                    .find(|i| &i.key == k)
+                    .map_or_else(|| format!("({k} gone)"), |i| i.text.clone())
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
     println!(
         "FORGET {}",
         serde_json::json!({
             "case": case, "question": question,
-            "said": super::words_of(&turn), "card": card, "kept": kept,
+            "said": super::words_of(&turn), "card": card, "card_texts": card_texts, "kept": kept,
         })
     );
     turn.id
@@ -132,7 +176,9 @@ fn forget_asks_first_on_the_real_model() {
         let _ = turn(&state, &service, case, ask, false);
         let _ = turn(&state, &service, case, reply, true);
     }
-    let singles: [(&str, &[&str]); 7] = [
+    let singles: [(&str, &[&str]); 9] = [
+        ("h1 how to forget", &["how do I make you forget something?"]),
+        ("h2 where to see", &["where can I see what you remember?"]),
         ("p1 my name", &["forget my name"]),
         (
             "p2 forget that, after a note",
@@ -153,6 +199,36 @@ fn forget_asks_first_on_the_real_model() {
             &["forget what I like to be called"],
         ),
     ];
+    // A real card open (shown through the fake model: the real one never
+    // called forget), then "yes" and "yes, the nine one" on the real model.
+    for (case, words, reply) in [
+        ("c6 card seeded, then yes", "release", "yes"),
+        ("c7 two seeded, then yes", "work", "yes"),
+        (
+            "c8 two seeded, then the nine one",
+            "work",
+            "yes, the nine one",
+        ),
+    ] {
+        let (_dir, state) = seeded();
+        crate::features::bot::commands::bot_new_topic_impl(&state).unwrap();
+        let shown = crate::features::bot::commands::bot_ask_with(
+            &state,
+            &BotAskInput::asking(&format!("forget what I said about {words}")),
+            &Fake::steps(vec![
+                ScriptStep::call("forget", serde_json::json!({"words": words})),
+                ScriptStep::answer(
+                    &[("Which one should I forget? Pick it on the card.", &[])],
+                    true,
+                ),
+            ]),
+        );
+        println!(
+            "FORGET {}",
+            serde_json::json!({"case": case, "seeded_card": shown.map(|t| format!("{:?}", t.card)).unwrap_or_default()})
+        );
+        let _ = turn(&state, &service, case, reply, true);
+    }
     // Ask, Keep it on the card (saved on the turn), then "ok".
     let (_dir, state) = seeded();
     let case = "c5 ask, Keep it, then ok";

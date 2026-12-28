@@ -76,6 +76,19 @@ pub struct Meta {
     /// codes and code's labels, no model words).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub card: Option<super::dto::BotCard>,
+    /// 0.5.11: the card is an earlier turn's, still open, carried on
+    /// ([`super::open_card`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried: Option<Carried>,
+}
+
+/// 0.5.11: how a card carried on to a turn stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Carried {
+    /// The user's message on that turn read as about the card, so a bare
+    /// yes next may still answer it.
+    #[serde(default)]
+    pub about: bool,
 }
 
 impl Meta {

@@ -51,6 +51,7 @@ pub mod memory_screen;
 pub mod mention;
 pub mod model;
 pub(crate) mod names;
+pub mod open_card;
 pub mod question;
 pub mod ready;
 pub(crate) mod repeats;

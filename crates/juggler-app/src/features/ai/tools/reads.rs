@@ -308,6 +308,13 @@ pub trait Reads: Send + Sync {
         Vec::new()
     }
 
+    /// 0.5.11 (the coordinator's ruling on the card carried over): whether
+    /// a bare yes may answer that card: it was just shown, or the user's
+    /// message after it was about it too; true by default.
+    fn forget_card_fresh(&self) -> bool {
+        true
+    }
+
     /// A session's last `last` turns, oldest first; `None` when it has no
     /// transcript on this computer. With `words` false (Last messages
     /// off) only the structure: times, calls, counts.

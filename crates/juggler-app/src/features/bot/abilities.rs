@@ -1024,6 +1024,15 @@ fn each_action_says_what_it_is_done_on_and_makes() {
     }
 }
 
+/// 0.5.11 (the forget replay on the real model): Bot's own acts whose
+/// tool shows the user a card are not listed among the actions. Forget's
+/// line said "tell me (“forget …”)" to a user who just had, and the model
+/// answered with steps in words instead of calling the tool: of seven
+/// forget asks three times each, 15 called it without the line, 12 with
+/// it, and 9 with its place reworded. The tool's own line says what
+/// happens.
+const NOT_LISTED: [&str; 1] = ["bot.forget"];
+
 /// How the smart context's line of actions begins.
 pub const LINE_HEAD: &str = "What the user can do for this in AI Juggler";
 
@@ -1070,6 +1079,10 @@ pub fn your_actions(given: &str) -> Vec<String> {
 /// head, `None` for none.
 #[must_use]
 pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> {
+    let touched: Vec<_> = touched
+        .iter()
+        .filter(|(a, _)| !NOT_LISTED.contains(&a.key))
+        .collect();
     if touched.is_empty() {
         return None;
     }

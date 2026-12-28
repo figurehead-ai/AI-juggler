@@ -121,6 +121,8 @@ pub(crate) struct Fixture {
     /// The memories the last answer's forget card showed (none unless a
     /// test adds some).
     pub asked_forget: Vec<String>,
+    /// 0.5.11: whether a bare yes may answer that card.
+    pub forget_fresh: bool,
 }
 
 /// [`Fixture::on_listed`].
@@ -140,6 +142,7 @@ impl Fixture {
             listed_empty: std::sync::atomic::AtomicBool::new(false),
             on_listed: None,
             asked_forget: Vec::new(),
+            forget_fresh: true,
         }
     }
 }
@@ -184,6 +187,10 @@ impl Reads for Fixture {
 
     fn asked_forget(&self) -> Vec<String> {
         self.asked_forget.clone()
+    }
+
+    fn forget_card_fresh(&self) -> bool {
+        self.forget_fresh
     }
 
     fn feed_item(&self, id: &str) -> Result<Option<FeedItemInfo>, ToolError> {
