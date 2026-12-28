@@ -12,7 +12,12 @@
 //! ([`WINDOWS`]) until it holds the turns asked for; a stretch with no
 //! turn at all (a long run of tool output, subagent lines or progress
 //! records) is passed and the scan goes on before it, within
-//! [`SCAN_BUDGET`] bytes a call.
+//! [`SCAN_BUDGET`] bytes a call. A window that lies inside one line (a
+//! line longer than the window, such as a huge tool output) holds no line
+//! start: the scan goes on from the window's own start, its bytes counted
+//! against the budget, and an empty answer says it got there, so neither
+//! this scan nor a page asking again reads the same window forever
+//! (0.5.11: a 9.9 GB session's long line held reports' read for good).
 //!
 //! "Found nothing" is never "there is nothing": a scan that stops before
 //! the file's start says where it stopped ([`TurnLog::earlier`]), and the
@@ -92,22 +97,29 @@ pub fn scan_back(
     let mut before = before.map_or(len, |before| before.min(len));
     let mut end_of_lines: Option<u64> = None;
     let mut read = 0;
+    // Every byte looked at, a long line's passed bytes too: what the
+    // budget counts.
+    let mut scanned = 0;
     loop {
         let mut found = None;
         for size in WINDOWS {
             let start = before.saturating_sub(size);
             let from = line_start(&mut file, start, before)?;
+            // No line starts in the window: it lies inside one line, and
+            // the read got to the window's start.
+            let begun = if from < before { from } else { start };
             let mut log = template.fresh();
-            log.begin_at(from);
+            log.begin_at(begun);
             let end = feed_range(&mut file, from, before, &mut log)?;
             read += before - from;
+            scanned += before - start;
             let enough = from == 0 || log.turns().len() > want || size >= MAX_WINDOW;
-            found = Some((log, end, from));
+            found = Some((log, end, from, begun));
             if enough {
                 break;
             }
         }
-        let Some((mut log, end, from)) = found else {
+        let Some((mut log, end, from, begun)) = found else {
             break Err(std::io::Error::other("no window"));
         };
         // The tail goes on from the end of what the first window read.
@@ -117,8 +129,8 @@ pub fn scan_back(
         }
         log.keep_last(want);
         // A stretch with no turn: on before it, while the budget lasts.
-        if log.turns().is_empty() && from > 0 && read < SCAN_BUDGET {
-            before = from;
+        if log.turns().is_empty() && from > 0 && scanned < SCAN_BUDGET {
+            before = begun;
             continue;
         }
         log.settle();
@@ -364,4 +376,4 @@ pub fn stamp(path: &Path) -> std::io::Result<String> {
 
 #[cfg(test)]
 #[path = "last_turns_tests.rs"]
-mod tests;
+pub(crate) mod tests;

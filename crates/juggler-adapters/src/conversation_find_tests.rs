@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use super::*;
 use crate::conversation_feed::{Block, FeedTurn, TurnLog};
+use crate::last_turns::tests::{long_line, within_secs};
 use crate::last_turns::{Back, scan_back};
 
 const AT: &str = "2026-11-30T10:00:00Z";
@@ -456,4 +457,53 @@ fn the_first_hit_of_a_50_mb_transcript_comes_within_the_budget() {
         Duration::from_millis(300)
     };
     assert!(took <= bound, "{took:?}");
+}
+
+/// How many lines a find of "webhook" from the end of `lines` hits, and
+/// where it would go on; on its own thread, so a find that never ends fails
+/// its test instead of hanging the run.
+fn hits_from_the_end(lines: &[String]) -> (usize, Option<u64>) {
+    let (_dir, path) = write(lines);
+    within_secs(60, move || {
+        let needle = Needle::new("webhook").unwrap();
+        match find_back(
+            &path,
+            None,
+            &needle,
+            Lines::Session,
+            None,
+            FindBudget::default(),
+        )
+        .unwrap()
+        {
+            FindBack::Page(page) => (page.lines.len(), page.further),
+            FindBack::Compressed => unreachable!("not compressed"),
+        }
+    })
+    .expect("the find ends")
+}
+
+/// 0.5.11: a conversation ending on a line longer than a window (5 MB):
+/// the find from the end passes it and finds the words before it. Before,
+/// the line's own newline, the window's last byte, was taken as a line's
+/// start: an empty window at the end, read again forever.
+#[test]
+fn a_find_from_the_end_passes_a_last_line_longer_than_a_window() {
+    let found = hits_from_the_end(&[
+        said("user", "u1", "The webhook is down again"),
+        long_line(5 * 1024 * 1024),
+    ]);
+    assert_eq!(found, (1, None));
+}
+
+/// 0.5.11: a line longer than a window in the middle: the find reads past
+/// it and finds the words on both sides, to the start.
+#[test]
+fn a_find_reads_past_a_line_longer_than_a_window_to_the_words_before_it() {
+    let found = hits_from_the_end(&[
+        said("user", "u1", "The webhook is down again"),
+        long_line(5 * 1024 * 1024),
+        said("user", "u2", "Is the webhook back?"),
+    ]);
+    assert_eq!(found, (2, None));
 }
