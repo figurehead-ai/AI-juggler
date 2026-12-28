@@ -393,10 +393,8 @@ fn found_memories(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Found, ToolError
     // ("forget that", "forget what I just told you"), what they said
     // before comes first, newest first, and a handle's name only after.
     let points = cx.user_words.last().is_some_and(|m| only_points(m));
-    if points {
-        if let Some(found) = said_before(cx)? {
-            return Ok(found);
-        }
+    if points && let Some(found) = said_before(cx)? {
+        return Ok(found);
     }
     if let Some(name) = given(&args.handle).filter(|name| said_by_user(name, cx.user_words)) {
         let found = best_memories(name, cx)?;
@@ -406,10 +404,11 @@ fn found_memories(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Found, ToolError
     }
     // Only the model's words point (the message didn't): what they said
     // before.
-    if only_points(&args.words) && !points {
-        if let Some(found) = said_before(cx)? {
-            return Ok(found);
-        }
+    if only_points(&args.words)
+        && !points
+        && let Some(found) = said_before(cx)?
+    {
+        return Ok(found);
     }
     Ok(found)
 }

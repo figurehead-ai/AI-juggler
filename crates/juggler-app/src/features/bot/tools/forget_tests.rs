@@ -21,6 +21,16 @@ fn kept() -> Vec<BotRowInfo> {
     ]
 }
 
+/// [`kept`] and the user's name.
+fn with_rosa() -> Vec<BotRowInfo> {
+    let mut mine = kept();
+    mine.push(memory(
+        &crate::features::bot::memory::name_fact("Rosa"),
+        crate::features::bot::memory::NAME_KEY,
+    ));
+    mine
+}
+
 fn forget_with(
     memories: Vec<BotRowInfo>,
     asked: &[&str],
@@ -211,11 +221,7 @@ fn no_match_says_where_everything_kept_is() -> Result<(), Box<dyn std::error::Er
 /// sharing a single word with an unrelated memory (offered, never gone).
 #[test]
 fn the_five_asks_each_get_a_card_or_a_plain_no() -> Result<(), Box<dyn std::error::Error>> {
-    let mut mine = kept();
-    mine.push(memory(
-        &crate::features::bot::memory::name_fact("Rosa"),
-        "name:user",
-    ));
+    let mut mine = with_rosa();
     mine.push(memory("call blog-rss the feed thing", "alias:blog-rss"));
     mine.push(memory("work starts at nine", "note:nine"));
     let cases: [(&[&str], serde_json::Value, &[&str]); 5] = [
@@ -467,11 +473,7 @@ fn more_than_three_matches_say_how_many_more_and_where() -> Result<(), Box<dyn s
 #[test]
 fn a_name_is_found_by_its_kinds_own_label_in_each_language()
 -> Result<(), Box<dyn std::error::Error>> {
-    let mut mine = kept();
-    mine.push(memory(
-        &crate::features::bot::memory::name_fact("Rosa"),
-        "name:user",
-    ));
+    let mine = with_rosa();
     for (said, words) in [
         ("forget my name", "my name"),
         ("vergiss meinen Namen", "meinen Namen"),
@@ -504,11 +506,7 @@ fn a_name_is_found_by_its_kinds_own_label_in_each_language()
 /// the two work notes: Bot didn't find one, with What Bot remembers.
 #[test]
 fn a_made_up_handle_finds_nothing() -> Result<(), Box<dyn std::error::Error>> {
-    let mut mine = kept();
-    mine.push(memory(
-        &crate::features::bot::memory::name_fact("Rosa"),
-        "name:user",
-    ));
+    let mut mine = with_rosa();
     mine.push(memory("work starts at nine", "note:nine"));
     let out = forget_raw(
         mine,
@@ -548,11 +546,7 @@ fn a_handle_the_user_said_still_finds_its_memory() -> Result<(), Box<dyn std::er
 #[test]
 fn vergiss_meinen_namen_with_the_handle_name_shows_the_name()
 -> Result<(), Box<dyn std::error::Error>> {
-    let mut mine = kept();
-    mine.push(memory(
-        &crate::features::bot::memory::name_fact("Rosa"),
-        "name:user",
-    ));
+    let mut mine = with_rosa();
     mine.push(memory("work starts at nine", "note:nine"));
     for words in ["vergiss meinen Namen", "Namen", "my name", ""] {
         let out = forget_with(
@@ -715,11 +709,7 @@ fn dont_forget_is_refused_as_something_to_keep() -> Result<(), Box<dyn std::erro
 /// before; what was said before comes ahead of a handle's name.
 #[test]
 fn what_was_said_before_comes_ahead_of_an_earlier_name() -> Result<(), Box<dyn std::error::Error>> {
-    let mut memories = kept();
-    memories.push(memory(
-        "Your name is Rosa.",
-        crate::features::bot::memory::NAME_KEY,
-    ));
+    let mut memories = with_rosa();
     memories.push(memory("the api deploys on thursdays", "note:api"));
     let said = [
         "note that work starts at nine",
@@ -744,11 +734,7 @@ fn what_was_said_before_comes_ahead_of_an_earlier_name() -> Result<(), Box<dyn s
 /// memory ("thanks"), then "forget that" goes on to the note.
 #[test]
 fn forget_that_walks_back_to_what_it_points_at() -> Result<(), Box<dyn std::error::Error>> {
-    let mut memories = kept();
-    memories.push(memory(
-        "Your name is Rosa.",
-        crate::features::bot::memory::NAME_KEY,
-    ));
+    let mut memories = with_rosa();
     memories.push(memory("the api deploys on thursdays", "note:api"));
     for (said, want) in [
         (

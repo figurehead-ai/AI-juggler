@@ -49,6 +49,7 @@ mod tests;
 
 use gyrus::{Fold, KindSpec, LinkSpec, Pack};
 
+pub use kinds::{MEMORY_WORDS_DE, MEMORY_WORDS_EN};
 pub use lookup::{
     AliasMap, Aliases, NoAliases, about_you, alias_kind, alias_kinds, bucket_key,
     embedded_entity_kinds, embedded_kinds, entity, entity_key, entity_key_in, entity_kinds,

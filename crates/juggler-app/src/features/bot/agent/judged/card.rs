@@ -204,6 +204,18 @@ fn forgets_a_kept(
     holds_kept(&clauses[at], kept) || (points_on && holds_kept(&rest, kept))
 }
 
+/// Each read sentence with the words of the sentences after it (what a
+/// pointer such as "the following:" points on to).
+fn with_after(reads: &[reader::Read]) -> impl Iterator<Item = (&reader::Read, Vec<String>)> {
+    reads.iter().enumerate().map(|(at, r)| {
+        let after = reads[at + 1..]
+            .iter()
+            .flat_map(|n| tokens(&n.shown))
+            .collect();
+        (r, after)
+    })
+}
+
 /// 0.5.11 (the coordinator's ruling on p8k and p9k: "I can forget the
 /// following:" and the memory list copied, no `forget` call): the draft's
 /// sentences that say Bot forgets and quote a memory it keeps (`kept`, by
@@ -217,11 +229,7 @@ pub fn quotes_kept(text: &str, lang: BotLang, kept: &[String]) -> Vec<Fault> {
     let grammars = grammar::both(lang);
     let reads = reader::read(&curly(text), lang);
     let mut faults = Vec::new();
-    for (at, r) in reads.iter().enumerate() {
-        let after: Vec<String> = reads[at + 1..]
-            .iter()
-            .flat_map(|n| tokens(&n.shown))
-            .collect();
+    for (r, after) in with_after(&reads) {
         if grammars.iter().any(|g| {
             (says_bot_forgets(&r.shown, g)
                 && forgets_a_kept(&r.shown, &after, &kept, g.forget_verb, g))
@@ -277,11 +285,7 @@ pub fn unshown(text: &str, lang: BotLang) -> Vec<Fault> {
         return Vec::new();
     }
     let mut faults = Vec::new();
-    for (at, r) in reads.iter().enumerate() {
-        let after: Vec<String> = reads[at + 1..]
-            .iter()
-            .flat_map(|n| tokens(&n.shown))
-            .collect();
+    for (r, after) in with_after(&reads) {
         let record = grammars
             .iter()
             .any(|g| says_bot_forgets(&r.shown, g) && forgets_a_record(&r.shown, &after, g));

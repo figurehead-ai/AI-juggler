@@ -7,7 +7,9 @@
 
 use std::sync::Arc;
 
-use juggler_core::storage::memory::{Actor, NewEvent, NewTurn, SecretScan, Stream};
+use juggler_core::storage::memory::{
+    Actor, ChatHistory, MemoryError, NewEvent, NewTurn, SecretScan, Stream,
+};
 
 use super::dto::{
     BotAskInput, BotCountInfo, BotFoundInfo, BotOutcome, BotPageInfo, BotPastReminder,
@@ -532,19 +534,9 @@ pub fn bot_clear_impl(state: &Arc<AppState>) -> AppResult<u32> {
 pub fn bot_wrong_impl(state: &Arc<AppState>, turn: &str, wrong: bool) -> AppResult<()> {
     let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
     let chat = storage.chat();
-    let Some(kept) = chat.turn(turn).map_err(memory_error)? else {
-        return Err(AppError::Validation {
-            subject: "bot",
-            message: "no_such_turn".to_owned(),
-        });
-    };
-    let mut meta: Meta = serde_json::from_str(&kept.entities).unwrap_or_default();
+    let mut meta = kept_meta(&chat, turn)?;
     meta.flagged = wrong;
-    chat.annotate(
-        turn,
-        &serde_json::to_string(&meta).unwrap_or_else(|_| "{}".to_owned()),
-    )
-    .map_err(memory_error)?;
+    keep_meta(&chat, turn, &meta).map_err(memory_error)?;
     let now = state.notifier.clock().now;
     let what = if wrong { "wrong" } else { "wrong_undone" };
     let mut event = NewEvent::new(now, Stream::Feedback, what, Actor::User);
@@ -566,22 +558,12 @@ pub fn bot_wrong_impl(state: &Arc<AppState>, turn: &str, wrong: bool) -> AppResu
 pub fn bot_card_closed_impl(state: &Arc<AppState>, turn: &str) -> AppResult<()> {
     let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
     let chat = storage.chat();
-    let Some(kept) = chat.turn(turn).map_err(memory_error)? else {
-        return Err(AppError::Validation {
-            subject: "bot",
-            message: "no_such_turn".to_owned(),
-        });
-    };
-    let mut meta: Meta = serde_json::from_str(&kept.entities).unwrap_or_default();
+    let mut meta = kept_meta(&chat, turn)?;
     if meta.card.take().is_none() {
         return Ok(());
     }
     meta.carried = None;
-    chat.annotate(
-        turn,
-        &serde_json::to_string(&meta).unwrap_or_else(|_| "{}".to_owned()),
-    )
-    .map_err(memory_error)?;
+    keep_meta(&chat, turn, &meta).map_err(memory_error)?;
     let now = state.notifier.clock().now;
     super::open_card::append_closed(&storage, now, turn, "keep_it").map_err(memory_error)?;
     Ok(())
@@ -591,6 +573,40 @@ pub fn bot_card_closed_impl(state: &Arc<AppState>, turn: &str) -> AppResult<()> 
 /// turn keeps the reminder's id, so read back it says it set one and opens
 /// it. A turn that drafted none (or is gone) is left as it is.
 pub fn reminder_set(state: &Arc<AppState>, turn: &str, schedule: &str) {
+    change_meta(state, turn, |meta| {
+        if meta.remind.is_none() {
+            return false;
+        }
+        meta.remind = Some(BotPastReminder {
+            set: Some(schedule.to_owned()),
+        });
+        true
+    });
+}
+
+/// `turn`'s kept meta; a turn that isn't kept is refused.
+fn kept_meta(chat: &ChatHistory<'_>, turn: &str) -> AppResult<Meta> {
+    let Some(kept) = chat.turn(turn).map_err(memory_error)? else {
+        return Err(AppError::Validation {
+            subject: "bot",
+            message: "no_such_turn".to_owned(),
+        });
+    };
+    Ok(serde_json::from_str(&kept.entities).unwrap_or_default())
+}
+
+/// `meta` kept on `turn`.
+fn keep_meta(chat: &ChatHistory<'_>, turn: &str, meta: &Meta) -> Result<(), MemoryError> {
+    chat.annotate(
+        turn,
+        &serde_json::to_string(meta).unwrap_or_else(|_| "{}".to_owned()),
+    )
+}
+
+/// 0.5.11: `turn`'s meta as `change` leaves it, kept when it says so; a
+/// lock, a read or a write that fails changes nothing (the turn shows as
+/// it was).
+pub(super) fn change_meta(state: &AppState, turn: &str, change: impl FnOnce(&mut Meta) -> bool) {
     let Ok(storage) = state.storage.lock() else {
         return;
     };
@@ -599,16 +615,9 @@ pub fn reminder_set(state: &Arc<AppState>, turn: &str, schedule: &str) {
         return;
     };
     let mut meta: Meta = serde_json::from_str(&kept.entities).unwrap_or_default();
-    if meta.remind.is_none() {
-        return;
+    if change(&mut meta) {
+        let _ = keep_meta(&chat, turn, &meta);
     }
-    meta.remind = Some(BotPastReminder {
-        set: Some(schedule.to_owned()),
-    });
-    let _ = chat.annotate(
-        turn,
-        &serde_json::to_string(&meta).unwrap_or_else(|_| "{}".to_owned()),
-    );
 }
 
 /// D-144: Bot is AI and conversation only. A question is taken only

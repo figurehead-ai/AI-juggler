@@ -890,7 +890,7 @@ pub static EN: Grammar = Grammar {
     ],
     future: &["will", "shall", "'ll", "going to"],
     pointer: &["following"],
-    memory_word: &["memory", "memories", "note", "notes"],
+    memory_word: crate::features::ai::world::pack::MEMORY_WORDS_EN,
     points_back: &[
         "forget",
         "remove",
@@ -1170,7 +1170,7 @@ pub static DE: Grammar = Grammar {
     ],
     future: &["wird", "werde", "werden", "wirst"],
     pointer: &["folgende", "folgendes", "folgenden"],
-    memory_word: &["erinnerung", "erinnerungen", "notiz", "notizen"],
+    memory_word: crate::features::ai::world::pack::MEMORY_WORDS_DE,
     points_back: &[
         "vergiss",
         "vergessen",

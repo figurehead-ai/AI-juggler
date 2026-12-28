@@ -107,6 +107,12 @@ ALLOWED = (
     "crate::features::bot::memory::asks_to_keep",
     # 0.5.11: `remember`'s typed kind of memory (a plain enum, no read).
     "crate::features::bot::memory::Slot",
+    # 0.5.11: the labels a told memory's kind is also found by ("name",
+    # "namen", "sprache"), for `forget`'s German asks (constant data).
+    "crate::features::bot::memory::labels_of",
+    # 0.5.11: whether the user's message asks Bot not to forget something,
+    # for `forget`'s refusal when nothing matches (pure text).
+    "crate::features::bot::search::asks_not_to_forget",
     # 0.5.6: the smart context's seeding: a section's label against the
     # question's words and where the user is (pure, no read).
     "crate::features::bot::seed",
@@ -245,6 +251,10 @@ ALLOWED = (
     "crate::features::ai::world::pack::kind",
     "crate::features::ai::world::pack::NodeKind",
     "crate::features::ai::world::pack::ActForms",
+    # 0.5.11: what a told memory goes by, per language, beside the memory
+    # and note rows (constant data), for the forget card's check.
+    "crate::features::ai::world::pack::MEMORY_WORDS_EN",
+    "crate::features::ai::world::pack::MEMORY_WORDS_DE",
     # The denial check's route words for a feature of Bot's own (a constant).
     "crate::features::bot::features::BY_TELLING_ME",
     # A draft's language by its own words (pure text).
@@ -283,6 +293,9 @@ READER_ALLOWED = ALLOWED + (
     # 0.5.9 (must 66): the reports' set times and days, read only.
     "crate::features::bot::features::report_schedule",
     "crate::features::bot::memory::row_of",
+    # 0.5.11: one memory's words as they stand now, by its key, for an open
+    # forget card's memories past the capped list (a read of Bot's own store).
+    "crate::features::bot::memory::current",
     # 0.5.9 (AJ-E3873): the user's card from the kept notes: a record's
     # info and the name's key (pure), the card's lines (pure, from read
     # data).

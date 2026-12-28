@@ -193,23 +193,14 @@ pub fn carry_onto(state: &Arc<AppState>, turn: &str, open: Option<&OpenCard>) {
     if !stays_open(&open.card) {
         return;
     }
-    let Ok(storage) = state.storage.lock() else {
-        return;
-    };
-    let chat = storage.chat();
-    let Ok(Some(kept)) = chat.turn(turn) else {
-        return;
-    };
-    let mut meta: Meta = serde_json::from_str(&kept.entities).unwrap_or_default();
-    if meta.card.is_some() {
-        return;
-    }
-    meta.card = Some(open.card.clone());
-    meta.carried = Some(Carried::default());
-    let _ = chat.annotate(
-        turn,
-        &serde_json::to_string(&meta).unwrap_or_else(|_| "{}".to_owned()),
-    );
+    super::commands::change_meta(state, turn, |meta| {
+        if meta.card.is_some() {
+            return false;
+        }
+        meta.card = Some(open.card.clone());
+        meta.carried = Some(Carried::default());
+        true
+    });
 }
 
 /// Logs the card on `turn` closed, with `why` (`forgotten`, `kept`,

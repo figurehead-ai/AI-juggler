@@ -588,3 +588,18 @@ fn the_screen_reads_its_rows_and_words_from_the_registry() {
         );
     }
 }
+
+/// 0.5.11: the English words a told memory goes by are exactly the
+/// `memory` and `note` rows' word and plural (the forget card's check
+/// reads them from here, never a list of its own).
+#[test]
+fn memory_words_are_the_memory_and_note_rows_words() -> Result<(), Box<dyn std::error::Error>> {
+    let mut words = Vec::new();
+    for name in ["memory", "note"] {
+        let row = kind(name).ok_or("no such kind")?;
+        words.push(row.word.to_lowercase());
+        words.push(row.plural.to_owned());
+    }
+    assert_eq!(MEMORY_WORDS_EN, words.as_slice());
+    Ok(())
+}

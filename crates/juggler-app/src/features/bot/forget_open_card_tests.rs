@@ -20,6 +20,15 @@ fn kept_count(state: &Arc<AppState>) -> Out<usize> {
     Ok(crate::features::bot::memory::list(state)?.items.len())
 }
 
+/// The card `shown`'s Forget button pressed on its first memory; the
+/// card's keys.
+fn button_forgets(state: &Arc<AppState>, shown: &BotTurnInfo) -> Out<Vec<String>> {
+    let keys = card_keys(shown);
+    let key = keys.first().ok_or("no memory on the card")?;
+    crate::features::bot::memory::forget(state, key)?;
+    Ok(keys)
+}
+
 fn ask(state: &Arc<AppState>, question: &str, script: Vec<ScriptStep>) -> Out<BotTurnInfo> {
     Ok(crate::features::bot::commands::bot_ask_with(
         state,
@@ -289,9 +298,8 @@ fn shown_for(notes: &[&str], words: &str) -> Out<(tempfile::TempDir, Arc<AppStat
 fn forgotten_by_the_button_the_card_is_not_carried_on() -> Out<()> {
     for restart in [false, true] {
         let (dir, state, shown) = shown_for(&[KEPT], "release")?;
-        let keys = card_keys(&shown);
+        let keys = button_forgets(&state, &shown)?;
         assert_eq!(keys.len(), 1, "one on the card: {shown:?}");
-        crate::features::bot::memory::forget(&state, &keys[0])?;
         let state = restarted(&dir, state, restart);
         let fake = Fake::steps(vec![ScriptStep::answer(&[("Here it is.", &[])], true)]);
         let next = crate::features::bot::commands::bot_ask_with(
@@ -319,9 +327,8 @@ fn forgotten_by_the_button_the_card_is_not_carried_on() -> Out<()> {
 fn after_the_button_another_forget_shows_its_card() -> Out<()> {
     for restart in [false, true] {
         let (dir, state, shown) = shown_for(&[KEPT, "work starts at nine"], "release")?;
-        let keys = card_keys(&shown);
+        let keys = button_forgets(&state, &shown)?;
         assert_eq!(keys.len(), 1, "one on the card: {shown:?}");
-        crate::features::bot::memory::forget(&state, &keys[0])?;
         let state = restarted(&dir, state, restart);
         let _ = words_only("what's running?", &state)?;
         let other = ask(
