@@ -1,5 +1,7 @@
 # Bot conversation bank: personas, questions and conversations
 
+> **Working on Bot? Read [How we make Bot better](../../design/bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 A test bank for every Bot capability, built from five research-backed user profiles. It covers what each person would really type to Bot, in their own words, on the screen they'd be on, and what a good human-assistant answer looks like.
 
 The bar is the maintainer's: **"talking to Bot should feel like talking to a human assistant"** (I9). Every Bot change is also measured against `docs/design/bot-north-star.md` (I4): smart context with the current screen on top, a world model, graph memory, and the model reasoning on every engine. There is no keyword routing, and the loop is never switched off. This bank tests what the user sees. It never prescribes routing.

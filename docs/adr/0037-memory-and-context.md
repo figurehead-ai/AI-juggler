@@ -1,5 +1,7 @@
 # ADR-0037: One memory and context system for Chat now and the 0.6 bot later: a supersede-only store, live facts over stored ones, one assembler with per-job budgets, and an append-only log
 
+> **Working on Bot? Read [How we make Bot better](../design/bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 **Status:** Accepted (2026-11-18, the coordinating session), with §1.8's backup rule (D-133's backup ruling) in place of the proposal that memory never travels in a backup. ADR-0036's building waits on this ADR's store and log (Order of work, step 1).
 **Date:** 2026-11-18
 **Deciders:** Opus (design); the coordinating session (review); the maintainer (D-133, and the open question at the end)

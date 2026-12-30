@@ -9,11 +9,11 @@
 
 **Never, ever, use deterministic functionality to decide how Bot thinks.**
 
-The only way to make Bot more accurate and better is to **guide the model**: the right context at the right time, the right world model, memory, tools and information.
+The only way to make Bot more accurate and better is to **guide the model**: the right context at the right time, the right world model, memory, tools and information. [How we make Bot better](bot-strategy.md) is the strategy, and every change to Bot follows it.
 
 - **Nothing before the model decides the answer.** No canned answers, no routing by keywords, no word lists or conditions on the question's words.
 - **Nothing after the model decides the answer.** No code checks whether it is right, scores it, refuses it, sends it back, rewrites it or swaps it. A check at the back is the same thing as a canned answer at the front.
-- **This holds everywhere:** in the app, its logs, its tests and its gates. Whether an answer is good is judged by people or AI models who reason over the answer and its log.
+- **Checking belongs to testing only.** There, people or AI models judge an answer by reasoning over it and its log. It shows us what to improve in what the model was given, and never becomes part of the engine.
 - **A wrong answer means Bot was guided wrongly.** Find what was missing, late or unclear in its context, world model, memory, tools or reasoning questions, and fix that. Never add a rule.
 - **Code that breaks this rule is deleted when it's found.** It isn't queued, softened, moved or kept for testing.
 - **Around an answer, code may only** mask secrets, run the tool the model called, link the records it names, lay out its words, and handle a reply that is empty, failed or cut off.

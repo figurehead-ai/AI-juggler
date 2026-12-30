@@ -1,5 +1,7 @@
 # Bot memory v2: the registry's API (0.5.10, AJ-E3882)
 
+> **Working on Bot? Read [How we make Bot better](bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 > **What this is:** the contract the other Bot memory v2 workstreams code against (identity, events and patterns, consumers, world model, screen). The design is `bot-memory-v2.md` §3–§4; this page says what to call.
 > **Where:** `crates/juggler-app/src/features/ai/world/pack.rs` (the module, `world::pack`) and its rows in `pack/` (`kinds.rs`, `events.rs`, `facts.rs`). Everything below is `world::pack::…`.
 

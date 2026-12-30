@@ -1,5 +1,7 @@
 # Bot v3: the design from the five-angle review
 
+> **Working on Bot? Read [How we make Bot better](bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 **Status:** approved by the maintainer on 2026-12-18 (D-200). It builds out the north star (`bot-north-star.md`) in three phases, each slice its own pull request to main, measured on the gate (§3.8) before and after.
 
 
@@ -186,7 +188,12 @@ The budgets are per window: this is the 4K row, and larger windows scale up (§6
 - A structured `checks` field in the draft answers them from context, on every engine. The answers appear in "What Bot looked at" and feed back as facts. They never choose the answer.
 - Each failed must-pass or maintainer case adds a stored question on the node that failed, with its provenance. Dreaming prunes questions that are never used.
 
+**Guidelines are found the same way (D-204).** How to behave and how to format an answer are guideline nodes in the graph, linked to the kinds and the sorts of request they apply to. They are found by meaning with everything else and arrive when they apply. A short core (who Bot is, the user's language, how tools are called) is sent every time; the rest is not one long fixed prompt.
+
 ### 3.8 The gate
+
+> **Changed by D-204 (2026-12-30).** Testing judges answers and tells us which knob to turn. It isn't part of the engine, and an imperfect answer doesn't hold a release once everything designed is built and the log shows the right context, guidelines and tools reached the model. Verdicts come from AI models or people reasoning over the answer and its log, not from code.
+
 
 1. **Every must-pass row is scored** (1–87 and V1–V7). A coverage check by code fails the run on any unscored row.
 2. **Two data states per row:** its persona, and a **long-running fixture**: weeks of sessions, 30–100 memories across tiers, a name, reports with skips, and non-default schedules. The fixture is generated, never copied from real data.

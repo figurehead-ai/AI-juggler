@@ -1,5 +1,7 @@
 # Must-pass checklists: each row's facts, fixture by fixture (D-200 scoring)
 
+> **Working on Bot? Read [How we make Bot better](../../design/bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 Two blind scorers judge every case of Bot's release gate (`docs/design/bot-v3.md` §3.8). With only a row's "Must say" and "Fails if" to go on they agreed on about 79 % of cases; this file says what each row already means on each fixture, so two people judge it the same way. `scripts/qa/bot_gate.py blind` prints the checklist under each case on the scorers' sheet (D-188: judge by facts, never exact words). The braced checks an item carries (`{num 3}`) stay in this file and off the sheet: code never vouches for a reply.
 
 **The rows stay the maintainer's.** A checklist restates a row on one fixture; it never makes the row easier or harder, and it never changes a fixture's truth to fit a reply. Where the row's words name another fixture's data, "means" says the row's intent on this one. Every change to a row's own words is logged in `checklist-changes.md`.

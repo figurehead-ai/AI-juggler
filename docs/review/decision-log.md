@@ -4617,3 +4617,14 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **What code may do around an answer:** mask secrets, run the tool the model called, link the records it names, lay out its words, and handle an empty, failed or cut-off reply.
 - **How answers are judged:** by people or AI models reasoning over the answer and its log.
 - **Where:** `docs/design/bot-north-star.md` (the golden rule), `docs/design/bot-v3.md` §3.6.
+
+### D-204 — How we make Bot better: targeted context, guidelines and tools are the only knobs; the rest is up to the model (2026-12-30)
+
+- **The strategy** (the maintainer, 2026-12-30): "Only thing we can ever do for bot and model, is provide right context that is super targeted, and provide guidelines to the bot on how to behave and format responses, which again are all guidelines. Those are our only knobs to turn to optimize. Stop trying to cut corners, by hacking the responses, and policing it, those are dirty shortcut hacks."
+- **How:** "by recognizing what the prompt or question or work is about, and semantically in graphs searching our memory, world model, reasoning questions, guidelines, data, and making sure our tools we provide to the model are also capable of all of that."
+- **The order of work:** first all of the architecture is built and all needed and available smart context is properly retrieved; then the right guidelines come at the right time.
+- **When Bot is good enough:** "The rest is up to the model, and if everything we do right, and maybe still not perfect, then so be it, we release it, and think about optimizations way later." So a release waits for the architecture and for the log to show that the right context, guidelines and tools reached the model. It doesn't wait for perfect answers.
+- **Checking and validating:** "The only checking and validating you can do is during testing of it."
+- **Models:** they differ by the user's computer. "Our job is to provide the best we can, and make the models better than they are by default."
+- **What it replaces:** D-201's rule that Beta and Stable need every complaint row to pass, and the code verdicts in Bot's gate. D-202 stays: what is designed is built, with no best effort; and D-199's days of use on each channel stay.
+- **Where:** `docs/design/bot-strategy.md`, linked from every Bot design page, ADR, task file and test guide; `docs/RELEASING.md`.

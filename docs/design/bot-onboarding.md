@@ -1,5 +1,7 @@
 # Bot onboarding: setting up AI Juggler by talking to Bot
 
+> **Working on Bot? Read [How we make Bot better](bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 > **Status: approved for 0.5.10 (AJ-E3871), the coordinator's review of 2026-12-11, with its additions folded in (§4 topic 0, topic 4, §4.1, §11). Not built in 0.5.9.**
 > The maintainer's ruling, 2026-12-11: Bot should know the app's help and FAQ so it can teach the user how to use it, and offer an interactive onboarding. It asks the user about their accounts, helps them set up, configure pools and tasks, and explains how things work. Onboarding can be skipped at any point and Bot remembers that. Bot's knowledge base is always available.
 > Read with: `docs/design/bot-north-star.md` (smart context, world model, graph memory, reasoning on every engine), `docs/design/os-prompts.md` (priming), the onboarding wizard (`ui/src/components/setup/`), and the guide's knowledge base (0.5.9, below).

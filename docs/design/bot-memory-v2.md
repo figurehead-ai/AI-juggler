@@ -1,5 +1,7 @@
 # Bot memory v2: one general memory model (0.5.10)
 
+> **Working on Bot? Read [How we make Bot better](bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 > **Status:** accepted design. It is built in 0.5.10, the release that closes 0.5. The maintainer asked for it on 2026-12-14 and placed it in 0.5.10 the same day.
 > **Reads first:** `bot-north-star.md`, ADR-0037 (memory and context), ADR-0038 (world model engine), ADR-0042 (reports and observed memory), `memory-score.md`.
 > **Replaces:** the "outcome folded into an entity" model of 0.5.7 (`Op::Reinforce` on entity nodes) and the memory screen's entity rows. It amends ADR-0038 §2 (links) and §4 (dreaming). It keeps gyrus, the pack-as-data, tiers, score, the forget path and smart context's pipeline.

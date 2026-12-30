@@ -1,5 +1,7 @@
 # What each AI request carries (Bot and the digest)
 
+> **Working on Bot? Read [How we make Bot better](bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 AJ-E3829, D-160 (2026-11-30, 0.5.4). An inventory of exactly what every AI request AI Juggler makes for Bot and the digest puts in front of the model, what is hidden or masked first, and for which engine. It also lists the gaps found and what was done about each.
 
 Every engine in this build runs on the Mac: Apple's built-in model and a local GGUF model (`ai/engines/`). The `Server` engine is a stub that never gets a card. `ai::run::generate_on` passes one `Request` to whichever engine is routed, with no per-engine filtering. **D-160's rule:** an on-device engine may see the names that identify the user's things (Accounts, Apps and profiles, projects, pools, sessions, tasks, the Mac's name). No engine ever sees sign-in tokens, API keys, passwords, cookies or any process's environment.

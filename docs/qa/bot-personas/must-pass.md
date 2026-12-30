@@ -1,5 +1,7 @@
 # Questions every Bot release must pass (89)
 
+> **Working on Bot? Read [How we make Bot better](../../design/bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 Cross-persona. Each item is asked **verbatim**, typos included, on the named persona fixtures, from **at least two screens** (I4 §7). Items 1–6 are the maintainer's own words (I9); 7–8 are the maintainer's earlier reported questions (I7). Every new question the maintainer reports joins this list verbatim.
 
 **Pass** means all of these hold on every screen and fixture listed:

@@ -12,8 +12,10 @@
 1. [AGENT-HANDOVER.md](../internal/AGENT-HANDOVER.md) — state snapshot, invariants,
    claiming protocol, compaction-recovery steps.
 2. [../review/decision-log.md](../review/decision-log.md) — settled
-   decisions D-01..D-203. Do not re-litigate them; supersede only via a
+   decisions D-01..D-204. Do not re-litigate them; supersede only via a
    new recorded decision.
+   **For anything about Bot or AI, read
+   [How we make Bot better](../design/bot-strategy.md) before the task.**
 3. [TASK-CATALOG.md](TASK-CATALOG.md) — every task ID, epic, priority.
 4. The epic file for the task you claim (E1-E38 below).
 5. Source research cited inside that task (pass2/deep reports, SPEC,

@@ -1,5 +1,7 @@
 # ADR-0038: Bot's world model: a typed graph kept in memory over SQLite, built as its own open-source crate, gyrus
 
+> **Working on Bot? Read [How we make Bot better](../design/bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 **Status:** Accepted (2026-11-26, the maintainer). The name is `gyrus`. The repository goes public once the first version works inside Bot. D-150 is accepted as this ADR, and AJ-E3832 is unblocked for 0.5.2.
 **Date:** 2026-11-26
 **Deciders:** the maintainer (the engine, the open-source project and its name); Opus (design)
