@@ -614,14 +614,9 @@ fn found_late_and_started_after_the_user_came_back_it_stays_open() {
     assert_eq!(mac.quits.load(Ordering::SeqCst), 0, "no quit was asked");
 }
 
-/// A quit that doesn't take is checked, asked once more, and logged.
-#[test]
-fn a_quit_that_fails_the_first_time_is_tried_again_and_logged() {
-    let lines = Arc::new(Mutex::new(Vec::new()));
-    let mut mac = Script::new();
-    mac.fail_first = true;
-    let outcome = caught(&lines, || launched(&mac, || true));
-    assert_eq!(outcome, "refreshed");
+/// The quit of pid 42 was asked twice, took the second time, and the miss
+/// was logged as a warning.
+fn asked_twice_and_logged(mac: &Script, lines: &Mutex<Vec<String>>) {
     assert_eq!(mac.quits.load(Ordering::SeqCst), 2, "asked twice");
     assert_eq!(mac.quit_pids(), [42]);
     let lines = lines.lock().unwrap();
@@ -631,6 +626,17 @@ fn a_quit_that_fails_the_first_time_is_tried_again_and_logged() {
             .any(|line| line.starts_with("WARN") && line.contains("quit")),
         "{lines:?}"
     );
+}
+
+/// A quit that doesn't take is checked, asked once more, and logged.
+#[test]
+fn a_quit_that_fails_the_first_time_is_tried_again_and_logged() {
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let mut mac = Script::new();
+    mac.fail_first = true;
+    let outcome = caught(&lines, || launched(&mac, || true));
+    assert_eq!(outcome, "refreshed");
+    asked_twice_and_logged(&mac, &lines);
 }
 
 /// The 30 minutes between two launches for an Account are kept with AI
@@ -780,13 +786,5 @@ fn a_quit_at_exit_that_fails_is_asked_again() {
     let mut mac = Script::new();
     mac.fail_first = true;
     caught(&lines, || quit_open(&mac, Some((42, Some(1)))));
-    assert_eq!(mac.quits.load(Ordering::SeqCst), 2, "asked twice");
-    assert_eq!(mac.quit_pids(), [42]);
-    let lines = lines.lock().unwrap();
-    assert!(
-        lines
-            .iter()
-            .any(|line| line.starts_with("WARN") && line.contains("quit")),
-        "{lines:?}"
-    );
+    asked_twice_and_logged(&mac, &lines);
 }
