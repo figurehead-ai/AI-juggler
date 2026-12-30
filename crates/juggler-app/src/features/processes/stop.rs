@@ -196,10 +196,41 @@ pub fn read_now(pid: u32) -> Option<Now> {
     })
 }
 
+/// What one targeted read of a process says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Seen {
+    /// It runs, as read now.
+    Running(Now),
+    /// The read worked and it wasn't there: it has ended.
+    Gone,
+    /// The read itself failed: whether it runs can't be told.
+    Unread,
+}
+
+/// [`read_now`] as a [`Seen`].
+#[must_use]
+pub fn read_seen(pid: u32) -> Seen {
+    read_now(pid).map_or(Seen::Gone, Seen::Running)
+}
+
 /// Gathers the facts for `pid` now: its sighting (memory, else the store),
 /// the live process, its session's own processes, the ledger, the apps.
 #[must_use]
 pub fn facts_now(state: &Arc<AppState>, pid: u32, start: Option<i64>) -> Facts {
+    facts_with(state, pid, start, &read_seen)
+}
+
+/// [`facts_now`] with each process read by `read`.
+pub(crate) fn facts_with(
+    state: &Arc<AppState>,
+    pid: u32,
+    start: Option<i64>,
+    read: &dyn Fn(u32) -> Seen,
+) -> Facts {
+    let read_now = |pid: u32| match read(pid) {
+        Seen::Running(now) => Some(now),
+        Seen::Gone | Seen::Unread => None,
+    };
     let boot_id = state.ledger.boot_id().to_owned();
     let mut sighting = start.and_then(|start| state.processes.sighting(pid, start));
     // 0.5.6 finding 6: a process outside every session, as the graph
