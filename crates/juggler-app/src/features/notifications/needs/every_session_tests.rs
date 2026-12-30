@@ -1196,19 +1196,19 @@ fn a_line_turning_into_a_group_and_back_is_no_news_for_the_first() {
                 .unwrap();
         };
         assert_eq!(
-            unread_after(&mut lab, &[pier.clone()], app),
+            unread_after(&mut lab, std::slice::from_ref(&pier), app),
             [key_of(&pier)]
         );
         read_all(&lab);
         let group = format!("limit:{ACCOUNT}");
         assert_eq!(
             unread_after(&mut lab, &[pier.clone(), wharf.clone()], app),
-            [group.clone()],
+            std::slice::from_ref(&group),
             "{app:?}: news, for the second session"
         );
         read_all(&lab);
         assert!(
-            unread_after(&mut lab, &[pier.clone()], app).is_empty(),
+            unread_after(&mut lab, std::slice::from_ref(&pier), app).is_empty(),
             "{app:?}: back to one, the first's line is no news"
         );
         assert_eq!(lab.ticked().0, [key_of(&pier)]);
@@ -1338,9 +1338,7 @@ fn bots_request_says_each_sessions_need() {
     }
     // Each session's record line: its name and its need, in Needs you's
     // words; the calm one with none.
-    let world = crate::features::ai::tools::reads::Reads::world(&reads)
-        .ok()
-        .expect("Bot's records");
+    let world = crate::features::ai::tools::reads::Reads::world(&reads).expect("Bot's records");
     let line_of = |id: &str| {
         let row = world
             .sessions
