@@ -139,7 +139,7 @@
         },
         {
           "id": "limit-app-launch",
-          "text": "When a Claude app profile is closed, its account's limit reading is more than 15 minutes old and Claude Code's own usage check there finds its sign-in has ended, AI Juggler may open that profile while you're away (the screen locked, or no keyboard or mouse input for 5 minutes; when it can't tell, it counts you as here), for up to 30 seconds from the launch, at most once every 30 minutes for each account, a wait it keeps across restarts. The app fetches its own usage, and AI Juggler reads only that reading. It quits the app it opened, and nothing else, as soon as the reading arrives, at 30 seconds, or at once when you come back, and quits it if it shows up later, within 2 minutes, but only if it started before you came back. Quitting AI Juggler after it has found the app it opened quits that app first. It never opens a profile that is running or that Keep alive is on for, and never on low battery or with the lid closed. It's on unless you turn off Settings › Accounts › Usage readings › Open a closed Claude app profile to read its usage.",
+          "text": "AI Juggler may open a closed Claude app profile while you're away (the screen locked, or no keyboard or mouse input for 5 minutes), when its account's usage can't be read another way, at most once every 30 minutes for each account. The app fetches its own usage, and AI Juggler reads only that reading. It quits the app as soon as the reading arrives or you come back, and normally within about 30 seconds. It never closes an app you may have opened yourself, so in rare cases, when it can't tell, it leaves the one it opened running. It never opens a profile that is running or that Keep alive is on for, nor on low battery or with the lid closed. It's on unless you turn off Settings › Accounts › Usage readings › Open a closed Claude app profile to read its usage.",
           "tests": [
             "crates/juggler-app/src/features/quota/app_launch_tests.rs::a_launch_starts_only_while_the_user_is_away",
             "crates/juggler-app/src/features/quota/app_launch_tests.rs::away_is_locked_or_five_idle_minutes_and_back_is_input_unlocked",
@@ -163,7 +163,9 @@
             "crates/juggler-app/src/features/quota/app_launch_tests.rs::due_never_opens_a_profile_whose_running_cant_be_read",
             "crates/juggler-app/src/features/quota/app_launch_tests.rs::the_app_open_at_exit_is_quit",
             "crates/juggler-app/src/features/quota/app_launch_tests.rs::nothing_open_at_exit_does_nothing",
-            "crates/juggler-app/src/features/quota/app_launch_tests.rs::a_quit_at_exit_that_fails_is_asked_again"
+            "crates/juggler-app/src/features/quota/app_launch_tests.rs::a_quit_at_exit_that_fails_is_asked_again",
+            "crates/juggler-app/src/features/quota/app_launch_tests.rs::an_ioreg_that_fails_counts_as_a_closed_lid",
+            "crates/juggler-app/src/features/quota/app_launch_tests.rs::a_battery_that_cant_be_read_means_not_now"
           ]
         },
         {
@@ -177,35 +179,101 @@
         },
         {
           "id": "self-starts",
-          "text": "AI Juggler starts a tool, an app or itself without your click only in these cases. Keep alive, off unless you turn it on for an app (Settings › Desktop apps › Your apps, or a right-click on the app's header), starts that app again when it stops, at most 3 times in 10 minutes, and quits and starts again a profile that's running with no window. A switch that moves a session starts again the apps it quit for the move, as part of what you asked for, also when it finishes the move after a crash. Restart sessions that crash, off unless you or a launch setting turn it on (Settings › Sessions › Keep work going), starts a crashed session again, at most 3 times in 10 minutes. Reopen AI Juggler if it quits unexpectedly, on unless you turn it off there, starts AI Juggler again after a crash, at most 3 times in 10 minutes, never after you quit. When AI Juggler opens again after a quit or a crash, it resumes the sessions that run in AI Juggler without a terminal and were between turns; one that was mid-turn is marked cut off. Nothing is sent. To read limits, on the schedule above and unless the switch on that app's page is off, it runs each tool's own usage command or server: Claude Code's /usage, Codex's app-server, Kimi Code's kimi web, Grok Build's grok usage (only while Grok's own service runs), Muse Code's muse serve or muse usage, and Hermes Agent's hermes usage, and stops what it started once it answers. It may open a closed Claude app profile while you're away (above), unless you turn that off in Settings › Accounts › Usage readings. Apple's on-device AI helper runs for the AI jobs that are on, by default when Apple Intelligence is on, each job with its switch in Settings › AI › Models; on a Mac with Apple silicon and macOS 26 or later it also runs for a moment, at most every 30 seconds when the window asks which AI jobs can run, to check whether Apple Intelligence is ready, and no switch stops that. The local model helper runs only once you've downloaded a model.",
+          "text": "AI Juggler starts a tool, an app or itself without your click only in these cases:",
+          "tests": [
+            "crates/juggler-app/tests/trust.rs::every_start_is_on_the_privacy_page",
+            "crates/juggler-app/tests/trust.rs::every_tool_whose_usage_is_asked_has_its_line_on_the_privacy_page"
+          ]
+        },
+        {
+          "id": "self-start-keep-alive",
+          "text": "Keep alive starts an app you turned it on for again when it stops, at most 3 times in 10 minutes, and starts again a profile that's running with no window. Off unless you turn it on: Settings › Desktop apps › Your apps, or a right-click on the app's header.",
           "tests": [
             "crates/juggler-app/src/features/places/tests.rs::keep_alive_starts_a_stopped_place_behind_then_pauses_after_three",
             "crates/juggler-app/src/features/places/tests.rs::nothing_starts_unless_keep_alive_was_turned_on",
             "crates/juggler-app/src/features/places/tests.rs::keep_alive_restarts_a_place_that_lost_its_window_once",
+            "crates/juggler-app/tests/trust.rs::every_start_is_on_the_privacy_page"
+          ]
+        },
+        {
+          "id": "self-start-move",
+          "text": "A switch that moves a session starts again the apps it quit for the move, as part of what you asked for, also when it finishes the move after a crash. No switch of its own.",
+          "tests": [
             "crates/juggler-app/src/features/handover/moving_fault_tests.rs::an_app_asking_at_quit_is_the_persons_and_the_other_profile_starts_again",
             "crates/juggler-app/src/features/handover/moving_recover_tests.rs::a_crash_mid_quit_starts_both_apps_again_and_keeps_its_row",
+            "crates/juggler-app/tests/trust.rs::every_start_is_on_the_privacy_page"
+          ]
+        },
+        {
+          "id": "self-start-restart-sessions",
+          "text": "Restart sessions that crash starts a crashed session again, at most 3 times in 10 minutes. Off unless you or a launch setting turn it on: Settings › Sessions › Keep work going.",
+          "tests": [
             "crates/juggler-app/tests/restart_crashed.rs::off_by_default_a_crash_stays_ended",
             "crates/juggler-app/tests/restart_crashed.rs::on_it_restarts_three_times_in_ten_minutes_then_says_why",
             "crates/juggler-app/tests/restart_crashed.rs::a_launch_settings_own_choice_overrides_settings",
             "crates/juggler-app/tests/session_prefs.rs::reopening_ai_juggler_is_on_and_restarting_sessions_is_off_until_changed",
+            "crates/juggler-app/tests/trust.rs::every_start_is_on_the_privacy_page"
+          ]
+        },
+        {
+          "id": "self-start-reopen",
+          "text": "Reopen AI Juggler if it quits unexpectedly starts AI Juggler again after a crash, at most 3 times in 10 minutes, never after you quit. On unless you turn it off, in the same place.",
+          "tests": [
+            "crates/juggler-app/tests/session_prefs.rs::reopening_ai_juggler_is_on_and_restarting_sessions_is_off_until_changed",
             "crates/juggler-app/src/features/app/crash.rs::three_relaunches_in_ten_minutes_then_no_more",
             "crates/juggler-app/tests/second_launch.rs::the_watchdog_ends_with_a_clean_quit_and_starts_nothing",
+            "crates/juggler-app/tests/trust.rs::every_start_is_on_the_privacy_page"
+          ]
+        },
+        {
+          "id": "self-start-pickup",
+          "text": "When AI Juggler opens again after a quit or a crash, it resumes the sessions that run in AI Juggler without a terminal and were between turns; one that was mid-turn is marked cut off. Nothing is sent. No switch: this always happens.",
+          "tests": [
             "crates/juggler-app/tests/runtime.rs::a_session_between_turns_comes_back_driven_on_its_thread_after_a_kill",
             "crates/juggler-app/tests/runtime.rs::a_session_killed_mid_turn_says_so_and_waits_for_resume",
+            "crates/juggler-app/tests/trust.rs::every_start_is_on_the_privacy_page"
+          ]
+        },
+        {
+          "id": "self-start-usage",
+          "text": "To read limits, it runs each tool's own usage command or server, as the lines above say, and stops what it started once it answers. The switch on that app's page turns it off.",
+          "tests": [
             "crates/juggler-app/tests/claude_limits_records.rs::asking_claude_code_is_on_by_default_and_off_everywhere_when_turned_off",
             "crates/juggler-adapters/tests/kimi_usage.rs::a_started_server_answers_with_the_per_run_secret_and_is_stopped_at_once",
             "crates/juggler-adapters/tests/codex_app_server.rs::codex_usage_is_asked_of_its_own_app_server_on_the_accounts_home",
             "crates/juggler-adapters/src/grok_usage.rs::no_background_service_no_run",
             "crates/juggler-adapters/src/muse.rs::plan_usage_runs_on_the_folders_own_sign_in_backend_and_nothing_more",
             "crates/juggler-adapters/tests/hermes_adapter.rs::usage_is_hermes_own_report_only_while_signed_in",
+            "crates/juggler-app/tests/trust.rs::every_tool_whose_usage_is_asked_has_its_line_on_the_privacy_page"
+          ]
+        },
+        {
+          "id": "self-start-app-launch",
+          "text": "It may open a closed Claude app profile while you're away to read its usage, as above. Settings › Accounts › Usage readings turns it off.",
+          "tests": [
             "crates/juggler-app/src/features/quota/app_launch_tests.rs::off_means_off",
+            "crates/juggler-app/tests/trust.rs::every_start_is_on_the_privacy_page"
+          ]
+        },
+        {
+          "id": "self-start-ai-helpers",
+          "text": "Apple's on-device AI helper, and the local model helper once you've downloaded a model, run when an AI job that's on needs one, or to check whether it's ready. The jobs are on by default when Apple Intelligence is on, each with its switch in Settings › AI › Models; no switch stops the readiness check.",
+          "tests": [
             "crates/juggler-app/src/features/ai/service_tests.rs::on_a_mac_with_apple_intelligence_every_job_runs_by_default",
             "crates/juggler-app/src/features/ai/service_tests.rs::each_job_is_switched_off_by_the_user_alone",
             "crates/juggler-app/src/features/ai/service_tests.rs::nothing_is_started_before_a_query_asks",
-            "ui/src/screens/settings/ai/models-bot-card.test.tsx::D-157 (amended): every job on by default, with its model, its tests' numbers, its own switch, and no Beta anywhere",
             "crates/juggler-app/src/features/ai/engines/local/tests.rs::with_no_model_installed_there_is_no_card_and_nothing_is_started",
-            "crates/juggler-app/tests/trust.rs::every_start_is_on_the_privacy_page",
-            "crates/juggler-app/tests/trust.rs::every_tool_whose_usage_is_asked_has_its_line_on_the_privacy_page"
+            "ui/src/screens/settings/ai/models-bot-card.test.tsx::D-157 (amended): every job on by default, with its model, its tests' numbers, its own switch, and no Beta anywhere",
+            "crates/juggler-app/tests/trust.rs::every_start_is_on_the_privacy_page"
+          ]
+        },
+        {
+          "id": "self-start-versions",
+          "text": "Unless usage statistics are off, once a week it runs the installed tools' own version commands, to count the versions in use. Turning usage statistics off in Settings › Privacy stops it.",
+          "tests": [
+            "crates/juggler-stats/src/cycle_tests.rs::the_gauges_are_read_once_a_closed_week_and_never_while_off",
+            "crates/juggler-stats/src/cycle_tests.rs::off_does_nothing_and_creates_nothing",
+            "crates/juggler-app/src/usage_stats.rs::default_is_off_and_creates_nothing"
           ]
         },
         {
@@ -523,7 +591,7 @@
       "claims": [
         {
           "id": "no-ai-provider",
-          "text": "AI Juggler itself makes no requests to Anthropic, OpenAI or any other AI provider. Your tools talk to their AI providers themselves. To read limits, it can have your own tools ask theirs, through each tool's own usage command or server: Claude Code's /usage, Codex's app-server, Kimi Code's kimi web, Grok Build's grok usage, Muse Code's muse serve and Hermes Agent's hermes usage; and it can open a closed Claude app profile while you're away, so the app reads its own (see What it reads).",
+          "text": "AI Juggler itself makes no requests to Anthropic, OpenAI or any other AI provider. Your tools talk to their AI providers themselves. To read limits, it can have your own tools ask theirs, through each tool's own usage command or server: Claude Code's /usage, Codex's app-server, Kimi Code's kimi web, Grok Build's grok usage, Muse Code's muse serve or muse usage, and Hermes Agent's hermes usage; and it can open a closed Claude app profile while you're away, so the app reads its own (see What it reads).",
           "tests": [
             "crates/juggler-app/tests/trust.rs::only_the_listed_crates_can_reach_the_network",
             "crates/juggler-app/tests/trust.rs::the_app_reaches_only_its_own_addresses",

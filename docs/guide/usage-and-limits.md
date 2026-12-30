@@ -123,9 +123,8 @@ with nothing to set up:
   about a month, and a profile you only use through the Claude app keeps
   one that ends (the app signs its own sessions in, so they still work).
   **Sign in again…** there fixes it. Until then, for a Claude app
-  profile, AI Juggler may open the profile for up to 30 seconds while
-  you're away so the app reads its own usage, and quits it if it shows up
-  later (Settings › Accounts ›
+  profile, AI Juggler may open the profile while you're away, normally
+  for about 30 seconds, so the app reads its own usage (Settings › Accounts ›
   Usage readings › **Open a closed Claude app profile to read its
   usage**; see [What AI Juggler
   touches](trust.md#what-it-reads-on-your-mac-only)).

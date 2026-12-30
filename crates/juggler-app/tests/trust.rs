@@ -1260,13 +1260,13 @@ const STARTS: &[(&str, &str, &str, &str)] = &[
         "start_place(",
         "crates/juggler-app/src/features/places/mod.rs",
         "act",
-        "self-starts",
+        "self-start-keep-alive",
     ),
     (
         "restart(",
         "crates/juggler-app/src/features/places/mod.rs",
         "act",
-        "self-starts",
+        "self-start-keep-alive",
     ),
     // Your click: Open, Start, Restart, and Continue in Desktop.
     (
@@ -1298,7 +1298,7 @@ const STARTS: &[(&str, &str, &str, &str)] = &[
         "start_held(",
         "crates/juggler-app/src/features/handover/moving_real.rs",
         "start",
-        "self-starts",
+        "self-start-move",
     ),
     // A closed Claude app profile opened while you're away.
     (
@@ -1312,39 +1312,39 @@ const STARTS: &[(&str, &str, &str, &str)] = &[
         "spawn_watchdog(",
         "crates/juggler-app/src/features/app/crash.rs",
         "follow_setting",
-        "self-starts",
+        "self-start-reopen",
     ),
     (
         "spawn_watchdog_with(",
         "crates/juggler-app/src/features/app/crash.rs",
         "spawn_watchdog",
-        "self-starts",
+        "self-start-reopen",
     ),
     (
         "Command::new(",
         "crates/juggler-app/src/features/app/crash.rs",
         "spawn_watchdog_with",
-        "self-starts",
+        "self-start-reopen",
     ),
     (
         "Command::new(",
         "crates/juggler-app/src/features/app/crash.rs",
         "watch",
-        "self-starts",
+        "self-start-reopen",
     ),
     // Restart sessions that crash.
     (
         "start_again(",
         "crates/juggler-app/src/features/sessions/restart.rs",
         "restart",
-        "self-starts",
+        "self-start-restart-sessions",
     ),
     // Sessions between turns resumed after a quit or a crash; Resume clicked.
     (
         "come_back(",
         "crates/juggler-app/src/features/runtime/pickup.rs",
         "after_restart",
-        "self-starts",
+        "self-start-pickup",
     ),
     (
         "come_back(",
@@ -1370,13 +1370,13 @@ const STARTS: &[(&str, &str, &str, &str)] = &[
         "launch_checked(",
         "crates/juggler-app/src/features/ai/engines/helper.rs",
         "start_checked",
-        "self-starts",
+        "self-start-ai-helpers",
     ),
     (
         "launch_checked(",
         "crates/juggler-app/src/features/ai/engines/helper.rs",
         "launch",
-        "self-starts",
+        "self-start-ai-helpers",
     ),
 ];
 
