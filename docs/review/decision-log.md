@@ -4607,3 +4607,13 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - If the design itself looks wrong, the measurement goes to the maintainer; the design is never changed quietly.
   - It holds for all of Bot v3, not only question 1, and goes into every brief.
 - **Where:** `docs/design/bot-v3.md`, `docs/design/bot-north-star.md`; Bot evaluations in `docs/RELEASING.md`.
+
+### D-203 — Bot's golden rule: no deterministic functionality ever decides how Bot thinks (2026-12-30)
+
+- **The ruling** (the maintainer, 2026-12-30): "You will never, ever, use deterministic functionality to decide how bot thinks. End of story. The way we make our bot accurate and better is by guiding it by providing right context at the right time, by providing right world model, memory, tools, and information it needs at the right time. That is the only way we can help." It is Bot's north star, "never ever to be broken".
+- **Why:** code had grown behind the model that compared every answer with the given lines and refused it or sent it back. In one round of nine answers it emptied four correct ones. The maintainer: "checking if answer is right with some pre-deterministic list is same if you just answered it that way. Instead of putting it up front you put up at the back, but it is the same thing."
+- **What it replaces:** `bot-v3.md` §3.6's hard checks, notes, redrafts and kept checks; its §6 item 9; the north star's "Check" step; and every later ruling built on them. The code is deleted, not switched off, moved to the log or kept for tests.
+- **What it covers:** both sides of the model. In front: canned answers, keyword routing, word lists and conditions on the question's words. Behind: checking, scoring, refusing, sending back, rewriting or swapping an answer.
+- **What code may do around an answer:** mask secrets, run the tool the model called, link the records it names, lay out its words, and handle an empty, failed or cut-off reply.
+- **How answers are judged:** by people or AI models reasoning over the answer and its log.
+- **Where:** `docs/design/bot-north-star.md` (the golden rule), `docs/design/bot-v3.md` §3.6.
