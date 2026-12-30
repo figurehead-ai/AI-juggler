@@ -392,7 +392,7 @@ pub fn follow(
 
 /// Whether a process found late, started at `start` (epoch seconds, as
 /// `ps` tells it), is the one the launch at `launched` opened: it started
-/// close to the launch ([`CLOSE`]) and surely by `quiet`, up to when every
+/// close to the launch (`CLOSE`) and surely by `quiet`, up to when every
 /// look found the user not back, so before they could have opened it
 /// themselves. `None`: its start isn't known.
 #[must_use]
@@ -501,7 +501,7 @@ fn known(mac: &dyn Watch, pid: u32, start: Option<i64>) -> Option<bool> {
 }
 
 /// AI Juggler quitting: the app a launch opened and watches now is quit
-/// first, by the same rule ([`quit`]). After a crash nothing runs here,
+/// first, by the same rule (`quit`). After a crash nothing runs here,
 /// and it's left alone.
 pub fn before_exit(state: &Arc<AppState>) {
     let open = OPEN.lock().ok().and_then(|open| *open);
