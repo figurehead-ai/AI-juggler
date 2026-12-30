@@ -86,10 +86,14 @@ pub fn inside(home: &Path, whose: &Whose) -> bool {
         .any(|field| roots.iter().any(|root| names(field, root)))
 }
 
-/// One process's [`Whose`], read now; `None` when it's gone.
+/// One process's [`Whose`], read now; `None` when it's gone or couldn't
+/// be read (then it counts as outside the lab: never touched).
 #[must_use]
 pub fn read(pid: u32) -> Option<Whose> {
-    let exe = super::stop::read_now(pid)?.exe;
+    let super::stop::Seen::Running(now) = super::stop::read_now(pid) else {
+        return None;
+    };
+    let exe = now.exe;
     let (_, cwd) = juggler_supervisor::live_details(pid).unwrap_or_default();
     Some(Whose {
         exe,

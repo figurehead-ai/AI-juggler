@@ -1223,6 +1223,12 @@ pub fn live_tick_on(
         scanner.remember(remembered);
         scanner.forget(&state.conversations.take_ended());
         let model = scanner.tick(os, &adapters, &profiles, home, std::time::Instant::now());
+        // No listing has worked yet: this is no look, so nothing is kept
+        // or told. The first look that reads the Mac is the one that sees
+        // what was open all along ([`seen`]), never a later one.
+        if !scanner.has_read() {
+            return Ok(false);
+        }
         (model, scanner.take_apps())
     };
     // AJ-E2311 item 6: what ended while it looked is never written back.

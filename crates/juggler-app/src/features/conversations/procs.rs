@@ -211,6 +211,19 @@ impl Kept {
     }
 }
 
+/// Whether a read of processes (`table`, by pid) can be a look at the Mac
+/// running this app (`me`): AI Juggler always runs, so a read without it
+/// (an empty one: the listing failed) is no look, and a gone pid can't be
+/// told from it. A lab's table keeps this app too
+/// ([`crate::lab_scope::keep_in`]).
+#[must_use]
+pub fn sees<V, S: std::hash::BuildHasher>(
+    table: &std::collections::HashMap<u32, V, S>,
+    me: u32,
+) -> bool {
+    table.contains_key(&me)
+}
+
 /// Only these processes, as they are now (liveness and start times; a
 /// gone pid is absent).
 #[must_use]
