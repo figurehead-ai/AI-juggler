@@ -357,6 +357,18 @@ mod tests {
         }
     }
 
+    /// The Privacy page names the folders macOS keeps for the app by its
+    /// bundle id (the web view's data); Nightly's carry `.nightly`.
+    #[test]
+    fn the_bundle_ids_name_the_folders_macos_keeps() {
+        assert_eq!(Edition::Main.identifier(), "ai.figurehead.juggler");
+        assert_eq!(
+            Edition::Nightly.identifier(),
+            "ai.figurehead.juggler.nightly"
+        );
+        assert_eq!(Edition::Nightly.data_dir_name(), "AI Juggler Nightly");
+    }
+
     #[test]
     fn ai_juggler_keeps_its_existing_folder_keychain_items_and_port() {
         // Installs from before editions carry on with no migration.

@@ -134,3 +134,19 @@ fn a_scrollback_saved_above_the_maximum_reads_as_the_maximum() {
         settings_policy::TERMINAL_SCROLLBACK_DEFAULT
     );
 }
+
+/// The Privacy page's list of what starts by itself: on a fresh Mac,
+/// Reopen AI Juggler if it quits unexpectedly is on and Restart sessions
+/// that crash is off, as the screen shows them and as the restarter and
+/// the watchdog read them.
+#[test]
+fn reopening_ai_juggler_is_on_and_restarting_sessions_is_off_until_changed() {
+    let work = tempfile::tempdir().unwrap();
+    let state = app_state(work.path());
+    let shown = settings_policy::session_prefs_get_impl(&state).unwrap();
+    assert!(shown.reopen_after_crash);
+    assert!(!shown.restart_on_crash);
+    let read = settings_policy::always_on(&state.storage.lock().unwrap());
+    assert!(read.reopen_after_crash);
+    assert!(!read.restart_on_crash);
+}

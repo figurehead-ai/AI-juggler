@@ -13,8 +13,9 @@ there, its sessions (all of them, then the open ones), its tasks, and its
 tokens this week. **Search projects** finds one by name or folder. **Pin to
 top** keeps a project first.
 
-To see the list on the left by project instead of by app, choose **View** ›
-**Group by** › **Project**. See [What's open](whats-open.md#view).
+To see the list on the left by project instead of by app, choose
+**Project** in the switch under its search box. See
+[What's open](whats-open.md#view).
 
 ## Start a new project
 
@@ -40,6 +41,12 @@ Click a project's name anywhere to open its page. Its tabs:
 
 When two sessions work in the same checkout, the page warns that their
 edits can collide, and suggests giving the next one its own worktree.
+
+On **Overview**, **The checkout** counts what isn't committed, such as
+"3 files not committed" and "2 changed, 1 new", but doesn't list the
+files or show what changed in them. **Open in editor** (or **Copy its
+path**) takes you there to look. What one turn changed is on its post in
+[Home's feed](home-feed.md#what-a-post-shows).
 
 ## Projects on another disk
 

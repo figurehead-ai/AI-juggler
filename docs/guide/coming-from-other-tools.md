@@ -13,8 +13,8 @@ Claude Squad runs each session in its own git worktree, under
 
 - **Your sessions:** they're ordinary Claude Code and Codex conversations,
   so AI Juggler lists them like any other session, and under their projects
-  when you choose **View** › **Group by** › **Project**. Each row shows its
-  branch, which carries the session's name.
+  when you choose **Project** in the switch under the list's search box.
+  Each row shows its branch, which carries the session's name.
 - **Their worktrees:** each one is grouped with its repository. Claude
   Squad removes a worktree when you pause or kill its session. AI Juggler
   reads which repository each worktree belongs to from Claude Squad's own
@@ -85,6 +85,19 @@ rewriting `~/.claude/settings.json` (or Codex's `config.toml` and
   whole file, turn measuring off and on again in AI Juggler to put it back.
 
 ## Something missing?
+
+What doesn't come across, in one place:
+
+- **Claude Squad:** its tmux sessions. One still running there keeps
+  running; stop it there, then **Continue as CLI** on its row.
+- **Vibe Kanban:** the board, its tasks and their reviews.
+- **Crystal:** its own session names; rows show the branch and what the
+  session was about.
+- **cc-switch:** its stored keys, which AI Juggler never reads, and the
+  split by AI provider: one setup is one app, whichever AI provider it
+  uses.
+- **From every one of them:** their sign-in and key files, and any
+  setting beyond what's listed above for each tool.
 
 Tell us which tool you came from and what didn't come across, in
 [Discussions](https://github.com/figurehead-ai/AI-juggler/discussions).

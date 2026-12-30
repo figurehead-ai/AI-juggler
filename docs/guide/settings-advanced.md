@@ -30,6 +30,11 @@ apps you add from now on (tidying after a crash always starts off), and
 AI Juggler's own records of each app's sessions on this Mac: how many
 sessions, status changes and search-index lines. It also shows how much
 room your tools' own transcripts take; AI Juggler never removes those.
+Its own records are counted here, not measured: no screen gives their
+total size. Some parts show their own: the local cache under
+[Local cache](#local-cache), the index of **Search the words of every
+session** in Settings › Privacy, and the debug logs below; **Back up
+now** says how big its file is.
 
 **Keep records for** is **Forever** (the default) or a number of days.
 Nothing is removed by time: picking a time removes nothing by itself.

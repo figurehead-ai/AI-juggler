@@ -38,6 +38,7 @@ use juggler_core::model::{Account, SessionStatus};
 
 use crate::commands::lock_storage_arc;
 use crate::features::conversations::dto::ConversationInfo;
+use crate::features::conversations::procs::sees;
 use crate::features::conversations::scan::{LiveEntry, LiveModel, Os};
 use crate::features::places::DesktopApps;
 use crate::features::places::book::KnownPlace;
@@ -202,15 +203,6 @@ impl<'a> ThisMac<'a> {
     }
 }
 
-/// Whether `table` can be a look at the Mac running this app (`me`): AI
-/// Juggler always runs, so a table without it (an empty one: the listing
-/// failed) is no look. A lab's table keeps this app too
-/// ([`crate::lab_scope::keep_in`]).
-#[must_use]
-pub fn sees(table: &crate::features::conversations::procs::Table, me: u32) -> bool {
-    table.contains_key(&me)
-}
-
 impl Os for ThisMac<'_> {
     fn table(&self) -> crate::features::conversations::procs::Table {
         let table = self.state.places.table();
@@ -222,6 +214,16 @@ impl Os for ThisMac<'_> {
 
     fn some(&self, pids: &[u32]) -> crate::features::conversations::procs::Table {
         self.state.places.some(pids)
+    }
+
+    /// The real Mac's read asks for this app too, as the live look's
+    /// ([`crate::features::conversations::scan::some_with_me`]); a made-up
+    /// table can't hold it.
+    fn some_read(&self, pids: &[u32]) -> Option<crate::features::conversations::procs::Table> {
+        if self.state.places.made_up.get().is_some() {
+            return Some(self.some(pids));
+        }
+        crate::features::conversations::scan::some_with_me(|asked| self.some(asked), pids)
     }
 
     fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>> {

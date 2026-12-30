@@ -75,7 +75,7 @@ export function UsageReadingsSwitch(): JSX.Element {
     <SwitchRow
       icon={IconGauge}
       title="Open a closed Claude app profile to read its usage"
-      description="When on, a closed Claude app profile may be opened for up to 30 seconds while you're away (screen locked or idle 5 minutes), when AI Juggler can't read its usage another way. It's quit as soon as the usage arrives."
+      description="When on, a closed Claude app profile may be opened while you're away (screen locked or idle 5 minutes), when AI Juggler can't read its usage another way. It's quit as soon as the usage arrives or you come back, normally within about 30 seconds, and an app you may have opened yourself is never closed."
       checked={on ?? true}
       disabled={on === null || block !== null}
       testId="usage-app-launch"

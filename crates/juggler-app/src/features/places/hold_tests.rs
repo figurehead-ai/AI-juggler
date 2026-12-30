@@ -245,3 +245,14 @@ fn a_crashed_moves_hold_keeps_the_profile_closed() {
     assert_eq!(refused.as_deref(), Some(UNFINISHED));
     drop(MoveHold::take(&state, std::slice::from_ref(&id), "m-crashed").unwrap());
 }
+
+/// The Privacy page: what a switch that moves a session keeps is in one
+/// folder beside each edition's own, the same name for every AI Juggler on
+/// this Mac.
+#[test]
+fn every_ai_juggler_shares_one_move_folder() {
+    assert_eq!(SHARED, "AI Juggler Shared");
+    for edition in ["AI Juggler", "AI Juggler Nightly", "AI Juggler Dev"] {
+        assert_ne!(SHARED, edition);
+    }
+}
