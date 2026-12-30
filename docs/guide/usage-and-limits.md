@@ -93,7 +93,12 @@ Your plan's 5-hour and weekly limits, as the tool itself reports them.
 
 Codex records its limits in its session logs, so AI Juggler can show them
 for every Codex session, wherever you started it, along with your credit
-balance. It shows only the limits Codex reports for your plan.
+balance. It shows only the limits Codex reports for your plan. When a
+signed-in Codex account has no reading from the last 15 minutes, AI
+Juggler also asks Codex's own app-server for it, while no Codex has its app's
+folder open (its CLI app's page, Settings,
+turns it off; see [What AI Juggler
+touches](trust.md#what-it-reads-on-your-mac-only)).
 
 ### Claude Code
 
@@ -119,7 +124,8 @@ with nothing to set up:
   one that ends (the app signs its own sessions in, so they still work).
   **Sign in again…** there fixes it. Until then, for a Claude app
   profile, AI Juggler may open the profile for up to 30 seconds while
-  you're away so the app reads its own usage (Settings › Accounts ›
+  you're away so the app reads its own usage, and quits it if it shows up
+  later (Settings › Accounts ›
   Usage readings › **Open a closed Claude app profile to read its
   usage**; see [What AI Juggler
   touches](trust.md#what-it-reads-on-your-mac-only)).

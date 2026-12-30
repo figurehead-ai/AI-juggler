@@ -1223,6 +1223,344 @@ fn the_switch_scan_sees_through_comments_and_strings() {
 }
 
 // ---------------------------------------------------------------------
+// What starts by itself
+
+/// The calls that start a tool, an app or AI Juggler itself, and where
+/// each is looked for: every shipped file of the app and the adapters
+/// (`""`), or one folder or file (a name too common to look for
+/// everywhere, or every such call in that file).
+const START_CALLS: &[(&str, &str)] = &[
+    ("start_place(", ""),
+    ("start_hidden(", ""),
+    ("start_held(", ""),
+    ("places::restart(", ""),
+    ("restart(", "crates/juggler-app/src/features/places/"),
+    ("spawn_watchdog(", ""),
+    ("spawn_watchdog_with(", ""),
+    (
+        "Command::new(",
+        "crates/juggler-app/src/features/app/crash.rs",
+    ),
+    ("run_reading(", ""),
+    ("spawn(", "crates/juggler-adapters/src/kimi_usage.rs"),
+    ("launch_checked(", ""),
+    ("come_back(", ""),
+    (
+        "start_again(",
+        "crates/juggler-app/src/features/sessions/restart.rs",
+    ),
+];
+
+/// Every place one of those calls may be made: the call, the file, the
+/// function it's in, and the Privacy page's line that says so (a claim
+/// id in `ui/src/lib/trust-claims.json`).
+const STARTS: &[(&str, &str, &str, &str)] = &[
+    // Keep alive: an app that stopped, and a profile with no window.
+    (
+        "start_place(",
+        "crates/juggler-app/src/features/places/mod.rs",
+        "act",
+        "self-starts",
+    ),
+    (
+        "restart(",
+        "crates/juggler-app/src/features/places/mod.rs",
+        "act",
+        "self-starts",
+    ),
+    // Your click: Open, Start, Restart, and Continue in Desktop.
+    (
+        "start_place(",
+        "crates/juggler-app/src/features/places/mod.rs",
+        "open",
+        "profile-start-folder",
+    ),
+    (
+        "start_place(",
+        "crates/juggler-app/src/features/places/mod.rs",
+        "restart",
+        "profile-start-folder",
+    ),
+    (
+        "restart(",
+        "crates/juggler-app/src/features/places/commands.rs",
+        "places_restart",
+        "profile-start-folder",
+    ),
+    (
+        "start_place(",
+        "crates/juggler-app/src/features/places/handoff.rs",
+        "start",
+        "desktop-handoff",
+    ),
+    // A switch's move reopening the apps it quit.
+    (
+        "start_held(",
+        "crates/juggler-app/src/features/handover/moving_real.rs",
+        "start",
+        "self-starts",
+    ),
+    // A closed Claude app profile opened while you're away.
+    (
+        "start_hidden(",
+        "crates/juggler-app/src/features/quota/app_launch.rs",
+        "run",
+        "limit-app-launch",
+    ),
+    // Reopen AI Juggler if it quits unexpectedly: the watchdog and its relaunch.
+    (
+        "spawn_watchdog(",
+        "crates/juggler-app/src/features/app/crash.rs",
+        "follow_setting",
+        "self-starts",
+    ),
+    (
+        "spawn_watchdog_with(",
+        "crates/juggler-app/src/features/app/crash.rs",
+        "spawn_watchdog",
+        "self-starts",
+    ),
+    (
+        "Command::new(",
+        "crates/juggler-app/src/features/app/crash.rs",
+        "spawn_watchdog_with",
+        "self-starts",
+    ),
+    (
+        "Command::new(",
+        "crates/juggler-app/src/features/app/crash.rs",
+        "watch",
+        "self-starts",
+    ),
+    // Restart sessions that crash.
+    (
+        "start_again(",
+        "crates/juggler-app/src/features/sessions/restart.rs",
+        "restart",
+        "self-starts",
+    ),
+    // Sessions between turns resumed after a quit or a crash; Resume clicked.
+    (
+        "come_back(",
+        "crates/juggler-app/src/features/runtime/pickup.rs",
+        "after_restart",
+        "self-starts",
+    ),
+    (
+        "come_back(",
+        "crates/juggler-app/src/features/runtime/pickup.rs",
+        "resume_impl",
+        "runtime-launch",
+    ),
+    // Claude Code's /usage, and Kimi Code's kimi web.
+    (
+        "run_reading(",
+        "crates/juggler-app/src/features/quota/probe.rs",
+        "run",
+        "limit-check",
+    ),
+    (
+        "spawn(",
+        "crates/juggler-adapters/src/kimi_usage.rs",
+        "self_started",
+        "kimi-usage",
+    ),
+    // The on-device AI helpers.
+    (
+        "launch_checked(",
+        "crates/juggler-app/src/features/ai/engines/helper.rs",
+        "start_checked",
+        "self-starts",
+    ),
+    (
+        "launch_checked(",
+        "crates/juggler-app/src/features/ai/engines/helper.rs",
+        "launch",
+        "self-starts",
+    ),
+];
+
+fn claim_ids() -> BTreeSet<String> {
+    claims()
+        .groups
+        .into_iter()
+        .flat_map(|group| group.claims)
+        .map(|claim| claim.id)
+        .collect()
+}
+
+/// Everything that starts a tool, an app or AI Juggler itself without a
+/// click is on the Privacy page: each start call is made only where
+/// [`STARTS`] says, and each place names a line that's there. A new
+/// caller fails until it's listed with its line.
+#[test]
+fn every_start_is_on_the_privacy_page() {
+    let root = repo();
+    let mut found = BTreeSet::new();
+    for krate in ["juggler-app", "juggler-adapters"] {
+        for (path, text) in shipped(krate) {
+            let file = path
+                .strip_prefix(&root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            let code = code_only(&text);
+            let functions = functions(&code);
+            for (call, scope) in START_CALLS {
+                if !file.starts_with(scope) {
+                    continue;
+                }
+                let mut from = 0;
+                while let Some(found_at) = code[from..].find(call) {
+                    let at = from + found_at;
+                    from = at + call.len();
+                    let before = code[..at].chars().next_back();
+                    if before.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                        || code[..at].trim_end().ends_with("fn")
+                    {
+                        continue;
+                    }
+                    // The innermost function it's in.
+                    let caller = functions
+                        .iter()
+                        .filter(|(_, body)| {
+                            let start = body.as_ptr() as usize - code.as_ptr() as usize;
+                            start <= at && at < start + body.len()
+                        })
+                        .min_by_key(|(_, body)| body.len())
+                        .map(|(name, _)| name.clone())
+                        .unwrap_or_default();
+                    found.insert(((*call).to_owned(), file.clone(), caller));
+                }
+            }
+        }
+    }
+    let listed: BTreeSet<(String, String, String)> = STARTS
+        .iter()
+        .map(|(call, file, function, _)| {
+            (
+                (*call).to_owned(),
+                (*file).to_owned(),
+                (*function).to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found, listed,
+        "a start was added, moved or removed: say it on the Privacy page and list it in STARTS"
+    );
+    let ids = claim_ids();
+    for (call, file, function, claim) in STARTS {
+        assert!(
+            ids.contains(*claim),
+            "{call} in {file}'s {function} names {claim:?}, which isn't on the Privacy page"
+        );
+    }
+}
+
+/// Each registered tool, the file its adapter's usage reads are in, and
+/// the Privacy page's lines that say how its usage is read (none: it has
+/// no usage read).
+const USAGE_READS: &[(&str, &str, &[&str])] = &[
+    (
+        "claude-code",
+        "crates/juggler-adapters/src/claude_code.rs",
+        &["limit-check", "limit-app-launch"],
+    ),
+    (
+        "codex",
+        "crates/juggler-adapters/src/codex.rs",
+        &["codex-usage"],
+    ),
+    ("opencode", "crates/juggler-adapters/src/opencode.rs", &[]),
+    (
+        "kimi-code",
+        "crates/juggler-adapters/src/kimi_code.rs",
+        &["kimi-usage"],
+    ),
+    (
+        "grok-build",
+        "crates/juggler-adapters/src/grok_build.rs",
+        &["grok-usage"],
+    ),
+    ("zcode", "crates/juggler-adapters/src/zcode.rs", &[]),
+    (
+        "muse-code",
+        "crates/juggler-adapters/src/muse.rs",
+        &["muse-usage"],
+    ),
+    (
+        "hermes-agent",
+        "crates/juggler-adapters/src/hermes.rs",
+        &["hermes-usage"],
+    ),
+];
+
+/// What makes a tool's usage read by asking it: its own usage command
+/// (`Ask::Command`), its own service (`Ask::Service`), or its desktop app
+/// opened to refresh it.
+const USAGE_ASKS: [&str; 3] = [
+    "fn limits_probe_spec(",
+    "fn plan_usage(",
+    "fn limits_app_refreshes(",
+];
+
+/// Every tool in the registry whose usage is read by asking it has its
+/// line on the Privacy page, and no other adapter file asks: a new tool,
+/// or a new usage read, fails until it's said there.
+#[test]
+fn every_tool_whose_usage_is_asked_has_its_line_on_the_privacy_page() {
+    let registry = juggler_app::state::default_registry();
+    let registered: BTreeSet<String> = registry
+        .ids()
+        .iter()
+        .filter_map(|id| registry.get(id))
+        .map(|adapter| adapter.spec().id.to_string())
+        .collect();
+    let listed: BTreeSet<String> = USAGE_READS
+        .iter()
+        .map(|(tool, _, _)| (*tool).to_owned())
+        .collect();
+    assert_eq!(
+        registered, listed,
+        "a tool was added or removed: say whether and how its usage is read"
+    );
+    let ids = claim_ids();
+    for (tool, file, lines) in USAGE_READS {
+        let code = code_only(&product(&read(file)));
+        let asks = USAGE_ASKS.iter().any(|ask| code.contains(ask));
+        assert_eq!(
+            asks,
+            !lines.is_empty(),
+            "{tool}: its usage is asked in {file} but the page doesn't say so, or the other way round"
+        );
+        for line in *lines {
+            assert!(
+                ids.contains(*line),
+                "{tool} names {line:?}, which isn't on the Privacy page"
+            );
+        }
+    }
+    let root = repo();
+    for (path, text) in shipped("juggler-adapters") {
+        let code = code_only(&text);
+        if USAGE_ASKS.iter().any(|ask| code.contains(ask)) {
+            let file = path
+                .strip_prefix(&root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            assert!(
+                USAGE_READS
+                    .iter()
+                    .any(|(_, listed, lines)| *listed == file && !lines.is_empty()),
+                "{file} asks a tool for its usage, and no line on the Privacy page says so"
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
 // The vendors' terms
 
 #[test]
