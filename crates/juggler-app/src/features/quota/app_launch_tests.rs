@@ -27,8 +27,8 @@ struct Script {
     back_from: Option<u32>,
     /// From when on (epoch ms) the user is back.
     back_at: Option<i64>,
-    /// Whether it can tell at all.
-    tells: bool,
+    /// From which look on it can't tell who is there.
+    untold_from: Option<u32>,
     looks: AtomicU32,
     /// The pids quit, and when.
     quit: Mutex<Vec<(u32, i64)>>,
@@ -53,7 +53,7 @@ impl Script {
         Self {
             back_from: None,
             back_at: None,
-            tells: true,
+            untold_from: None,
             looks: AtomicU32::new(0),
             quit: Mutex::new(Vec::new()),
             quits: AtomicU32::new(0),
@@ -125,7 +125,8 @@ impl Watch for Script {
         let now = self.clock.load(Ordering::SeqCst);
         let is_back = self.back_from.is_some_and(|from| look >= from)
             || self.back_at.is_some_and(|at| now >= at);
-        self.tells.then_some(Here {
+        let tells = self.untold_from.is_none_or(|from| look < from);
+        tells.then_some(Here {
             locked: !is_back,
             idle_ms: if is_back { 2_000 } else { 600_000 },
         })
@@ -139,13 +140,18 @@ impl Watch for Script {
     }
 }
 
+/// A launch made now on `mac`, its app (pid 42) found at the first look,
+/// followed to its end; its reading in once `arrived` says so.
+fn launched(mac: &Script, arrived: impl Fn() -> bool) -> Outcome {
+    let found = mac.found;
+    follow(mac, mac.now_ms(), || Some(found), arrived)
+}
+
 #[test]
 fn the_reading_arriving_quits_only_our_process() {
     let mac = Script::new();
     let looks = AtomicU32::new(0);
-    let outcome = watch(&mac, 42, Some(1), || {
-        looks.fetch_add(1, Ordering::SeqCst) >= 3
-    });
+    let outcome = launched(&mac, || looks.fetch_add(1, Ordering::SeqCst) >= 3);
     assert_eq!(outcome, "refreshed");
     assert_eq!(mac.quit_pids(), [42]);
 }
@@ -153,7 +159,7 @@ fn the_reading_arriving_quits_only_our_process() {
 #[test]
 fn no_reading_by_the_cap_is_quit_as_no_change() {
     let mac = Script::new();
-    assert_eq!(watch(&mac, 42, Some(1), || false), "no_change");
+    assert_eq!(launched(&mac, || false), "no_change");
     assert_eq!(mac.quit_pids(), [42]);
     // Looked about every half second for 30 seconds, then stopped.
     let looks = mac.looks.load(Ordering::SeqCst);
@@ -166,16 +172,17 @@ fn no_reading_by_the_cap_is_quit_as_no_change() {
 fn the_user_coming_back_quits_it_at_once() {
     let mut mac = Script::new();
     mac.back_from = Some(3);
-    assert_eq!(watch(&mac, 42, Some(1), || false), "user_returned");
+    assert_eq!(launched(&mac, || false), "user_returned");
     assert_eq!(mac.quit_pids(), [42]);
 }
 
-/// Can't tell whether anyone is there: counted as back, so quit.
+/// Can't tell whether anyone is there once the app is found: counted as
+/// back, so quit.
 #[test]
 fn not_telling_who_is_there_counts_as_back() {
     let mut mac = Script::new();
-    mac.tells = false;
-    assert_eq!(watch(&mac, 42, Some(1), || false), "user_returned");
+    mac.untold_from = Some(1);
+    assert_eq!(launched(&mac, || false), "user_returned");
     assert_eq!(mac.quit_pids(), [42]);
 }
 
@@ -207,7 +214,7 @@ fn a_launch_starts_only_while_the_user_is_away() {
     assert!(!may_start_now(&mac));
     // It can't tell who is there: counted as here.
     mac.back_from = None;
-    mac.tells = false;
+    mac.untold_from = Some(0);
     assert!(!may_start_now(&mac), "can't tell counts as here");
 }
 
@@ -250,8 +257,8 @@ fn the_page_names_these_figures() {
 fn one_that_ended_on_its_own_is_not_quit() {
     let mut mac = Script::new();
     mac.alive = false;
-    assert_eq!(watch(&mac, 42, Some(1), || true), "refreshed");
-    assert_eq!(watch(&mac, 42, Some(1), || false), "no_change");
+    assert_eq!(launched(&mac, || true), "refreshed");
+    assert_eq!(launched(&mac, || false), "no_change");
     assert!(mac.quit_pids().is_empty());
 }
 
@@ -572,7 +579,7 @@ fn a_quit_that_fails_the_first_time_is_tried_again_and_logged() {
     let lines = Arc::new(Mutex::new(Vec::new()));
     let mut mac = Script::new();
     mac.fail_first = true;
-    let outcome = caught(&lines, || watch(&mac, 42, Some(1), || true));
+    let outcome = caught(&lines, || launched(&mac, || true));
     assert_eq!(outcome, "refreshed");
     assert_eq!(mac.quits.load(Ordering::SeqCst), 2, "asked twice");
     assert_eq!(mac.quit_pids(), [42]);

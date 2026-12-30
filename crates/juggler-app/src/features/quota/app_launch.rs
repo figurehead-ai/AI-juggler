@@ -399,13 +399,6 @@ pub fn ours(start: Option<i64>, launched: i64, quiet: i64) -> Option<bool> {
     Some(by > launched - 2_000 && from <= launched.saturating_add(ms(CLOSE)) && by <= quiet)
 }
 
-/// Watches our process `pid` (started at `start`) for [`CAP`] from now:
-/// as [`follow`] does once it's found.
-pub fn watch(mac: &dyn Watch, pid: u32, start: Option<i64>, arrived: impl Fn() -> bool) -> Outcome {
-    let cap = mac.now_ms().saturating_add(ms(CAP));
-    watch_until(mac, pid, start, cap, &arrived)
-}
-
 /// Watches our process `pid` (started at `start`) until its reading comes
 /// in (`arrived`), the user comes back, it ends, or `cap` (epoch ms);
 /// quits it unless it ended by itself.
