@@ -15,6 +15,20 @@ struct FakeOs {
     table: Mutex<Table>,
     open: Mutex<HashMap<u32, Vec<PathBuf>>>,
     reads: Mutex<usize>,
+    /// The process listing fails: every read comes back empty and says so
+    /// ([`Os::blind`]), as a listing that failed would.
+    failing: std::sync::atomic::AtomicBool,
+}
+
+impl FakeOs {
+    fn fails(&self, failing: bool) {
+        self.failing
+            .store(failing, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn failing(&self) -> bool {
+        self.failing.load(std::sync::atomic::Ordering::SeqCst)
+    }
 }
 
 impl FakeOs {
@@ -29,10 +43,16 @@ impl FakeOs {
 impl Os for FakeOs {
     fn table(&self) -> Table {
         *self.reads.lock().unwrap() += 1;
+        if self.failing() {
+            return Table::new();
+        }
         self.table.lock().unwrap().clone()
     }
 
     fn some(&self, pids: &[u32]) -> Table {
+        if self.failing() {
+            return Table::new();
+        }
         let table = self.table.lock().unwrap();
         pids.iter()
             .filter_map(|pid| table.get(pid).map(|p| (*pid, p.clone())))
@@ -41,6 +61,10 @@ impl Os for FakeOs {
 
     fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>> {
         self.open.lock().unwrap().get(&pid).cloned()
+    }
+
+    fn blind(&self) -> bool {
+        self.failing()
     }
 }
 
@@ -667,4 +691,88 @@ fn a_closed_profiles_records_still_say_who_started_whom() {
         model.entries.is_empty(),
         "nothing is open: still only the live view's"
     );
+}
+
+/// A look's open sessions by key, as `seen::transitions` reads them.
+fn keyed(model: &LiveModel) -> HashMap<super::super::live::Live, LiveEntry> {
+    model
+        .entries
+        .iter()
+        .map(|entry| {
+            (
+                (
+                    entry.account_id.clone().unwrap_or_default(),
+                    entry.tool.clone(),
+                    entry.session_id.clone(),
+                ),
+                entry.clone(),
+            )
+        })
+        .collect()
+}
+
+/// How many endings the looks in order tell.
+fn endings(looks: &[&LiveModel]) -> usize {
+    looks
+        .windows(2)
+        .flat_map(|pair| super::super::seen::transitions(&keyed(pair[0]), &keyed(pair[1])))
+        .flat_map(|moved| moved.events)
+        .filter(|event| matches!(event, crate::features::observe::Observed::Ended { .. }))
+        .count()
+}
+
+/// A process listing that fails gives an empty table: that is no look at
+/// the Mac, never "nothing runs". The whole-table read and the liveness
+/// read both keep what was open, so no ending is told.
+#[test]
+fn a_failed_listing_keeps_every_session_open_and_tells_no_end() {
+    let (lab, os) = one_session();
+    let mut scanner = Scanner::default();
+    let start = Instant::now();
+    let before = lab.tick(&mut scanner, &os, start);
+    assert_eq!(before.entries.len(), 1);
+    os.fails(true);
+    let whole = lab.tick(&mut scanner, &os, start + FULL_EVERY);
+    assert_eq!(
+        whole.entries, before.entries,
+        "the whole table's read failed"
+    );
+    let alive = lab.tick(&mut scanner, &os, start + FULL_EVERY + ALIVE_EVERY);
+    assert_eq!(alive.entries, before.entries, "the liveness read failed");
+    assert_eq!(endings(&[&before, &whole, &alive]), 0);
+}
+
+/// A session whose process really exits still ends within the liveness
+/// check, as before.
+#[test]
+fn a_real_exit_still_ends_within_the_liveness_check() {
+    let (lab, os) = one_session();
+    let mut scanner = Scanner::default();
+    let start = Instant::now();
+    let before = lab.tick(&mut scanner, &os, start);
+    assert_eq!(before.entries.len(), 1);
+    os.table.lock().unwrap().remove(&12);
+    let after = lab.tick(&mut scanner, &os, start + ALIVE_EVERY);
+    assert!(after.entries.is_empty());
+    assert_eq!(endings(&[&before, &after]), 1);
+}
+
+/// A failed listing, then a good one that lacks the session: it ends
+/// once, at the good read, and stays ended.
+#[test]
+fn a_failed_listing_then_a_good_one_without_the_session_ends_it_once() {
+    let (lab, os) = one_session();
+    let mut scanner = Scanner::default();
+    let start = Instant::now();
+    let before = lab.tick(&mut scanner, &os, start);
+    os.fails(true);
+    let failed = lab.tick(&mut scanner, &os, start + FULL_EVERY);
+    assert_eq!(failed.entries, before.entries);
+    os.table.lock().unwrap().remove(&12);
+    os.fails(false);
+    let good = lab.tick(&mut scanner, &os, start + FULL_EVERY + TICK);
+    assert!(good.entries.is_empty());
+    let again = lab.tick(&mut scanner, &os, start + FULL_EVERY * 2 + TICK);
+    assert!(again.entries.is_empty());
+    assert_eq!(endings(&[&before, &failed, &good, &again]), 1);
 }
