@@ -465,6 +465,59 @@ fn profile_update_and_remove() {
     ));
 }
 
+/// A removed Account's sessions that closed during a turn go with it.
+#[test]
+fn deleting_account_drops_its_closes_during_a_turn() {
+    let storage = Storage::open_in_memory().unwrap();
+    let (account, _) = seed_chain(&storage);
+    let sightings = storage.sightings();
+    sightings
+        .closed(account.id.as_str(), "conv-1", true, 5)
+        .unwrap();
+    sightings.closed("acct-other", "conv-2", true, 5).unwrap();
+    storage.accounts().delete(&account.id).unwrap();
+    assert_eq!(
+        storage.sightings().closed_mid_turn().unwrap(),
+        [("acct-other".to_owned(), "conv-2".to_owned())]
+    );
+}
+
+/// A light record carries its attention: a list ranks a session that
+/// ended at its limit as ended, never as one that needs the user.
+#[test]
+fn a_light_record_carries_its_attention() {
+    let storage = Storage::open_in_memory().unwrap();
+    let (_, profile) = seed_chain(&storage);
+    let session = SessionRecord {
+        id: SessionId::new("s-light"),
+        conversation: None,
+        profile: profile.id,
+        machine: MachineId::new("this-mac"),
+        kind: juggler_core::model::InstanceKind::Terminal,
+        project: None,
+        cwd: PathBuf::from("/tmp"),
+        status: SessionStatus::QuotaBlocked,
+        started_at: Timestamp::from_millis(7),
+        last_activity: Some(Timestamp::from_millis(9)),
+        usage: UsageSnapshot::default(),
+        attention: Some(juggler_core::model::AttentionReason {
+            rule: "quota_exit".to_owned(),
+            inputs: vec![],
+            since_ms: 9,
+        }),
+        running: None,
+        window: None,
+        transcript_ref: None,
+    };
+    storage.sessions().insert(&session).unwrap();
+    let light = storage.sessions().list_light().unwrap();
+    assert_eq!(light[0].attention, session.attention);
+    assert_eq!(
+        storage.sessions().open_light().unwrap()[0].attention,
+        session.attention
+    );
+}
+
 #[test]
 fn session_list_without_filter_returns_all() {
     let storage = Storage::open_in_memory().unwrap();

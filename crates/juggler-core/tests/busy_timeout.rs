@@ -318,16 +318,16 @@ fn a_migration_waits_for_another_connection_that_changes_the_database() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("juggler.sqlite");
     drop(Storage::open(&db).unwrap());
-    // One version behind: the last migration (v67, kept pool ids
-    // rewritten, 0.5.10) is a data rewrite that runs again unchanged, so
-    // rolling the version back undoes it; it runs again on open.
+    // One version behind: the last migration (v69, the relation stamp that
+    // moves with a limit mark) makes one trigger again, so rolling the
+    // version back undoes it; it runs again on open.
     let version: i64 = Connection::open(&db)
         .unwrap()
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
     assert_eq!(
-        version, 67,
-        "a new migration landed: undo it here instead (this test's undo is v67's)"
+        version, 69,
+        "a new migration landed: undo it here instead (this test's undo is v69's)"
     );
     {
         let conn = Connection::open(&db).unwrap();

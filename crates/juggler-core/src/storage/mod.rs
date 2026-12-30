@@ -869,7 +869,8 @@ const V65: &str = sessions::RECENT_INDEX;
 /// `memory::V60` Bot's reports and the observations it learns from (ADR-0042 §8); V61 the
 /// limit hits linked to no Account (D-171); V62 the cost table's index; V63 the memory score
 /// (ADR-0038, 2026-12-07 amendment); V64 its one-off repair of a development build's outcome nodes;
-/// V65 the sessions' recent-first index (AJ-E822); V66 a report's groups (briefings §7).
+/// V65 the sessions' recent-first index (AJ-E822); V66 a report's groups (briefings §7); V68 and
+/// V69 other apps' sessions closed during a turn, and the stamp that follows a limit mark.
 const MIGRATIONS: &[&str] = &[
     V1,
     V2,
@@ -938,6 +939,8 @@ const MIGRATIONS: &[&str] = &[
     V65,
     memory::reports::V66,
     attested::V67,
+    sightings::V68,
+    relations::V69,
 ];
 
 /// Owner-only (`0600`) on Unix: AI Juggler's data and its copies are no one

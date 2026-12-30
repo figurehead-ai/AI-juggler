@@ -959,7 +959,7 @@ const ENDED: &str = "('finished', 'stopped', 'failed', 'handed_over')";
 
 /// The columns a light read takes ([`Columns::Light`]).
 const LIGHT: &str = "id, conversation_id, launch_recipe_id, machine, kind, project, cwd, \
-                     status, started_at, last_activity, running_model_json";
+                     status, started_at, last_activity, running_model_json, attention_json";
 
 /// AJ-E822 (V65): ended sessions in a list's order, so a page of them is
 /// read without sorting every session ([`SessionsRepo::ended_light_after`]).
@@ -971,8 +971,9 @@ pub(crate) const RECENT_INDEX: &str = "CREATE INDEX IF NOT EXISTS idx_instances_
 enum Columns {
     /// Every column (`SELECT *`).
     All,
-    /// [`SessionsRepo::list_light`]'s: no usage, transcript, attention or
-    /// window, which are left empty.
+    /// [`SessionsRepo::list_light`]'s: no usage, transcript or window,
+    /// which are left empty. Its attention is read: a list ranks a session
+    /// that ended at its limit as ended, never as one that needs the user.
     Light,
 }
 
@@ -992,11 +993,7 @@ fn map_row(row: &Row<'_>, columns: Columns) -> rusqlite::Result<InstanceRecord> 
     } else {
         None
     };
-    let attention_json: Option<String> = if all {
-        row.get("attention_json")?
-    } else {
-        None
-    };
+    let attention_json: Option<String> = row.get("attention_json")?;
     let running_json: Option<String> = row.get("running_model_json")?;
     let window_json: Option<String> = if all {
         row.get("window_identity_json")?
