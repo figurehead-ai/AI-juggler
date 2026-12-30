@@ -2,6 +2,9 @@
 
 use super::*;
 
+#[path = "every_session_tests.rs"]
+mod every_session;
+
 #[test]
 fn a_plain_branch_names_no_work() {
     // The shared short name (juggler_core::naming::short_name).

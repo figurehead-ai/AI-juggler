@@ -23,13 +23,16 @@
     { "status": "running", "needs_attention": null, "runtime": "nonsense", "snoozed": false, "rail": "working", "word": "Working", "floor": "working" }
   ],
   "other": [
-    { "live": true, "state": "working", "probably": false, "looked": false, "rail": "working", "word": "Working", "floor": "working" },
-    { "live": true, "state": "idle", "probably": false, "looked": false, "rail": "idle", "word": "Idle", "floor": "idle" },
-    { "live": true, "state": "asks_you", "probably": false, "looked": false, "rail": "asks_you", "word": "Asks you", "floor": "asks" },
-    { "live": true, "state": "asks_you", "probably": true, "looked": false, "rail": "asks_you", "word": "Probably asks you", "floor": "asks" },
-    { "live": true, "state": "done_review", "probably": false, "looked": false, "rail": "done_review", "word": "Done, review it", "floor": "done" },
-    { "live": true, "state": "done_review", "probably": false, "looked": true, "rail": "idle", "word": "Idle", "floor": "idle" },
-    { "live": true, "state": null, "probably": false, "looked": false, "rail": "idle", "word": "Idle", "floor": "idle" },
-    { "live": false, "state": "working", "probably": false, "looked": false, "rail": "ended", "word": "Ended", "floor": "ended" }
+    { "live": true, "state": "working", "probably": false, "looked": false, "need": null, "rail": "working", "word": "Working", "floor": "working" },
+    { "live": true, "state": "idle", "probably": false, "looked": false, "need": null, "rail": "idle", "word": "Idle", "floor": "idle" },
+    { "live": true, "state": "asks_you", "probably": false, "looked": false, "need": "asks", "rail": "asks_you", "word": "Asks you", "floor": "asks" },
+    { "live": true, "state": "asks_you", "probably": true, "looked": false, "need": "asks", "rail": "asks_you", "word": "Probably asks you", "floor": "asks" },
+    { "live": true, "state": "done_review", "probably": false, "looked": false, "need": "review", "rail": "done_review", "word": "Done, review it", "floor": "done" },
+    { "live": true, "state": "done_review", "probably": false, "looked": true, "need": null, "rail": "idle", "word": "Idle", "floor": "idle" },
+    { "live": true, "state": null, "probably": false, "looked": false, "need": null, "rail": "idle", "word": "Idle", "floor": "idle" },
+    { "live": false, "state": "working", "probably": false, "looked": false, "need": null, "rail": "ended", "word": "Ended", "floor": "ended" },
+    { "live": true, "state": "working", "probably": false, "looked": false, "need": "stuck", "rail": "asks_you", "word": "Probably stuck", "floor": "stuck" },
+    { "live": true, "state": "idle", "probably": false, "looked": false, "need": "limit", "rail": "asks_you", "word": "Limit reached", "floor": "limit" },
+    { "live": true, "state": "idle", "probably": false, "looked": false, "need": "resume", "rail": "asks_you", "word": "Room again", "floor": "ready" }
   ]
 }

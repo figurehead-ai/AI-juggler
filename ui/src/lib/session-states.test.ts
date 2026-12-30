@@ -24,7 +24,7 @@ function own(c: (typeof cases.own)[number]): InstanceInfo {
 function other(c: (typeof cases.other)[number]): ConversationInfo {
   return served({
     id: "c", tool: "claude-code", account_id: "a1", account_label: "Work", project_id: null, cwd: "/w/app", title: "Talk", places: [],
-    started_ms: NOW - 60_000, last_activity_ms: NOW, live: c.live, state: c.state, probably: c.probably, viewed_ms: c.looked ? NOW + 1 : null,
+    started_ms: NOW - 60_000, last_activity_ms: NOW, live: c.live, state: c.state, probably: c.probably, viewed_ms: c.looked ? NOW + 1 : null, need: c.need,
     background: false, inactive: false, subtask_count: null,
   }) as unknown as ConversationInfo;
 }
