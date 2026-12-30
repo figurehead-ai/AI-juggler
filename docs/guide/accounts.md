@@ -170,6 +170,12 @@ link to the Accounts page.
 - **Rename app…** in an app row's **⋯** changes only the name AI Juggler
   shows for that app. To name the account itself, use **Rename account…**
   in the **⋯** at the top of its card.
+- A desktop app's profile, such as **Claude app · team-max**, is named by
+  the Claude Code folder its sessions use, else by its own folder (see
+  [What's open](whats-open.md#apps)). To name it yourself, open its
+  page's **Settings** tab and choose **Rename** under **Name**; **Use the
+  default** goes back. Only the name AI Juggler shows changes, never the
+  app or its folder.
 - **Remove…** takes the app out of AI Juggler. Its past sessions stay in
   History, marked as removed.
   - A setup used where it is stays on your Mac exactly as it was.

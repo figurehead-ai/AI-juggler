@@ -43,6 +43,11 @@ own, and when: backups, tidying and other upkeep, with when each runs next
 and when it last ran. It's for reading; your own reminders change on the
 Watches page (**Open reminders**).
 
+Its upkeep keeps two timers. **Tidy what Bot remembers** runs about
+hourly, when Bot is free and the Mac isn't on low power. **Check whether
+a cloud backup is due** runs every hour, and backs up only when Cloud
+backup is on and your schedule says one is due.
+
 <!-- 0.5.5: lands with ADR-0042 -->
 Your [Bot report](home-feed.md#bot-reports) times are listed there too, as
 "Bot report".

@@ -46,6 +46,21 @@ The **⋯** on a row (or a right-click) has what you can do with it:
   **Archive instead** is offered there: archived, it leaves the list and
   can come back.
 
+**What Delete removes:** only AI Juggler's own records of the session:
+its record (account, project, status, model, usage numbers), its history
+of events, its lines in the search index, and its account checks if it
+has any. **Delete permanently** can't be undone.
+
+**What stays:** the tool's own transcript file, which AI Juggler never
+deletes; the record of the processes it ran and what was stopped; and its
+usage in your usage totals.
+
+A session that is still running can't be deleted (stop it first), nor
+one that is part of a switch's history (archive it instead). **Delete…**
+is only on sessions AI Juggler keeps a record of its own for, such as one
+whose terminal ran inside AI Juggler. A session it reads only from its
+app's own files has **Archive** instead.
+
 On Home, **E** archives an ended row. How long AI Juggler keeps its own
 records of ended sessions is set in Settings › Advanced › **Data: storage
 & retention** (see

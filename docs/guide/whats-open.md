@@ -103,10 +103,46 @@ Each session shows:
 - where it is: project · app · window or tab, for example "shop · Claude
   Code · Work Max · in Terminal";
 - its state, as a dot and a word: **Asks you**, **Working**, **Idle** or
-  **Done (review it)**. Ended sessions are folded under the "Also:" line.
+  **Done, review it**. Ended sessions are folded under the "Also:" line.
 
 When a state is worked out rather than read from the app, it says
 "probably".
+
+**What each state means:**
+
+- **Asks you:** the session waits on you, with a question or a
+  permission. It changes once the tool records that the session went on,
+  for example after you answer it in its app.
+- **Working:** a turn is running.
+- **Idle:** it's open and waiting for your next message.
+- **Done, review it:** its app says the last turn finished with something
+  to look at. It turns to **Idle** once you've looked: you opened it or
+  went to it from AI Juggler, or had it in front in its app after it
+  finished.
+- **Ended:** it isn't open any more. When AI Juggler knows how it ended,
+  the word says so instead: **Finished**, **Error**, **Stopped by you**,
+  **Crashed**, **Stopped by the switch** or **Ended with AI Juggler**.
+  [History](history.md) keeps every ended session.
+
+A session that needs you for another reason says why in place of its
+state: **Limit reached**, **Room again** (its limit has reset since it
+stopped), **Stopped with an error** or **Cut off: Resume it**. One that
+stopped at a usage limit, with nothing since, says **Paused: out of
+usage** and when its limit resets.
+
+"Probably" shows in two words:
+
+- **Probably asks you:** the tool didn't say so, but the end of the
+  session's transcript does: an open question, or a tool call that has
+  waited a minute with nothing new written.
+- **Probably stuck:** the session has shown no output for a while and is
+  barely using the CPU. AI Juggler can tell this only where it sees the
+  session's output, such as a session whose terminal runs inside AI
+  Juggler. How long counts as stuck is **Stuck after** in Settings ›
+  Sessions (5 minutes at first).
+
+Either goes away as soon as the session writes again or its tool records
+a state of its own.
 
 ## Everything opens here
 

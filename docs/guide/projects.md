@@ -41,6 +41,12 @@ Click a project's name anywhere to open its page. Its tabs:
 When two sessions work in the same checkout, the page warns that their
 edits can collide, and suggests giving the next one its own worktree.
 
+On **Overview**, **The checkout** counts what isn't committed, such as
+"3 files not committed" and "2 changed, 1 new", but doesn't list the
+files or show what changed in them. **Open in editor** (or **Copy its
+path**) takes you there to look. What one turn changed is on its post in
+[Home's feed](home-feed.md#what-a-post-shows).
+
 ## Projects on another disk
 
 For each project, AI Juggler reads its branch, its changes and its icon.

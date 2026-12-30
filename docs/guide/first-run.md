@@ -59,6 +59,21 @@ sees your password or your tokens.
 - **New session** starts the tool you choose, in the app you choose, in
   the folder you choose.
 
+**An empty list right after setup** is normal when nothing is running:
+the list shows only what's open now. It says "No sessions yet", or "No
+sessions running" when some ran earlier. Start one with **New session**,
+or open one in your apps, and it shows there. Ended sessions are under
+the "Also:" line and in [History](history.md). If something is still
+missing:
+
+- An app that's running but not added is listed under **Running, not
+  added**. Choose **Add**, and its sessions show.
+- Settings › Desktop apps › **Show sessions from** has a switch for each
+  app; one that's off hides that app's sessions.
+- A search, or a **View** choice, can hide sessions. **View**'s button
+  has a dot when anything differs from the defaults; **Reset**, at the
+  top of its menu, goes back to them.
+
 ## Optional permissions
 
 AI Juggler works without any special permission. These are optional:

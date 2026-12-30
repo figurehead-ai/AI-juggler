@@ -69,6 +69,28 @@ nothing left says which session started it. A tool's own background tasks
 | Won't be touched | AI Juggler can't be sure it is the process the session started, so it offers no way to stop it. |
 | Ended | It has ended. |
 
+**Why a process outlives its session:** a program a session starts, such
+as a dev server or a watcher, runs as a process of its own. When the
+session ends, its tool doesn't always stop what it started, so the
+program keeps running after it. AI Juggler stops
+nothing by itself unless you turn on [Automatic cleanup](#automatic-cleanup):
+it shows the process as **Left behind**, counts it in **To look at**, and
+its session's line says why what it left still runs, for example "Left
+behind: Orphaned":
+
+- **Stopped by you:** you stopped the session, and they weren't stopped
+  with it.
+- **Crashed:** the session crashed or ended on an error.
+- **Orphaned:** their parent is gone, and nothing will use them.
+- **Ended:** the session finished, and they weren't stopped.
+- **Paused, out of usage:** the session stopped at its usage limit and
+  can go on after the reset. Keep them if you'll continue it; they aren't
+  counted as something to clean up.
+
+Point at the line for the reason in a sentence. **Clean up (N)…** says
+it too, and suggests keeping them or cleaning them up where the reason
+points one way.
+
 ## Find something
 
 Type in the search box on the Processes page to find a process by its

@@ -64,6 +64,22 @@ Hover a post, or move to it with **J** and **K**:
 - **This is wrong** beside a line a model wrote tells AI Juggler so. Your
   mark stays on this Mac.
 
+**Why a post is in your feed:** it's something AI Juggler recorded as it
+happened: a turn or a session that ended, a switch, a limit, a task or
+pool change, a pull request, something on this Mac. Apart from the
+filters and your choices below, nothing decides which of them you see;
+repeats are grouped (several sessions at once are one post). What you
+did yourself, such as a session you stopped or archived, is left out
+unless **⋯** › **Include my actions** is on.
+
+**More like this** and **Less like this** don't add or remove posts.
+Within each part of the feed, such as a day, posts you want more of come
+first, and quiet posts you want less of fold into one line at its end
+("2 posts shown less · Show"). A post about something that broke or that
+needs you is never moved or folded. A post your choice applies to says
+so under **Why am I seeing this?**, with **Undo**. For any other post,
+AI Juggler doesn't show why it's there.
+
 ## Filters
 
 <!-- 0.5.5: lands with ADR-0042 -->

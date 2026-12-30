@@ -86,5 +86,18 @@ rewriting `~/.claude/settings.json` (or Codex's `config.toml` and
 
 ## Something missing?
 
+What doesn't come across, in one place:
+
+- **Claude Squad:** its tmux sessions. One still running there keeps
+  running; stop it there, then **Continue as CLI** on its row.
+- **Vibe Kanban:** the board, its tasks and their reviews.
+- **Crystal:** its own session names; rows show the branch and what the
+  session was about.
+- **cc-switch:** its stored keys, which AI Juggler never reads, and the
+  split by AI provider: one setup is one app, whichever AI provider it
+  uses.
+- **From every one of them:** their sign-in and key files, and any
+  setting beyond what's listed above for each tool.
+
 Tell us which tool you came from and what didn't come across, in
 [Discussions](https://github.com/figurehead-ai/AI-juggler/discussions).
