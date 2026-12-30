@@ -104,7 +104,7 @@ function StateMark({ model, level, probably }: { model: SessionModel; level: Att
       </span>
     );
   if (!model.live) return null;
-  return <span aria-hidden="true" className={"size-1.5 shrink-0 rounded-full " + (model.state.working ? "bg-live" : "bg-faint")} data-testid="session-state-mark" />;
+  return <span aria-hidden="true" className={"size-1.5 shrink-0 rounded-full " + (model.state.working || model.state.tone === "live" ? "bg-live" : "bg-faint")} data-testid="session-state-mark" />;
 }
 
 /**
@@ -141,7 +141,7 @@ export function SessionChips({ model, account, now, head }: { model: SessionMode
         data-testid="session-state-chip"
         data-tone={model.state.tone}
         data-level={level}
-        title={ended === null ? undefined : `${words} ${ended}`}
+        title={ended === null ? model.still?.hint : `${words} ${ended}`}
         // D-117: a neutral tag (no tint, no edge but under Increase
         // Contrast); the level is its mark and its words' colour.
         className={"inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-frame bg-surface-2 px-2.5 py-0.5 text-meta leading-5 " + WORDS_AT[level]}
@@ -162,6 +162,13 @@ export function SessionChips({ model, account, now, head }: { model: SessionMode
           )}
         </span>
       </span>
+      {/* What it started that still runs, beside its state, never
+          hidden behind "Done, review it" or "Idle". */}
+      {model.still && (
+        <span data-testid="session-still" data-give-at="4" className="min-w-0 truncate text-meta text-ink-2 data-gone:sr-only" title={model.still.hint}>
+          {model.still.note}
+        </span>
+      )}
       {/* rc30: why it ended, beside how ("Ended with AI Juggler" read
           alone, its reason nowhere). */}
       {model.endedWhy && (

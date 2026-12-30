@@ -102,11 +102,40 @@ Each session shows:
 - its title;
 - where it is: project · app · window or tab, for example "shop · Claude
   Code · Work Max · in Terminal";
-- its state, as a dot and a word: **Asks you**, **Working**, **Idle** or
-  **Done (review it)**. Ended sessions are folded under the "Also:" line.
+- its state, as a dot and a word: **Asks you**, **Working**, **Working in
+  background**, **Idle** or **Done (review it)**. Ended sessions are folded
+  under the "Also:" line.
 
 When a state is worked out rather than read from the app, it says
 "probably".
+
+### In background
+
+A session can finish its reply and leave something running: a script that
+watches a release, a long build, a test run, or its own subagents. It isn't
+idle then, so it says **In background**, with what still runs beside it on
+its page. Point at it to see what still runs, such as "3 subagents and
+1 command still running". The session's page and
+every list say the same word.
+
+- **Done (review it)** stays until you've looked, with what still runs said
+  beside it.
+- When the last command or subagent ends, the session goes to **Idle**
+  within a few seconds.
+- Only its own subagents count. A session it started has a state of its own.
+- A server it left on, such as a dev server or a database, runs until
+  someone stops it, so it doesn't count as work: the session says **Idle**,
+  with "server running" beside it.
+- A command that has run for more than 12 hours, or a subagent that has done
+  nothing for that long, was left on. It doesn't count as work either: the
+  list says **Idle**, and the session's page says "1 subagent left running".
+  A subagent that is still busy after a day still counts.
+- The tool's own helpers, such as MCP servers and Git status checks, are
+  never counted.
+
+AI Juggler knows this for Claude Code and for Codex in a terminal. The
+Codex app runs the commands of all its sessions in one process, so with
+several open it can't tell whose they are, and says nothing.
 
 ## Everything opens here
 
@@ -186,28 +215,51 @@ those conversations aren't kept on your Mac.
 
 ## Subagents
 
-To see a session's subagents (helpers it hands part of the work to),
-open the **Subagents** tab on its page. The tab shows for any session,
-whichever app runs it, once the session has started one. Each row says:
+The **Subagents** tab on a session's page shows who works for it: the
+subagents it handed work to, the sessions it opened to do part of the job,
+and whoever works for those in turn. The tab is there for any session,
+whichever app runs it, once something works for it.
 
-- the subagent's type and what it was asked to do (point at it for the
-  whole task);
-- where it stands: **Running**, **Done**, **Failed**, **Stopped** or
-  **Unknown**;
-- when it started, how long it took, and whether it ran in the background.
+It is one tree. **This session**, the main agent, is at the top, and each
+row hangs from the one that gave it its work. When the records don't say
+which subagent that was, its row says so. The line above the tree counts
+what is in it, such as "3 working now · 374 subagents · 2 sessions". Its
+subagents and sessions add up to the counts of the headings under it; the
+tree shows who started which.
+
+- **Working now**: every subagent and every such session at work,
+  together.
+- **Left running**: subagents that have done nothing for more than 12 hours
+  and that the records don't say ended. No count of what works has them.
+- **Waiting for you**: the sessions in the tree that need you, each with
+  the word its row in the list has, such as **Limit reached**.
+- **Paused**: the ones that stopped partway because their account ran out
+  of usage. They are not counted as needing you.
+- **Finished**, by day. The newest day is open; click another to open it.
 
 The newest come first, and a subagent that another subagent started sits
-under it. Click one to read its own conversation, in the same view as the
-session's; **‹ Subagents** (or Esc) brings you back. With **View › Show ›
-sub-agents** on, a session's "+2 agents" in the list (any session open
-now, whichever app runs it, for every tool in the table below) opens this
-tab, and
-on any session's page, the line "6 subagents · 2
-running › Subagents" does too.
+under it.
+
+Each row says whether it is a subagent or a session, what it was asked to
+do, where it stands (**Working**, **Left running**, **Done**, **Failed**,
+**Stopped** or **Unknown** for a subagent), how long it took, and the tokens
+and model it used. A session's tokens are its own: they are never added to those of the
+session it works for.
+
+Click a subagent to read its own conversation, in the same view as the
+session's; **‹ Subagents** (or Esc) brings you back. Click a session's row
+to open that session's page. You can also search, pick a type, change the
+order, or show only what needs attention.
+
+The **Overview** and the project's page show the same rows, and the page's
+header the same counts. With **View › Show › sub-agents** on, a session's
+"+2 agents" in the list counts everything in its **Working now**, and opens
+this tab. The number on a group's heading is its sessions' numbers added up;
+a session listed under the one it works for is already in that one's number.
 
 AI Juggler reads all this from the tool's own records on your Mac, only
-reads them, and keeps nothing. "Running" means the records don't say it
-ended and the session is still open. Once the session has ended, such a
+reads them, and keeps nothing. "Working" means the records don't say it
+ended, it did something in the last 12 hours, and the session is still open. Once the session has ended, such a
 subagent shows **Unknown**: AI Juggler never guesses.
 
 | Tool | Subagents | Their conversations |

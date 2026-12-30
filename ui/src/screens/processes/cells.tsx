@@ -42,11 +42,13 @@ const TONE: Record<ProcessTone, string> = {
  * you, once. */
 export function StateChip({ word, session = false, paused }: { word: string; session?: boolean; paused?: PausedInfo | null }): JSX.Element {
   // 0.5.5 J25: a session paused at its usage limit says so, never "Ended":
-  // a calm word (it waits for its reset, nothing to do now).
-  const state = session && paused ? { label: "Paused: out of usage", hint: `${pausedWord(paused)}.`, Icon: IconPause, tone: "neutral" as const, level: 0 } : session ? sessionState(word) : processState(word);
+  // a calm word (it waits for its reset, nothing to do now). One with
+  // commands still at work says that, as its row and its page do.
+  const stopped = session && !word.startsWith("working") ? paused : null;
+  const state = stopped ? { label: "Paused: out of usage", hint: `${pausedWord(stopped)}.`, Icon: IconPause, tone: "neutral" as const, level: 0 } : session ? sessionState(word) : processState(word);
   const Icon = state.Icon;
   return (
-    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-meta font-medium text-ink-2" title={`${state.label}: ${state.hint}`} data-testid="process-state" data-state={session && paused ? "paused" : word} data-level={state.level}>
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-meta font-medium text-ink-2" title={`${state.label}: ${state.hint}`} data-testid="process-state" data-state={stopped ? "paused" : word} data-level={state.level}>
       <Icon width={14} height={14} aria-hidden="true" className={`shrink-0 ${TONE[state.tone]}`} />
       <span className="truncate">{state.label}</span>
     </span>

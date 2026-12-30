@@ -8,6 +8,7 @@ import type { AttentionLevel } from "../../lib/attention";
 import { itemLevel } from "../../lib/attention";
 import type { ConversationInfo } from "../../lib/ipc/conversations";
 import { conversationItem, sessionItem } from "../../lib/rail-items";
+import { seenAt } from "../../lib/seen";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 
 /** Its level, and whether that was worked out rather than recorded
@@ -24,6 +25,6 @@ export function instanceLevel(session: InstanceInfo): HeadLevel {
 
 /** A session another app runs, as its rail row reads it. */
 export function conversationLevel(conversation: ConversationInfo): HeadLevel {
-  const item = conversationItem(conversation, NO_PROJECT, null);
+  const item = conversationItem(conversation, NO_PROJECT, seenAt(conversation));
   return { level: itemLevel(item), probably: item.probably };
 }

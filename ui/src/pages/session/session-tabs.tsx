@@ -15,6 +15,7 @@ import { provideProcessesLink } from "../../lib/task-links";
 import { useSessionMessagesFact } from "../messages/useSessionMessages";
 import { useSessionTasksFact } from "../tasks/useSessionTasks";
 import { rememberTab } from "../registry";
+import { workingForSession } from "../../lib/working-for";
 import { useHasSubagents } from "./useSubagents";
 import { useSessionHasHistory } from "./useSessionHasHistory";
 import { useSessionPools } from "./useSessionPools";
@@ -37,7 +38,8 @@ export function useSessionTabs(session: InstanceInfo | null): { hasMessages: boo
   const messages = useSessionMessagesFact(sessionId);
   const tasks = useSessionTasksFact(sessionId);
   const live = session ? ["starting", "running", "waiting_user", "stuck", "quota_blocked"].includes(session.status) : false;
-  const hasSubagents = useHasSubagents(session?.account_id ?? null, session?.conversation_id ?? null, live);
+  const works = session ? workingForSession(session) : null;
+  const hasSubagents = useHasSubagents(session?.account_id ?? null, session?.conversation_id ?? null, live, works && works.subagents + works.sessions);
   // wf09: its History, once it has something recorded.
   const hasHistory = useSessionHasHistory(sessionId);
   // AJ-E3104: its Pools tab says how many it's in, from the tab's own read.

@@ -11,8 +11,12 @@
 //! is open (D-06: once it has ended, a subagent its records never saw
 //! end is unknown).
 //!
-//! 0.3: what each one was given, used and did (`view.rs`: the views,
-//! groups and tree; `detail.rs`: one subagent's page), and a saved index
+//! The page's rows are one tree of who works for the session (`tree.rs`):
+//! its subagents, the sessions it started (`started.rs`, from their app's
+//! records) and theirs, what works now first, then what finished by day.
+//!
+//! 0.3: what each one was given, used and did (`view.rs`: one session's
+//! subagents as a tree; `detail.rs`: one subagent's page), and a saved index
 //! (`index.rs`): a reader's checkpoint, redacted, so a session with
 //! hundreds of subagents opens at once and reads only what grew. A
 //! project's subagents are its sessions' together (`project.rs`).
@@ -41,6 +45,9 @@ pub mod detail;
 pub mod dto;
 pub mod index;
 pub mod project;
+pub mod standing;
+pub mod started;
+pub mod tree;
 pub mod view;
 
 use std::collections::HashMap;
@@ -125,7 +132,7 @@ struct Entry {
     commands: Mutex<Arc<Vec<AgentCommand>>>,
     /// AJ-E805 R3: the count, by the reader's revision it was taken at
     /// (taken under the reader's lock).
-    counted: Mutex<Option<(u64, u64)>>,
+    counted: Mutex<Option<(u64, Seen)>>,
     /// AJ-E805 R3: the reader's revision and the last-messages setting
     /// the details pass last listed, redacted and kept the commands at.
     followed: Mutex<Option<(u64, bool)>>,
@@ -175,16 +182,16 @@ impl Entry {
     /// AJ-E805 R3: a reader that says its revision is counted again only
     /// when that moved (a session whose records stand still costs its
     /// reader's own check).
-    fn count(&self) -> Option<(std::io::Result<bool>, u64)> {
+    fn count(&self) -> Option<(std::io::Result<bool>, Seen)> {
         let mut reader = self.reader.lock().ok()?;
         let refreshed = reader.refresh();
         let revision = reader.revision();
         let mut counted = self.counted.lock().ok()?;
-        let running = match (*counted, revision) {
-            (Some((at, running)), Some(now)) if at == now => running,
+        let running = match (&*counted, revision) {
+            (Some((at, running)), Some(now)) if *at == now => Arc::clone(running),
             _ => {
-                let running = reader.running();
-                *counted = revision.map(|now| (now, running));
+                let running: Seen = reader.running_seen().into();
+                *counted = revision.map(|now| (now, Arc::clone(&running)));
                 running
             }
         };
@@ -352,14 +359,26 @@ struct Kept {
     live: HashMap<count::Row, Arc<Entry>>,
 }
 
+/// When each running subagent of a session was last seen at work (`None`:
+/// not recorded).
+pub(crate) type Seen = Arc<[Option<i64>]>;
+
 /// Each session's subagent reader, for its tab and the rail's count, and
 /// the count each live session last read.
 #[derive(Default)]
 pub struct Readers {
     kept: Mutex<Kept>,
-    /// What the count last published: each live session's running
-    /// subagents, by its rail row.
+    /// What the count last published: each live session's subagents at
+    /// work, by its rail row.
     counts: Mutex<HashMap<count::Row, u64>>,
+    /// When each one was last seen at work, the ones left on too, by its
+    /// session's account, tool and the tool's id for it: a session's state
+    /// reads them
+    /// (`conversations::still_running::add_subagents`).
+    seen: Mutex<HashMap<crate::features::conversations::live::Live, Seen>>,
+    /// What works now in the sessions each session started, by the session
+    /// that started them (its tool and the tool's id for it).
+    started: Mutex<HashMap<started::SessionKey, dto::StartedWorkInfo>>,
     /// The count's passes so far.
     passes: std::sync::atomic::AtomicU64,
 }
@@ -414,6 +433,16 @@ impl Readers {
             .chain(kept.live.values())
             .find(|entry| &entry.key == key && !entry.reader.is_poisoned())
             .cloned()
+    }
+
+    /// Whether the reader of `account`'s conversation `id` is kept.
+    fn keeps(&self, account: &str, id: &str) -> bool {
+        self.kept.lock().is_ok_and(|kept| {
+            kept.tab
+                .iter()
+                .chain(kept.live.values())
+                .any(|entry| entry.key.0 == account && entry.key.1 == id)
+        })
     }
 
     /// The tab used `entry`: it is the latest, and the oldest beyond
@@ -473,6 +502,29 @@ pub fn found(
     id: &str,
     budget: u64,
 ) -> Result<Found, Missing> {
+    let how = Reading {
+        budget,
+        keep: READERS_KEPT,
+        messages: last_messages::enabled(state),
+    };
+    read(state, account, id, &how)
+}
+
+/// How one session of an ask is read.
+struct Reading {
+    /// The most bytes of its subagents' own transcripts.
+    budget: u64,
+    /// How many readers stay kept as pages', its own the latest (0: it
+    /// isn't kept as one; the count already keeps a live session's).
+    keep: usize,
+    /// Whether last messages are on: one read of the setting per ask. Its
+    /// storage lock can be held for seconds, and a project's page reads up
+    /// to [`project::SESSIONS_MAX`] sessions.
+    messages: bool,
+}
+
+/// [`found`], as `how` says.
+fn read(state: &Arc<AppState>, account: &str, id: &str, how: &Reading) -> Result<Found, Missing> {
     let conversation = state
         .conversations
         .conversation_of(account, id)
@@ -485,7 +537,7 @@ pub fn found(
     if let Some(reason) = support.reason() {
         return Err(Missing::Unsupported(reason));
     }
-    let messages = last_messages::enabled(state);
+    let messages = how.messages;
     let dir = index_dir(state);
     let cache = state.cache.gate();
     let key = (account.to_owned(), id.to_owned(), conversation.path.clone());
@@ -504,10 +556,13 @@ pub fn found(
                 .ok_or(Missing::None)?,
         ),
     };
-    state
-        .subagents
-        .used(&entry, cache.tier().scale(READERS_KEPT));
-    let listed = entry.list(budget).ok_or(Missing::Unreadable)?;
+    if how.keep > 0 {
+        // A page of many sessions keeps them all while it shows: one let
+        // go would be read from its index again at every ask.
+        let kept = cache.tier().scale(READERS_KEPT).max(how.keep);
+        state.subagents.used(&entry, kept);
+    }
+    let listed = entry.list(how.budget).ok_or(Missing::Unreadable)?;
     let caught_up = listed.refreshed.map_err(|_| Missing::Unreadable)?;
     let cleans = entry
         .clean
@@ -526,15 +581,123 @@ pub fn found(
         counted: listed.counted,
         tool: adapter.spec().display_name,
         now_ms: crate::commands::now_millis(),
-        sessions: HashMap::new(),
     })
 }
 
-/// A session's subagents, a page of rows at a time.
+/// The most started sessions whose subagents one ask reads.
+const STARTED_READ: usize = 24;
+
+/// The least of the budget one session gets when a page reads several.
+const LEAST: u64 = 8 * 1024 * 1024;
+
+/// How long one ask starts reading sessions it hasn't read yet: the window
+/// gives up on an ask after 12 s, and shows what is read so far while the
+/// rest fills in over the next ones.
+const READ_FOR: Duration = Duration::from_secs(3);
+
+/// What one ask read of a page's sessions.
+struct Parts {
+    /// Each session, with its subagents when they were read.
+    listed: Vec<tree::Part>,
+    /// Why a root's can't be listed.
+    missing: Vec<Missing>,
+    /// Sessions were left for the next ask: the time ran out.
+    more: bool,
+}
+
+/// A page's sessions (`roots`) and every session they started, each with
+/// its subagents: a started session's are read while it's open, once the
+/// user opens its row, or when the query looks for something. `own`: the
+/// one root is the page itself. With each root's reason when its subagents
+/// can't be listed. After `read_for` no session is read for the first time
+/// (one always is, so every ask gets further); those read before are
+/// always read on, since only what they gained is.
 ///
 /// # Errors
 ///
-/// A cursor this app didn't make.
+/// The conversation index can't be read.
+fn parts(
+    state: &Arc<AppState>,
+    roots: &[started::Root],
+    query: &SubagentsQuery,
+    own: bool,
+    read_for: Duration,
+) -> AppResult<Parts> {
+    let began = Instant::now();
+    let sessions = started::sessions(state, roots)?;
+    let seeks = tree::seeks(query);
+    let asked = |info: &dto::StartedSessionInfo| {
+        info.live || seeks || query.open.contains(&format!("s:{}", info.conversation_id))
+    };
+    let to_read: Vec<usize> = sessions
+        .iter()
+        .enumerate()
+        .filter(|(_, (place, info))| place.root.is_none() && asked(info))
+        .map(|(n, _)| n)
+        .take(STARTED_READ)
+        .collect();
+    let count = (to_read.len() + roots.len()).max(1) as u64;
+    let share = (TAB_BUDGET / count).max(LEAST);
+    let mut read_now: HashMap<usize, Found> = HashMap::new();
+    let mut missing = Vec::new();
+    let messages = last_messages::enabled(state);
+    let (mut first_reads, mut more) = (0, false);
+    // The page's own last: its readers are the ones kept.
+    for n in to_read
+        .into_iter()
+        .chain((0..sessions.len()).filter(|n| sessions[*n].0.root.is_some()))
+    {
+        let (place, info) = &sessions[n];
+        let Some(account) = info.account_id.as_deref() else {
+            continue;
+        };
+        if !state.subagents.keeps(account, &info.conversation_id) {
+            if first_reads > 0 && began.elapsed() >= read_for {
+                more = true;
+                continue;
+            }
+            first_reads += 1;
+        }
+        let how = Reading {
+            budget: share,
+            keep: if place.root.is_some() || !info.live {
+                usize::try_from(count).unwrap_or(READERS_KEPT)
+            } else {
+                0
+            },
+            messages,
+        };
+        match read(state, account, &info.conversation_id, &how) {
+            Ok(found) => {
+                read_now.insert(n, found);
+            }
+            Err(why) if place.root.is_some() => missing.push(why),
+            Err(_) => {}
+        }
+    }
+    let parts = sessions
+        .into_iter()
+        .enumerate()
+        .map(|(n, (place, session))| tree::Part {
+            session,
+            found: read_now.remove(&n),
+            parent: place.parent,
+            own: own && place.root.is_some(),
+            counted: place.root.is_some(),
+        })
+        .collect();
+    Ok(Parts {
+        listed: parts,
+        missing,
+        more,
+    })
+}
+
+/// Who works for a session, a page of rows at a time.
+///
+/// # Errors
+///
+/// A cursor this app didn't make; the conversation index can't be read.
 pub fn list_impl(
     state: &Arc<AppState>,
     account: &str,
@@ -542,10 +705,53 @@ pub fn list_impl(
     query: &SubagentsQuery,
     request: &PageRequest,
 ) -> AppResult<SubagentsInfo> {
-    match found(state, account, id, TAB_BUDGET) {
-        Ok(found) => view::listed(&found, query, request),
-        Err(missing) => Ok(without(missing)),
+    let conversation = state.conversations.conversation_of(account, id);
+    // Open and not in the index yet: its app may already say what it
+    // started.
+    let Some(tool) = conversation
+        .as_ref()
+        .map(|c| c.tool.clone())
+        .or_else(|| open_tool(state, account, id))
+    else {
+        return Ok(without(Missing::None));
+    };
+    let root = started::Root {
+        account: account.to_owned(),
+        key: (tool.clone(), id.to_owned()),
+        conversation,
+    };
+    let Parts {
+        listed: parts,
+        missing,
+        more,
+    } = parts(state, &[root], query, true, READ_FOR)?;
+    let missing = missing.first().copied();
+    if let (Some(why), 1) = (missing, parts.len()) {
+        return Ok(without(why));
     }
+    let zone = crate::features::schedule::zone::local();
+    let mut info = tree::listed(&parts, query, request, &zone)?;
+    info.reading |= more;
+    if let Some(why) = missing {
+        // Its own can't be listed, the sessions it started can: say why.
+        info.conversations_note = without(why).reason;
+    }
+    if info.tool.is_empty()
+        && let Some(adapter) = state.registry.get(&HarnessId::new(tool.as_str()))
+    {
+        info.tool = adapter.spec().display_name;
+    }
+    Ok(info)
+}
+
+/// The tool `account`'s session `id` is open in.
+fn open_tool(state: &Arc<AppState>, account: &str, id: &str) -> Option<String> {
+    state
+        .conversations
+        .live_keys()
+        .into_iter()
+        .find(|(on, _, open)| on == account && open == id)
+        .map(|(_, tool, _)| tool)
 }
 
 /// The answer when nothing can be listed.
@@ -625,3 +831,5 @@ pub fn transcript_of(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tree_tests;

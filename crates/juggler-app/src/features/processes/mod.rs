@@ -561,6 +561,14 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
     sessions.dedup();
     let ledger_pids: HashSet<u32> = rows.iter().filter_map(|row| row.pid).collect();
     let model_now = state.conversations.live_model();
+    // The sessions at work in the background, as decided.
+    let behind: HashSet<(String, String)> = state
+        .conversations
+        .live_entries()
+        .into_iter()
+        .filter(|entry| entry.still.at_work())
+        .map(|entry| (entry.tool, entry.session_id))
+        .collect();
     // What the stored rows, the hog rules and the audit say (every 10 s).
     let slow_reads = slow.then(|| {
         let mut ids: Vec<String> = rows.iter().map(|row| row.session_id.clone()).collect();
@@ -743,8 +751,14 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
                 inner.titles.insert(key, title);
             }
         }
-        let (theirs, mut extra) =
-            observe::theirs_sessions(&model_now, &ours_pids, &view, &inner.titles, &inner.folders);
+        let (theirs, mut extra) = observe::theirs_sessions(
+            &model_now,
+            &ours_pids,
+            &view,
+            &inner.titles,
+            &inner.folders,
+            &behind,
+        );
         let live_keys: HashSet<(String, String)> = model_now
             .entries
             .iter()
@@ -788,8 +802,15 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
                 leftover.live = observe::live_of(row);
             }
         }
-        let ours =
-            observe::ours_sessions(rows, &roots, &adopted, &inner.meta, &inner.titles, &view);
+        let ours = observe::ours_sessions(
+            rows,
+            &roots,
+            &adopted,
+            &inner.meta,
+            &inner.titles,
+            &view,
+            &behind,
+        );
         let labels: HashMap<String, Vec<(i64, String)>> = inner
             .labels
             .iter()

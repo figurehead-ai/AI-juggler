@@ -134,6 +134,81 @@ pub fn role_of(exe: &str, cmdline: &str, session_root: bool) -> Role {
     }
 }
 
+/// Programs and scripts that serve until they are stopped, by name.
+const SERVERS: [&str; 25] = [
+    "browser-sync",
+    "caddy",
+    "fswatch",
+    "gunicorn",
+    "http-server",
+    "json-server",
+    "live-server",
+    "mariadbd",
+    "memcached",
+    "mongod",
+    "mysqld",
+    "nginx",
+    "ngrok",
+    "nodemon",
+    "parcel",
+    "postgres",
+    "puma",
+    "redis-server",
+    "serve",
+    "start-storybook",
+    "uvicorn",
+    "vite",
+    "watchman",
+    "webpack-dev-server",
+    "wrangler",
+];
+
+/// Whether a process runs until it's stopped: a dev server, a
+/// database, a file watcher's daemon. By its program, or the script an
+/// interpreter runs, and that one's own first word, never by a word
+/// anywhere in its command line as the guess in [`role_of`] is: `vitest`
+/// holds "vite", and a build of a site served by Vite ends. A `--watch`
+/// alone doesn't say it: watching a pull request's checks ends with them.
+#[must_use]
+pub fn stands(program: &str, args: &[String]) -> bool {
+    let name = |word: &str| {
+        let name = program_name(word);
+        let name = name
+            .strip_suffix(".js")
+            .or_else(|| name.strip_suffix(".mjs"))
+            .or_else(|| name.strip_suffix(".cjs"))
+            .or_else(|| name.strip_suffix(".py"))
+            .unwrap_or(name);
+        name.to_ascii_lowercase()
+    };
+    let mut words = args.iter().skip(1).map(String::as_str);
+    let mut ran = name(program);
+    let interpreter = matches!(ran.as_str(), "node" | "bun" | "deno" | "ruby" | "npx")
+        || ran.starts_with("python");
+    if interpreter {
+        // The script, past the interpreter's own options; `-m module` runs
+        // a module.
+        let Some(script) = words.by_ref().find(|word| !word.starts_with('-')) else {
+            return false;
+        };
+        ran = name(script);
+    }
+    let first = words
+        .find(|word| !word.starts_with('-'))
+        .unwrap_or_default();
+    match ran.as_str() {
+        "http.server" | "next-server" => true,
+        "next" | "nuxt" | "astro" | "remix" | "ng" | "expo" | "storybook" => {
+            matches!(first, "dev" | "start" | "serve" | "preview")
+        }
+        "webpack" => first == "serve",
+        "manage" => first == "runserver",
+        "rails" => matches!(first, "server" | "s"),
+        "flask" => first == "run",
+        ran => SERVERS.contains(&ran) && !matches!(first, "build" | "optimize" | "deploy"),
+    }
+}
+
 /// A process's short name for a row: the program, with the script it runs
 /// when the program is an interpreter (`node (vite)`). Words of the command
 /// line beyond the script are never shown here.
@@ -167,6 +242,38 @@ pub fn short_name(name: &str, cmdline: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What runs until it's stopped, by the program or script it
+    /// is, never by a word somewhere in its command line.
+    #[test]
+    fn a_server_is_told_by_what_runs_not_by_a_word_in_its_line() {
+        let server = |line: &str| {
+            let args: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
+            stands(program_name(&args[0]), &args)
+        };
+        for line in [
+            "node /w/app/node_modules/.bin/vite",
+            "node /w/app/node_modules/vite/bin/vite.js --port 5173",
+            "node /w/app/node_modules/.bin/next dev",
+            "python3 -m http.server 8000",
+            "/opt/homebrew/bin/postgres -D /w/db",
+            "/opt/homebrew/bin/python3.12 manage.py runserver",
+            "node /w/node_modules/.bin/webpack serve",
+        ] {
+            assert!(server(line), "{line}");
+        }
+        for line in [
+            "node /w/app/node_modules/.bin/vitest run",
+            "node /w/app/node_modules/.bin/vite build",
+            "node /w/app/node_modules/.bin/next build",
+            "gh pr checks 12 --watch",
+            "python3 scripts/watch_release.py",
+            "cargo test -p vite-tools",
+            "sleep 60",
+        ] {
+            assert!(!server(line), "{line}");
+        }
+    }
 
     #[test]
     fn the_hook_and_the_bridge_are_ai_jugglers_own() {

@@ -1,6 +1,6 @@
 # 99-side-panels: collapsible side panels
 
-<!-- captures: d732ca9aa141 -->
+<!-- captures: 8d56cdd3f9d1 -->
 
 Design critique (D-57) of the shared side-panel behaviour (maintainer's "side panels collapsible" rule, e6725ebd9): every side panel has the shared toggle (⌥⌘B) and a slim edge when hidden, against PAT-SURF, the design system and the critique checklist (VALIDATION §5). New family, 21 frames: light and dark of each state below.
 
@@ -32,3 +32,9 @@ Design critique (D-57) of the shared side-panel behaviour (maintainer's "side pa
 - In `session-bot-pinned-1024` the inspector's edge sits against the conversation card's right side, so the card looks cut by the pill; a few pixels of gap would read better.
 
 **Opus check (2026-12-10).** the Bot panel shows its setup state (“Checking what this Mac can do…”) because the gallery has no engine; Bot's answers are covered by 99-bot-breakdown. The 200 % zoom edge label ends in an ellipsis by design.
+
+## The reply area without "Continue here…"
+
+Beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence, nothing moved over anything else, and no picture says "Continue here…" any more.
+
+Scores stand.

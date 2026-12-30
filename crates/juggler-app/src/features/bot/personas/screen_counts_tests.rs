@@ -382,10 +382,7 @@ fn open_in_the_claude_app(fx: &Fixture) -> String {
             app_session: None,
         }],
         state: Some(crate::features::conversations::scan::State::AsksYou),
-        probably: false,
-        viewed_ms: None,
-        app_title: None,
-        background: false,
+        ..LiveEntry::default()
     }];
     crate::features::conversations::ConversationIndex::look_for_test(
         &fx.state,

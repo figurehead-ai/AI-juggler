@@ -14,7 +14,10 @@
 //! what its records gained, within the reader's own budget (a very long
 //! transcript is read over several passes). A count is published once
 //! its reader has caught up, and kept while a later pass catches up
-//! again; until the first, it is `null` — never a guessed 0. A session
+//! again; until the first, it is `null` — never a guessed 0. With it goes
+//! what works in the sessions each session started (`started_work`), from
+//! the same links and states the page's tree reads, so a row, its page's
+//! header, its Overview and its Subagents tab say one number. A session
 //! that ends leaves the count (D-06: once it has ended, a subagent its
 //! records never saw end is unknown), and its reader goes with it unless
 //! its tab still keeps it. Rows only read what the tick published: the
@@ -25,11 +28,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use juggler_adapter::AdapterRegistry;
-use juggler_adapter::subagents::{Subagent, SubagentReader, SubagentScope, SubagentStatus};
+use juggler_adapter::subagents::{SubagentReader, SubagentScope};
 use juggler_core::model::{HarnessId, ProfileId};
 
+use super::started::{Links, SessionKey, open_now};
 use super::{Entry, Key, Readers};
 use crate::features::conversations::dto::ConversationInfo;
+use crate::features::conversations::live::Live;
+use crate::features::conversations::still_running::left_on;
 use crate::features::sessions::dto::InstanceInfo;
 use crate::state::AppState;
 
@@ -103,35 +109,67 @@ pub(crate) struct Followed {
 pub(crate) type MakeReader<'a> =
     &'a dyn Fn(&str, SubagentScope<'_>) -> Option<Box<dyn SubagentReader>>;
 
-/// Each row's running subagents, as the tick last read them.
+/// What the tick last published: a row's running subagents, and what works
+/// in the sessions a session started (each map's few live sessions).
+fn published(
+    state: &AppState,
+) -> (
+    HashMap<Row, u64>,
+    HashMap<SessionKey, super::dto::StartedWorkInfo>,
+) {
+    let readers = &state.subagents;
+    let counts = readers.counts.lock().map(|counts| counts.clone());
+    let started = readers.started.lock().map(|started| started.clone());
+    (counts.unwrap_or_default(), started.unwrap_or_default())
+}
+
+/// Each row's running subagents, and what works in the sessions it
+/// started, as the tick last read them.
 #[must_use]
 pub fn counted(state: &Arc<AppState>, mut rows: Vec<InstanceInfo>) -> Vec<InstanceInfo> {
-    let Ok(counts) = state.subagents.counts.lock() else {
-        return rows;
-    };
+    let (counts, started) = published(state);
     for row in &mut rows {
         row.subtask_count = counts.get(&Row::Session(row.id.clone())).copied();
+        row.started_work = row
+            .conversation_id
+            .as_ref()
+            .and_then(|id| started.get(&(row.provider.clone(), id.clone())))
+            .copied();
     }
     rows
 }
 
-/// Each conversation row's running subagents, as the tick last read
-/// them: the sessions other apps run (AI Juggler's own are counted on
-/// their session's row).
+/// Each conversation row's running subagents, and what works in the
+/// sessions it started, as the tick last read them: the sessions other
+/// apps run (AI Juggler's own are counted on their session's row).
 #[must_use]
 pub fn counted_conversations(
     state: &Arc<AppState>,
     mut rows: Vec<ConversationInfo>,
 ) -> Vec<ConversationInfo> {
-    let Ok(counts) = state.subagents.counts.lock() else {
-        return rows;
-    };
+    let (counts, started) = published(state);
     for row in &mut rows {
-        row.subtask_count = counts
-            .get(&Row::Conversation(row.account_id.clone(), row.id.clone()))
-            .copied();
+        let key = Row::Conversation(row.account_id.clone(), row.id.clone());
+        row.subtask_count = counts.get(&key).copied();
+        row.started_work = started.get(&(row.tool.clone(), row.id.clone())).copied();
     }
     rows
+}
+
+/// When each session's running subagents were last seen at work, as the
+/// last pass read them (a session with none is left out).
+#[must_use]
+pub(crate) fn running_seen(state: &AppState) -> HashMap<Live, super::Seen> {
+    let seen = state.subagents.seen.lock();
+    seen.map(|seen| seen.clone()).unwrap_or_default()
+}
+
+/// A test's running subagents of a session, by when each was last seen at
+/// work.
+#[cfg(test)]
+pub(crate) fn publish_seen_for_test(state: &AppState, session: Live, seen: &[Option<i64>]) {
+    let mut published = state.subagents.seen.lock().unwrap();
+    published.insert(session, seen.into());
 }
 
 /// A test's count for `row`, as a pass would publish it.
@@ -145,15 +183,26 @@ pub(crate) fn publish_for_test(state: &AppState, row: Row, running: u64) {
 pub fn tick(state: &Arc<AppState>) -> Changed {
     let mut followed = live_sessions(state);
     followed.extend(live_conversations(state, &followed));
+    let rows: Vec<(SessionKey, Row)> = followed
+        .iter()
+        .map(|one| ((one.tool.clone(), one.key.1.clone()), one.row.clone()))
+        .collect();
     let messages = crate::features::conversations::last_messages::enabled(state);
     let dir = super::index_dir(state);
     let cache = state.cache.gate();
-    let changed = pass(
+    let mut changed = pass(
         &state.subagents,
         followed,
         &|tool, scope| reader_for(&state.registry, tool, scope),
         Some((&cache, &dir, messages)),
     );
+    if started_moved(state, &rows) {
+        // Its session's row may be on either list.
+        changed = Changed {
+            sessions: true,
+            conversations: true,
+        };
+    }
     let passes = state
         .subagents
         .passes
@@ -162,6 +211,43 @@ pub fn tick(state: &Arc<AppState>) -> Changed {
         follow_details(&state.subagents, &cache, &dir, messages);
     }
     changed
+}
+
+/// Publishes what works now in the sessions each session started, from the
+/// links and states the live refresher last saw and the counts just
+/// published; whether it differs from before. `rows`: each followed
+/// session's row.
+fn started_moved(state: &Arc<AppState>, rows: &[(SessionKey, Row)]) -> bool {
+    let readers = &state.subagents;
+    let model = state.conversations.live_model();
+    let counts = readers
+        .counts
+        .lock()
+        .map(|counts| counts.clone())
+        .unwrap_or_default();
+    let mut running: HashMap<&SessionKey, u64> = HashMap::new();
+    for (key, row) in rows {
+        let count = counts.get(row).copied().unwrap_or(0);
+        // One session on two accounts is one session.
+        let most = running.entry(key).or_default();
+        *most = count.max(*most);
+    }
+    let own: Vec<(&SessionKey, &str)> = rows
+        .iter()
+        .filter_map(|(key, row)| match row {
+            Row::Session(session) => Some((key, session.as_str())),
+            Row::Conversation(..) => None,
+        })
+        .collect();
+    let work = Links::new(&model.started).work(&open_now(state, &model, &own), &|key| {
+        running.get(key).copied().unwrap_or(0)
+    });
+    let Ok(mut published) = readers.started.lock() else {
+        return false;
+    };
+    let moved = *published != work;
+    *published = work;
+    moved
 }
 
 /// AJ-E1520 (0.3): every this many passes (10 s), a live session's
@@ -308,8 +394,19 @@ pub(crate) fn pass(
         .lock()
         .map(|counts| counts.clone())
         .unwrap_or_default();
+    let seen_before = readers
+        .seen
+        .lock()
+        .map(|seen| seen.clone())
+        .unwrap_or_default();
     let mut counts: HashMap<Row, u64> = HashMap::with_capacity(followed.len());
+    let mut seen = HashMap::new();
     let mut live: HashMap<Row, Arc<Entry>> = HashMap::with_capacity(followed.len());
+    let now = crate::commands::now_millis();
+    let at_work = |running: &super::Seen| {
+        let at_work = running.iter().filter(|seen| !left_on(**seen, now));
+        at_work.count() as u64
+    };
     for one in followed {
         let kept = readers.find(&one.key).or_else(|| {
             let scope = SubagentScope {
@@ -326,14 +423,21 @@ pub(crate) fn pass(
         let Some(entry) = kept else {
             continue;
         };
+        let session = (one.key.0.clone(), one.tool.clone(), one.key.1.clone());
         match entry.count() {
             Some((Ok(true), running)) => {
-                counts.insert(one.row.clone(), running);
+                counts.insert(one.row.clone(), at_work(&running));
+                if !running.is_empty() {
+                    seen.insert(session, running);
+                }
             }
             // Still catching up: the last count stands until it has.
             Some((Ok(false), _)) => {
                 if let Some(&last) = before.get(&one.row) {
                     counts.insert(one.row.clone(), last);
+                }
+                if let Some(last) = seen_before.get(&session) {
+                    seen.insert(session, Arc::clone(last));
                 }
             }
             // No record yet, or not readable now: not counted.
@@ -347,6 +451,9 @@ pub(crate) fn pass(
     let changed = changed(&before, &counts);
     if let Ok(mut published) = readers.counts.lock() {
         *published = counts;
+    }
+    if let Ok(mut published) = readers.seen.lock() {
+        *published = seen;
     }
     changed
 }
@@ -369,17 +476,6 @@ fn changed(before: &HashMap<Row, u64>, after: &HashMap<Row, u64>) -> Changed {
     out
 }
 
-/// How many are running: started, and nothing recorded says they ended
-/// (the session is live, so running is what the tab says too).
-#[must_use]
-pub fn running(agents: &[Subagent]) -> u64 {
-    let count = agents
-        .iter()
-        .filter(|agent| agent.status == SubagentStatus::Running)
-        .count();
-    u64::try_from(count).unwrap_or(u64::MAX)
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -387,6 +483,8 @@ mod tests {
     use std::cell::Cell;
     use std::path::PathBuf;
     use std::sync::Mutex;
+
+    use juggler_adapter::subagents::{Subagent, SubagentStatus};
 
     use super::*;
 
@@ -508,15 +606,49 @@ mod tests {
             }]
         }
 
-        fn running(&self) -> u64 {
+        fn running_seen(&self) -> Vec<Option<i64>> {
             self.asked.lock().unwrap().running += 1;
-            1
+            vec![None]
         }
 
         fn checkpoint(&self, _: &juggler_adapter::subagents::TextFilter<'_>) -> Option<Vec<u8>> {
             self.asked.lock().unwrap().checkpoints += 1;
             Some(self.revision().unwrap_or_default().to_string().into_bytes())
         }
+    }
+
+    /// A reader whose running subagents were last seen at work then.
+    struct SeenAt(Vec<Option<i64>>);
+
+    impl SubagentReader for SeenAt {
+        fn refresh(&mut self) -> std::io::Result<bool> {
+            Ok(true)
+        }
+
+        fn subagents(&self) -> Vec<Subagent> {
+            Vec::new()
+        }
+
+        fn running_seen(&self) -> Vec<Option<i64>> {
+            self.0.clone()
+        }
+    }
+
+    /// The icon said "1 agent" beside "Idle": the state had written the
+    /// same one off as left on.
+    #[test]
+    fn one_left_on_is_not_in_the_count_its_state_reads_it_beside_the_rest() {
+        const HOUR: i64 = 60 * 60 * 1000;
+        let now = crate::commands::now_millis();
+        let seen = vec![Some(now - HOUR), Some(now - 13 * HOUR), None];
+        let make = |_: &str, _: SubagentScope<'_>| -> Option<Box<dyn SubagentReader>> {
+            Some(Box::new(SeenAt(seen.clone())))
+        };
+        let readers = Readers::default();
+        pass(&readers, vec![followed("s1")], &make, None);
+        assert_eq!(count(&readers, "s1"), Some(2));
+        let published = readers.seen.lock().unwrap();
+        assert_eq!(published.values().next().unwrap().to_vec(), seen);
     }
 
     /// One live session read by a [`Still`] reader, its revision moved by

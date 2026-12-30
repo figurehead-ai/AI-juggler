@@ -28,6 +28,7 @@ import type { SubscriptionInfo } from "../../lib/subscriptions";
 import { commandsFor, type AppDoings, type PaletteCommand } from "../../lib/palette-commands";
 import { fuzzyMatch, rank, type Range } from "../../lib/palette-match";
 import { conversationItem, sessionItem } from "../../lib/rail-items";
+import { seenAt } from "../../lib/seen";
 import { itemWords, paletteMatches, type RailQuery } from "../../lib/rail-view";
 import type { Recent } from "../../lib/palette-recents";
 import type { SearchHit } from "../../screens/settings/SettingsSearch";
@@ -142,7 +143,7 @@ function fieldsOf(row: PaletteRow): { title: string; other: readonly string[]; r
     case "local":
       return { title: sessionTitle(row.row), other: itemWords(sessionItem(row.row, () => null, false)), recency: row.row.last_activity_ms };
     case "outside":
-      return { title: conversationTitle(row.conversation), other: itemWords(conversationItem(row.conversation, () => null, null)), recency: row.conversation.last_activity_ms ?? 0 };
+      return { title: conversationTitle(row.conversation), other: itemWords(conversationItem(row.conversation, () => null, seenAt(row.conversation))), recency: row.conversation.last_activity_ms ?? 0 };
     case "remote":
       return { title: row.row.account_label, other: [row.row.provider, row.row.kind, row.machine.label] };
     case "app":

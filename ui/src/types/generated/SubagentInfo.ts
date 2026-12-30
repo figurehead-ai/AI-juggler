@@ -18,8 +18,9 @@ kind: string | null,
  */
 task: string | null, 
 /**
- * `running`, `done`, `failed`, `stopped` or `unknown` (D-06: never a
- * guess).
+ * `running`, `left` (no activity for 12 hours and no end on record:
+ * left running), `done`, `failed`, `stopped` or `unknown` (D-06: never
+ * a guess).
  */
 status: string, 
 /**
@@ -71,6 +72,11 @@ model: string | null,
  */
 children: number, 
 /**
- * The session it is in (a project's view), else `null`.
+ * Its records say a subagent started it, not which one.
+ */
+parent_unrecorded: boolean, 
+/**
+ * The session it is in, when that isn't the page's own (a session it
+ * started, a project's view), else `null`.
  */
 session: SubagentSessionInfo | null, };

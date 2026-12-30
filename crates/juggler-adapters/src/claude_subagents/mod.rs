@@ -44,7 +44,11 @@
 //! writes no more; the next listing looks at it again). How many run is
 //! counted once whenever what they stand on changed, not at every ask,
 //! and [`SubagentReader::revision`] says when anything did.
+//!
+//! An agent that ended can be sent another message and works again: its
+//! own transcript says so (`again.rs`).
 
+mod again;
 mod own;
 mod saved;
 
@@ -56,7 +60,7 @@ use std::time::{Duration, Instant};
 use juggler_adapter::subagents::{
     DetailSource, DetailSources, FILES_MAX, Subagent, SubagentConversations, SubagentDetails,
     SubagentReader, SubagentScope, SubagentStatus, SubagentSupport, SubagentTokens, TextFilter,
-    TokensCounted,
+    TokensCounted, running_seen,
 };
 use serde::{Deserialize, Serialize};
 
@@ -190,6 +194,8 @@ pub struct ClaudeSubagents {
     /// listed again (at least every [`LIST_EVERY`]), as an ended agent
     /// writes no more.
     quiet: HashSet<String>,
+    /// The agents' transcripts, as last looked at for work since an end.
+    again: HashMap<String, again::LastSeen>,
 }
 
 /// What the count stands on: whatever can change how many run (an
@@ -201,16 +207,21 @@ struct Standing {
     starts: usize,
     named: usize,
     ended: usize,
+    /// The sum of their ends' times: an agent that ended again moves it.
+    ends: i64,
+    /// The same of when each was last seen at work.
+    seen: i64,
 }
 
 /// What the count found.
 #[derive(Clone, Debug, Default)]
 struct Counted {
-    running: u64,
+    /// When each running one started.
+    running: Vec<Option<i64>>,
     /// The agents with a meta that haven't ended: their metas are looked
     /// at on every refresh.
     open: Vec<String>,
-    /// The agents that ended.
+    /// The agents that ended (and aren't at work again).
     ended: HashSet<String>,
 }
 
@@ -230,7 +241,49 @@ impl ClaudeSubagents {
             untimed: HashMap::new(),
             listings: 0,
             quiet: HashSet::new(),
+            again: HashMap::new(),
         }
+    }
+
+    /// Looks whether an agent that ended works again and, when the folder
+    /// was just `listed`, when each one still at work last wrote (a day's
+    /// work isn't left on; what was read of its own transcript may be
+    /// behind).
+    fn look_again(&mut self, listed: bool) {
+        for item in self
+            .read
+            .tails
+            .values()
+            .flat_map(|t| t.log().nested.subtasks())
+        {
+            if let Some(agent) = &item.agent
+                && (item.ended_ms.is_some() || listed && !item.state.is_final())
+                && let Some(file) = self.read.files.get(agent)
+                && self
+                    .again
+                    .entry(agent.clone())
+                    .or_default()
+                    .look(&file.path, item.ended_ms)
+            {
+                self.revision += 1;
+                self.quiet.remove(agent);
+            }
+        }
+    }
+
+    /// When the agent `id` last wrote in its own transcript, by what was
+    /// read of it and the last look at its end.
+    fn seen_ms(&self, id: &str) -> Option<i64> {
+        let read = self.read.tails.get(id).and_then(|tail| tail.log().last_ms);
+        read.max(self.again.get(id).and_then(|seen| seen.last_ms))
+    }
+
+    /// When the agent `item` started was last seen at work, if it ended
+    /// and works again.
+    fn again_ms(&self, item: &Subtask) -> Option<i64> {
+        self.again
+            .get(item.agent.as_deref()?)?
+            .since(item.ended_ms?)
     }
 
     /// What the `subagents` folder gained: listed again only when it
@@ -408,6 +461,11 @@ impl ClaudeSubagents {
                 standing.starts += 1;
                 standing.named += usize::from(item.agent.is_some());
                 standing.ended += usize::from(item.state.is_final());
+                standing.ends = standing
+                    .ends
+                    .wrapping_add(item.ended_ms.unwrap_or_default());
+                let seen = item.agent.as_deref().and_then(|agent| self.seen_ms(agent));
+                standing.seen = standing.seen.wrapping_add(seen.unwrap_or_default());
             }
         }
         standing
@@ -425,10 +483,7 @@ impl ClaudeSubagents {
         }
         let agents = self.listed(false);
         let counted = Counted {
-            running: agents
-                .iter()
-                .filter(|agent| agent.status == SubagentStatus::Running)
-                .count() as u64,
+            running: running_seen(&agents),
             open: agents
                 .iter()
                 .filter(|agent| !agent.status.is_final() && self.read.metas.contains_key(&agent.id))
@@ -476,8 +531,19 @@ impl ClaudeSubagents {
                 .then(|| self.read.tails.get(id).map(TranscriptTail::log))
                 .flatten();
             let mut agent = described(id, meta, start, file);
+            let again = agent.status.is_final()
+                && start.is_some_and(|(item, _)| self.again_ms(item).is_some());
             if details {
                 agent.details = details_of(meta, start.map(|(item, _)| item), own);
+            }
+            agent.details.last_activity_ms = self.seen_ms(id);
+            if again {
+                agent.status = SubagentStatus::Running;
+                agent.ended_ms = None;
+                // What its last end said isn't what it is doing now.
+                agent.details.result = None;
+                agent.details.failure = None;
+                agent.details.duration_ms = None;
             }
             out.push(agent);
         }
@@ -508,14 +574,20 @@ impl SubagentReader for ClaudeSubagents {
         let tail = self.read.tails.entry(SESSION.to_owned()).or_default();
         let before = tail.taken();
         let read = tail.read_within(&self.session, REFRESH_BYTES);
-        if tail.taken() != before {
+        let grew = tail.taken() != before;
+        if grew {
             self.revision += 1;
         }
         let (mut caught_up, _) = read?;
+        let listings = self.listings;
         self.read_folder();
         // A subagent that started others: its own transcript says how they
         // stand.
         caught_up &= self.read_spawners();
+        let listed = self.listings != listings;
+        if grew || listed {
+            self.look_again(listed);
+        }
         self.settle();
         Ok(caught_up)
     }
@@ -528,14 +600,10 @@ impl SubagentReader for ClaudeSubagents {
         self.listed(true)
     }
 
-    fn running(&self) -> u64 {
+    fn running_seen(&self) -> Vec<Option<i64>> {
         match &self.counted {
-            Some((_, counted)) => counted.running,
-            None => self
-                .listed(false)
-                .iter()
-                .filter(|agent| agent.status == SubagentStatus::Running)
-                .count() as u64,
+            Some((_, counted)) => counted.running.clone(),
+            None => running_seen(&self.listed(false)),
         }
     }
 
@@ -713,8 +781,9 @@ fn details_of(
         stopped_by_user: meta.and_then(|meta| meta.stopped_by_user),
         worktree: meta.and_then(|meta| meta.worktree_path.clone()),
         branch: meta.and_then(|meta| meta.worktree_branch.clone()),
-        last_activity_ms: own.and_then(|own| own.last_ms),
         duration_ms: reported.and_then(|reported| reported.duration_ms),
+        // The caller's: read, or looked at, whichever is later.
+        last_activity_ms: None,
     }
 }
 

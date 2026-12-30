@@ -18,7 +18,7 @@ use super::roles::{Role, role_of, short_name};
 #[path = "model_left.rs"]
 mod left;
 pub use left::{OUTSIDE_KEY, OUTSIDE_NAME};
-use left::{held_pids, leftover_sessions, outside_app};
+use left::{held_pids, leftover_sessions, live_state, outside_app};
 
 /// A process's state, in the one vocabulary every surface uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -164,6 +164,10 @@ pub struct Live {
 }
 
 /// A ledger session, as the tick holds it.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "facts of one session, each its own"
+)]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OursInput {
     /// The supervisor's session id.
@@ -186,6 +190,9 @@ pub struct OursInput {
     pub marked_ended: bool,
     /// Busy now (a turn running), when the session says.
     pub busy: Option<bool>,
+    /// At work in the background, by the one decision
+    /// (`conversations::still_running`).
+    pub behind: bool,
     /// The tree's CPU samples, oldest first (the session's ring).
     pub ring: Vec<f32>,
     /// Its rows in the ledger that are alive (running, left behind,
@@ -230,6 +237,9 @@ pub struct TheirsInput {
     pub root_start: i64,
     /// Busy now, when its files say.
     pub busy: Option<bool>,
+    /// At work in the background, by the one decision
+    /// (`conversations::still_running`).
+    pub behind: bool,
     /// The tree's CPU samples, oldest first.
     pub ring: Vec<f32>,
     /// Its processes (root first), measured.
@@ -515,7 +525,7 @@ pub struct SessionNode {
     pub folder: Option<std::path::PathBuf>,
     /// Its own process still runs.
     pub alive: bool,
-    /// `working`, `idle` or `ended`.
+    /// `working`, `working_background`, `idle` or `ended`.
     pub state: &'static str,
     /// Its processes in tree order.
     pub processes: Vec<ProcNode>,
@@ -527,6 +537,8 @@ pub struct SessionNode {
     pub root_pid: Option<u32>,
     /// Busy now (a turn running), when the session's files say.
     pub busy: Option<bool>,
+    /// At work in the background.
+    pub behind: bool,
     /// Not a session: the processes this many of the app's sessions share
     /// (a desktop app's own tree, which each of its sessions sits in),
     /// listed once under the app (the 0.2 walk, F5). 0 for a session.
@@ -569,6 +581,7 @@ impl SessionNode {
             spark: Vec::new(),
             root_pid: None,
             busy: None,
+            behind: false,
             shared_by: 0,
             sharers: Vec::new(),
             app_itself: false,
@@ -984,6 +997,8 @@ fn ours_session(ctx: &Ctx<'_>, session: &OursInput) -> SessionNode {
     let processes = tree_order(nodes, root_pid.filter(|_| root_alive));
     let state = if !root_alive {
         "ended"
+    } else if session.busy != Some(true) && session.behind {
+        crate::features::conversations::still_running::WORD
     } else if session.busy.unwrap_or_else(|| {
         processes
             .iter()
@@ -1010,6 +1025,7 @@ fn ours_session(ctx: &Ctx<'_>, session: &OursInput) -> SessionNode {
             spark: session.ring.clone(),
             root_pid: root_pid.filter(|_| root_alive),
             busy: session.busy,
+            behind: session.behind,
             shared_by: 0,
             sharers: Vec::new(),
             app_itself: false,
@@ -1079,7 +1095,7 @@ fn theirs_session(ctx: &Ctx<'_>, session: &TheirsInput) -> SessionNode {
         });
     }
     let processes = tree_order(nodes, Some(session.root_pid));
-    let state = live_state(session.busy, &processes);
+    let state = live_state(session.busy, session.behind, &processes);
     finish_session(
         SessionNode {
             key: format!("s:theirs:{}:{}", session.tool, session.session_id),
@@ -1097,6 +1113,7 @@ fn theirs_session(ctx: &Ctx<'_>, session: &TheirsInput) -> SessionNode {
             spark: session.ring.clone(),
             root_pid: Some(session.root_pid),
             busy: session.busy,
+            behind: session.behind,
             shared_by: 0,
             sharers: Vec::new(),
             app_itself: false,
@@ -1106,21 +1123,6 @@ fn theirs_session(ctx: &Ctx<'_>, session: &TheirsInput) -> SessionNode {
         },
         inputs,
     )
-}
-
-/// A live session's state: working while a turn runs or any of its
-/// processes is busy, idle otherwise (the 0.2 walk, F5: a session whose
-/// files said idle showed "Idle" at 223 % CPU).
-fn live_state(busy: Option<bool>, processes: &[ProcNode]) -> &'static str {
-    if busy == Some(true)
-        || processes
-            .iter()
-            .any(|node| node.state == ProcState::Working)
-    {
-        "working"
-    } else {
-        "idle"
-    }
 }
 
 /// The processes several of an app's sessions hold (a desktop app's own
@@ -1167,13 +1169,13 @@ fn share_app_processes(app: &mut AppNode, inputs: &Inputs) {
         }
         session.processes = tree_order(own, session.root_pid);
         if session.alive {
-            session.state = live_state(session.busy, &session.processes);
+            session.state = live_state(session.busy, session.behind, &session.processes);
         }
         let done = finish_session(session.clone(), inputs);
         *session = done;
     }
     let processes = tree_order(nodes, app.pid);
-    let state = live_state(None, &processes);
+    let state = live_state(None, false, &processes);
     app.sessions.push(finish_session(
         SessionNode {
             key: format!("s:shared:{}", app.key),
@@ -1191,6 +1193,7 @@ fn share_app_processes(app: &mut AppNode, inputs: &Inputs) {
             spark: Vec::new(),
             root_pid: None,
             busy: None,
+            behind: false,
             shared_by: u32::try_from(sharers.len()).unwrap_or(u32::MAX),
             sharers,
             app_itself: true,
@@ -1304,8 +1307,9 @@ fn session_rank(session: &SessionNode) -> (u8, u8, u8, String) {
         u8::from(session.rollup.attention == 0),
         match session.state {
             "working" => 0,
-            "idle" => 1,
-            _ => 2,
+            "idle" => 2,
+            "ended" => 3,
+            _ => 1,
         },
         session.title.to_lowercase(),
     )
@@ -1546,6 +1550,7 @@ pub mod tests_support {
             spark: Vec::new(),
             root_pid: Some(root),
             busy: None,
+            behind: false,
             shared_by: 0,
             sharers: Vec::new(),
             app_itself: false,

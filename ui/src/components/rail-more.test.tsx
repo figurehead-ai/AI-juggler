@@ -6,7 +6,7 @@
  * hold still under the pointer (R1: nothing shown on hover takes room of
  * its own or covers the title).
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GroupFooter, HeadCounts, RailFooter, idleSummary } from "./rail-more";
 import { PlaceHeader } from "./PlaceHeader";
@@ -20,7 +20,11 @@ import { presetListState, takeListPreset } from "../lib/list-presets";
 import { rememberedTabId } from "../pages/registry";
 import { sessionItem, type RailItem } from "../lib/rail-items";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import * as ipc from "../lib/ipc/subagents";
+import { agent, listed, row as agentRow, sessionRow, started } from "../pages/session/subagents.test-kit";
+import { BASE, useSubagentRows, type SubagentsSource } from "../pages/subagents/useSubagentRows";
 
+const SOURCE: SubagentsSource = { kind: "session", profileId: "work", conversationId: "c-s" };
 const NOW = new Date(2026, 10, 23, 15, 0, 0).getTime();
 afterEach(() => {
   cleanup();
@@ -96,7 +100,7 @@ describe("AJ-E1554 R2/R6 an App header's counts", () => {
     expect(nextOf([working, working2], "w2")).toBe(working);
     expect(nextOf([], "w1")).toBeNull();
     expect(idOf(working)).toBe("w1");
-    expect(countWords({ kind: "subagents", items: [working, idle], n: 6 })).toBe("6 subagents running in 2 sessions: opens each one's Subagents tab");
+    expect(countWords({ kind: "subagents", items: [working, idle], n: 6 })).toBe("6 subagents working in 2 sessions. Each click opens the next one's Subagents tab");
   });
 
   it("the header draws its counts in place of the bare count", () => {
@@ -105,6 +109,48 @@ describe("AJ-E1554 R2/R6 an App header's counts", () => {
     expect(screen.getByTestId("place-counts")).toBeTruthy();
     // Outside its page button: a count is its own way in.
     expect(screen.getByTestId("place-page").contains(screen.getByTestId("place-counts"))).toBe(false);
+  });
+});
+
+describe("a group's number is its rows' numbers together", () => {
+  const talk = (id: string, own: number, started_work?: { sessions: number; subagents: number }) => {
+    const one = item(id, { state: "working", subagents: own });
+    return { ...one, session: { ...one.session!, subtask_count: own, started_work } };
+  };
+  const heads = (items: RailItem[]) => <HeadCounts items={items} level={0} probably={false} selectedId={null} onSelect={() => {}} />;
+  const number = (testId: string) => screen.getByTestId(testId).textContent;
+
+  it("a session that started one that runs subagents: the row says 5, and so does its group", () => {
+    const parent = talk("s", 1, { sessions: 1, subagents: 3 });
+    const kid = { ...talk("t", 3), parentKey: parent.key };
+    render(<>{heads([kid, parent])}<SessionRow item={parent} density="compact" onSelect={() => {}} now={NOW} /></>);
+    // The one under it is in its number already.
+    expect([number("row-subagents"), number("place-count-subagents")]).toEqual(["5", "5"]);
+    const words = "5 working now: 4 subagents, 1 session";
+    const head = screen.getByTestId("place-count-subagents");
+    expect(head.getAttribute("title")).toBe(`${words}. Opens its Subagents tab`);
+    expect(head.getAttribute("aria-label")).toBe(head.getAttribute("title"));
+    expect(screen.getByTestId("row-subagents").getAttribute("title")).toContain(words);
+    // A click opens exactly what it counts.
+    expect(headCounts([kid, parent]).at(-1)!.items.map(idOf)).toEqual(["s"]);
+  });
+
+  it("the started one in another group: each group says its own rows' numbers", () => {
+    const parent = talk("s", 1, { sessions: 1, subagents: 3 });
+    const kid = { ...talk("t", 3), parentKey: parent.key };
+    const said = (items: RailItem[]) => headCounts(items).filter((count) => count.kind === "subagents").map((count) => [count.n, countWords(count)]);
+    expect(said([parent])).toEqual([[5, "5 working now: 4 subagents, 1 session. Opens its Subagents tab"]]);
+    expect(said([kid])).toEqual([[3, "3 subagents working. Opens its Subagents tab"]]);
+    expect(said([parent, talk("u", 2)])).toEqual([[7, "7 working now in 2 sessions: 6 subagents, 1 session. Each click opens the next one's Subagents tab"]]);
+  });
+
+  it("while its page is open, both say that page's own read", async () => {
+    const one = talk("s", 1);
+    vi.spyOn(ipc, "subagentsList").mockResolvedValue(listed([agentRow(agent("a", { status: "running" })), agentRow(agent("b", { status: "running" })), sessionRow(started("t"))]));
+    const Page = () => <>{useSubagentRows(SOURCE, BASE, true, true).rows.length}</>;
+    render(<><Page />{heads([one])}<SessionRow item={one} density="compact" onSelect={() => {}} now={NOW} /></>);
+    await waitFor(() => expect(number("row-subagents")).toBe("3"));
+    expect(number("place-count-subagents")).toBe("3");
   });
 });
 

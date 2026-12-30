@@ -23,6 +23,8 @@ import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import type { ChipFilters, RowGroup } from "../lib/railview";
 import { ago, agoWords } from "../lib/time-words";
 import { conversationAppKey, conversationItem, goToWhere, needWord } from "../lib/rail-items";
+import { seenAt, useSeen } from "../lib/seen";
+import { stillBeside } from "../lib/rail-state-words";
 import { ProfileBadge } from "./ProfileBadge";
 import { SELECTED_FILL } from "./controls/selected";
 
@@ -45,7 +47,7 @@ export function openNow(conversation: ConversationInfo): boolean {
 export function stateWord(conversation: ConversationInfo): string {
   // 0.5.5 J25: the rail's own words, a stop at a usage limit's included
   // ("Paused: out of usage, resets …", never "Ended").
-  return needWord(conversationItem(conversation, () => null, null));
+  return needWord(conversationItem(conversation, () => null, seenAt(conversation)));
 }
 
 
@@ -83,7 +85,7 @@ export function narrowOutside(all: ConversationInfo[], filters: ChipFilters, tex
     if (filters.project !== null && conversation.project_id !== filters.project) return false;
     if (filters.account !== null && conversation.account_id !== filters.account) return false;
     if (filters.provider !== null && conversation.tool !== filters.provider) return false;
-    return matches(conversationItem(conversation, nameOf, null), account === undefined ? {} : { account }, query, accountOf);
+    return matches(conversationItem(conversation, nameOf, seenAt(conversation)), account === undefined ? {} : { account }, query, accountOf);
   });
 }
 
@@ -126,11 +128,13 @@ export function ConversationRow({
 }): JSX.Element {
   const title = conversationTitle(conversation);
   // D-117: the App lens's calm look, from its parts (as RailRow's).
-  const item = conversationItem(conversation, () => null, null);
+  useSeen(); // looked at in AI Juggler: its word changes at once
+  const item = conversationItem(conversation, () => null, seenAt(conversation));
   const look = rowState(item);
   const lit = look.level >= 2 || selected;
   const when = conversation.last_activity_ms === null ? "" : conversation.live ? ago(conversation.last_activity_ms, now) : agoWords(conversation.last_activity_ms, now);
   const state = stateWord(conversation);
+  const still = stillBeside(item);
   const menu = useItemMenu("conversation", conversation, title);
   // Its click and ↩ open its page here; ↗ and ⌘↩ go to it in its app
   // (the maintainer's review of 0.1.4), always shown while it asks you.
@@ -167,7 +171,8 @@ export function ConversationRow({
           </span>
           {density === "comfortable" && (
             <span className="flex min-w-0 items-center gap-1 overflow-hidden text-label text-muted">
-              <span className={"shrink-0 whitespace-nowrap " + (look.level >= 2 ? "font-medium text-ink-2" : "text-muted")} data-testid="rail-state-word">{state}</span>
+              <span className={"shrink-0 whitespace-nowrap " + (look.level >= 2 ? "font-medium text-ink-2" : "text-muted")} data-testid="rail-state-word" title={item.still?.hint}>{state}</span>
+              {still?.short && <span className="shrink-0 whitespace-nowrap" data-testid="rail-still" title={still.hint}>· {still.short}</span>}
               {places.length > 1 && (
                 <span className="shrink-0 whitespace-nowrap" data-testid="outside-places" title={`Open in ${where}`}>
                   · open in {places.length} places

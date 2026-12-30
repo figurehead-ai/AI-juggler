@@ -16,8 +16,14 @@ use serde::{Deserialize, Serialize};
 
 use super::Read;
 
-/// The checkpoint's version: a reader refuses any other.
-const VERSION: u32 = 1;
+/// The checkpoint's version: a reader refuses any other, except
+/// [`FIRST_ENDS`].
+const VERSION: u32 = 2;
+
+/// The version that kept only each agent's first end: the transcripts
+/// that start agents are read again from their beginning, the rest (the
+/// bulk) is kept.
+const FIRST_ENDS: u32 = 1;
 
 #[derive(Serialize)]
 struct SavedRef<'a> {
@@ -69,6 +75,14 @@ pub(super) fn save(session: &Path, read: &Read, text: &TextFilter<'_>) -> Option
 /// What a checkpoint for `session` holds; `None` for another version or
 /// session, or one that can't be read.
 pub(super) fn load(session: &Path, bytes: &[u8]) -> Option<Read> {
-    let saved: Saved = serde_json::from_slice(bytes).ok()?;
-    (saved.version == VERSION && saved.session == session.to_string_lossy()).then_some(saved.read)
+    let mut saved: Saved = serde_json::from_slice(bytes).ok()?;
+    if saved.version == FIRST_ENDS {
+        saved
+            .read
+            .tails
+            .retain(|_, tail| tail.log().nested.subtasks().is_empty());
+    } else if saved.version != VERSION {
+        return None;
+    }
+    (saved.session == session.to_string_lossy()).then_some(saved.read)
 }

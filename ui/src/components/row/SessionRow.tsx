@@ -35,6 +35,7 @@ import { PinMark } from "../RailProjectRows";
 import type { Arrangeable } from "../RowTools";
 import { shortHeavy, useHeavyNote } from "../../lib/machine";
 import { STATE_TONE, needWord, type RailItem } from "../../lib/rail-items";
+import { stillBeside } from "../../lib/rail-state-words";
 import { hasStateMark, itemLevel, levelTone, type AttentionLevel } from "../../lib/attention";
 import { agoWords } from "../../lib/time-words";
 import { parkedWords } from "../../lib/parked";
@@ -42,6 +43,8 @@ import type { AppRef } from "../../lib/app-of";
 import { RowShell } from "./RowShell";
 import { needWait } from "../../lib/waiting";
 import { PlaceLine, RowSubagents, appWords } from "./RowParts";
+import { workingWords } from "../../lib/subagents";
+import { useWorkingFor } from "../../lib/working-for";
 import { TwoPlacesNote, twoPlacesWords } from "./TwoPlacesNote";
 import { OUT_NAME, OUT_WORDS } from "../out-of-usage";
 
@@ -137,6 +140,10 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
   const heavyNote = useHeavyNote(item.session?.id ?? "");
   const heavy = heavyNote ? shortHeavy(heavyNote) : null;
   const when = props.when ?? rowWhen(item, now);
+  // What it started that still runs: beside Done, review it and
+  // Idle, in a few words; its state's hint in the tooltip.
+  const still = stillBeside(item);
+  const stillHint = item.still && (still || item.state === "working_background") ? item.still.hint : null;
   const appShown = !within.app;
   const projectShown = !within.project;
   const line = [projectShown ? item.project : null, density === "list" && appShown ? appWords(item) : null, when].filter(Boolean).join(" · ");
@@ -144,14 +151,16 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
   const two = item.twoPlaces ?? null;
   const also = two ? twoPlacesWords(two) : item.alsoIn.length > 0 ? `also open in ${item.alsoIn.join(" and ")}` : null;
   // AJ-E1554 R3: said on every row that runs some (the View's switch no longer hides it).
-  const helpers = item.subagents > 0 ? `${item.subagents} ${item.subagents === 1 ? "subagent" : "subagents"} running` : null;
+  const works = useWorkingFor(item);
+  const worksCount = works.subagents + works.sessions;
+  const helpers = workingWords(works);
   // AJ-E1502: a pinned row says so, as the Project lens's row does.
   const pinned = item.pinned;
   // AI Juggler's own session: the account it runs on too (its place is
   // AI Juggler, which names no profile), so a screen reader hears it.
   const on = item.session && density !== "list" ? `on ${item.accountLabel}` : null;
   const from = props.parent ? `started from ${props.parent}` : null;
-  const label = [state.word, title, pinned ? "pinned" : null, from, line, on, also, low, heavyNote ? `working your Mac hard: ${heavyNote}` : null, helpers].filter(Boolean).join(", ");
+  const label = [state.word, still?.note, title, pinned ? "pinned" : null, from, line, on, also, low, heavyNote ? `working your Mac hard: ${heavyNote}` : null, helpers].filter(Boolean).join(", ");
   const dot = <StateMark item={item} level={state.level} dot={state.dot} />;
   // D-117 (amends D-47 point 2): in the rail a need keeps its place and
   // its word, in normal ink beside its level's mark; the loud copy is its
@@ -166,6 +175,10 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
   ) : heavy ? (
     <span className="ml-auto shrink-0 text-label text-muted" data-testid="rail-heavy">
       {heavy}
+    </span>
+  ) : still?.short && density === "list" ? (
+    <span className="ml-auto shrink-0 text-label text-muted" data-testid="row-still" title={still.hint}>
+      {still.short}
     </span>
   ) : null;
   const shell = { item, selected: props.selected ?? false, onSelect: props.onSelect, label, arrange: props.arrange, tools: props.tools, below: props.below ?? (two ? <TwoPlacesNote two={two} title={title} /> : undefined), slim: props.slim, menuKind: props.menuKind, data: { "data-level": String(state.level), "data-need": item.need ?? undefined, "data-state": item.state, "data-out-of-usage": out ? "true" : undefined, ...props.data }, buttonData: props.buttonData, depth: props.depth };
@@ -212,7 +225,7 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
           <span className="flex min-w-0 items-start gap-3">
             <PlaceLine item={item} when={when} app={appShown} project={projectShown} />
             {props.stateSlot !== undefined ? props.stateSlot : (
-              <span aria-hidden="true" className={"flex shrink-0 items-center gap-1.5 text-meta leading-[18px] " + (state.level >= 2 ? "font-semibold " : "font-medium ") + state.text} data-testid="page-session-state" data-level={state.level}>
+              <span aria-hidden="true" className={"flex shrink-0 items-center gap-1.5 text-meta leading-[18px] " + (state.level >= 2 ? "font-semibold " : "font-medium ") + state.text} data-testid="page-session-state" data-level={state.level} title={stillHint ?? undefined}>
                 {dot}
                 {state.word}
               </span>
@@ -223,17 +236,28 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
     );
   }
   // Where and when it was, for its tooltip (its name says them too).
-  const hover = [title, line, also].filter(Boolean).join(" — ");
+  const hover = [title, line, also, stillHint].filter(Boolean).join(" — ");
   // AJ-E1554 R1: the rail's fixed slots (RowShell): the dot in the gutter,
   // the title (cut at its end), its facts, and the state's word at the end,
   // which hover and focus swap for the row's tools in the same box.
+  // At work beside Done, review it, as the App's header counts
+  // what works (a live dot and how many), so the title keeps its room; a
+  // server left on after Idle, in words.
+  // Its subagents have their own mark beside it (`agents`).
+  const working = still?.at_work && still.commands > 0 ? (
+    <span aria-hidden="true" className="flex shrink-0 items-center gap-1 text-label tabular-nums text-muted" data-testid="row-still" title={still.hint}>
+      <span className={"size-1.5 rounded-full " + STATE_TONE.working_background.dot} />
+      {still.commands}
+    </span>
+  ) : null;
   const word = (
-    <span aria-hidden="true" className={"shrink-0 whitespace-nowrap text-label font-medium " + railWord} data-testid="state-word">
+    <span aria-hidden="true" className={"shrink-0 whitespace-nowrap text-label font-medium " + railWord} data-testid="state-word" title={stillHint ?? undefined}>
       {state.word}
+      {still?.short && !still.at_work && <span data-testid="row-still"> · {still.short}</span>}
     </span>
   );
-  // R3: its running subagents, a way to its Subagents tab, always beside it.
-  const agents = item.subagents > 0 ? <RowSubagents item={item} words={helpers ?? ""} onSelect={props.onSelect} /> : null;
+  // R3: what works for it, a way to its Subagents tab, always beside it.
+  const agents = helpers ? <RowSubagents item={item} words={helpers} count={worksCount} onSelect={props.onSelect} /> : null;
   if (density === "compact") {
     // One line: the state's dot, the title, then an exception (low
     // runway, heavy load) or when, and the state word (AJ-E403: the
@@ -248,6 +272,7 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
           {pinned && <PinMark />}
           <span className="ml-auto shrink-0 text-label text-muted">{low ? <span className={lowTone} data-level={lowLevel}>{low}</span> : heavy ? <span className="text-muted" data-testid="rail-heavy">{heavy}</span> : when ? <span className="hidden @min-[14rem]:inline" data-testid="row-when">{when}</span> : null}</span>
         </span>
+        {working}
         {agents}
       </RowShell>
     );
@@ -266,6 +291,7 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
         )}
         {exception && <span aria-hidden="true" className="ml-auto flex shrink-0">{exception}</span>}
       </span>
+      {working}
       {agents}
     </RowShell>
   );

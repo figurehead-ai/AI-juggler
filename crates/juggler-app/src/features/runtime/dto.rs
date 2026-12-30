@@ -14,7 +14,9 @@ pub struct RuntimeInfo {
     /// The runtime is a Beta (chosen per session).
     pub beta: bool,
     /// The exact state: `working`, `idle`, `asks_you` or `ended`, as the
-    /// tool reported it (never a guess); `null` when not known.
+    /// tool reported it (never a guess); on a session's row, also
+    /// `working_background` (idle, with something it started still
+    /// at work); `null` when not known.
     pub state: Option<String>,
     /// The open asks, oldest first.
     pub asks: Vec<AskInfo>,

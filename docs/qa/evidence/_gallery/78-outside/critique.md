@@ -1,4 +1,4 @@
-<!-- captures: 4ba6ac670999 -->
+<!-- captures: b0322b5ad764 -->
 # 78-outside: sessions started outside AI Juggler, on home, Accounts and their own pages
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -80,3 +80,9 @@ Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every c
 Scores stand. Weak: with nine apps every card repeats "· Limits not measured yet · How it's measured"; In the Your apps card a wrapped fact line starts with a stray "·" ("· Limits not measured yet", "· c…@example.com") where the separator lands at the line start; a nit, not a clip.
 
 **Opus check (2026-12-10).** a wrapped not-measured line in Your apps no longer starts with a stray “·”.
+
+## The reply area without "Continue here…"
+
+Beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence, nothing moved over anything else, and no picture says "Continue here…" any more.
+
+Scores stand.

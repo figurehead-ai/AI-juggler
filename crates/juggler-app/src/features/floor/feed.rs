@@ -311,7 +311,14 @@ fn own_seat(row: &OwnRow, inputs: &Inputs) -> FloorSession {
 fn other_seat(c: &ConversationInfo, inputs: &Inputs, now: i64) -> FloorSession {
     let last = c.last_activity_ms.unwrap_or(0);
     let looked = c.viewed_ms.unwrap_or(0) >= last;
-    let seen = other_session(c.live, c.state.as_deref(), c.probably, looked);
+    let paused = c.pause().is_some();
+    let seen = other_session(
+        c.live,
+        c.state.as_deref().filter(|_| !paused),
+        c.probably,
+        looked,
+        RailState::resting(c.still_running.as_ref().is_some_and(|still| still.at_work)),
+    );
     let folder = folder_of(c.cwd.as_deref().unwrap_or_default());
     // Its own title whole, as the rail shows one (never cut to its first words).
     let title = c.title.clone().unwrap_or_else(|| {
@@ -328,7 +335,12 @@ fn other_seat(c: &ConversationInfo, inputs: &Inputs, now: i64) -> FloorSession {
         key: format!("c:{}/{}", c.account_id, c.id),
         title,
         state: seen.floor(),
-        word: seen.word(),
+        // the rail's word (`pausedWord`), without its reset
+        word: if paused && matches!(seen.rail, RailState::Idle | RailState::Ended) {
+            "Paused: out of usage".to_owned()
+        } else {
+            seen.word()
+        },
         subagents: u32::try_from(c.subtask_count.unwrap_or(0)).unwrap_or(u32::MAX),
         project: c
             .project_id
@@ -577,14 +589,17 @@ fn accounts(inputs: &Inputs, now: i64) -> Vec<FloorAccount> {
 /// The conversation-index sessions, each with its
 /// running subagents as the rail's count last read them (FL1 step 4,
 /// rc32: the index's rows carry none, so a terminal session's helpers
-/// were never drawn while its page said "Subagents running · 2").
+/// were never drawn while its page said "Subagents running · 2"), and
+/// each open one stopped at a usage limit said as paused, as the rail's
+/// are (only the open ones: the index holds every one there was).
 pub(crate) fn others(state: &Arc<AppState>, rows: Vec<ConversationInfo>) -> Vec<ConversationInfo> {
-    crate::features::subagents::count::counted_conversations(
-        state,
-        rows.into_iter()
-            .filter(|c| c.session_id.is_none())
-            .collect(),
-    )
+    let (mut open, ended): (Vec<_>, Vec<_>) = rows
+        .into_iter()
+        .filter(|c| c.session_id.is_none())
+        .partition(|c| c.live);
+    crate::features::sessions::paused::attach(state, &mut open);
+    open.extend(ended);
+    crate::features::subagents::count::counted_conversations(state, open)
 }
 
 /// Reads every source now.

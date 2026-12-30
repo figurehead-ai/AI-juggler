@@ -12,10 +12,12 @@ import { parkedWords } from "../lib/parked";
 import { providerDisplayName } from "../lib/providers";
 import { PinMark } from "./RailProjectRows";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import type { StillRunningInfo } from "../types/generated/StillRunningInfo";
 import { shortHeavy, useHeavyNote } from "../lib/machine";
 import { REFRESH_INTERVALS, staleCaption } from "../lib/density";
 import { shortName } from "../lib/session-titles";
 import { sessionAppKey, sessionItem, sessionState } from "../lib/rail-items";
+import { stillBeside, stillInName } from "../lib/rail-state-words";
 import { sessionWhen } from "../lib/time-words";
 import { StaleChip, attentionTooltip, isActiveStatus, lowLeftWords } from "./indicator";
 import { StateMark, rowState } from "./row/SessionRow";
@@ -110,9 +112,9 @@ export function RailRow({
           still says which app). */}
       <span className="@container/row flex min-w-0 flex-1 flex-col">
         <TitleLine session={session} showProject={showProject} selected={selected} ended={ended} title={title} density={density} note={note} when={when} />
-        {density === "comfortable" && <StateLine session={session} parked={parked} state={state} level={look.level} low={low} heavy={heavy} heavyNote={heavyNote} stale={stale} note={note} when={when} />}
+        {density === "comfortable" && <StateLine session={session} parked={parked} state={state} level={look.level} low={low} heavy={heavy} heavyNote={heavyNote} stale={stale} note={note} when={when} still={item.still} beside={stillBeside(item)} />}
         <span className="sr-only">
-          {session.pinned ? ", pinned" : ""}, {state}{note ? `, ${note}` : ""}, {providerDisplayName(session.provider)} on {session.account_label}
+          {session.pinned ? ", pinned" : ""}, {state}{stillInName(item)}{note ? `, ${note}` : ""}, {providerDisplayName(session.provider)} on {session.account_label}
           {low ? `, ${low}` : ""}
           {heavyNote ? `, working your ${MACHINE_WORD} hard: ${heavyNote}` : ""}
         </span>
@@ -135,8 +137,11 @@ export function RailRow({
  * a glance, then its time. One line: what doesn't fit wraps onto a
  * second, hidden line, so the time shows whole or not at all (0.3.2:
  * never "· 7 …"). */
-function StateLine({ session, parked, state, level, low, heavy, heavyNote, stale, note, when }: {
+function StateLine({ session, parked, state, level, low, heavy, heavyNote, stale, note, when, still, beside }: {
   session: InstanceInfo;
+  /** What it started that still runs, and when it is said beside its state. */
+  still: StillRunningInfo | null | undefined;
+  beside: StillRunningInfo | null;
   parked: ReturnType<typeof parkedWords>;
   state: string;
   level: number;
@@ -150,13 +155,14 @@ function StateLine({ session, parked, state, level, low, heavy, heavyNote, stale
   return (
     <span className="flex h-[1.4em] min-w-0 flex-wrap items-center gap-x-1 overflow-hidden text-label text-muted">
       <span
-        title={parked ? parked.long : attentionTooltip(session)}
+        title={parked ? parked.long : (attentionTooltip(session) || still?.hint)}
         data-testid={parked ? "rail-parked" : "rail-state-word"}
         // F55: alone on its line it ends on "…", never mid-letter.
         className={"min-w-0 truncate " + (parked ? "text-ink" : level >= 2 ? "font-medium text-ink-2" : "text-muted")}
       >
         {state}
       </span>
+      {beside?.short && <span className="shrink-0 whitespace-nowrap" data-testid="rail-still" title={beside.hint}>· {beside.short}</span>}
       {/* AJ-E3603: low room and a heavy load are facts here, muted
           (their loud copy is the Needs you row, as in the App lens). */}
       {low && <span className="shrink-0 whitespace-nowrap">· {low}</span>}

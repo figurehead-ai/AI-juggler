@@ -19,6 +19,7 @@ import { ProjectMark } from "../components/ProjectMark";
 import { ToolMark } from "../components/ToolMark";
 import { InspectorHeaderMenu } from "../components/InspectorHeaderMenu";
 import { ResumeButton } from "./session/ResumeButton";
+import { ENDED_STATUSES } from "../lib/resume-refusal";
 import { Hinted } from "./Hinted";
 import { useActionHost } from "../components/ItemMenu";
 import { sessionTitle } from "../components/ManageWork";
@@ -345,8 +346,7 @@ export function InspectorHeader({
   );
 }
 
-/** A session that has ended (it can be relaunched). */
-const ENDED = ["finished", "stopped", "failed", "handed_over"];
+const ENDED = ENDED_STATUSES;
 
 /** A session's facts: how long, and how much is left once that runs low
  * (its project is the crumb above, its account the Account chip; the

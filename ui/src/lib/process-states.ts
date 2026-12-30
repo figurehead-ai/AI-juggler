@@ -16,6 +16,7 @@ import {
 import { IconShield, IconAlert } from "../components/icons";
 import { IconReplay } from "../components/icons-actions";
 import { attentionLevel, type AttentionLevel } from "./attention";
+import { stateWord } from "./rail-state-words";
 
 export type ProcessTone = "neutral" | "live" | "danger";
 
@@ -44,6 +45,14 @@ export const ZOMBIE_WORDS =
 
 const STATES: Record<string, ProcessStateWords> = {
   working: { label: "Working", hint: "Running and busy now.", Icon: IconStateRunning, tone: "live", level: 0 },
+  // A session's: the rail's word and hue (`rail-state-words`).
+  working_background: {
+    label: stateWord("working_background"),
+    hint: "It finished its reply, and something it started is still running.",
+    Icon: IconStateRunning,
+    tone: "live",
+    level: 0,
+  },
   idle: { label: "Idle", hint: "Running, quiet now.", Icon: IconStateStopped, tone: "neutral", level: 0 },
   left_behind: {
     label: "Left behind",

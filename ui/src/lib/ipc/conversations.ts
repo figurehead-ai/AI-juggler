@@ -12,7 +12,6 @@ import type { LaunchResult } from "../../types/generated/LaunchResult";
 import type { ListBuildInfo } from "../../types/generated/ListBuildInfo";
 import type { ConversationInfo } from "../../types/generated/ConversationInfo";
 import type { GoToOutcomeInfo } from "../../types/generated/GoToOutcomeInfo";
-import type { StartedSessionInfo } from "../../types/generated/StartedSessionInfo";
 import type { PlaceInfo } from "../../types/generated/PlaceInfo";
 import type { LastMessagesInfo } from "../../types/generated/LastMessagesInfo";
 import type { TurnInfo } from "../../types/generated/TurnInfo";
@@ -158,19 +157,6 @@ export async function conversationsList(): Promise<ConversationInfo[]> {
 export async function conversationsGet(accountId: string, conversationId: string): Promise<ConversationInfo | null> {
   if (!hasLiveBackend()) return previewConversations().find((c) => c.account_id === accountId && c.id === conversationId) ?? null;
   return call("conversations_get", { accountId, conversationId });
-}
-
-export type { StartedSessionInfo };
-
-/** 0.3.4: the sessions a session started, as its app records them (the
- * Claude app nests them under it), newest first. The preview's seam:
- * `__AIJ_STARTED__`, by conversation id. */
-export async function conversationsStarted(tool: string, conversationId: string): Promise<StartedSessionInfo[]> {
-  if (!hasLiveBackend()) {
-    const seam = (globalThis as { __AIJ_STARTED__?: Record<string, StartedSessionInfo[]> }).__AIJ_STARTED__;
-    return seam?.[conversationId] ?? [];
-  }
-  return call("conversations_started", { tool, conversationId });
 }
 
 /** The copyable line that resumes a conversation in a terminal. */

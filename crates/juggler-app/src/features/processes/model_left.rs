@@ -8,6 +8,23 @@
 )]
 use super::*;
 
+/// A live session's state: working while a turn runs or any of its
+/// processes is busy, idle otherwise (the 0.2 walk, F5: a session whose
+/// files said idle showed "Idle" at 223 % CPU).
+pub(super) fn live_state(busy: Option<bool>, behind: bool, processes: &[ProcNode]) -> &'static str {
+    if behind && busy != Some(true) {
+        crate::features::conversations::still_running::WORD
+    } else if busy == Some(true)
+        || processes
+            .iter()
+            .any(|node| node.state == ProcState::Working)
+    {
+        "working"
+    } else {
+        "idle"
+    }
+}
+
 /// 0.5.6 finding 6: the app row the processes outside every session are
 /// listed under.
 pub const OUTSIDE_NAME: &str = "Outside a session";
@@ -116,7 +133,7 @@ fn stray_session(ctx: &Ctx<'_>, group: &str, strays: &[&Stray]) -> SessionNode {
                 .or_else(|| project.map(|project| project.root.clone())),
             alive: false,
             state: if alive || session.is_none() {
-                live_state(None, &processes)
+                live_state(None, false, &processes)
             } else {
                 "ended"
             },

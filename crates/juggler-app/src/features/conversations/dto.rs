@@ -56,8 +56,8 @@ pub struct ConversationInfo {
     pub places: Vec<PlaceInfo>,
     /// The first place's process id.
     pub pid: Option<u32>,
-    /// Its state in E21's words: `asks_you`, `working`, `idle` or
-    /// `done_review`; `None` when it isn't open or the tool doesn't say.
+    /// Its state in E21's words: `asks_you`, `working`,
+    /// `working_background`, `idle` or `done_review`; `None` when it isn't open or the tool doesn't say.
     pub state: Option<String>,
     /// AJ-E2107: the state was worked out (from the transcript's tail),
     /// not recorded by the tool: the UI says "probably".
@@ -95,6 +95,19 @@ pub struct ConversationInfo {
     /// session is (its session's row has it) — never a guessed count.
     #[ts(type = "number | null")]
     pub subtask_count: Option<u64>,
+    /// What works now in the sessions it started, at any depth
+    /// (`features::subagents::count`): with `subtask_count`, all its page's
+    /// "Working now" counts. Left out when nothing does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub started_work: Option<crate::features::subagents::dto::StartedWorkInfo>,
+    /// What the session started that still runs in the background
+    /// (its commands), or a server it left on; left out when
+    /// nothing does, or it can't be known. The state words read it, and
+    /// nothing else works it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub still_running: Option<crate::features::conversations::still_running::StillRunningInfo>,
     /// rc21: why its tool won't resume it by its id (a copy an older AI
     /// Juggler made), with the way out (`features::launch::resume_gate`);
     /// left out when it does.
@@ -121,6 +134,32 @@ pub struct ConversationInfo {
 }
 
 impl ConversationInfo {
+    /// Whether something of it runs now: a turn, or what it started
+    /// in the background (once its reply is done, looked at or not). One
+    /// that asks you waits, whatever else runs.
+    #[must_use]
+    pub fn at_work(&self) -> bool {
+        self.live
+            && match self.state.as_deref() {
+                Some("working") => true,
+                Some("asks_you") => false,
+                _ => self
+                    .still_running
+                    .as_ref()
+                    .is_some_and(|still| still.at_work),
+            }
+    }
+
+    /// Its pause as every list reads it (the window's `pausedOf`):
+    /// none while it works or asks (a newer turn went on), else its stop at
+    /// a usage limit. A turn that stopped there isn't done to review.
+    #[must_use]
+    pub fn pause(&self) -> Option<&crate::features::sessions::paused::PausedInfo> {
+        self.paused
+            .as_ref()
+            .filter(|_| !matches!(self.state.as_deref(), Some("working" | "asks_you")))
+    }
+
     /// ADR-0032: the App it belongs to, as the list decided it
     /// ([`Self::app`]); a row made without one (a test's) by `app_of`.
     #[must_use]
@@ -195,22 +234,6 @@ pub struct PlaceInfo {
     pub app_pid: Option<u32>,
     /// The place in words: `Claude · b-work`, `Terminal`.
     pub label: String,
-}
-
-/// 0.3.4: one session another started, as its app records it (the Claude
-/// app's sidebar nests it under the one it came from).
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
-#[ts(export, export_to = "../../../ui/src/types/generated/")]
-pub struct StartedSessionInfo {
-    /// Its tool.
-    pub tool: String,
-    /// Its conversation.
-    pub conversation_id: String,
-    /// Its title in the app's sidebar.
-    pub title: Option<String>,
-    /// Its last activity, epoch ms.
-    #[ts(type = "number | null")]
-    pub last_activity_ms: Option<i64>,
 }
 
 /// AJ-E2102: what Go to it did, in words, and the step it reached.

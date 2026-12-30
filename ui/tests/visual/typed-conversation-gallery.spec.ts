@@ -8,7 +8,7 @@
  * AJ-E3403: the composer under it (a session AI Juggler can answer), with
  * a picture chip and the `/` list open.
  * AJ-E3404: in the same spot, the choice for a Claude app session AI
- * Juggler can't send to (why, Go to, Continue here…), its explanation open.
+ * Juggler can't send to (why, Go to it), its explanation open.
  * AJ-E3405: the quick-reply sheet from Home's Needs you (a session waiting
  * on you, typed into its terminal), over Home.
  * Both themes, 1280 and 1024, axe 0 critical/serious on each. The images
@@ -200,7 +200,7 @@ for (const theme of ["dark", "light"] as const) {
     // in "What does this mean?" (no line of its own above), and the choice
     // compact: the turns keep most of the card at 1280×800.
     await expect(page.getByTestId("reply-held-go-to")).toHaveText("Go to it");
-    await expect(page.getByTestId("reply-held-continue")).toHaveText("Continue here…");
+    await expect(held.getByRole("button", { name: /Continue here|Switch account/ })).toHaveCount(0);
     await expect(page.getByTestId("last-messages-answer")).toHaveCount(0);
     const card = (await page.getByTestId("last-messages").boundingBox())!.height;
     const area = (await page.getByTestId("last-messages-foot").boundingBox())!.height;

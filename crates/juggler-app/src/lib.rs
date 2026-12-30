@@ -667,7 +667,6 @@ macro_rules! app_commands {
             Read  features::conversations::commands::conversations_building,
             Write features::conversations::commands::conversations_build_again,
             Read  features::conversations::commands::conversations_get,
-            Read  features::conversations::commands::conversations_started,
             Read  features::conversations::commands::conversations_resume_command,
             // AJ-E2108: reads message text: never over the bridge.
             Write features::conversations::commands::conversations_last_messages,

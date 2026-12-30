@@ -35,6 +35,7 @@ import { SessionToolChip } from "../pages/session/HeaderDoors";
 import { fromConversation, type SessionModel } from "../pages/session/model";
 import { conversationLevel } from "../pages/session/head-level";
 import { useHasSubagents } from "../pages/session/useSubagents";
+import { workingFor } from "../lib/working-for";
 import { ConversationSubagents } from "./SessionNotes";
 import { useLastPlace } from "../lib/places";
 import { CONTINUE_IN_TERMINAL, continueWhy, heldByMove, resumeRefusalWords } from "../lib/resume-refusal";
@@ -42,6 +43,7 @@ import { OpenOriginal } from "./OpenOriginal";
 import { OpenInPlace } from "./OpenInPlace";
 import { WhyButton } from "./WhyTip";
 import { useOwnRoom } from "../lib/own-room-notices";
+import { useSeen } from "../lib/seen";
 import { ownRoomWantsSwitch } from "./SwitchAccountButton";
 import { Bone } from "./skeleton";
 
@@ -135,6 +137,7 @@ export function ConversationPage({
 /** The page's model, the same object while nothing it shows has changed
  * (a list refresh hands over new rows with the same values). */
 function useStableModel(conversation: ConversationInfo): SessionModel {
+  useSeen(); // looked at now: its state here changes with its rail row's
   const next = fromConversation(conversation);
   const json = JSON.stringify(next);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -196,8 +199,9 @@ function ConversationView({
   // AJ-E2404: a session open in its app has its processes (read-only but
   // for what it leaves behind once it ends).
   const live = conversation.live;
-  // AJ-E1520: its Subagents, once its tool says it started some.
-  const hasSubagents = useHasSubagents(conversation.account_id, conversation.id, live);
+  // AJ-E1520: its Subagents, once it started some (or other sessions).
+  const works = workingFor({ session: null, conversation, subagents: conversation.subtask_count ?? 0 });
+  const hasSubagents = useHasSubagents(conversation.account_id, conversation.id, live, works.subagents + works.sessions);
   const tabs = useMemo(() => pageTabs("conversation", { hasUsage: true, live, hasSubagents }), [live, hasSubagents]);
   // A refresh that briefly lacks the counts keeps the last ones.
   const tokens = conversation.tokens;

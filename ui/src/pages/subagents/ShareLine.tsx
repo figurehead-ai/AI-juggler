@@ -28,7 +28,7 @@ function useMostExpensive(profileId: string, conversationId: string | null, show
     subagentsList(profileId, conversationId, { cursor: null, limit: 100 }, { ...NO_QUERY, sort: "tokens" }).then(
       (info) => {
         if (!alive) return;
-        const agents = info.page.items.flatMap((row) => (row.agent ? [row.agent] : []));
+        const agents = info.page.items.flatMap((row) => (row.agent && !row.context && !row.agent.session ? [row.agent] : []));
         const own = (agent: SubagentInfo) => agent.own_tokens ?? agent.tokens ?? 0;
         setMost(agents.filter((agent) => own(agent) > 0).sort((a, b) => own(b) - own(a)).slice(0, MOST));
       },
@@ -43,15 +43,15 @@ function useMostExpensive(profileId: string, conversationId: string | null, show
 
 export function SubagentsShareLine({ profileId, conversationId }: { profileId: string; conversationId: string | null }): JSX.Element | null {
   const counts = useHeardSubagentCounts(profileId, conversationId);
-  const shown = !!counts && counts.total > 0 && counts.share != null;
+  const shown = !!counts && counts.total > 0 && counts.share_pct !== null;
   const most = useMostExpensive(profileId, conversationId, shown);
-  if (!counts || counts.total === 0 || counts.share == null) return null;
+  if (!counts || counts.total === 0 || counts.share_pct === null) return null;
   return (
     <div className="flex flex-col gap-1">
     <p className="flex flex-wrap items-center gap-x-1.5 text-body text-ink-2" data-testid="usage-subagents-line">
       <IconSubtasks aria-hidden="true" width={15} height={15} className="text-muted" />
       <span>
-        Subagents: <span className="font-semibold tabular-nums text-ink">{shareWords(counts.share)}</span> of this session's tokens
+        Subagents: <span className="font-semibold tabular-nums text-ink">{shareWords(counts.share_pct)}</span> of this session's tokens
       </span>
       <span aria-hidden="true">·</span>
       <button

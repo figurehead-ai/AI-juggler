@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { forgetPaged, KEEP_PAGES, pageOf, prefetchPaged, refreshPaged, rememberedPage, usePagedList, type FetchPage, type PagedList as Paged } from "./paged";
 import { PagedList } from "../components/PagedList";
+import { errorText } from "./bridge";
 
 afterEach(() => {
   cleanup();
@@ -84,6 +85,22 @@ describe("usePagedList", () => {
     await api.release();
     expect(out.list!.stale).toBe(false);
     expect(out.list!.items[0]!.id).toBe("new");
+  });
+
+  it("a read past its deadline says so in words, its key for the log alone", async () => {
+    vi.useFakeTimers();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const out: { list?: Paged<Row> } = {};
+      const key = 'subagents:p:proj-1:{"view":"all"}';
+      render(<Probe listKey={key} fetchPage={() => new Promise(() => undefined)} out={out} />);
+      await act(async () => vi.advanceTimersByTimeAsync(12_000));
+      expect(errorText(out.list!.error)).toBe("the list took longer than 12 s");
+      expect(String(warned.mock.calls[0]?.[0])).toContain(key);
+    } finally {
+      warned.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("drops an answer for a key it has moved on from", async () => {

@@ -10,6 +10,8 @@
  * `askQuit` in the same dialog: the app is quit the same way and left
  * closed (Keep alive waits for its next Open).
  */
+import type { RailState } from "../lib/rail-items";
+import { atWork } from "../lib/rail-state-words";
 import { useEffect, useRef, useState, type JSX } from "react";
 import { Button } from "./primitives";
 import { quitPlace, restartPlace } from "../lib/go-to";
@@ -35,8 +37,8 @@ export type RestartAsk = {
 
 /** A restart's counts from an App's items: open, and working of those
  * (the go sitting: "1 session is working" for one that was idle). */
-export function restartCounts(items: readonly { state: string; need: unknown }[]): { open: number; working: number } {
-  return { open: items.length, working: items.filter((item) => item.state === "working" && item.need === null).length };
+export function restartCounts(items: readonly { state: RailState; need: unknown }[]): { open: number; working: number } {
+  return { open: items.length, working: items.filter((item) => atWork(item.state) && item.need === null).length };
 }
 
 /** Asks to restart `ask`'s app: the host shows the confirm. */
@@ -58,7 +60,7 @@ export function afterWords(ask: Pick<RestartAsk, "quit" | "keepAlive">): string 
 }
 
 /** What a restart stops, in words: "working" only for a session with a
- * turn under way, else "open". */
+ * turn under way or work it left running in the background, else "open". */
 export function restartWords(open?: number, working = 0): string {
   if (open === undefined) return "Anything open in it closes; its conversations are kept and can be resumed.";
   if (open === 0) return "Nothing is open in it now.";
@@ -66,7 +68,7 @@ export function restartWords(open?: number, working = 0): string {
   if (working === 0) return `${open === 1 ? "1 session is" : `${open} sessions are`} open in it, none working. ${open === 1 ? "It closes" : "They close"}; ${kept}`;
   const rest = open - working;
   const also = rest > 0 ? ` (${rest} more open)` : "";
-  return `${working === 1 ? "1 session is" : `${working} sessions are`} working in it${also}. ${working === 1 ? "Its turn stops" : "Their turns stop"} now; ${kept}`;
+  return `${working === 1 ? "1 session is" : `${working} sessions are`} working in it${also}. ${working === 1 ? "Its work stops" : "Their work stops"} now; ${kept}`;
 }
 
 /** The one confirm, mounted once in the shell. */

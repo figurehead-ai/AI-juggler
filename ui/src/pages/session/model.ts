@@ -7,11 +7,14 @@
 import type { ChipTone } from "../../components/primitives";
 import { switchSourceOf, type ConversationInfo, type PlaceInfo } from "../../lib/ipc/conversations";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
-import { stateWord } from "../../components/OutsideConversations";
 import { openingIn } from "../../lib/just-opened";
 import { statusTone } from "../item-header-facts";
-import { sessionState } from "../../lib/rail-items";
+import { conversationItem, needWord, sessionItem, sessionState, type RailItem } from "../../lib/rail-items";
+import { stillBeside } from "../../lib/rail-state-words";
+import { seenAt } from "../../lib/seen";
+import type { StillRunningInfo } from "../../types/generated/StillRunningInfo";
 import { toolSpec } from "../../lib/tools";
+import { resumeOffered } from "../../lib/resume-refusal";
 import { waitingSince } from "../../lib/waiting";
 import { endedWord } from "../../lib/ended-how";
 import { statusLive } from "../../lib/session-process";
@@ -35,6 +38,9 @@ export type SessionModel = {
   /** The state in E21's words, its chip's tone and since when; whether
    * it waits on you, and whether it is running a turn now. */
   state: { words: string; tone: ChipTone; asks: boolean; working: boolean; since: number | null };
+  /** What it started that still runs, the backend's word: its
+   * state's hint, and said beside the state. */
+  still?: StillRunningInfo | null;
   /** Where it's open, one place per process. */
   places: PlaceInfo[];
   /** When the user last had it in front, as its app recorded it. */
@@ -64,19 +70,27 @@ export type SessionModel = {
   /** rc30: why it ended, when its ending says ("AI Juggler quit while it
    * ran", "exit code 1"): beside its state chip. */
   endedWhy?: string | null;
+  /** Ended, and its page's Resume carries on its conversation
+   * (`resumeOffered`). */
+  resume?: boolean;
   /** Parked until its limit resets: its chip says so as its rail row
    * does ("Parked 3m", "Parked · ready"; AJ-E2312 1). */
   parked?: Pick<InstanceInfo, "parked" | "parked_resets_at_ms"> | null;
 };
 
-const TONE: Record<string, ChipTone> = { asks_you: "warning", working: "live", idle: "neutral", done_review: "accent" };
+const TONE: Record<string, ChipTone> = { asks_you: "warning", working: "live", working_background: "live", idle: "neutral", done_review: "accent" };
 
 /** 0.4.1: where one its running app lists, with no turn running now, is. */
 export const INACTIVE_WHERE = "Listed in its app, no turn running now";
 
-/** A session another app runs (or AI Juggler's, seen in the tools' files). */
-export function fromConversation(c: ConversationInfo): SessionModel {
-  const model = asReported(c);
+const NO_PROJECT = () => null;
+
+/** A session another app runs (or AI Juggler's, seen in the tools' files).
+ * Its state is its rail row's (`item`, its mark of when it was looked at
+ * included), so the header and the rail never say two things (the
+ * header read "Done, review it" of one the rail knew was looked at). */
+export function fromConversation(c: ConversationInfo, item: RailItem = conversationItem(c, NO_PROJECT, seenAt(c))): SessionModel {
+  const model = asReported(c, item);
   // 0.4.1 (the rc8 walk): one its running app lists but no turn runs in is
   // Inactive, the rail's word, never Ended: a Claude app conversation runs
   // a process only while it works on a turn.
@@ -88,7 +102,7 @@ export function fromConversation(c: ConversationInfo): SessionModel {
 }
 
 /** A conversation's model as its app's files report it. */
-function asReported(c: ConversationInfo): SessionModel {
+function asReported(c: ConversationInfo, item: RailItem): SessionModel {
   return {
     tool: c.tool,
     profileId: c.account_id,
@@ -100,17 +114,24 @@ function asReported(c: ConversationInfo): SessionModel {
     switchSource: switchSourceOf(c),
     live: c.live,
     state: {
-      words: stateWord(c),
-      tone: (c.state ? TONE[c.state] : undefined) ?? (c.live ? "live" : "neutral"),
-      asks: c.live && c.state === "asks_you",
-      working: c.live && c.state === "working",
+      words: needWord(item),
+      tone: TONE[item.state] ?? "neutral",
+      asks: item.state === "asks_you",
+      working: item.state === "working",
       since: c.last_activity_ms,
     },
+    still: stillShown(item),
     places: c.places ?? [],
     viewedMs: c.viewed_ms ?? null,
     cwd: c.cwd,
     model: null,
   };
+}
+
+/** What still runs, where the page says it: beside every state but a turn
+ * under way or an ask (they lead). */
+function stillShown(item: RailItem): StillRunningInfo | null {
+  return item.state === "working_background" ? (item.still ?? null) : stillBeside(item);
 }
 
 /** A session-table session; `seen` is its conversation as the tools'
@@ -138,6 +159,7 @@ export function fromInstance(s: InstanceInfo, seen?: ConversationInfo, reported?
         { words: rail.word, tone: TONE[rail.state] ?? tone.tone, asks: rail.needs, working: rail.state === "working", since: rail.needs ? waitingSince({ session: s }) : (s.last_activity_ms ?? s.started_at_ms) }
       : // D-96 C: an ended one says how it ended, when its signal said.
         { words: s.ending ? endedWord(s.ending.how) : tone.label, tone: tone.tone, asks: false, working: false, since: s.last_activity_ms ?? s.started_at_ms },
+    still: stillShown(sessionItem(s, NO_PROJECT, false)),
     places: seen?.places ?? [],
     viewedMs: seen?.viewed_ms ?? null,
     carriedIn: s.kind !== "desktop" && s.conversation_id !== null && seen?.started_ms != null && seen.started_ms < s.started_at_ms,
@@ -152,6 +174,7 @@ export function fromInstance(s: InstanceInfo, seen?: ConversationInfo, reported?
     // ended, the desktop App whose records name its conversation).
     owner: s.app,
     endedWhy: live ? null : (s.ending?.detail ?? null),
+    resume: resumeOffered(s),
     parked: s.parked ? { parked: s.parked, parked_resets_at_ms: s.parked_resets_at_ms } : null,
   };
 }

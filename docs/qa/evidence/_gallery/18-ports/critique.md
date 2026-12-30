@@ -1,4 +1,4 @@
-<!-- captures: 57b325aefee6 -->
+<!-- captures: 539396073d3b -->
 # 18-ports: the Processes page's Ports tab (port inventory and automatic cleanup), and the sheet warning that a port is already held
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -44,3 +44,9 @@ Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every c
 **Weak.** At 1440x900 the capture ends inside the crash switch's hint ("... unless you choose Undo" is cut by the bottom edge); the hint is longer than the old one and the frame did not grow. Scores stand.
 
 **Opus check (2026-12-10).** the cut hint at the bottom is the viewport's edge, not clipping inside the card.
+
+## The reply area without "Continue here…"
+
+Beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence (an ended session has the sentence and What does this mean? only), nothing moved over anything else, and no picture says "Continue here…" any more.
+
+Scores stand.

@@ -23,6 +23,7 @@ use super::shown::Standing;
 use crate::commands::lock_storage_arc;
 use crate::error::AppResult;
 use crate::features::conversations::dto::ConversationInfo;
+use crate::features::conversations::still_running;
 use crate::paging::{Page, PageRequest, SortKey};
 use crate::state::AppState;
 
@@ -189,7 +190,7 @@ impl Rank {
         // The tool's own word wins over the guess from the status.
         match runtime {
             Some("asks_you") => Self::NeedsYou,
-            Some("working") => Self::Working,
+            Some("working" | "working_background") => Self::Working,
             Some("idle" | "done_review") => Self::Open,
             Some("ended") => Self::Ended,
             _ => match status {
@@ -207,7 +208,7 @@ impl Rank {
         match (live, state) {
             (false, _) => Self::Ended,
             (true, Some("asks_you")) => Self::NeedsYou,
-            (true, Some("working")) => Self::Working,
+            (true, Some("working" | "working_background")) => Self::Working,
             (true, _) => Self::Open,
         }
     }
@@ -677,6 +678,22 @@ impl<'a> Rows<'a> {
             .then(|| self.state.runtime.info(record.id.as_str()))
             .flatten()
             .and_then(|info| info.state);
+        // With what it left at work in the background, as its row
+        // says it.
+        let still = record
+            .conversation
+            .as_ref()
+            .filter(|_| live)
+            .map(|id| {
+                still_running::of(
+                    self.state,
+                    join.0.as_deref().unwrap_or_default(),
+                    &join.2,
+                    id.as_str(),
+                )
+            })
+            .unwrap_or_default();
+        let runtime = still_running::word_of(runtime, still);
         let state_event = self
             .lifecycle
             .get(record.id.as_str())
@@ -788,7 +805,11 @@ fn conversation_candidate(
         // AI Juggler, by the one rule the relation counts read.
         standing: crate::features::sessions::shown::conversation_standing(&conversation),
         review: false,
-        rank: Rank::of_conversation(conversation.live, conversation.state.as_deref()),
+        rank: if conversation.at_work() {
+            Rank::Working
+        } else {
+            Rank::of_conversation(conversation.live, conversation.state.as_deref())
+        },
         last_ms: conversation
             .last_activity_ms
             .or(conversation.started_ms)
@@ -1206,6 +1227,7 @@ mod tests {
                     viewed_ms: None,
                     app_title: None,
                     background: true,
+                    still: crate::features::conversations::still_running::StillRunning::default(),
                 }],
                 ..LiveModel::default()
             },

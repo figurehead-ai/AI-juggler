@@ -1,8 +1,8 @@
 /**
  * AJ-E1520 — the Subagents tab's calls (ENGINEERING-GUIDE U3: the
  * feature's calls). 0.2: a session's subagents and one's conversation;
- * 0.3: a query (view, search, type, order, open groups) answered as rows
- * of a grouped tree, one subagent's page, and a project's subagents.
+ * 0.3: a query (view, search, type, order, what's open) answered as rows
+ * of one tree (its subagents, the sessions it started and theirs), one subagent's page, and a project's subagents.
  * The backend asks the session's tool's adapter, read-only; a saved
  * index makes a long session open at once.
  */
@@ -25,7 +25,7 @@ export type { SubagentsInfo, SubagentInfo, SubagentRowInfo, SubagentsQuery, Suba
 /** The query with nothing asked: All, newest first. */
 export const NO_QUERY: SubagentsQuery = { view: null, search: null, kind: null, sort: null, open: [], closed: [] };
 
-/** A session's subagents as rows: groups, then each group's tree. */
+/** Who works for a session as rows: its headings, each with its tree. */
 export async function subagentsList(accountId: string, conversationId: string, page: PageRequest, query: SubagentsQuery = NO_QUERY): Promise<SubagentsInfo> {
   if (!hasLiveBackend()) return previewHooks().subagents.previewList(conversationId, query, page);
   return call("subagents_list", { accountId, conversationId, query, page });

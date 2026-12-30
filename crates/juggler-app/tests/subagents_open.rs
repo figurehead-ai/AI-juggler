@@ -20,8 +20,8 @@ use std::time::{Duration, Instant};
 
 use juggler_adapter::subagents::{SubagentReader, SubagentScope};
 use juggler_app::features::subagents::clean::{Cleaned, kept};
-use juggler_app::features::subagents::dto::SubagentsQuery;
-use juggler_app::features::subagents::{Found, index, view};
+use juggler_app::features::subagents::dto::{StartedSessionInfo, SubagentsQuery};
+use juggler_app::features::subagents::{Found, index, tree};
 use juggler_app::paging::PageRequest;
 
 const AGENTS: usize = 437;
@@ -128,9 +128,26 @@ fn open(reader: &mut Box<dyn SubagentReader>, cleaned: &mut Cleaned) -> (usize, 
         counted: reader.tokens_counted(),
         tool: "Claude Code".to_owned(),
         now_ms: 0,
-        sessions: std::collections::HashMap::new(),
     };
-    let info = view::listed(&found, &SubagentsQuery::default(), &PageRequest::first(60)).unwrap();
+    let part = tree::Part {
+        session: StartedSessionInfo {
+            tool: "claude-code".to_owned(),
+            conversation_id: "big".to_owned(),
+            live: true,
+            ..StartedSessionInfo::default()
+        },
+        found: Some(found),
+        parent: None,
+        own: true,
+        counted: true,
+    };
+    let info = tree::listed(
+        &[part],
+        &SubagentsQuery::default(),
+        &PageRequest::first(60),
+        &jiff::tz::TimeZone::UTC,
+    )
+    .unwrap();
     (info.summary.total as usize, caught_up)
 }
 

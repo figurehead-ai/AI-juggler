@@ -11,6 +11,7 @@
  * expectations the backend's tests use.
  */
 import type { RailItem } from "../../lib/rail-items";
+import { atWork } from "../../lib/rail-state-words";
 import type { FacetFilters } from "../../types/generated/FacetFilters";
 
 export type Band = "needs" | "working" | "open" | "recent" | "earlier";
@@ -36,7 +37,7 @@ export const RECENT_MS = 7 * 24 * 3_600_000;
  * ones by when they were last active. As the backend ranks it. */
 export function bandOf(item: Pick<RailItem, "state" | "live" | "lastMs">, now: number): Band {
   if (item.state === "asks_you") return "needs";
-  if (item.state === "working") return "working";
+  if (atWork(item.state)) return "working";
   if (item.state === "idle" || item.state === "done_review") return "open";
   return now - item.lastMs <= RECENT_MS ? "recent" : "earlier";
 }

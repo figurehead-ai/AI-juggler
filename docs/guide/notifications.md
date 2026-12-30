@@ -34,6 +34,7 @@ Click the bell, or press ⌥⌘N.
   tomorrow"), then comes back into every count by itself, even with the
   window closed; **Back into Needs you now** wakes it sooner. A snooze from
   the rail (Snooze for an hour, Mute this session) is the same snooze. A
+  snoozed session keeps its word, such as **Asks you**, in grey. A
   **muted** item is still counted. Settings › Notifications › **Muted**
   lists what you muted, with Unmute.
 - **Mark all read** clears every dot (the count stays: it's what still

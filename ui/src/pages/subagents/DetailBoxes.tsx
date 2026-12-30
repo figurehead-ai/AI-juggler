@@ -66,7 +66,9 @@ export function TaskBox({ detail }: { detail: SubagentDetailInfo }): JSX.Element
       ) : (
         <Missing>{detail.messages_off ? "Last messages are off in Settings, so its prompt isn't read." : `Its prompt isn't recorded by ${detail.tool}.`}</Missing>
       )}
-      {detail.asked && <p className="border-t border-hairline pt-2 text-meta text-ink-2">From your message: “{detail.asked}”</p>}
+      {/* The turn it was started in: the main agent's work, never the user
+          asking a subagent (they rarely do). */}
+      {detail.asked && <p className="border-t border-hairline pt-2 text-meta text-muted" data-testid="subagent-main-task">What the main agent was working on: {detail.asked}</p>}
     </Box>
   );
 }
@@ -87,6 +89,8 @@ export function ResultBox({ detail }: { detail: SubagentDetailInfo }): JSX.Eleme
         <Long text={detail.result} more="Show all" markdown testId="subagent-result" />
       ) : status === "running" ? (
         <Missing>It's still running. Its answer shows here when it ends; a failure shows its reason in one line.</Missing>
+      ) : status === "left" ? (
+        <Missing>It was left running: nothing from it for more than 12 hours, and no answer on record.</Missing>
       ) : detail.messages_off ? (
         <Missing>Last messages are off in Settings, so its answer isn't read.</Missing>
       ) : !detail.failure ? (
@@ -180,7 +184,7 @@ export function ProcessesBox({ detail }: { detail: SubagentDetailInfo }): JSX.El
 }
 
 export function StopBox({ detail }: { detail: SubagentDetailInfo }): JSX.Element {
-  const running = detail.agent?.status === "running";
+  const running = detail.agent?.status === "running" || detail.agent?.status === "left";
   return (
     <Box title="Stop" testId="subagent-stop-box">
       <div className="flex items-start gap-2.5">

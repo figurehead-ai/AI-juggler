@@ -108,6 +108,8 @@ struct Child {
     title: String,
     agent: Option<String>,
     created_ms: Option<i64>,
+    /// When its session last changed.
+    updated_ms: Option<i64>,
     /// 2.x: its outcome, and when it went idle.
     outcome: Option<String>,
     idle_ms: Option<i64>,
@@ -149,10 +151,11 @@ fn children(conn: &Connection, table: &str, parent: &str) -> Vec<Child> {
     let v2 = table == "session_v2";
     // Every name is a literal or a column the table says it has.
     let sql = format!(
-        "SELECT id, COALESCE(title, ''), {agent}, {created}, {outcome}, {idle}
+        "SELECT id, COALESCE(title, ''), {agent}, {created}, {outcome}, {idle}, {updated}
          FROM {table} WHERE parent_id = ?1 LIMIT {CHILDREN_MAX}",
         agent = pick("agent"),
         created = pick("time_created"),
+        updated = pick("time_updated"),
         outcome = if v2 {
             pick("idle_outcome")
         } else {
@@ -174,6 +177,7 @@ fn children(conn: &Connection, table: &str, parent: &str) -> Vec<Child> {
             title: row.get(1)?,
             agent: row.get::<_, Option<String>>(2).ok().flatten(),
             created_ms: row.get::<_, Option<i64>>(3).ok().flatten(),
+            updated_ms: row.get::<_, Option<i64>>(6).ok().flatten(),
             outcome: row.get::<_, Option<String>>(4).ok().flatten(),
             idle_ms: row.get::<_, Option<i64>>(5).ok().flatten(),
             v2,
@@ -325,7 +329,10 @@ fn described(
         depth,
         background: part.and_then(|part| part.background),
         transcript: None,
-        details: juggler_adapter::subagents::SubagentDetails::default(),
+        details: juggler_adapter::subagents::SubagentDetails {
+            last_activity_ms: child.updated_ms,
+            ..Default::default()
+        },
     }
 }
 

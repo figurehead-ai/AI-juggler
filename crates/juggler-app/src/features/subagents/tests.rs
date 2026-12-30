@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 
 use juggler_adapter::subagents::{SubagentScope, SubagentStatus};
 
-use super::dto::{SubagentInfo, SubagentsQuery};
+use super::dto::{StartedSessionInfo, SubagentInfo, SubagentsInfo, SubagentsQuery};
+use super::standing::Standing;
 use super::*;
 
 fn write(path: &Path, text: &str) {
@@ -18,14 +19,14 @@ fn write(path: &Path, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
-fn at(second: u32) -> String {
+pub(super) fn at(second: u32) -> String {
     format!("2026-10-27T10:{:02}:{:02}Z", second / 60, second % 60)
 }
 
 /// A session that started `count` background subagents, one a second;
 /// every third ended, every fifth failed, and the first started a nested
 /// one. One more has files and no meta (unknown).
-fn session(dir: &Path, count: u32) -> PathBuf {
+pub(super) fn session(dir: &Path, count: u32) -> PathBuf {
     let path = dir.join("proj/s1.jsonl");
     let folder = dir.join("proj/s1/subagents");
     let mut lines = Vec::new();
@@ -98,7 +99,7 @@ fn session(dir: &Path, count: u32) -> PathBuf {
     path
 }
 
-fn found_for(path: &Path, live: bool) -> Found {
+pub(super) fn found_for(path: &Path, live: bool) -> Found {
     let adapter = juggler_adapters::ClaudeCodeAdapter::new();
     let mut reader = adapter
         .subagent_reader(SubagentScope { path, id: "s1" })
@@ -117,16 +118,59 @@ fn found_for(path: &Path, live: bool) -> Found {
         counted: reader.tokens_counted(),
         tool: "Claude Code".to_owned(),
         now_ms: juggler_core::time::timestamp_ms("2026-10-27T11:00:00Z").unwrap(),
-        sessions: std::collections::HashMap::new(),
     }
 }
 
+/// The session `id`, in `state` (`None`: not open).
+pub(super) fn info(id: &str, state: Option<&str>) -> StartedSessionInfo {
+    StartedSessionInfo {
+        tool: "any-tool".to_owned(),
+        conversation_id: id.to_owned(),
+        account_id: Some("acc".to_owned()),
+        title: Some(format!("Session {id}")),
+        duration_ms: Some(60_000),
+        last_activity_ms: juggler_core::time::timestamp_ms(&at(150)),
+        state: state.map(str::to_owned),
+        live: state.is_some(),
+        standing: match state {
+            Some("working") => Standing::Working,
+            Some("asks_you") => Standing::Waiting,
+            _ => Standing::Finished,
+        },
+        ..StartedSessionInfo::default()
+    }
+}
+
+/// A page of one session with `found`'s subagents and nothing started.
+pub(super) fn alone(found: Found) -> Vec<tree::Part> {
+    let state = found.live.then_some("working");
+    vec![tree::Part {
+        session: info("s", state),
+        found: Some(found),
+        parent: None,
+        own: true,
+        counted: true,
+    }]
+}
+
+pub(super) fn listed(
+    parts: &[tree::Part],
+    query: &SubagentsQuery,
+    request: &PageRequest,
+) -> crate::error::AppResult<SubagentsInfo> {
+    tree::listed(parts, query, request, &jiff::tz::TimeZone::UTC)
+}
+
 /// Every row of every page, for `query`.
-fn rows_for(found: &Found, query: &SubagentsQuery, limit: usize) -> Vec<dto::SubagentRowInfo> {
+pub(super) fn rows_for(
+    parts: &[tree::Part],
+    query: &SubagentsQuery,
+    limit: usize,
+) -> Vec<dto::SubagentRowInfo> {
     let mut out = Vec::new();
     let mut request = PageRequest::first(limit);
     loop {
-        let info = view::listed(found, query, &request).unwrap();
+        let info = listed(parts, query, &request).unwrap();
         assert_eq!(info.state, "listed");
         assert!(info.page.items.len() <= limit);
         out.extend(info.page.items);
@@ -138,29 +182,30 @@ fn rows_for(found: &Found, query: &SubagentsQuery, limit: usize) -> Vec<dto::Sub
     out
 }
 
-/// Every subagent row, every group open.
+/// Every subagent once (a parent shown for one under it left out), every
+/// day open.
 fn all_pages(path: &Path, live: bool, limit: usize) -> Vec<SubagentInfo> {
-    let found = found_for(path, live);
-    let groups: Vec<String> = rows_for(&found, &SubagentsQuery::default(), 200)
-        .into_iter()
-        .filter_map(|row| row.group.map(|g| g.key))
-        .collect();
+    let parts = alone(found_for(path, live));
     let query = SubagentsQuery {
-        open: groups,
+        open: rows_for(&parts, &SubagentsQuery::default(), 200)
+            .into_iter()
+            .filter_map(|row| row.section.map(|section| section.key))
+            .collect(),
         ..SubagentsQuery::default()
     };
-    rows_for(&found, &query, limit)
+    rows_for(&parts, &query, limit)
         .into_iter()
+        .filter(|row| !row.context)
         .filter_map(|row| row.agent)
         .collect()
 }
 
 #[test]
-fn two_hundred_subagents_page_newest_first_with_each_nested_under_its_parent() {
+fn two_hundred_subagents_page_with_each_nested_under_its_parent_and_none_repeated() {
     let dir = tempfile::tempdir().unwrap();
     let path = session(dir.path(), 200);
-    let first = view::listed(
-        &found_for(&path, true),
+    let first = listed(
+        &alone(found_for(&path, true)),
         &SubagentsQuery::default(),
         &PageRequest::first(50),
     )
@@ -173,12 +218,18 @@ fn two_hundred_subagents_page_newest_first_with_each_nested_under_its_parent() {
     let ids: Vec<&str> = all.iter().map(|a| a.id.as_str()).collect();
     let unique: std::collections::BTreeSet<&str> = ids.iter().copied().collect();
     assert_eq!(unique.len(), ids.len(), "none repeated");
-    assert_eq!(ids[0], "a199", "newest first");
-    // The nested one comes right after the one that started it.
-    let parent_at = ids.iter().position(|id| *id == "a0").unwrap();
-    assert_eq!(ids[parent_at + 1], "n0");
-    assert_eq!(all[parent_at + 1].parent.as_deref(), Some("a0"));
-    assert_eq!(all[parent_at + 1].depth, 2);
+    assert_eq!(ids[0], "a199", "what works first, the newest of it first");
+    // The nested one works, under the one that started it (which failed).
+    let rows = rows_for(
+        &alone(found_for(&path, true)),
+        &SubagentsQuery::default(),
+        50,
+    );
+    let nested = rows.iter().position(|row| row.key == "a:n0").unwrap();
+    assert_eq!(rows[nested - 1].key, "a:a0@working");
+    assert!(rows[nested - 1].context, "shown for the one under it");
+    let n0 = rows[nested].agent.as_ref().unwrap();
+    assert_eq!((n0.parent.as_deref(), n0.depth), (Some("a0"), 2));
     // Unknown starts come last.
     assert_eq!(*ids.last().unwrap(), "lost");
 }
@@ -199,8 +250,8 @@ fn running_is_said_only_while_the_session_is_open_and_never_guessed() {
     assert_eq!(open["a1"], "running");
     assert_eq!(open["lost"], "unknown", "files with no record");
     assert_eq!(open["n0"], "running");
-    let info = view::listed(
-        &found_for(&path, true),
+    let info = listed(
+        &alone(found_for(&path, true)),
         &SubagentsQuery::default(),
         &PageRequest::first(200),
     )
@@ -210,8 +261,8 @@ fn running_is_said_only_while_the_session_is_open_and_never_guessed() {
     assert_eq!(ended["a1"], "unknown", "never said how it ended");
     assert_eq!(ended["a0"], "failed");
     assert_eq!(
-        view::listed(
-            &found_for(&path, false),
+        listed(
+            &alone(found_for(&path, false)),
             &SubagentsQuery::default(),
             &PageRequest::first(10)
         )
@@ -232,7 +283,12 @@ fn a_task_is_redacted_and_a_row_says_whether_its_conversation_opens() {
         }
     }
     found.cleans = clean::Cleaned::default().all(&found.agents, true);
-    let info = view::listed(&found, &SubagentsQuery::default(), &PageRequest::first(10)).unwrap();
+    let info = listed(
+        &alone(found),
+        &SubagentsQuery::default(),
+        &PageRequest::first(10),
+    )
+    .unwrap();
     let a0 = info
         .page
         .items
@@ -316,13 +372,20 @@ fn a_cursor_from_elsewhere_is_refused_and_an_unknown_status_stays_unknown() {
     let dir = tempfile::tempdir().unwrap();
     let path = session(dir.path(), 3);
     let bad = PageRequest::after("not-a-cursor", 10);
-    assert!(view::listed(&found_for(&path, true), &SubagentsQuery::default(), &bad).is_err());
-    assert_eq!(status_word(SubagentStatus::Unknown, true), "unknown");
-    assert_eq!(status_word(SubagentStatus::Stopped, false), "stopped");
+    assert!(
+        listed(
+            &alone(found_for(&path, true)),
+            &SubagentsQuery::default(),
+            &bad
+        )
+        .is_err()
+    );
+    assert_eq!(status_word(SubagentStatus::Unknown, true, false), "unknown");
+    assert_eq!(status_word(SubagentStatus::Stopped, false, true), "stopped");
 }
 
-// AJ-E1520 (0.3): groups, views, search, order, tree lines, shares, a
-// subagent's page, a project's view and the saved index.
+// AJ-E1520 (0.3): shares, a subagent's page and the saved index (the
+// tree's own rows: `tree_tests.rs`).
 
 /// Two turns: the first asked for a1 (which started n1) and a2; the
 /// second for a3. Each subagent's transcript has its tokens.
@@ -412,172 +475,26 @@ fn turns(dir: &Path) -> PathBuf {
     path
 }
 
-fn found_turns(dir: &Path) -> Found {
+pub(super) fn found_turns(dir: &Path) -> Found {
     let mut found = found_for(&turns(dir), true);
     found.now_ms = juggler_core::time::timestamp_ms(&at(200)).unwrap();
     found
 }
 
-fn keys(rows: &[dto::SubagentRowInfo]) -> Vec<String> {
+pub(super) fn keys(rows: &[dto::SubagentRowInfo]) -> Vec<String> {
     rows.iter().map(|row| row.key.clone()).collect()
-}
-
-#[test]
-fn subagents_group_under_the_message_that_started_them_newest_open_older_folded() {
-    let dir = tempfile::tempdir().unwrap();
-    let found = found_turns(dir.path());
-    let rows = rows_for(&found, &SubagentsQuery::default(), 50);
-    assert_eq!(
-        keys(&rows),
-        ["g:u2", "a:a3", "g:u1"],
-        "the newest group open, the older folded"
-    );
-    let group = rows[0].group.as_ref().unwrap();
-    assert_eq!(group.asked.as_deref(), Some("split the page"));
-    assert_eq!((group.count, group.tokens), (1, Some(250)));
-    let older = rows[2].group.as_ref().unwrap();
-    assert!(!older.open);
-    assert_eq!(
-        (older.count, older.failed, older.running),
-        (3, 1, 2),
-        "a1 and the one it started run"
-    );
-    assert_eq!(older.tokens, Some(750));
-    // Opened: a tree with its lines.
-    let query = SubagentsQuery {
-        open: vec!["u1".to_owned()],
-        closed: vec!["u2".to_owned()],
-        ..SubagentsQuery::default()
-    };
-    let rows = rows_for(&found, &query, 50);
-    assert_eq!(keys(&rows), ["g:u2", "g:u1", "a:a2", "a:a1", "a:n1"]);
-    let (a2, a1, n1) = (&rows[2], &rows[3], &rows[4]);
-    assert!(!a2.last && a1.last, "a1 is the last of the turn's");
-    assert_eq!(n1.guides, vec![false], "under the last: no line runs on");
-    assert!(n1.last);
-    let a1 = a1.agent.as_ref().unwrap();
-    assert_eq!(
-        (a1.tokens, a1.own_tokens, a1.children),
-        (Some(450), Some(400), 1),
-        "a parent's tokens include its children's"
-    );
-    assert_eq!(a1.model.as_deref(), Some("claude-sonnet-4-5"));
-}
-
-#[test]
-fn views_search_type_and_order_narrow_and_keep_the_tree() {
-    let dir = tempfile::tempdir().unwrap();
-    let found = found_turns(dir.path());
-    let ask = |query: SubagentsQuery| {
-        let info = view::listed(&found, &query, &PageRequest::first(50)).unwrap();
-        (keys(&info.page.items), info.matched, info.page.items)
-    };
-    let (rows, matched, items) = ask(SubagentsQuery {
-        view: Some("running".to_owned()),
-        ..SubagentsQuery::default()
-    });
-    assert_eq!(matched, 2, "a1 and n1 run");
-    assert_eq!(rows, ["g:u1", "a:a1", "a:n1"], "a filter opens its groups");
-    assert!(items.iter().all(|row| !row.context));
-    let (rows, _, items) = ask(SubagentsQuery {
-        view: Some("attention".to_owned()),
-        ..SubagentsQuery::default()
-    });
-    assert_eq!(rows, ["g:u1", "a:a2"]);
-    assert!(!items[1].context);
-    // A nested match shows its parent, dimmed.
-    let (rows, matched, items) = ask(SubagentsQuery {
-        search: Some("file:tax.ts".to_owned()),
-        ..SubagentsQuery::default()
-    });
-    assert_eq!(
-        (rows, matched),
-        (
-            vec!["g:u1".to_owned(), "a:a1".to_owned(), "a:n1".to_owned()],
-            1
-        )
-    );
-    assert!(items[1].context && !items[2].context);
-    let (rows, _, _) = ask(SubagentsQuery {
-        search: Some("type:explore checkout".to_owned()),
-        ..SubagentsQuery::default()
-    });
-    assert_eq!(rows, ["g:u2", "a:a3"]);
-    let (rows, _, _) = ask(SubagentsQuery {
-        search: Some("result of a3".to_owned()),
-        ..SubagentsQuery::default()
-    });
-    assert_eq!(rows, ["g:u2", "a:a3"], "the result is searched");
-    let (rows, _, _) = ask(SubagentsQuery {
-        kind: Some("Explore".to_owned()),
-        ..SubagentsQuery::default()
-    });
-    assert_eq!(rows, ["g:u2", "a:a3", "g:u1", "a:a1", "a:n1"]);
-    // Most tokens first: the group, then within it.
-    let (rows, _, _) = ask(SubagentsQuery {
-        sort: Some("tokens".to_owned()),
-        ..SubagentsQuery::default()
-    });
-    assert_eq!(rows, ["g:u1", "a:a1", "a:n1", "a:a2", "g:u2"]);
-    let info = view::listed(&found, &SubagentsQuery::default(), &PageRequest::first(5)).unwrap();
-    assert_eq!(
-        info.kinds
-            .iter()
-            .map(|k| (k.kind.as_str(), k.count))
-            .collect::<Vec<_>>(),
-        [("Explore", 2), ("general-purpose", 2)]
-    );
-}
-
-#[test]
-fn a_subagent_with_no_type_recorded_can_be_picked_by_type() {
-    // 0.3.4: the Type picker listed only recorded types, so these could
-    // not be reached; now they're "-" (No type recorded), last.
-    let dir = tempfile::tempdir().unwrap();
-    let mut found = found_turns(dir.path());
-    let id = found.agents[0].id.clone();
-    found.agents[0].kind = None;
-    let info = view::listed(&found, &SubagentsQuery::default(), &PageRequest::first(50)).unwrap();
-    let kinds: Vec<(&str, u32)> = info
-        .kinds
-        .iter()
-        .map(|k| (k.kind.as_str(), k.count))
-        .collect();
-    assert_eq!(kinds.last(), Some(&(view::NO_KIND, 1)));
-    let picked = rows_for(
-        &found,
-        &SubagentsQuery {
-            kind: Some(view::NO_KIND.to_owned()),
-            ..SubagentsQuery::default()
-        },
-        50,
-    );
-    let agents: Vec<String> = picked
-        .iter()
-        .filter_map(|row| row.agent.as_ref().map(|a| a.id.clone()))
-        .collect();
-    assert!(agents.contains(&id), "{agents:?}");
-    assert!(
-        picked
-            .iter()
-            .filter_map(|row| row.agent.as_ref())
-            .filter(|a| !row_is_context(&picked, &a.id))
-            .all(|a| a.kind.is_none()),
-        "only the untyped ones match (a parent may show as context)"
-    );
-}
-
-/// Whether `id`'s row is shown only as another's context.
-fn row_is_context(rows: &[dto::SubagentRowInfo], id: &str) -> bool {
-    rows.iter()
-        .any(|row| row.context && row.agent.as_ref().is_some_and(|a| a.id == id))
 }
 
 #[test]
 fn subagents_tokens_are_a_share_of_the_sessions_never_added_on_top() {
     let dir = tempfile::tempdir().unwrap();
     let found = found_turns(dir.path());
-    let info = view::listed(&found, &SubagentsQuery::default(), &PageRequest::first(5)).unwrap();
+    let info = listed(
+        &alone(found),
+        &SubagentsQuery::default(),
+        &PageRequest::first(5),
+    )
+    .unwrap();
     let summary = info.summary;
     assert_eq!(
         (
@@ -661,37 +578,6 @@ fn a_subagents_page_says_what_it_was_given_did_and_used() {
         detail::detail_of(&found, "nope", &around(true)).state,
         "none"
     );
-}
-
-#[test]
-fn a_projects_view_is_its_sessions_together_each_group_saying_its_session() {
-    let dir = tempfile::tempdir().unwrap();
-    let one = found_turns(dir.path());
-    let other_dir = tempfile::tempdir().unwrap();
-    let mut two = found_for(&session(other_dir.path(), 3), false);
-    two.tool = "Claude Code".to_owned();
-    let session = |id: &str| dto::SubagentSessionInfo {
-        account_id: "acc".to_owned(),
-        conversation_id: id.to_owned(),
-        title: Some(format!("Session {id}")),
-    };
-    let found = project::merged(vec![(session("s2"), one), (session("s1"), two)]).unwrap();
-    let info = view::listed(&found, &SubagentsQuery::default(), &PageRequest::first(50)).unwrap();
-    assert_eq!(info.summary.total, 4 + 5);
-    let groups: Vec<_> = info
-        .page
-        .items
-        .iter()
-        .filter_map(|row| row.group.as_ref())
-        .collect();
-    assert!(groups.iter().all(|g| g.session.is_some()));
-    assert!(
-        groups
-            .iter()
-            .any(|g| g.session.as_ref().unwrap().conversation_id == "s1")
-    );
-    // The ended session's still-running one is unknown, not running.
-    assert_eq!(info.summary.running, 2, "only the open session's");
 }
 
 #[test]

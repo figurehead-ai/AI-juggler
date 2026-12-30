@@ -8,7 +8,9 @@
 import type { JSX } from "react";
 import { Button } from "../primitives";
 import { agoWords } from "../../lib/time-words";
-import { conversationItem, sessionItem, stateWord } from "../../lib/rail-items";
+import { conversationItem, sessionItem, stateWord, type RailItem } from "../../lib/rail-items";
+import { stillBeside } from "../../lib/rail-state-words";
+import { seenAt } from "../../lib/seen";
 import { homeRelative } from "../../lib/project-words";
 import { placeLine, rowTitle } from "./RowView";
 import { accountNameOf, useSubscriptions, type SubscriptionInfo } from "../../lib/subscriptions";
@@ -29,6 +31,11 @@ export interface PreviewDoings {
   continueElsewhere?: (entry: Previewable) => void;
 }
 
+/** A session's state now, with what still runs beside it. */
+function nowWords(item: RailItem): string {
+  return [stateWord(item.state, item.probably), stillBeside(item)?.note].filter(Boolean).join(" · ");
+}
+
 /** D-62: a session's Account by its real name, never its App's (the 0.4
  * design review, 72); a folder in no Account keeps its own. */
 function facts(entry: Previewable, now: number, accounts: readonly SubscriptionInfo[] | null, known: readonly KnownPlaceInfo[] | null = null): [string, string][] {
@@ -36,16 +43,16 @@ function facts(entry: Previewable, now: number, accounts: readonly SubscriptionI
     case "local": {
       const item = sessionItem(entry.row, () => null, false);
       return [
-        ["Now", stateWord(item.state, item.probably)],
+        ["Now", nowWords(item)],
         ["Where", placeLine(entry, known) || "AI Juggler's terminal"],
         ["Account", accountNameOf(accounts, entry.row.account_id, entry.row.account_label)],
         ["Last active", entry.row.last_activity_ms ? agoWords(entry.row.last_activity_ms, now) : "not yet"],
       ];
     }
     case "outside": {
-      const item = conversationItem(entry.conversation, () => null, null);
+      const item = conversationItem(entry.conversation, () => null, seenAt(entry.conversation));
       return [
-        ["Now", stateWord(item.state, item.probably)],
+        ["Now", nowWords(item)],
         ["Where", placeLine(entry, known)],
         ["Account", accountNameOf(accounts, item.accountId, item.accountLabel)],
         ["Last active", entry.conversation.last_activity_ms ? agoWords(entry.conversation.last_activity_ms, now) : "not known"],

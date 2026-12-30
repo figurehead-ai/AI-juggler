@@ -1,15 +1,15 @@
 /**
- * AJ-E1520 — a session page's Subagents tab: every subagent the session
- * started (and theirs), from its tool's own records, read-only. The same
- * tab for a session AI Juggler runs and one another app runs.
+ * AJ-E1520 — a session page's Subagents tab: who works for the session.
+ * Every subagent it started (and theirs) from its tool's own records, and
+ * the sessions it started as their app records them, read-only, in one
+ * tree rooted at the session. The same tab for every session.
  *
- * 0.3: what's running, what failed and what it cost first — the grouped
- * tree view (`pages/subagents/SubagentsView`), a subagent's own page
+ * The tree view (`pages/subagents/SubagentsView`), a subagent's own page
  * (`SubagentDetail`), and from it its conversation in the session page's
  * own chat view. Esc goes back a step, the list where it was scrolled.
  * The Usage tab's "see which ›" opens it sorted by most tokens, a
  * Processes row's "started by subagent" opens that subagent's page
- * (`lib/subagent-links`). "Running" is said only while the session is
+ * (`lib/subagent-links`). "Working" is said only while the session is
  * open; once it has ended, one its records never saw end is "unknown"
  * (D-06).
  */
@@ -19,16 +19,25 @@ import { onSubagentsAsk, takeSubagentsAsk } from "../../lib/subagent-links";
 import { subagentsFollow, type SubagentInfo, type SubagentRowInfo } from "../../lib/ipc/subagents";
 import { SubagentDetail } from "../subagents/SubagentDetail";
 import { SubagentsView, type SortId, type ViewMemory } from "../subagents/SubagentsView";
-import type { SubagentsSource } from "../subagents/useSubagentRows";
+import { useOpenSession } from "../subagents/useOpenSession";
 import { titleOf } from "../subagents/words";
 import { LastMessages } from "./LastMessages";
 import type { FeedSource } from "./useConversation";
 import type { SessionModel } from "./model";
-import { useHeardSubagentCounts } from "./useSubagents";
+import { rootOf } from "./root-row";
+import { useSessionSource } from "./useSubagents";
+
+/** The session a subagent is in, when it isn't the page's own (one of a
+ * session it started). */
+type Owner = { profileId: string; conversationId: string; title: string } | null;
+
+function ownerOf(agent: SubagentInfo): Owner {
+  return agent.session ? { profileId: agent.session.account_id, conversationId: agent.session.conversation_id, title: agent.session.title ?? "A session it started" } : null;
+}
 
 /** Where the tab is. A detail keeps the details opened before it
  * (`trail`), so Esc goes back one step (AJ-E2811 R1). */
-type Step = { at: "list" } | { at: "detail"; id: string; trail: string[] } | { at: "chat"; agent: SubagentInfo; from: string; trail: string[] };
+type Step = { at: "list" } | { at: "detail"; id: string; owner: Owner; trail: string[] } | { at: "chat"; agent: SubagentInfo; from: string; owner: Owner; trail: string[] };
 
 /** `title`: the session's own title, as its page's header names it — the
  * first step of a subagent's breadcrumb ("Fix the cart totals ›
@@ -38,53 +47,58 @@ export function SubagentsTab({ model, title, visible, now }: { model: SessionMod
   const [sort, setSort] = useState<SortId>("newest");
   const keep = useRef(0);
   const memory = useRef<ViewMemory>({});
-  const counts = useHeardSubagentCounts(model.profileId, model.conversationId);
   // What another tab asked for: an order, or one subagent's page.
   useEffect(() => {
     const take = () => {
       const ask = takeSubagentsAsk();
       if (!ask) return;
       if (ask.sort) {
-        memory.current = { sort: ask.sort, view: "all" };
+        memory.current = { sort: ask.sort };
         keep.current = 0;
         setSort(ask.sort);
         setStep({ at: "list" });
       }
-      if (ask.subagent) setStep({ at: "detail", id: ask.subagent, trail: [] });
+      if (ask.subagent) setStep({ at: "detail", id: ask.subagent, owner: null, trail: [] });
     };
     take();
     return onSubagentsAsk(take);
   }, []);
-  const source = useMemo<SubagentsSource | null>(
-    () => (model.conversationId ? { kind: "session", profileId: model.profileId, conversationId: model.conversationId } : null),
-    [model.profileId, model.conversationId],
-  );
+  const source = useSessionSource(model.profileId, model.conversationId);
+  const { state, live } = model;
+  const root = useMemo(() => rootOf(state, live), [state, live]);
   // One step back: the subagent opened before this one, else the list.
   const back = useCallback(
     () =>
       setStep((was) => {
         if (was.at !== "detail" || was.trail.length === 0) return { at: "list" };
-        return { at: "detail", id: was.trail[was.trail.length - 1]!, trail: was.trail.slice(0, -1) };
+        return { at: "detail", id: was.trail[was.trail.length - 1]!, owner: was.owner, trail: was.trail.slice(0, -1) };
       }),
     [],
   );
   const toList = useCallback(() => setStep({ at: "list" }), []);
-  const open = useCallback((row: SubagentRowInfo) => row.agent && setStep({ at: "detail", id: row.agent.id, trail: [] }), []);
+  const openSession = useOpenSession();
+  const open = useCallback(
+    (row: SubagentRowInfo) => {
+      if (row.session) openSession(row.session);
+      else if (row.agent) setStep({ at: "detail", id: row.agent.id, owner: ownerOf(row.agent), trail: [] });
+    },
+    [openSession],
+  );
   if (step.at === "chat") {
-    return <SubagentChat model={model} item={step.agent} onBack={() => setStep({ at: "detail", id: step.from, trail: step.trail })} />;
+    return <SubagentChat model={model} item={step.agent} owner={step.owner} onBack={() => setStep({ at: "detail", id: step.from, owner: step.owner, trail: step.trail })} />;
   }
   if (step.at === "detail" && model.conversationId) {
     return (
       <div className="w-full min-w-0 max-w-[1280px]">
         <SubagentDetail
-          target={{ profileId: model.profileId, conversationId: model.conversationId, subagentId: step.id }}
-          sessionTitle={title}
+          target={{ profileId: step.owner?.profileId ?? model.profileId, conversationId: step.owner?.conversationId ?? model.conversationId, subagentId: step.id }}
+          sessionTitle={step.owner?.title ?? title}
           visible={visible}
           onBack={back}
           onList={toList}
           now={now}
-          onOpen={(id) => setStep({ at: "detail", id, trail: [...step.trail, step.id] })}
-          onConversation={(agent) => setStep({ at: "chat", agent, from: agent.id, trail: step.trail })}
+          onOpen={(id) => setStep({ at: "detail", id, owner: step.owner, trail: [...step.trail, step.id] })}
+          onConversation={(agent) => setStep({ at: "chat", agent, from: agent.id, owner: step.owner, trail: step.trail })}
         />
       </div>
     );
@@ -94,10 +108,11 @@ export function SubagentsTab({ model, title, visible, now }: { model: SessionMod
       <SubagentsView
         key={sort}
         source={source}
+        root={root}
+        live={live}
         visible={visible}
         now={now}
         onOpen={open}
-        firstView={sort === "newest" && (counts?.running ?? 0) > 0 ? "running" : "all"}
         firstSort={sort}
         keep={keep}
         memory={memory}
@@ -107,17 +122,19 @@ export function SubagentsTab({ model, title, visible, now }: { model: SessionMod
 }
 
 /** A subagent's conversation, in the session page's own chat view. */
-function SubagentChat({ model, item, onBack }: { model: SessionModel; item: SubagentInfo; onBack: () => void }): JSX.Element {
-  const conversationId = model.conversationId ?? "";
+function SubagentChat({ model, item, owner, onBack }: { model: SessionModel; item: SubagentInfo; owner: Owner; onBack: () => void }): JSX.Element {
+  const conversationId = owner?.conversationId ?? model.conversationId ?? "";
+  const profileId = owner?.profileId ?? model.profileId;
   const running = item.status === "running";
   const reader = useMemo<FeedSource>(
-    () => ({ key: `${model.profileId}\u0000${conversationId}\u0000${item.id}`, follow: (max, onDelta) => subagentsFollow(model.profileId, conversationId, item.id, max, onDelta) }),
-    [model.profileId, conversationId, item.id],
+    () => ({ key: `${profileId}\u0000${conversationId}\u0000${item.id}`, follow: (max, onDelta) => subagentsFollow(profileId, conversationId, item.id, max, onDelta) }),
+    [profileId, conversationId, item.id],
   );
   // Its own state: followed while it runs; it asks no one.
   const sub = useMemo<SessionModel>(
-    () => ({ ...model, live: model.live && running, state: { ...model.state, asks: false, working: running } }),
-    [model, running],
+    // One of another session's subagents runs while that session does.
+    () => ({ ...model, live: (owner !== null || model.live) && running, state: { ...model.state, asks: false, working: running } }),
+    [model, owner, running],
   );
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

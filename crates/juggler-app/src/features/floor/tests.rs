@@ -59,6 +59,8 @@ fn talk(id: &str, state: &str, last: i64) -> ConversationInfo {
         live: true,
         state: Some(state.into()),
         subtask_count: Some(2),
+        started_work: None,
+        still_running: None,
         ..crate::test_support::conversation(id)
     }
 }
@@ -155,6 +157,22 @@ fn sessions_sit_in_their_apps_live_first_then_by_start() {
     };
     assert!(s.title.starts_with(words), "never a bare main: {}", s.title);
     assert_eq!(snap.waiting().len(), 1);
+}
+
+/// Its turn ended at a usage limit: paused, as the rail says it, never
+/// done to review.
+#[test]
+fn a_session_stopped_at_its_limit_is_paused_never_done() {
+    let mut paused = talk("t1", "done_review", NOW - 5);
+    paused.paused = Some(crate::features::sessions::paused::PausedInfo::default());
+    let mut i = inputs();
+    i.other = vec![(paused, "app:host:/x/b-work".into())];
+    let snap = assemble(&i, NOW, &mut BTreeMap::new());
+    let seat = &by_id(&snap, "app:host:/x/b-work").sessions[0];
+    assert_eq!(
+        (seat.state, seat.word.as_str()),
+        (FloorState::Idle, "Paused: out of usage")
+    );
 }
 
 /// AJ-E2312 item 7: a session that stopped at its limit, its limit reset
@@ -707,6 +725,7 @@ fn a_seats_level_is_the_one_tables() {
     let seen = |need: Option<Need>, rail: RailState| Seen {
         rail,
         need,
+        snoozed: None,
         probably: false,
     };
     for (need, kind) in [

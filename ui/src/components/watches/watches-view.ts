@@ -17,6 +17,7 @@ import type { WatchInfo } from "../../types/generated/WatchInfo";
 import type { WatchTarget } from "../../types/generated/WatchTarget";
 import { shortName } from "../../lib/session-titles";
 import { conversationItem, needWord, openNow as railOpenNow, sessionState } from "../../lib/rail-items";
+import { seenAt } from "../../lib/seen";
 import { conversationTitle } from "../../lib/conversations";
 import { switchSourceOf } from "../../lib/ipc/conversations";
 import { clock, hourWords, pastDay, pastWhen } from "../../lib/time-words";
@@ -46,7 +47,7 @@ function liveState(session: InstanceInfo): { open: boolean; word: string } {
  * (`conversationItem`): its word, and whether Open now lists it
  * (`openNow`). */
 function conversationState(c: ConversationInfo): { open: boolean; word: string } {
-  const item = conversationItem(c, () => null, null);
+  const item = conversationItem(c, () => null, seenAt(c));
   return { open: railOpenNow(item), word: needWord(item) };
 }
 

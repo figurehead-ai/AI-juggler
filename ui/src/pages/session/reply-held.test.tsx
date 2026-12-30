@@ -1,30 +1,30 @@
 /**
  * AJ-E3404 vitest — where the input would be, for a session AI Juggler
  * can't send to: one line on why (the app's own line from its adapter's
- * data, never a branch per app), Go to (the page's own, anything typed
- * copied first) and Continue here… (the page's own Switch account…, CLI
- * Apps first), each shown only when it can be used (D-127); a route the
- * caps name, whatever it is, gets the composer instead.
+ * data, never a branch per app) and Go to it (the page's own, anything
+ * typed copied first), shown only when it can be used (D-127), and never
+ * a way to switch account (the page has its own); a route the caps name,
+ * whatever it is, gets the composer instead.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as reply from "../../lib/ipc/reply";
 import * as places from "../../lib/places";
-import * as subscriptions from "../../lib/subscriptions";
-import * as handover from "../../lib/handover-focus";
-import { cliAppsFirst } from "../../lib/room-targets";
 import type { KnownPlaceInfo } from "../../types/generated/KnownPlaceInfo";
 import type { PlaceInfo } from "../../types/generated/PlaceInfo";
-import type { SubscriptionInfo } from "../../lib/subscriptions";
 import { NO_ROUTE, type ReplyCapsInfo } from "../../lib/ipc/reply";
 import * as conversations from "../../lib/ipc/conversations";
 import { resetConversationStore } from "../../lib/conversation-store";
 import { blockOf } from "../../preview/conversation-feed";
 import { LastMessages } from "./LastMessages";
 import { ReplyArea } from "./ReplyArea";
-import { hasCliApp } from "./ReplyHeld";
 import { heldOf } from "./reply-held";
-import type { SessionModel } from "./model";
+import { fromInstance, type SessionModel } from "./model";
+import { instance } from "../../test/fixtures";
+import type { InstanceInfo } from "../../types/generated/InstanceInfo";
+
+const RESUME_LINE = "It ended. Resume carries on this conversation.";
+const SWITCH_LINE = "It ended. Switch account… can carry it on in another app.";
 
 afterEach(() => {
   cleanup();
@@ -71,26 +71,8 @@ const place = (line: string | null): KnownPlaceInfo => ({
   reach: { seen: "installed", open_here: [], routes: [], track_only: line ? [{ part: "reply", why: line }] : [] },
 });
 
-const account = (apps: string[] | undefined): SubscriptionInfo => ({
-  key: "k",
-  display_name: "Personal",
-  tool: "claude-code",
-  state: "signed_in",
-  email: null,
-  organisation: null,
-  reason: null,
-  profiles: [{ id: "work", label: "Work", folder: "/f/work", plan: null, renewal_date: null, fee_usd: null }],
-  plan: null,
-  renewal_date: null,
-  fee_usd: null,
-  differs: [],
-  choices: [],
-  ...(apps ? { apps } : {}),
-});
-
-function seed({ apps = ["cli:lab"], reach = CLAUDE_LINE }: { apps?: string[]; reach?: string | null } = {}) {
-  vi.spyOn(places, "useKnownPlaces").mockReturnValue([place(reach)]);
-  vi.spyOn(subscriptions, "useSubscriptions").mockReturnValue([account(apps)]);
+function seed() {
+  vi.spyOn(places, "useKnownPlaces").mockReturnValue([place(CLAUDE_LINE)]);
 }
 
 describe("AJ-E3404 why it can't be answered here", () => {
@@ -120,54 +102,61 @@ describe("AJ-E3404 why it can't be answered here", () => {
     const outside = model({ places: [terminalPlace], owner: null });
     expect(heldOf(outside, "Claude Code", undefined)).toMatchObject({ kind: "terminal", why: "Its terminal doesn't take a reply from here, so answer it there." });
     expect(heldOf({ ...outside, sessionId: "s1" }, "Claude Code", undefined).why).toBe("Its terminal doesn't take a reply from here, so answer it there.");
-    expect(heldOf({ ...outside, live: false, places: [] }, "Claude Code", undefined)).toMatchObject({ kind: "ended", why: "It ended, so nothing here can send to it." });
-    expect(heldOf({ ...outside, live: false, places: [], sessionId: "s1" }, "Claude Code", undefined).why).toBe("It ended, and its tool can't go on with it from here.");
-    // Each says its consequence, an example and the way on (PAT-SER).
-    for (const held of [heldOf(model(), "Claude app", undefined), heldOf(outside, "Claude Code", undefined)]) expect(held.tips).toHaveLength(3);
-  });
-
-  it("counts a CLI App to continue in, never the one it is in", () => {
-    expect(hasCliApp(null, null)).toBe(false);
-    expect(hasCliApp([account(["app:claude-app:Work"])], null)).toBe(false);
-    expect(hasCliApp([account(["cli:work"])], "cli:work")).toBe(false);
-    expect(hasCliApp([account(["cli:work", "cli:lab"])], "cli:work")).toBe(true);
-    // The preview lists no Apps: each profile's folder counts.
-    expect(hasCliApp([account(undefined)], null)).toBe(true);
-  });
-
-  it("orders the CLI Apps first for Continue here…, each side by room", () => {
-    const rows = [{ id: 1, place_id: "claude-app:Work" }, { id: 2, place_id: null }, { id: 3, place_id: "codex-app" }, { id: 4 }];
-    expect(cliAppsFirst(rows).map((row) => row.id)).toEqual([2, 4, 1, 3]);
+    expect(heldOf({ ...outside, live: false, places: [] }, "Claude Code", undefined)).toMatchObject({ kind: "ended", why: SWITCH_LINE });
+    expect(heldOf({ ...outside, live: false, places: [], sessionId: "s1" }, "Claude Code", undefined).why).toBe(SWITCH_LINE);
+    expect(heldOf({ ...outside, live: false, places: [], sessionId: "s1", resume: true }, "Claude Code", undefined)).toMatchObject({ kind: "ended", why: RESUME_LINE });
+    // Each says its consequence, an example and the way on (PAT-SER): in
+    // another App, that's the page's own Switch account….
+    for (const held of [heldOf(model(), "Claude app", undefined), heldOf(outside, "Claude Code", undefined), heldOf({ ...outside, live: false, places: [] }, "Claude Code", undefined), heldOf({ ...outside, live: false, places: [], resume: true }, "Claude Code", undefined)]) {
+      expect(held.tips).toHaveLength(3);
+      expect(held.tips[2]).toBe("To go on in another App instead, use Switch account… on this page. In a CLI App, AI Juggler can send your messages.");
+      expect(held.tips.join(" ")).not.toContain("Continue here");
+    }
   });
 });
 
 describe("AJ-E3404 the reply area's choice", () => {
-  it("shows why, Go to and Continue here… in the composer's spot for a Claude app session", async () => {
+  it("shows why and Go to it in the composer's spot for a session in the Claude app, and no way to switch account", async () => {
     seed();
     const goTo = vi.fn();
-    const ask = vi.spyOn(handover, "focusHandover").mockReturnValue(true);
     render(<ReplyArea sessionId={null} model={model()} onGoTo={goTo} speaker="Claude" stateKey="a" />);
     expect(screen.getByTestId("reply-area").dataset.route).toBe("none");
     expect(screen.getByTestId("reply-held").dataset.held).toBe("desktop");
     expect(screen.getByTestId("reply-held-why").textContent).toBe(CLAUDE_LINE);
     fireEvent.click(screen.getByTestId("reply-held-go-to"));
     expect(goTo).toHaveBeenCalledTimes(1);
-    // The page's own Switch account…, by its switch key, CLI Apps first.
-    fireEvent.click(screen.getByTestId("reply-held-continue"));
-    expect(ask).toHaveBeenCalledWith("conversation:work:c1", { cliFirst: true });
     expect(screen.getByTestId("reply-held-explain")).toBeTruthy();
+    // "Continue here…" read as a way to answer and switched accounts.
+    expect(screen.queryByRole("button", { name: /Continue here|Switch account/ })).toBeNull();
     // No box: nothing here sends.
     expect(screen.queryByTestId("composer-input")).toBeNull();
   });
 
   it("hides what can't be used (D-127)", () => {
-    seed({ apps: ["app:claude-app:Work"] });
     vi.spyOn(places, "useKnownPlaces").mockReturnValue([]);
-    // Not running and no App known for it: no Go to; no CLI App: no Continue here.
+    // Not running and no App known for it: no Go to.
     render(<ReplyArea sessionId={null} model={model({ live: false, places: [], startedIn: null, desktop: false, owner: null })} onGoTo={vi.fn()} speaker="Claude" stateKey="a" />);
     expect(screen.queryByTestId("reply-held-go-to")).toBeNull();
-    expect(screen.queryByTestId("reply-held-continue")).toBeNull();
-    expect(screen.getByTestId("reply-held-why").textContent).toBe("It ended, so nothing here can send to it.");
+    expect(screen.getByTestId("reply-held-why").textContent).toBe(SWITCH_LINE);
+  });
+
+  it("says Resume carries it on only where its page offers Resume, else Switch account…", () => {
+    vi.spyOn(places, "useKnownPlaces").mockReturnValue([]);
+    const ended = (over: Partial<InstanceInfo>) => fromInstance(instance({ status: "finished", provider: "claude-code", conversation_id: "c-1", kind: "terminal", ...over }));
+    const said = (m: SessionModel) => {
+      const view = render(<ReplyArea sessionId={null} model={m} speaker="Claude" stateKey="a" />);
+      const why = screen.getByTestId("reply-held-why").textContent;
+      view.unmount();
+      return why;
+    };
+    // Its tool resumes it, and it has a conversation: Resume is offered.
+    expect(said(ended({}))).toBe(RESUME_LINE);
+    // No conversation yet, its tool refuses it, or its tool can't resume: no Resume.
+    expect(said(ended({ conversation_id: null }))).toBe(SWITCH_LINE);
+    expect(said(ended({ resume_refusal: { why: "Its tool won't open this copy by its id", find: null, moving: false } }))).toBe(SWITCH_LINE);
+    expect(said({ ...ended({}), resume: false })).toBe(SWITCH_LINE);
+    // A conversation's page has no Resume.
+    expect(said(model({ live: false, places: [], startedIn: null, desktop: false, owner: null, sessionId: null }))).toBe(SWITCH_LINE);
   });
 
   it("gives the composer for any route the caps name, with no per-app branch", async () => {
@@ -216,29 +205,13 @@ describe("AJ-E3404 one place says where to answer it", () => {
     vi.spyOn(conversations, "conversationsUnfollow").mockResolvedValue(undefined);
   }
 
-  it("while its question card shows, the choice keeps only Continue here…", async () => {
+  it("while its question card shows, nothing shows under it", async () => {
     seed();
     follow();
-    const ask = vi.spyOn(handover, "focusHandover").mockReturnValue(true);
     render(<LastMessages model={asking} visible onGoTo={vi.fn()} />);
     expect((await screen.findByTestId("last-messages-answer")).textContent).toContain("Answer it in the Claude app");
     expect(screen.getAllByTestId("last-messages-go-to")).toHaveLength(1);
-    const held = screen.getByTestId("reply-held");
-    expect(held.dataset.folded).toBe("true");
-    expect(held.dataset.held).toBe("desktop");
-    // No second why, Go to or explanation under the card.
-    expect(screen.queryByTestId("reply-held-why")).toBeNull();
-    expect(screen.queryByTestId("reply-held-go-to")).toBeNull();
-    expect(screen.queryByTestId("reply-held-explain")).toBeNull();
-    fireEvent.click(screen.getByTestId("reply-held-continue"));
-    expect(ask).toHaveBeenCalledWith("conversation:work:c1", { cliFirst: true });
-  });
-
-  it("with no CLI App to continue in, nothing under the card at all", async () => {
-    seed({ apps: ["app:claude-app:Work"] });
-    follow();
-    render(<LastMessages model={asking} visible onGoTo={vi.fn()} />);
-    await screen.findByTestId("last-messages-answer");
+    // No second why, Go to or explanation, and no way to switch account.
     expect(screen.queryByTestId("reply-held")).toBeNull();
     expect(screen.getByTestId("reply-area").className).toContain("empty:hidden");
     expect(screen.getByTestId("reply-area").childElementCount).toBe(0);
@@ -262,7 +235,7 @@ describe("AJ-E3404 one place says where to answer it", () => {
     fireEvent.change(await screen.findByTestId("composer-input"), { target: { value: "ship it" } });
     caps = NO_ROUTE;
     rerender(<ReplyArea sessionId="s1" model={own} onGoTo={vi.fn()} answeredAbove speaker="Claude" stateKey="b" />);
-    expect((await screen.findByTestId("reply-held")).dataset.folded).toBeUndefined();
+    await screen.findByTestId("reply-held");
     expect(screen.getByTestId("reply-held-go-to")).toBeTruthy();
     expect(screen.getByTestId("reply-held-copied").textContent).toBe("Go to it copies what you typed, to paste there.");
   });

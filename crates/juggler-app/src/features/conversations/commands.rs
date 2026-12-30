@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::dto::{ConversationInfo, GoToOutcomeInfo, PlaceInfo, StartedSessionInfo};
+use super::dto::{ConversationInfo, GoToOutcomeInfo, PlaceInfo};
 use crate::commands::lock_storage_arc;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -256,6 +256,8 @@ fn rows_of(
                 tokens: crate::features::sessions::read_model::tokens_info(summary.tokens),
                 // AJ-E1520: `features::subagents::count` fills it; null until read.
                 subtask_count: None,
+                started_work: None,
+                still_running: None,
                 app_archived: marks.app_archived(
                     &conversation.account_id,
                     &conversation.tool,
@@ -581,10 +583,11 @@ fn with_live(
         .map(|place| place_info(place, folders))
         .collect();
     info.pid = info.places.first().map(|place| place.pid);
-    info.state = entry.state.map(|state| state.word().to_owned());
+    info.state = entry.word().map(ToOwned::to_owned);
     info.probably = entry.probably && info.state.is_some();
     info.viewed_ms = entry.viewed_ms;
     info.background = entry.background;
+    info.still_running = entry.still.info();
     if let Some(title) = &entry.app_title {
         info.title = Some(title.clone());
     }
@@ -714,83 +717,6 @@ pub async fn conversations_get(
             .find(|c| c.account_id == account_id && c.id == conversation_id))
     })
     .await
-}
-
-/// 0.3.4: the sessions `conversation_id` (of `tool`) started, newest
-/// first, as a running app records them; none when no app does (a tool
-/// that records no such link, or its app isn't open). Read from what the
-/// live refresher last saw: no file is read here.
-#[must_use]
-pub fn started_impl(
-    state: &Arc<AppState>,
-    tool: &str,
-    conversation_id: &str,
-) -> Vec<StartedSessionInfo> {
-    let mut started: Vec<StartedSessionInfo> = state
-        .conversations
-        .live_model()
-        .started
-        .into_iter()
-        .filter(|link| link.tool == tool && link.parent == conversation_id)
-        .map(|link| StartedSessionInfo {
-            tool: link.tool,
-            conversation_id: link.session_id,
-            title: link.title,
-            last_activity_ms: link.last_activity_ms,
-        })
-        .collect();
-    newest_started(&mut started);
-    started
-}
-
-/// AJ-E3106 R5: the most sessions one session's list holds (the page
-/// shows them ten at a time).
-pub const STARTED_MAX: usize = 100;
-
-/// The newest first (no activity yet last), at most [`STARTED_MAX`].
-fn newest_started(started: &mut Vec<StartedSessionInfo>) {
-    started.sort_by_key(|row| std::cmp::Reverse(row.last_activity_ms));
-    started.truncate(STARTED_MAX);
-}
-
-#[cfg(test)]
-mod started_tests {
-    use super::{STARTED_MAX, StartedSessionInfo, newest_started};
-
-    #[test]
-    fn the_sessions_it_started_come_newest_first_and_bounded() {
-        let mut started: Vec<StartedSessionInfo> = (0..(STARTED_MAX + 20))
-            .map(|n| StartedSessionInfo {
-                tool: "claude-desktop".into(),
-                conversation_id: format!("c{n}"),
-                title: Some(format!("Session {n}")),
-                last_activity_ms: (n % 7 != 0).then_some(i64::try_from(n).unwrap()),
-            })
-            .collect();
-        newest_started(&mut started);
-        assert_eq!(started.len(), STARTED_MAX);
-        let newest = (0..(STARTED_MAX + 20)).rev().find(|n| n % 7 != 0).unwrap();
-        assert_eq!(started[0].conversation_id, format!("c{newest}"));
-        let times: Vec<Option<i64>> = started.iter().map(|s| s.last_activity_ms).collect();
-        assert!(
-            times.windows(2).all(|pair| pair[0] >= pair[1]),
-            "newest first"
-        );
-    }
-}
-
-/// The sessions a session started ([`started_impl`]).
-///
-/// # Errors
-///
-/// None today; a `Result` for the IPC contract.
-#[tauri::command]
-pub async fn conversations_started(
-    state: tauri::State<'_, Arc<AppState>>,
-    tool: String,
-    conversation_id: String,
-) -> AppResult<Vec<StartedSessionInfo>> {
-    Ok(started_impl(state.inner(), &tool, &conversation_id))
 }
 
 /// How many recent conversations (not open) the window holds.
@@ -1346,33 +1272,16 @@ mod tests {
         use crate::features::conversations::scan::{LiveModel, StartedLink};
         let work = tempfile::tempdir().unwrap();
         let root = work.path().canonicalize().unwrap();
-        let repo = root.join("Dev/app");
-        std::fs::create_dir_all(repo.join(".git")).unwrap();
-        let config = root.join("setup");
-        std::fs::create_dir_all(&config).unwrap();
-        std::fs::write(config.join("settings.json"), "{}").unwrap();
-        let dir = config
-            .join("projects")
-            .join(repo.to_string_lossy().replace(['/', '.'], "-"));
-        std::fs::create_dir_all(&dir).unwrap();
-        for id in ["plan", "ws-a", "alone"] {
-            std::fs::write(
-                dir.join(format!("{id}.jsonl")),
-                format!(
-                    "{{\"type\":\"user\",\"sessionId\":\"{id}\",\"cwd\":\"{}\",\"timestamp\":\"2026-10-21T10:00:00.000Z\",\"message\":{{\"role\":\"user\",\"content\":\"{id}\"}}}}\n",
-                    repo.display()
-                ),
-            )
-            .unwrap();
-        }
-        let mut registry = juggler_adapter::AdapterRegistry::new();
-        registry.register(Arc::new(juggler_adapters::ClaudeCodeAdapter::with_bin(
-            "/bin/true",
-        )));
-        let state = Arc::new(
-            crate::state::AppState::init_with_registry(root.join("app-data"), registry).unwrap(),
+        let state = crate::test_support::claude_repo(
+            &root,
+            &["plan", "ws-a", "alone"],
+            &|id, repo| {
+                serde_json::json!({"type": "user", "sessionId": id, "cwd": repo,
+                "timestamp": "2026-10-21T10:00:00.000Z", "message": {"role": "user", "content": id}})
+            .to_string()
+                + "\n"
+            },
         );
-        crate::test_support::claude_in_place(&state, &config, "Work");
         state.conversations.set_live_model(LiveModel {
             started: vec![StartedLink {
                 tool: "claude-code".into(),

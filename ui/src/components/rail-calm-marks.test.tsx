@@ -68,7 +68,7 @@ describe("AJ-E1557 R2 the subagents mark is a cluster of helpers", () => {
 
   it("a session row's count: the helpers glyph at 12 px, never the git branch", () => {
     const one = item("agents", { state: "working", subagents: 3 });
-    render(<RowSubagents item={one} words="3 subagents running" onSelect={() => {}} />);
+    render(<RowSubagents item={one} words="3 subagents working" count={3} onSelect={() => {}} />);
     const svg = screen.getByTestId("row-subagents").querySelector("svg")!;
     expect(svg.innerHTML).toBe(inner(helpers));
     expect(svg.innerHTML).not.toBe(inner(branch));

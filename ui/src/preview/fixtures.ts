@@ -9,6 +9,8 @@ import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import type { QualitySignalsInfo } from "../types/generated/QualitySignalsInfo";
 import type { StatsInfo } from "../types/generated/StatsInfo";
+import type { ConversationInfo } from "../types/generated/ConversationInfo";
+import type { Seeded } from "./subagent-seeds";
 
 // --- design-preview mocks (plain-browser + visual harness) ----------------
 // The harness (AJ-E802) seeds `window.__AIJ_FIXTURE__` before this module
@@ -26,6 +28,12 @@ export interface FixtureSet {
    * 12 min" stays 12 minutes whatever day a capture pins (D-137's
    * finding: Oct 2024 data under a 2026 clock read "waiting 767 d"). */
   now_ms?: number;
+  /** The conversation index's rows (`lib/ipc/conversations`). */
+  conversations?: ConversationInfo[];
+  /** Who works for each conversation, and a project's sessions to list
+   * (`subagent-seeds`). */
+  subagents?: Record<string, Seeded>;
+  projectSubagents?: Record<string, string[]>;
 }
 
 declare global {

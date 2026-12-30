@@ -17,6 +17,8 @@ pub enum RailState {
     AsksYou,
     /// Working.
     Working,
+    /// Its turn ended, and something it started still runs.
+    WorkingBackground,
     /// Idle.
     Idle,
     /// Done, review it.
@@ -26,10 +28,23 @@ pub enum RailState {
 }
 
 impl RailState {
+    /// What a session with no turn running reads: at work in the
+    /// background while something it started is (the backend's word,
+    /// `still_running.at_work`), else idle.
+    #[must_use]
+    pub const fn resting(at_work: bool) -> Self {
+        if at_work {
+            Self::WorkingBackground
+        } else {
+            Self::Idle
+        }
+    }
+
     fn parse(word: &str) -> Option<Self> {
         Some(match word {
             "asks_you" => Self::AsksYou,
             "working" => Self::Working,
+            "working_background" => Self::WorkingBackground,
             "idle" => Self::Idle,
             "done_review" => Self::DoneReview,
             "ended" => Self::Ended,
@@ -41,6 +56,7 @@ impl RailState {
         match self {
             Self::AsksYou => "Asks you",
             Self::Working => "Working",
+            Self::WorkingBackground => "In background",
             Self::Idle => "Idle",
             Self::DoneReview => "Done, review it",
             Self::Ended => "Ended",
@@ -102,6 +118,9 @@ pub struct Seen {
     pub rail: RailState,
     /// Why it needs you, when it does.
     pub need: Option<Need>,
+    /// A need the user snoozed: its word stays, and nothing counts or
+    /// lights it.
+    pub snoozed: Option<Need>,
     /// Worked out, not recorded.
     pub probably: bool,
 }
@@ -111,12 +130,13 @@ impl Seen {
     /// ("Probably asks you").
     #[must_use]
     pub fn word(&self) -> String {
-        match self.need {
+        match self.need.or(self.snoozed) {
             Some(Need::Limit) => "Limit reached".to_owned(),
             Some(Need::Resume) => "Room again".to_owned(),
             Some(Need::Failed) => "Stopped with an error".to_owned(),
             Some(Need::Stuck) => "Probably stuck".to_owned(),
             Some(Need::Review) => RailState::DoneReview.word().to_owned(),
+            Some(Need::Asks) if self.snoozed.is_some() => RailState::AsksYou.word().to_owned(),
             Some(Need::Asks) | None if self.probably => {
                 format!("Probably {}", self.rail.word().to_lowercase())
             }
@@ -134,7 +154,7 @@ impl Seen {
             (Some(Need::Resume), _) => FloorState::Ready,
             (Some(Need::Failed), _) => FloorState::Crashed,
             (Some(Need::Review), _) | (None, RailState::DoneReview) => FloorState::Done,
-            (None, RailState::Working) => FloorState::Working,
+            (None, RailState::Working | RailState::WorkingBackground) => FloorState::Working,
             (None, RailState::Idle) => FloorState::Idle,
             (None, RailState::Ended) => FloorState::Ended,
         }
@@ -156,8 +176,7 @@ pub fn own_session(
     snoozed: bool,
 ) -> Seen {
     let raw = needs_attention.or_else(|| NEED_STATUSES.contains(&status).then_some(status));
-    let attention = if snoozed { None } else { raw };
-    let need = match attention {
+    let said = match raw {
         Some("waiting_user") => Some(Need::Asks),
         Some("quota_blocked") => Some(Need::Limit),
         Some("limit_reset") => Some(Need::Resume),
@@ -166,7 +185,7 @@ pub fn own_session(
         _ => None,
     };
     let guessed = if matches!(
-        need,
+        said,
         Some(Need::Asks | Need::Stuck | Need::Limit | Need::Resume)
     ) {
         RailState::AsksYou
@@ -177,29 +196,37 @@ pub fn own_session(
     } else {
         RailState::Idle
     };
-    let exact = if snoozed {
-        None
-    } else {
-        runtime.and_then(RailState::parse)
+    let rail = match runtime.and_then(RailState::parse) {
+        _ if snoozed && said.is_some() && ENDED.contains(&status) => RailState::Ended,
+        _ if snoozed && said.is_some() => RailState::Idle,
+        exact => exact.unwrap_or(guessed),
     };
     Seen {
-        rail: exact.unwrap_or(guessed),
-        need,
-        probably: need == Some(Need::Stuck),
+        rail,
+        need: said.filter(|_| !snoozed),
+        snoozed: said.filter(|_| snoozed),
+        probably: said == Some(Need::Stuck),
     }
 }
 
 /// A session another app runs: whether it's live, the state read from
 /// the app, whether that state is worked out, and whether the user has
-/// looked since its last activity.
+/// looked since its last activity; `rest`, what it reads between turns
+/// ([`RailState::resting`]).
 #[must_use]
-pub fn other_session(live: bool, state: Option<&str>, probably: bool, looked: bool) -> Seen {
+pub fn other_session(
+    live: bool,
+    state: Option<&str>,
+    probably: bool,
+    looked: bool,
+    rest: RailState,
+) -> Seen {
     let rail = match state {
         _ if !live => RailState::Ended,
         Some("asks_you") => RailState::AsksYou,
         Some("working") => RailState::Working,
         Some("done_review") if !looked => RailState::DoneReview,
-        _ => RailState::Idle,
+        _ => rest,
     };
     let need = match rail {
         RailState::AsksYou => Some(Need::Asks),
@@ -209,6 +236,7 @@ pub fn other_session(live: bool, state: Option<&str>, probably: bool, looked: bo
     Seen {
         rail,
         need,
+        snoozed: None,
         probably: rail == RailState::AsksYou && probably,
     }
 }
@@ -232,12 +260,18 @@ mod tests {
         floor: FloorState,
     }
 
+    #[allow(
+        clippy::struct_excessive_bools,
+        reason = "one row of the shared fixture, field by field"
+    )]
     #[derive(Deserialize)]
     struct Other {
         live: bool,
         state: Option<String>,
         probably: bool,
         looked: bool,
+        #[serde(default)]
+        at_work: bool,
         rail: RailState,
         word: String,
         floor: FloorState,
@@ -274,7 +308,13 @@ mod tests {
             );
         }
         for case in &cases.other {
-            let seen = other_session(case.live, case.state.as_deref(), case.probably, case.looked);
+            let seen = other_session(
+                case.live,
+                case.state.as_deref(),
+                case.probably,
+                case.looked,
+                RailState::resting(case.at_work),
+            );
             let got = (seen.rail, seen.word(), seen.floor());
             assert_eq!(
                 got,

@@ -263,6 +263,78 @@ its snapshot. Nothing else decides what runs or who owns a session.
   aij-test: 4 and 4), every one run by agents in `~/lab/*` or
   `~/Dev/aij-*`; the profiles' own sessions are `claude-desktop`.
 
+## Amendment: what a session left running
+
+A Claude session read "Idle" on the rail, "Done, review it"
+in its header and "Live" over its messages, while a watcher script it had
+started was still running. A session's state is now decided once, with
+what it started that still runs, in `conversations/still_running.rs`.
+
+**The order.** Asks you; a turn running (Working); done and not looked at
+(Done, review it, with what still runs said beside it); something it
+started at work (**In background**, `working_background`); Idle.
+Every surface reads the state and the words (`still_running`) from there.
+Whether the user has looked is AI Juggler's own mark, kept by the window;
+the header and every list now read it, as the rail did.
+
+**The evidence is the live process, under the session's own process.** A
+tool's transcript says what started, but not that it ended when the tool
+itself is gone, and the start scrolls out of the tail that is read. A
+process says both, so a record nobody closed never reads as work. The
+adapter says which processes are commands the agent ran
+(`ToolLive::runs_command`), by how the tool wraps one:
+
+| Tool | A command is | Seen on |
+| --- | --- | --- |
+| Claude Code | a shell that first reads its `shell-snapshots/snapshot-…` | a real Mac, 2.1.355 |
+| Codex | `<shell> -lc …`, alone or in its sandbox | from its shape only, not live |
+| Others | not told: nothing is claimed | |
+
+Age can't stand in for this: a Git status call was seen alive for 30
+minutes. A process that several sessions share (the Codex app's server)
+says nothing of any one of them.
+
+**What isn't work, and why.**
+
+- MCP servers, hooks, status calls and other helpers: the adapter never
+  names them.
+- `caffeinate` alone: it does nothing itself.
+- A server: every process the command still runs is one, or was started by
+  one. Told by the program or script it is (`vite`, `next dev`,
+  `postgres`, `python -m http.server`; `roles::stands`), or by answering
+  on a port below 32768 (one the system hands out says nothing). It runs
+  until it's stopped, so the session would read as working for days. It
+  says "Idle · server on". The role guess of the Processes page isn't
+  used: it matches words anywhere in the line, so `vitest` was "vite" and
+  `gh pr checks --watch`, a real wait, was a file watcher.
+- A command on for more than 12 hours, or a subagent that did nothing for
+  that long: whatever it is, it was left on. A night's build or test run
+  fits inside 12 hours. The rail says plain "Idle"; the header and the
+  tooltip say "1 subagent left running".
+
+**Cost (ADR-0033 §7).** No loop of its own. The live view's look asks at
+most every 5 s, only while a session is between turns, and takes the
+process table presence read in the last 5 s. The look that sees a turn end
+reads the table at once, so the session never says Idle first.
+
+**Its own subagents.** They run inside the tool's process, so no process
+says them. They are the ones the subagents count has running
+(`subagents::count`), from the tool's records of a session that is open,
+and they count as work like a command: "3 subagents and 1 command still
+running". The sessions it started don't: each has a state of its own. The
+12-hour limit holds here too, since an end that was never recorded would
+say work for ever. It runs from the subagent's **last activity** (its own
+transcript's last line), else its start: one that has worked for a day
+isn't left on. One with neither time on record is what its records say.
+
+**One rule for a subagent left on** (`still_running::left_on`): the state,
+the count beside a row's icon (`subagents::count`), and the tree's rows and
+counts (`subagents::view`) all ask it. The tree lists one under **Left
+running**, after Working now. Before, the icon said "1 agent" on a row that
+said "Idle".
+
+**Not covered.** A scheduled wake-up: it has no process and no subagent.
+
 ## Consequences
 
 - One place to fix presence bugs, and its property tests run in CI.

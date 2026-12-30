@@ -15,6 +15,8 @@ struct FakeOs {
     table: Mutex<Table>,
     open: Mutex<HashMap<u32, Vec<PathBuf>>>,
     reads: Mutex<usize>,
+    /// How old a table each look under the sessions took.
+    under: Mutex<Vec<Duration>>,
 }
 
 impl FakeOs {
@@ -37,6 +39,11 @@ impl Os for FakeOs {
         pids.iter()
             .filter_map(|pid| table.get(pid).map(|p| (*pid, p.clone())))
             .collect()
+    }
+
+    fn under(&self, _pids: &[u32], recent: Duration) -> Table {
+        self.under.lock().unwrap().push(recent);
+        self.table.lock().unwrap().clone()
     }
 
     fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>> {
@@ -667,4 +674,291 @@ fn a_closed_profiles_records_still_say_who_started_whom() {
         model.entries.is_empty(),
         "nothing is open: still only the live view's"
     );
+}
+
+// ---- What a session started that still runs in the background ----
+
+/// Now, epoch seconds: a command started just now.
+fn just_now() -> i64 {
+    crate::commands::now_millis() / 1000
+}
+
+/// A command the session on `parent` ran (Claude Code's own wrapping), at
+/// `pid`, with the program it runs at `pid + 1`.
+fn command(os: &FakeOs, pid: u32, parent: u32, program: &[&str], start: i64) {
+    os.put(
+        pid,
+        parent,
+        "/bin/zsh",
+        &[
+            "/bin/zsh",
+            "-c",
+            "source '/Users/you/App Data/work/shell-snapshots/snapshot-zsh-1-a.sh' 2>/dev/null && eval 'x'",
+        ],
+        start,
+    );
+    os.put(pid + 1, pid, program[0], program, start);
+}
+
+/// `s-1` as every surface reads it: its state word, and what still runs.
+fn said(model: &LiveModel) -> (Option<&'static str>, Option<String>) {
+    let mut live: HashMap<_, _> = model
+        .entries
+        .iter()
+        .map(|entry| {
+            (
+                (
+                    entry.account_id.clone().unwrap_or_default(),
+                    entry.tool.clone(),
+                    entry.session_id.clone(),
+                ),
+                entry.clone(),
+            )
+        })
+        .collect();
+    crate::features::conversations::still_running::decide(&mut live);
+    let entry = live
+        .into_values()
+        .find(|entry| entry.session_id == "s-1")
+        .expect("open");
+    (entry.word(), entry.still.info().map(|info| info.note))
+}
+
+const WATCHER: [&str; 2] = ["/usr/bin/python3", "scripts/watch_release.py"];
+
+/// [`one_session`] with its watcher at pid 50 (and 51) still running.
+fn watching() -> (Lab, FakeOs) {
+    let (lab, os) = one_session();
+    command(&os, 50, 12, &WATCHER, just_now());
+    (lab, os)
+}
+
+/// [`watching`], looked at once: at work in the background.
+fn watched() -> (Lab, FakeOs, Scanner, Instant) {
+    let (lab, os) = watching();
+    let (mut scanner, start) = (Scanner::default(), Instant::now());
+    let model = lab.tick(&mut scanner, &os, start);
+    assert_eq!(said(&model).0, Some("working_background"));
+    (lab, os, scanner, start)
+}
+
+/// The watcher ends.
+fn watcher_ends(os: &FakeOs) {
+    os.table
+        .lock()
+        .unwrap()
+        .retain(|pid, _| !matches!(pid, 50 | 51));
+}
+
+/// One look, and what it says of `s-1`.
+fn seen(lab: &Lab, os: &FakeOs) -> (Option<&'static str>, Option<String>) {
+    said(&lab.tick(&mut Scanner::default(), os, Instant::now()))
+}
+
+/// The reported case: idle by its tool's file, its own
+/// watcher still running.
+#[test]
+fn an_idle_session_whose_watcher_still_runs_works_in_the_background() {
+    let (lab, os) = watching();
+    assert_eq!(
+        seen(&lab, &os),
+        (
+            Some("working_background"),
+            Some("1 command still running".into())
+        )
+    );
+    // A second one (a plain shell loop) counts; so does a watch of a pull
+    // request's checks: a `--watch` is no server.
+    command(&os, 60, 12, &["/bin/sleep", "60"], just_now());
+    command(
+        &os,
+        70,
+        12,
+        &["/opt/homebrew/bin/gh", "pr", "checks", "--watch"],
+        just_now(),
+    );
+    assert_eq!(
+        seen(&lab, &os).1.as_deref(),
+        Some("3 commands still running")
+    );
+}
+
+/// MCP servers, status calls (they can live for half an hour), the tool's
+/// other helpers and keeping the Mac awake are no work.
+#[test]
+fn servers_of_its_own_tools_and_status_calls_leave_it_idle() {
+    let (lab, os) = one_session();
+    let old = just_now() - 1800;
+    os.put(
+        50,
+        12,
+        "/usr/local/bin/node",
+        &["node", "/opt/files-mcp/index.js"],
+        old,
+    );
+    os.put(
+        51,
+        12,
+        "/bin/sh",
+        &["/bin/sh", "-c", "git status --porcelain"],
+        old,
+    );
+    os.put(52, 51, "/usr/bin/git", &["git", "status"], old);
+    command(&os, 60, 12, &["/usr/bin/caffeinate", "-i"], old);
+    assert_eq!(seen(&lab, &os), (Some("idle"), None));
+}
+
+/// When the last of it ends, the next look says so: Idle, or Done.
+#[test]
+fn when_the_watcher_ends_the_session_is_idle_or_done() {
+    let (lab, os, mut scanner, start) = watched();
+    watcher_ends(&os);
+    let model = lab.tick(&mut scanner, &os, start + ALIVE_EVERY);
+    assert_eq!(said(&model), (Some("idle"), None));
+
+    let (lab, os) = watching();
+    app_file(&lab.instance, "local_a", "s-1", "review_ready", false);
+    let mut scanner = Scanner::default();
+    // Done and not looked at stays Done, with the work said beside it.
+    let model = lab.tick(&mut scanner, &os, start);
+    assert_eq!(
+        said(&model),
+        (Some("done_review"), Some("1 command still running".into()))
+    );
+    watcher_ends(&os);
+    let model = lab.tick(&mut scanner, &os, start + ALIVE_EVERY);
+    assert_eq!(said(&model), (Some("done_review"), None));
+}
+
+/// A server runs until it's stopped: said, and never as work. A test run
+/// that starts one of its own is work.
+#[test]
+fn a_server_it_left_on_is_said_and_is_no_work() {
+    let (lab, os) = one_session();
+    let vite = ["/usr/local/bin/node", "/w/node_modules/.bin/vite"];
+    command(&os, 50, 12, &vite, just_now());
+    assert_eq!(
+        seen(&lab, &os),
+        (Some("idle"), Some("server running".into()))
+    );
+
+    // Any program answering on a port picked for it is one too.
+    let (lab, os) = one_session();
+    command(&os, 50, 12, &["/w/target/debug/api"], just_now());
+    let mut scanner = Scanner::default();
+    scanner.listening(HashSet::from([51]));
+    let model = lab.tick(&mut scanner, &os, Instant::now());
+    assert_eq!(said(&model), (Some("idle"), Some("server running".into())));
+
+    let (lab, os) = one_session();
+    command(&os, 50, 12, &["/usr/bin/make", "e2e"], just_now());
+    os.put(52, 51, vite[0], &vite, just_now());
+    os.put(53, 51, "/w/run-e2e", &["/w/run-e2e"], just_now());
+    assert_eq!(seen(&lab, &os).0, Some("working_background"));
+}
+
+/// A command on for more than half a day was left on: a session never
+/// reads as working for days.
+#[test]
+fn a_command_on_for_days_was_left_on() {
+    let (lab, os) = one_session();
+    command(&os, 50, 12, &WATCHER, just_now() - 2 * 86_400);
+    assert_eq!(
+        seen(&lab, &os),
+        (Some("idle"), Some("1 command left running".into()))
+    );
+}
+
+#[test]
+fn asking_you_and_a_turn_running_come_before_the_background() {
+    let (lab, os) = watching();
+    app_file(&lab.instance, "local_a", "s-1", "blocked", false);
+    assert_eq!(seen(&lab, &os).0, Some("asks_you"));
+
+    let (lab, os) = watching();
+    pid_file(&lab.profile, 12, "s-1", "busy", "local_a");
+    assert_eq!(seen(&lab, &os), (Some("working"), None));
+}
+
+/// A record nobody closed is no work: the session's own process is gone
+/// (its pid file stays, its pid runs something else), or what it started
+/// went on without it (it's launchd's now).
+#[test]
+fn a_dead_process_never_leaves_it_working() {
+    let (lab, os, mut scanner, start) = watched();
+    os.put(12, 11, "/bin/zsh", &["zsh"], STARTED + 3600);
+    let model = lab.tick(&mut scanner, &os, start + ALIVE_EVERY);
+    assert!(model.entries.is_empty(), "closed, whatever its file says");
+
+    let (lab, os) = one_session();
+    command(&os, 50, 1, &WATCHER, just_now());
+    assert_eq!(seen(&lab, &os), (Some("idle"), None));
+}
+
+/// It never reads idle first: the look that sees a turn end reads the
+/// processes then, and the next ones take the table presence read.
+#[test]
+fn the_look_that_sees_a_turn_end_reads_what_runs_at_once() {
+    let (lab, os) = one_session();
+    let mut scanner = Scanner::default();
+    let start = Instant::now();
+    pid_file(&lab.profile, 12, "s-1", "busy", "local_a");
+    lab.tick(&mut scanner, &os, start);
+    assert!(
+        os.under.lock().unwrap().is_empty(),
+        "nothing is read while every session works"
+    );
+    command(&os, 50, 12, &WATCHER, just_now());
+    pid_file(&lab.profile, 12, "s-1", "idle", "local_a");
+    let model = lab.tick(&mut scanner, &os, start + TICK);
+    assert_eq!(said(&model).0, Some("working_background"));
+    lab.tick(&mut scanner, &os, start + TICK * 2);
+    lab.tick(&mut scanner, &os, start + TICK + ALIVE_EVERY);
+    assert_eq!(*os.under.lock().unwrap(), [Duration::ZERO, ALIVE_EVERY]);
+}
+
+/// Codex in a terminal is read the same way; its app's one server runs
+/// every thread's commands, so nothing is claimed of any one of them.
+#[test]
+fn a_process_several_sessions_share_says_nothing_of_one() {
+    let other = "019a1b2c-3d4e-7f80-9a1b-2c3d4e5f6a7c";
+    let lab = Lab::new();
+    let os = FakeOs::default();
+    os.put(1, 0, "/sbin/launchd", &[], 0);
+    os.put(41, 1, SERVER, &["codex", "app-server"], 8);
+    let lock = |id: &str| lab.codex.join(format!("thread-writer-locks/{id}.lock"));
+    write(&lock(THREAD), "");
+    write(&lock(other), "");
+    os.open
+        .lock()
+        .unwrap()
+        .insert(41, vec![lock(THREAD), lock(other)]);
+    os.put(
+        42,
+        41,
+        "/bin/zsh",
+        &["/bin/zsh", "-lc", "./watch.sh"],
+        just_now(),
+    );
+    let model = lab.tick(&mut Scanner::default(), &os, Instant::now());
+    assert_eq!(model.entries.len(), 2);
+    assert!(model.entries.iter().all(|entry| !entry.at_work()));
+
+    // One thread on it: it is that one's. In a terminal, the launcher and
+    // the tool it runs are one session.
+    let os = FakeOs::default();
+    os.put(31, 1, "/bin/zsh", &[], 6);
+    let resume = ["codex", "resume", THREAD];
+    os.put(32, 31, "/opt/homebrew/bin/codex", &resume, 9);
+    os.put(33, 32, "/opt/codex/bin/codex", &resume, 9);
+    os.put(
+        34,
+        33,
+        "/bin/zsh",
+        &["/bin/zsh", "-lc", "./watch.sh"],
+        just_now(),
+    );
+    let model = lab.tick(&mut Scanner::default(), &os, Instant::now());
+    let running: u32 = model.entries.iter().map(|e| e.still.commands).sum();
+    assert_eq!(running, 1);
 }

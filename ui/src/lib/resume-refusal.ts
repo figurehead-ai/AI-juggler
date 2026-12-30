@@ -6,6 +6,8 @@
  * ⌘K's) says those words in place, and none acts.
  */
 import type { ResumeRefusalInfo } from "../types/generated/ResumeRefusalInfo";
+import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import { toolSpec } from "./tools";
 
 export type { ResumeRefusalInfo };
 
@@ -38,3 +40,15 @@ export function heldByMove(conversation: { resume_refusal?: ResumeRefusalInfo | 
 /** AJ-E2326 R3: what Continue as CLI does, said on it when the
  * conversation's own app is the page's primary. */
 export const CONTINUE_IN_TERMINAL = "Starts it in a terminal here, on this account";
+
+/** A session that has ended (its page offers Relaunch, and Resume where
+ * its tool resumes). */
+export const ENDED_STATUSES: readonly string[] = ["finished", "stopped", "failed", "handed_over"];
+
+/** Whether an ended session's page offers a Resume that carries on its
+ * conversation: its tool resumes by id, it has a conversation, and its
+ * tool doesn't refuse it. A signed-out or out-of-room account still
+ * offers it, with the line under it that says what to do first. */
+export function resumeOffered(session: Pick<InstanceInfo, "status" | "provider" | "conversation_id" | "resume_refusal">): boolean {
+  return ENDED_STATUSES.includes(session.status) && toolSpec(session.provider).supports.resume && session.conversation_id !== null && resumeRefusalWords(session.resume_refusal) === null;
+}

@@ -47,6 +47,30 @@ pub struct CollectorView {
     pub others: Vec<OtherProgram>,
 }
 
+/// The first port the system hands out by itself (macOS's and Linux's own
+/// ranges start at or above it): one below was picked for what answers on
+/// it.
+const HANDED_OUT_FROM: u16 = 32_768;
+
+/// The processes answering on a port picked for them, by the
+/// collector's last look (no look of its own). One the system handed out (a
+/// test run's) says nothing of a server.
+#[must_use]
+pub(crate) fn picked_ports(state: &AppState) -> HashSet<u32> {
+    state
+        .resources
+        .lock()
+        .map(|collector| {
+            collector
+                .listeners()
+                .into_iter()
+                .filter(|listener| listener.port < HANDED_OUT_FROM)
+                .map(|listener| listener.pid)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Reads the collector once: the supervised trees, the observed trees, the
 /// ports, and the facts of `pids` (from the tick's own table: their CPU
 /// over the last second, never a new read).
@@ -192,6 +216,7 @@ pub(crate) fn theirs_sessions(
     view: &CollectorView,
     titles: &HashMap<(String, String), String>,
     folders: &HashMap<(String, String), std::path::PathBuf>,
+    behind: &HashSet<(String, String)>,
 ) -> (Vec<TheirsInput>, Vec<ObservedRoot>) {
     let roots: HashSet<u32> = model
         .entries
@@ -278,6 +303,7 @@ pub(crate) fn theirs_sessions(
                 busy: entry.state.map(|state| {
                     matches!(state, crate::features::conversations::scan::State::Working)
                 }),
+                behind: behind.contains(&(entry.tool.clone(), entry.session_id.clone())),
                 ring,
                 tree,
             });
@@ -392,6 +418,7 @@ pub(crate) fn ours_sessions(
     meta: &HashMap<String, OursMeta>,
     titles: &HashMap<(String, String), String>,
     view: &CollectorView,
+    behind: &HashSet<(String, String)>,
 ) -> Vec<OursInput> {
     let mut by_session: HashMap<String, Vec<LedgerRow>> = HashMap::new();
     for row in rows {
@@ -421,6 +448,10 @@ pub(crate) fn ours_sessions(
                 .filter(|title| !title.trim().is_empty())
                 .cloned()
                 .unwrap_or(meta.title);
+            let behind = meta
+                .conversation
+                .as_ref()
+                .is_some_and(|id| behind.contains(&(tool.clone(), id.clone())));
             OursInput {
                 tool,
                 account_id: first.and_then(|row| row.account_id.clone()),
@@ -431,6 +462,7 @@ pub(crate) fn ours_sessions(
                 adopted: adopted.contains(&session_id),
                 marked_ended: meta.marked_ended,
                 busy: None,
+                behind,
                 ring,
                 rows,
                 tree,

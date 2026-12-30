@@ -12,6 +12,7 @@ import type { AppRef } from "../lib/app-of";
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
 import { isActiveStatus } from "../components/indicator";
 import { conversationItem, sessionItem, type RailItem, type RailState } from "../lib/rail-items";
+import { seenAt } from "../lib/seen";
 import { rowState } from "../components/row/SessionRow";
 import { sessionTitle } from "../components/ManageWork";
 import { conversationTitle, outside, useConversations } from "../lib/conversations";
@@ -102,7 +103,7 @@ export function sessionRow(session: InstanceInfo, now: number, onOpenSession: (i
 
 /** A conversation-index session as a row. */
 export function conversationRow(conversation: ConversationInfo, now: number, host: ActionHost): Row {
-  const rail = conversationItem(conversation, () => null, null);
+  const rail = conversationItem(conversation, () => null, seenAt(conversation));
   const said = rowState(rail);
   return {
     key: `c/${conversation.account_id}/${conversation.id}`,

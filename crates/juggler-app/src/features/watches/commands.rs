@@ -623,6 +623,11 @@ fn write(
         }
     });
     runtime::changed(state);
+    if !stored.removed && !ended {
+        // What already works in the background, so an idle timer
+        // set now doesn't count while it does.
+        crate::features::conversations::seen::tell_background(state);
+    }
     Ok(info)
 }
 

@@ -306,6 +306,7 @@ impl CodexSubagents {
             asked: item.and_then(|item| item.asked.clone()),
             model: own.and_then(|log| log.own_model().map(str::to_owned)),
             tokens: own.and_then(SubtaskLog::own_tokens),
+            last_activity_ms: own.and_then(SubtaskLog::last_ms),
             ..SubagentDetails::default()
         }
     }
@@ -856,6 +857,11 @@ mod tests {
         assert_eq!(kid.task.as_deref(), Some("Explore the parser"));
         assert_eq!(kid.depth, 1);
         assert_eq!(kid.parent, None);
+        // Its own rollout says when it was last at work.
+        assert_eq!(
+            kid.last_seen_ms(),
+            juggler_core::time::timestamp_ms("2026-10-28T00:03:00Z")
+        );
         assert!(
             kid.transcript
                 .as_ref()

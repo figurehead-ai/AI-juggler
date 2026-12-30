@@ -1052,10 +1052,17 @@ pub fn mutes(storage: &Storage, request: &PageRequest) -> AppResult<Page<NoticeM
 /// until it wakes (D-49).
 #[must_use]
 pub fn open_needs(storage: &Storage, now: i64, limit: usize) -> Vec<NoticeInfo> {
-    let mut rows = open_infos(storage, now).unwrap_or_default();
+    let mut rows = open_needs_with_snoozed(storage, now);
     rows.retain(|row| !row.snoozed);
     rows.truncate(limit);
     rows
+}
+
+/// Every open need, the snoozed ones too: they count nowhere, and their
+/// session keeps the word they say.
+#[must_use]
+pub fn open_needs_with_snoozed(storage: &Storage, now: i64) -> Vec<NoticeInfo> {
+    open_infos(storage, now).unwrap_or_default()
 }
 
 #[cfg(test)]

@@ -76,6 +76,11 @@ describe("Processes: why they were left behind", () => {
     expect(state.getAttribute("data-level")).toBe("0");
   });
 
+  it("a paused session whose commands are still at work says what its row and its page say", () => {
+    const chip = render(<StateChip word="working_background" session paused={PAUSED} />);
+    expect(chip.getByTestId("process-state").textContent).toBe("In background");
+  });
+
   it("an orphaned session's row says so; one with nothing left says nothing", () => {
     const view = render(<NameCell row={row({ left_why: "orphaned" })} open={false} onToggle={() => {}} />);
     expect(view.getByTestId("process-left-why").textContent).toContain("Left behind: Orphaned");

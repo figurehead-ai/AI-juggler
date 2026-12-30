@@ -279,9 +279,9 @@ fn worked_out(kind: &str) -> bool {
 }
 
 /// Another app's session's need: it asks, or it finished something not
-/// looked at since.
-fn conversation_kind(c: &ConversationInfo, seen: Option<i64>) -> Option<&'static str> {
-    if !c.live || c.session_id.is_some() {
+/// looked at since. One paused at a usage limit finished nothing.
+pub(crate) fn conversation_kind(c: &ConversationInfo, seen: Option<i64>) -> Option<&'static str> {
+    if !c.live || c.session_id.is_some() || c.pause().is_some() {
         return None;
     }
     match c.state.as_deref() {
@@ -476,7 +476,8 @@ pub fn work_out(sources: &NeedSources) -> (Vec<NeedInput>, OpenNowInput) {
         }
         let key = format!("c:{}/{}", c.account_id, c.id);
         let place = c.places.first();
-        if let Some(kind) = conversation_kind(c, sources.seen.get(&key).copied()) {
+        let need = conversation_kind(c, sources.seen.get(&key).copied());
+        if let Some(kind) = need {
             let profile =
                 place.and_then(|place| place.profile.clone().or_else(|| place.instance.clone()));
             // H37: an ask AI Juggler inferred (from the transcript's tail,
@@ -516,7 +517,8 @@ pub fn work_out(sources: &NeedSources) -> (Vec<NeedInput>, OpenNowInput) {
         // D-47: open now holds what asks you too (0.5.11: the one rule).
         if shown::conversation_open(c) {
             open.total += 1;
-            open.working += u32::from(c.state.as_deref() == Some("working"));
+            // Done and not looked at counts as Done, as the rail says it.
+            open.working += u32::from(c.at_work() && need.is_none());
             *by_app
                 .entry(place.map_or_else(|| "An app".to_owned(), |place| place.app.clone()))
                 .or_default() += 1;

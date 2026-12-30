@@ -1214,7 +1214,7 @@
   "typescript(no-unsafe-type-assertion)": 2
  },
  "src/lib/ipc/conversations.ts": {
-  "typescript(no-unsafe-type-assertion)": 3
+  "typescript(no-unsafe-type-assertion)": 2
  },
  "src/lib/ipc/costs.ts": {
   "typescript(no-unsafe-type-assertion)": 3
@@ -1457,8 +1457,7 @@
   "react(exhaustive-effect-dependencies)": 1
  },
  "src/lib/needs-you.ts": {
-  "react(refs)": 1,
-  "typescript(no-unsafe-type-assertion)": 1
+  "react(refs)": 1
  },
  "src/lib/new-pool-broad.test.ts": {
   "typescript(no-unsafe-type-assertion)": 4
@@ -1914,8 +1913,6 @@
   "react(memo-dependencies)": 1
  },
  "src/pages/session/ConversationSwitcher.tsx": {
-  "jsx-a11y(control-has-associated-label)": 1,
-  "react(purity)": 1,
   "typescript(consistent-return)": 1
  },
  "src/pages/session/ConversationTurn.tsx": {
@@ -1964,8 +1961,7 @@
   "typescript(no-unsafe-type-assertion)": 2
  },
  "src/pages/session/conversation-switcher.test.tsx": {
-  "typescript(no-unnecessary-type-assertion)": 2,
-  "typescript(no-unsafe-type-assertion)": 2
+  "typescript(no-unsafe-type-assertion)": 1
  },
  "src/pages/session/header-doors.test.tsx": {
   "typescript(no-unsafe-type-assertion)": 1
@@ -1997,7 +1993,7 @@
   "jsx-a11y(control-has-associated-label)": 1
  },
  "src/pages/session/subagents-tab.test.tsx": {
-  "typescript(no-unnecessary-type-assertion)": 2,
+  "typescript(no-unnecessary-type-assertion)": 1,
   "typescript(no-unnecessary-type-conversion)": 2,
   "typescript(no-unsafe-type-assertion)": 2
  },
@@ -2014,9 +2010,6 @@
  },
  "src/pages/session/useStickToBottom.ts": {
   "react(immutability)": 6
- },
- "src/pages/session/useSubagents.ts": {
-  "typescript(consistent-return)": 1
  },
  "src/pages/session/useTurnWindow.ts": {
   "react(exhaustive-effect-dependencies)": 2,
@@ -2037,10 +2030,8 @@
  },
  "src/pages/subagents/SubagentTree.tsx": {
   "eslint(no-shadow)": 1,
-  "jsx-a11y(click-events-have-key-events)": 1,
   "jsx-a11y(interactive-supports-focus)": 1,
-  "jsx-a11y(no-static-element-interactions)": 2,
-  "jsx-a11y(prefer-tag-over-role)": 13,
+  "jsx-a11y(prefer-tag-over-role)": 3,
   "react(immutability)": 1,
   "typescript(consistent-return)": 1
  },
@@ -2049,7 +2040,6 @@
   "eslint(no-shadow)": 1,
   "jsx-a11y(prefer-tag-over-role)": 1,
   "react(immutability)": 1,
-  "react(set-state-in-effect)": 1,
   "typescript(no-unnecessary-type-arguments)": 1
  },
  "src/pages/subagents/subagents.test.tsx": {
@@ -2057,8 +2047,7 @@
   "typescript(no-unsafe-type-assertion)": 5
  },
  "src/pages/subagents/useSubagentRows.ts": {
-  "react(refs)": 2,
-  "typescript(consistent-return)": 1
+  "react(refs)": 1
  },
  "src/pages/subscription/SubscriptionPage.tsx": {
   "react(exhaustive-effect-dependencies)": 1
@@ -2120,9 +2109,6 @@
  "src/preview/processes.ts": {
   "eslint(complexity)": 1,
   "typescript(no-unsafe-type-assertion)": 3
- },
- "src/preview/subagents.ts": {
-  "typescript(no-unsafe-type-assertion)": 1
  },
  "src/preview/support.ts": {
   "typescript(no-unsafe-type-assertion)": 1

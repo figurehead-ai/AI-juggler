@@ -1,16 +1,15 @@
-//! AJ-E1520 (0.3): a project's subagents — the same view as a session's
-//! tab, over its newest sessions together (each group says which
-//! session it is in). Each session is read by its own reader as its tab
-//! would read it (its saved index first), within a share of the tab's
-//! budget, so a project with many long sessions fills in over a few asks.
+//! AJ-E1520 (0.3): a project's subagents — the same tree as a session's
+//! page, over its newest sessions together: each is a row, what it started
+//! under it. Each session is read by its own reader as its page would read
+//! it (its saved index first), within a share of the page's budget, so a
+//! project with many long sessions fills in over a few asks.
 
+use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
-use juggler_adapter::subagents::{SubagentStatus, TokensCounted};
-
-use super::dto::{SubagentSessionInfo, SubagentsInfo, SubagentsQuery};
-use super::view::{self, Found};
-use super::{TAB_BUDGET, found, without};
+use super::dto::{SubagentsInfo, SubagentsQuery};
+use super::{Parts, READ_FOR, parts, started, tree, without};
 use crate::error::AppResult;
 use crate::paging::PageRequest;
 use crate::state::AppState;
@@ -18,9 +17,6 @@ use crate::state::AppState;
 /// The project's newest sessions read (the rest: in each session's own
 /// tab).
 pub const SESSIONS_MAX: usize = 24;
-
-/// The least of the budget one session gets.
-const LEAST: u64 = 8 * 1024 * 1024;
 
 /// A project's subagents, a page of rows at a time.
 ///
@@ -33,6 +29,17 @@ pub fn project_impl(
     query: &SubagentsQuery,
     request: &PageRequest,
 ) -> AppResult<SubagentsInfo> {
+    within(state, project_id, query, request, READ_FOR)
+}
+
+/// [`project_impl`], reading sessions for the first time for `read_for`.
+fn within(
+    state: &Arc<AppState>,
+    project_id: &str,
+    query: &SubagentsQuery,
+    request: &PageRequest,
+    read_for: Duration,
+) -> AppResult<SubagentsInfo> {
     let (root, homes) = {
         let storage = crate::commands::lock_storage_arc(state)?;
         let project = storage
@@ -41,77 +48,98 @@ pub fn project_impl(
         (project.root, storage.projects().worktree_homes()?)
     };
     let root = std::fs::canonicalize(&root).unwrap_or(root);
+    // Thousands of conversations share a few folders: each looked up once.
+    let mut ours: HashMap<std::path::PathBuf, bool> = HashMap::new();
     let sessions: Vec<_> = state
         .conversations
         .all()?
         .into_iter()
         .filter(|conversation| {
             conversation.folder.as_deref().is_some_and(|folder| {
+                if let Some(known) = ours.get(folder) {
+                    return *known;
+                }
                 let folder_root = juggler_core::storage::project_root_with(folder, &homes);
-                std::fs::canonicalize(&folder_root).unwrap_or(folder_root) == root
+                let is = std::fs::canonicalize(&folder_root).unwrap_or(folder_root) == root;
+                ours.insert(folder.to_path_buf(), is);
+                is
             })
         })
         .take(SESSIONS_MAX)
         .collect();
-    let share = (TAB_BUDGET / sessions.len().max(1) as u64).max(LEAST);
-    let mut parts: Vec<(SubagentSessionInfo, Found)> = Vec::new();
-    for conversation in sessions {
-        if let Ok(found) = found(
-            state,
-            &conversation.account_id,
-            &conversation.summary.id,
-            share,
-        ) {
-            parts.push((
-                SubagentSessionInfo {
-                    account_id: conversation.account_id.clone(),
-                    conversation_id: conversation.summary.id.clone(),
-                    title: conversation.summary.title.clone(),
-                },
-                found,
-            ));
-        }
+    let roots: Vec<started::Root> = sessions
+        .into_iter()
+        .map(|conversation| started::Root {
+            account: conversation.account_id.clone(),
+            key: (conversation.tool.clone(), conversation.summary.id.clone()),
+            conversation: Some(conversation),
+        })
+        .collect();
+    let Parts {
+        listed: parts,
+        more,
+        ..
+    } = parts(state, &roots, query, false, read_for)?;
+    if !more
+        && parts
+            .iter()
+            .all(|part| part.found.is_none() && !part.session.started)
+    {
+        return Ok(without(super::Missing::None));
     }
-    match merged(parts) {
-        Some(found) => view::listed(&found, query, request),
-        None => Ok(without(super::Missing::None)),
-    }
+    let zone = crate::features::schedule::zone::local();
+    let mut info = tree::listed(&parts, query, request, &zone)?;
+    // Followed while its page shows: a session may open any moment.
+    info.live = true;
+    info.reading |= more;
+    Ok(info)
 }
 
-/// Several sessions' subagents as one: a subagent running in a session
-/// that has ended is unknown (D-06) before they are put together.
-#[must_use]
-pub fn merged(parts: Vec<(SubagentSessionInfo, Found)>) -> Option<Found> {
-    let mut parts = parts.into_iter();
-    let (first_session, mut out) = parts.next()?;
-    let tag = |found: &mut Found, session: &SubagentSessionInfo| {
-        for agent in &mut found.agents {
-            if !found.live && agent.status == SubagentStatus::Running {
-                agent.status = SubagentStatus::Unknown;
-            }
-            found.sessions.insert(agent.id.clone(), session.clone());
-        }
-    };
-    tag(&mut out, &first_session);
-    let mut tools: Vec<String> = vec![out.tool.clone()];
-    for (session, mut found) in parts {
-        tag(&mut found, &session);
-        out.reading |= found.reading;
-        out.session_tokens = match (out.session_tokens, found.session_tokens) {
-            (Some(a), Some(b)) => Some(a.plus(b)),
-            (a, b) => a.or(b),
+#[cfg(test)]
+mod tests {
+    #![allow(
+        clippy::unwrap_used,
+        reason = "a fixture that fails to build is a failed test"
+    )]
+
+    use super::*;
+
+    /// On a real Mac, 24 long sessions took one ask 80 s, the
+    /// window gave up at 12 s, and "Try again" started the same over.
+    #[test]
+    fn an_ask_out_of_time_shows_what_it_read_and_the_next_ones_go_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let state = crate::test_support::claude_repo(&root, &["a", "b", "c"], &|id, repo| {
+            let line = |kind: &str, content: serde_json::Value| {
+                serde_json::json!({"type": kind, "sessionId": id, "cwd": repo,
+                    "timestamp": "2026-10-27T10:00:00Z",
+                    "message": {"role": kind, "content": content}})
+                .to_string()
+                    + "\n"
+            };
+            line("user", id.into())
+                + &line(
+                    "assistant",
+                    serde_json::json!([{"type": "tool_use", "id": "t1", "name": "Agent",
+                        "input": {"description": "Map the parsers", "prompt": "p"}}]),
+                )
+        });
+        crate::features::conversations::tick(&state).unwrap();
+        let project = {
+            let storage = state.storage.lock().unwrap();
+            let project = storage.projects().ensure(&root.join("Dev/app")).unwrap();
+            project.id.to_string()
         };
-        if out.counted == TokensCounted::NotRecorded {
-            out.counted = found.counted;
-        }
-        if !tools.contains(&found.tool) {
-            tools.push(found.tool.clone());
-        }
-        out.agents.extend(found.agents);
-        out.cleans.extend(found.cleans);
-        out.sessions.extend(found.sessions);
+        let ask = |read_for| {
+            let (query, page) = (SubagentsQuery::default(), PageRequest::first(100));
+            let info = within(&state, &project, &query, &page, read_for).unwrap();
+            (info.state, info.summary.total, info.reading)
+        };
+        let listed = |total, reading| ("listed".to_owned(), total, reading);
+        assert_eq!(ask(Duration::ZERO), listed(1, true), "one, and says more");
+        assert_eq!(ask(Duration::ZERO), listed(2, true), "what it had stays");
+        assert_eq!(ask(Duration::ZERO), listed(3, false), "all of them");
+        assert_eq!(ask(Duration::ZERO), listed(3, false));
     }
-    out.live = true;
-    out.tool = tools.join(", ");
-    Some(out)
 }

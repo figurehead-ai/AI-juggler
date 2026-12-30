@@ -18,7 +18,6 @@ import { DialogFrame, DialogOverlay } from "./DialogFrame";
 import { useActionHost } from "./ItemMenu";
 import { useEscapeCloses } from "../lib/use-escape-closes";
 import { useConversations } from "../lib/conversations";
-import { focusHandoverSoon } from "../lib/handover-focus";
 import { openQuickReply, type QuickReplyTarget } from "../lib/quick-reply";
 import { ReplyArea } from "../pages/session/ReplyArea";
 import { useSessionApp } from "../pages/session/AccountMenu";
@@ -64,11 +63,6 @@ export function QuickReplySheet({ target, sessions, onOpenSession }: { target: Q
   // The page's own Go to, by its id: its desktop app's window, or the
   // window another app runs it in.
   const goTo = session ? (session.kind === "desktop" && host.focusSession ? () => void host.focusSession?.(session) : undefined) : conversation?.live && host.goToConversation ? () => void host.goToConversation?.(conversation) : undefined;
-  // Continue here…: its page's own Switch account…, CLI Apps first.
-  const continueHere = () => {
-    openPage();
-    focusHandoverSoon(model.switchSource, { cliFirst: true });
-  };
   return (
     <DialogOverlay onMouseDown={(event) => event.target === event.currentTarget && close()} data-testid="quick-reply-backdrop">
       <DialogFrame
@@ -114,7 +108,7 @@ export function QuickReplySheet({ target, sessions, onOpenSession }: { target: Q
             It asks: “{target.asks}”
           </p>
         )}
-        <ReplyArea sessionId={model.sessionId} model={model} speaker={speakerName(model.tool)} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} onGoTo={goTo} onContinue={continueHere} onSent={close} focusOnOpen />
+        <ReplyArea sessionId={model.sessionId} model={model} speaker={speakerName(model.tool)} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} onGoTo={goTo} onSent={close} focusOnOpen />
       </DialogFrame>
     </DialogOverlay>
   );

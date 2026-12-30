@@ -342,12 +342,14 @@ fn extract_text(content: Option<&serde_json::Value>) -> String {
 /// (`<task-id>`) and its `<status>` (`completed`, `failed`, `killed`,
 /// `stopped`), queued for the session (a `queue-operation` or a
 /// `queued_command` attachment) and then given to it (a `user` line whose
-/// `origin.kind` is `task-notification`). The first one heard counts.
+/// `origin.kind` is `task-notification`). The first time each is heard
+/// counts; one that was sent another message after it ended is told ended
+/// again, in other words.
 pub(crate) fn subtask_line(log: &mut crate::subtasks::SubtaskLog, value: &serde_json::Value) {
     use crate::subtasks::SubtaskState;
     if let Some(text) = notification_text(value) {
         for told in notifications(text) {
-            log.ended(&told.agent, told.state);
+            log.ended_once_more(&told.agent, told.state, told.word);
             log.told(told.call.as_deref(), Some(&told.agent), told.ending);
         }
         return;
@@ -594,6 +596,8 @@ struct Told {
     call: Option<String>,
     state: crate::subtasks::SubtaskState,
     ending: crate::subtasks::Ending,
+    /// The notification's words, hashed: what tells it from the next.
+    word: u64,
 }
 
 /// Each notification's agent and how it ended (a status this reader
@@ -628,6 +632,12 @@ fn notifications(text: &str) -> Vec<Told> {
         let failed = state == SubtaskState::Failed;
         out.push(Told {
             agent,
+            word: {
+                use std::hash::{Hash as _, Hasher as _};
+                let mut hasher = std::hash::DefaultHasher::new();
+                block.trim().hash(&mut hasher);
+                hasher.finish()
+            },
             call: tag(block, "tool-use-id"),
             state,
             ending: crate::subtasks::Ending {

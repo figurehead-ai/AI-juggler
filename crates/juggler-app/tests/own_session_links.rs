@@ -129,6 +129,27 @@ fn tools_record(lab: &Lab) -> String {
         GROK_BUILD_ID => subagent_fixture::grok(&lab.state_dir, &lab.cwd),
         _ => subagent_fixture::kimi(&lab.state_dir, &lab.cwd),
     };
+    // The running one started a moment ago (the kit's dates are fixed): one
+    // with no activity for 12 hours was left on, and isn't counted.
+    let started = match lab.tool {
+        GROK_BUILD_ID => Some((
+            "0199aa00-0000-7000-8000-0000000000a3/meta.json",
+            "2026-10-21T12:00:00Z".to_owned(),
+            jiff::Timestamp::now().to_string(),
+        )),
+        KIMI_CODE_ID => Some((
+            "main/wire.jsonl",
+            "\"time\":5000".to_owned(),
+            format!("\"time\":{}", Timestamp::now().millis()),
+        )),
+        _ => None,
+    };
+    if let Some((file, was, now)) = started {
+        let path = subagent_fixture::find(&lab.state_dir, file).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(&was), "{}: {was}", lab.tool);
+        std::fs::write(&path, text.replace(&was, &now)).unwrap();
+    }
     id
 }
 

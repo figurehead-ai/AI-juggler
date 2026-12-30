@@ -143,7 +143,7 @@ pub fn detail_of(found: &Found, subagent: &str, around: &Around<'_>) -> Subagent
     SubagentDetailInfo {
         state: "shown".to_owned(),
         reason: None,
-        agent: Some(tree.info(n, conversations)),
+        agent: Some(tree.info(n, conversations, None)),
         chain,
         prompt: clean.prompt.clone().filter(|_| around.messages),
         result: clean.result.clone().filter(|_| around.messages),
@@ -171,7 +171,7 @@ pub fn detail_of(found: &Found, subagent: &str, around: &Around<'_>) -> Subagent
         children: kids
             .iter()
             .take(CHILDREN_SHOWN)
-            .map(|&k| tree.info(k, conversations))
+            .map(|&k| tree.info(k, conversations, None))
             .collect(),
         children_total: u32::try_from(kids.len()).unwrap_or(u32::MAX),
         tokens: d.tokens.map(|t| TokenCountsInfo {

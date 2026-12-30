@@ -1,46 +1,42 @@
 /**
- * 0.3.4 — beside a session's conversation, on its left, what the tools'
- * own apps list with it, so one click drills in and Esc comes back:
+ * 0.3.4 — beside a session's conversation, on its left, who works for it,
+ * so one click drills in and Esc comes back. The Subagents tab's tree in a
+ * narrow column, from the same read, in the same words
+ * (`pages/subagents/TreeParts`): "This session" (the main agent, its own
+ * conversation or terminal) at the root, then
  *
- * - **Conversation**: the session's own (or its terminal), first and
- *   chosen until another is picked;
- * - **Running**: its subagents running now (as Claude's tasks pane and
- *   Codex's "Active" list them), each opening its conversation here;
- * - **Started from here**: the sessions it started, as its app records
- *   them (the Claude app nests them under it in its sidebar), each shown
- *   here with a way to its own page;
- * - **Done · N**: folded, the latest that ended, then the Subagents tab
- *   for all of them (it stays the full list, with search and filters).
+ * - **Working now**: its subagents and the sessions it started that work
+ *   now, theirs nested under them, each opening its conversation here;
+ * - **Waiting for you**: the sessions it started that wait for you;
+ * - **Paused**: the ones that stopped partway, out of usage;
+ * - **Finished**: the latest, folded while something works, then the
+ *   Subagents tab for all of them.
  *
  * Shown only when there's something besides the conversation; a narrow
- * page gets a picker above it instead. Read only while the page is shown,
- * again every 15 s while the session runs.
+ * page gets it above the conversation instead.
  *
  * AJ-E1551: nothing moves after it appears. Whether the tree shows is
- * decided from what is already known on the first frame (the lists last
- * read for this session, else the rail's or a heard subagent count), and
- * while its lists are read the column is a skeleton at its final width;
- * the conversation never slides over when they arrive.
+ * decided from what is already known on the first frame (the rows last
+ * read for this session, else the rail's count), and while they are read
+ * the column is a skeleton at its final width; the conversation never
+ * slides over when they arrive.
  */
 import { useCallback, useEffect, useMemo, useState, type JSX, type ReactNode } from "react";
 import { Button } from "../../components/primitives";
-import { IconSessions, IconSubtasks } from "../../components/icons";
 import { useActionHost } from "../../components/ItemMenu";
 import { useConversations } from "../../lib/conversations";
-import type { StartedSessionInfo } from "../../lib/ipc/conversations";
-import { subagentsFollow, type SubagentInfo } from "../../lib/ipc/subagents";
-import { agoWords } from "../../lib/time-words";
+import type { StartedSessionInfo } from "../../types/generated/StartedSessionInfo";
+import { subagentsFollow, type SubagentInfo, type SubagentRowInfo } from "../../lib/ipc/subagents";
 import { showTab } from "../PageShell";
-import { kindWords, titleOf } from "../subagents/words";
+import { Elbows, factsOf, KindMark, KindTag, StateWords } from "../subagents/TreeParts";
+import { HEADINGS, sessionName, titleOf } from "../subagents/words";
 import { LastMessages } from "./LastMessages";
 import { fromConversation, type SessionModel } from "./model";
 import type { FeedSource } from "./useConversation";
 import { knownHasSubagents } from "./useSubagents";
 import { SELECTED } from "../../components/controls/selected";
-import { SwitcherLoading, useSwitcherLists } from "./switcher-lists";
-
-/** AJ-E3106 R5: the sessions it started, shown so many at a time. */
-const STARTED_PAGE = 10;
+import { rootOf } from "./root-row";
+import { SwitcherLoading, useSwitcherLists, type SwitcherLists } from "./switcher-lists";
 
 type Picked = { kind: "own" } | { kind: "subagent"; agent: SubagentInfo } | { kind: "started"; session: StartedSessionInfo };
 
@@ -48,7 +44,7 @@ type Picked = { kind: "own" } | { kind: "subagent"; agent: SubagentInfo } | { ki
  * conversation"), under "This session" in the list. */
 export function ConversationSwitcher({ model, visible, own, ownWords = "Its main conversation" }: { model: SessionModel; visible: boolean; own: ReactNode; ownWords?: string }): JSX.Element {
   const [round, setRound] = useState(0);
-  const { running, done, started, total, runningTotal, known } = useSwitcherLists(model, visible, round);
+  const lists = useSwitcherLists(model, visible);
   const [picked, setPicked] = useState<Picked>({ kind: "own" });
   const back = useCallback(() => setPicked({ kind: "own" }), []);
   useEffect(() => {
@@ -62,8 +58,8 @@ export function ConversationSwitcher({ model, visible, own, ownWords = "Its main
   // AJ-E1551: before its lists are read, the tree's column is reserved on
   // what's already known (a skeleton at its final width), never added
   // after a read pushes the conversation over.
-  const listed = running.length + done.length + started.length > 0;
-  const any = known ? listed : total > 0 || knownHasSubagents(model.profileId, model.conversationId);
+  const listed = lists.known && lists.summary !== null;
+  const any = lists.known ? listed : knownHasSubagents(model.profileId, model.conversationId);
   // The session's own pane stays mounted while another is shown (hidden):
   // a terminal is never rebuilt and replayed, a conversation keeps where it
   // was scrolled, and Back is instant.
@@ -82,8 +78,8 @@ export function ConversationSwitcher({ model, visible, own, ownWords = "Its main
           (0.3.5). Side by side, both fit the page. */}
       <div className={"grid grid-cols-1 gap-3 " + (any ? "@xl:min-h-0 @xl:flex-1 @xl:grid-cols-[12rem_minmax(0,1fr)]" : "min-h-0 flex-1")}>
         {any ? (
-          <SwitcherLoading listed={listed} round={round} onRetry={() => setRound((n) => n + 1)}>
-            <SwitcherList model={model} ownWords={ownWords} picked={picked} onPick={setPicked} running={running} done={done} started={started} total={total} runningTotal={runningTotal} />
+          <SwitcherLoading listed={listed} round={round} onRetry={() => (setRound((n) => n + 1), lists.refresh())}>
+            <SwitcherList model={model} ownWords={ownWords} picked={picked} onPick={setPicked} lists={lists} />
           </SwitcherLoading>
         ) : null}
         <div className={"flex min-w-0 flex-col " + (any ? "min-h-[28rem] @xl:min-h-0" : "min-h-0 flex-1")}>
@@ -96,83 +92,47 @@ export function ConversationSwitcher({ model, visible, own, ownWords = "Its main
   );
 }
 
-function SwitcherList({
-  model,
-  ownWords,
-  picked,
-  onPick,
-  running,
-  done,
-  started,
-  total,
-  runningTotal = running.length,
-}: {
-  model: SessionModel;
-  ownWords: string;
-  picked: Picked;
-  onPick: (next: Picked) => void;
-  running: SubagentInfo[];
-  done: SubagentInfo[];
-  started: StartedSessionInfo[];
-  total: number;
-  /** How many run in all (the list holds at most RUNNING_SHOWN). */
-  runningTotal?: number;
-}): JSX.Element {
-  const [doneOpen, setDoneOpen] = useState(false);
-  const [startedShown, setStartedShown] = useState(STARTED_PAGE);
-  const now = Date.now();
-  const isPicked = (next: Picked): boolean =>
-    (next.kind === "own" && picked.kind === "own") ||
-    (next.kind === "subagent" && picked.kind === "subagent" && next.agent.id === picked.agent.id) ||
-    (next.kind === "started" && picked.kind === "started" && next.session.conversation_id === picked.session.conversation_id);
-  const ended = Math.max(0, total - running.length);
-  // 0.3.5 (the maintainer: "not clear that what you are seeing is
-  // subagents"): a tree, as Claude draws one. The session is the root; its
-  // subagents and the sessions it started branch off it, each kind with its
-  // own name and mark, joined by lines.
-  const branches: { key: string; node: ReactNode }[] = [];
-  if (running.length > 0) {
-    branches.push({
-      key: "running",
-      node: (
-        <Branch label="Subagents running" count={Math.max(runningTotal, running.length)} hint="helpers working for it now" testId="switcher-running">
-          {running.map((agent, index) => (
-            <Leaf key={agent.id} last={index === running.length - 1 && runningTotal <= running.length} picked={isPicked({ kind: "subagent", agent })} onClick={() => onPick({ kind: "subagent", agent })} mark="subagent" live title={titleOf(agent)} meta={kindWords(agent.kind) ?? "Subagent"} testId="switcher-subagent" />
-          ))}
-          {runningTotal > running.length && <MoreLine onClick={() => showTab("subagents")} words={`All ${runningTotal.toLocaleString()} running in Subagents ›`} testId="switcher-running-all" />}
-        </Branch>
-      ),
-    });
-  }
-  if (started.length > 0) {
-    branches.push({
-      key: "started",
-      node: (
-        <Branch label="Sessions it started" count={started.length} hint="separate sessions, each with its own page" testId="switcher-started">
-          {started.slice(0, startedShown).map((session, index) => (
-            <Leaf
-              key={session.conversation_id}
-              last={index === Math.min(started.length, startedShown) - 1 && started.length <= startedShown}
-              picked={isPicked({ kind: "started", session })}
-              onClick={() => onPick({ kind: "started", session })}
-              mark="session"
-              title={session.title || "A session"}
-              meta={session.last_activity_ms ? agoWords(session.last_activity_ms, now) : "A session"}
-              testId="switcher-started-session"
-            />
-          ))}
-          {started.length > startedShown && (
-            <MoreLine onClick={() => setStartedShown((shown) => shown + STARTED_PAGE)} words={`Show ${Math.min(STARTED_PAGE, started.length - startedShown)} more of ${started.length - startedShown}`} testId="switcher-started-more" />
-          )}
-        </Branch>
-      ),
-    });
-  }
-  if (ended > 0) {
-    branches.push({
-      key: "done",
-      node: (
-        <section className="flex flex-col gap-0.5" data-testid="switcher-done">
+/** What a row opens here. */
+function pickOf(row: SubagentRowInfo): Picked | null {
+  return row.agent ? { kind: "subagent", agent: row.agent } : row.session ? { kind: "started", session: row.session } : null;
+}
+
+/** One pick's name: a subagent's id is its session's own. */
+function nameOf(picked: Picked): string {
+  if (picked.kind === "own") return "own";
+  return picked.kind === "subagent" ? `a:${picked.agent.session?.conversation_id ?? ""}/${picked.agent.id}` : `s:${picked.session.conversation_id}`;
+}
+
+function SwitcherList({ model, ownWords, picked, onPick, lists }: { model: SessionModel; ownWords: string; picked: Picked; onPick: (next: Picked) => void; lists: SwitcherLists }): JSX.Element {
+  const { working, workingTotal, left, leftTotal, waiting, waitingTotal, paused, pausedTotal, finished, finishedTotal } = lists;
+  // Folded while something works; with nothing working it is what there is
+  // to see, so it opens on it. Decided once: it never opens by itself.
+  const [doneOpen, setDoneOpen] = useState(() => working.length + left.length + waiting.length + paused.length === 0);
+  const current = nameOf(picked);
+  const leaf = (row: SubagentRowInfo, flat = false) => {
+    const pick = pickOf(row);
+    return pick && <Leaf key={row.key} row={row} flat={flat} picked={nameOf(pick) === current} onClick={() => onPick(pick)} />;
+  };
+  const shownOf = (rows: readonly SubagentRowInfo[]) => rows.filter((row) => !row.context).length;
+  return (
+    <nav aria-label="This session and who works for it" className="flex max-h-40 min-h-0 flex-col overflow-y-auto rounded-card border border-hairline p-1.5 @xl:max-h-none @xl:rounded-none @xl:border-0 @xl:p-0 @xl:pr-1" data-testid="switcher-list">
+      <Root model={model} picked={picked.kind === "own"} onClick={() => onPick({ kind: "own" })} meta={ownWords} />
+      {workingTotal > 0 && (
+        <Heading words={HEADINGS.working!} count={workingTotal} testId="switcher-working">
+          {working.map((row) => leaf(row))}
+          {workingTotal > shownOf(working) && <MoreLine words={`All ${workingTotal.toLocaleString()} working in Subagents ›`} testId="switcher-working-all" />}
+        </Heading>
+      )}
+      {([[HEADINGS.left!, left, leftTotal, "switcher-left"], [HEADINGS.waiting!, waiting, waitingTotal, "switcher-waiting"], [HEADINGS.paused!, paused, pausedTotal, "switcher-paused"]] as const).map(([words, rows, total, testId]) =>
+        rows.length === 0 ? null : (
+          <Heading key={testId} words={words} count={total} testId={testId}>
+            {rows.map((row) => leaf(row))}
+            {total > shownOf(rows) && <MoreLine words={`All ${total.toLocaleString()} in Subagents ›`} testId={`${testId}-all`} />}
+          </Heading>
+        ),
+      )}
+      {finishedTotal > 0 && (
+        <section className="flex flex-col gap-0.5 pt-2" data-testid="switcher-done">
           <button
             type="button"
             aria-expanded={doneOpen}
@@ -183,120 +143,101 @@ function SwitcherList({
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={"shrink-0 transition-transform " + (doneOpen ? "rotate-90" : "")}>
               <path d="M9 6l6 6-6 6" />
             </svg>
-            Finished subagents · {ended.toLocaleString()}
+            {HEADINGS.finished} · {finishedTotal.toLocaleString()}
           </button>
           {doneOpen && (
             <ul className="flex flex-col">
-              {done.map((agent) => (
-                <Leaf key={agent.id} last={false} picked={isPicked({ kind: "subagent", agent })} onClick={() => onPick({ kind: "subagent", agent })} mark="subagent" danger={agent.status === "failed"} title={titleOf(agent)} meta={agent.status === "failed" ? "Failed" : (kindWords(agent.kind) ?? "Subagent")} testId="switcher-subagent" />
-              ))}
-              <li className="relative pl-4">
-                <span aria-hidden="true" className="absolute left-0 top-0 h-3 w-3 rounded-bl-md border-b border-l border-faint" />
-                <button type="button" onClick={() => showTab("subagents")} className="w-full rounded px-1.5 py-1 text-left text-label text-accent-hi underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="switcher-all">
-                  All {total.toLocaleString()} in Subagents ›
-                </button>
-              </li>
+              {finished.map((row) => leaf(row, true))}
+              <MoreLine words="See all in Subagents ›" testId="switcher-all" />
             </ul>
           )}
         </section>
-      ),
-    });
-  }
-  return (
-    <nav aria-label="This session and the conversations it started" className="flex max-h-40 min-h-0 flex-col overflow-y-auto rounded-card border border-hairline p-1.5 @xl:max-h-none @xl:rounded-none @xl:border-0 @xl:p-0 @xl:pr-1" data-testid="switcher-list">
-      <Root picked={isPicked({ kind: "own" })} onClick={() => onPick({ kind: "own" })} live={model.state.working} title="This session" meta={ownWords} />
-      {/* The trunk: each branch hangs off the session's line. */}
-      <ul className="ml-[9px] flex flex-col" data-testid="switcher-branches">
-        {branches.map((branch, index) => (
-          <li key={branch.key} className="relative pl-4 pt-2">
-            <span aria-hidden="true" className="absolute left-0 top-0 h-[17px] w-3 rounded-bl-md border-b border-l border-faint" />
-            {index < branches.length - 1 && <span aria-hidden="true" className="absolute bottom-0 left-0 top-[17px] border-l border-faint" />}
-            {branch.node}
-          </li>
-        ))}
-      </ul>
+      )}
     </nav>
   );
 }
 
-/** A branch's last line that opens more (the tab, or the next page). */
-function MoreLine({ onClick, words, testId }: { onClick: () => void; words: string; testId: string }): JSX.Element {
+/** A quiet heading, how many it counts, then its rows. */
+function Heading({ words, count, testId, children }: { words: string; count: number; testId: string; children: ReactNode }): JSX.Element {
   return (
-    <li className="relative pl-4">
-      <span aria-hidden="true" className="absolute left-0 top-0 h-3 w-3 rounded-bl-md border-b border-l border-faint" />
-      <button type="button" onClick={onClick} className="w-full rounded px-1.5 py-1 text-left text-label text-accent-hi underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid={testId}>
-        {words}
-      </button>
-    </li>
-  );
-}
-
-/** The session itself: the root every branch hangs off. */
-function Root({ picked, onClick, live, title, meta }: { picked: boolean; onClick: () => void; live: boolean; title: string; meta: string }): JSX.Element {
-  return (
-    <button
-      type="button"
-      aria-current={picked ? "true" : undefined}
-      onClick={onClick}
-      title={title}
-      className={
-        "flex w-full min-w-0 items-start gap-2 rounded-lg px-1.5 py-1.5 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-accent/60 " +
-        (picked ? SELECTED : "text-ink-2 hover:bg-surface-2/60 hover:text-ink")
-      }
-      data-testid="switcher-own"
-    >
-      <span aria-hidden="true" className={"mt-1 flex size-2.5 shrink-0 rounded-full border-2 " + (live ? "border-live bg-live/40" : "border-faint bg-surface")} />
-      <span className="flex min-w-0 flex-col">
-        <span className="line-clamp-2 break-words text-meta font-semibold leading-[1.35] text-ink">{title}</span>
-        <span className="text-label text-muted">{meta}</span>
-      </span>
-    </button>
-  );
-}
-
-/** A kind of conversation hanging off the session: its name, how many,
- * what they are, then its leaves. */
-function Branch({ label, count, hint, testId, children }: { label: string; count: number; hint: string; testId: string; children: ReactNode }): JSX.Element {
-  return (
-    <section className="flex flex-col gap-0.5" data-testid={testId}>
-      <h3 className="px-1 text-label font-semibold text-ink-2" title={hint}>
-        {label} · {count}
+    <section className="flex flex-col gap-0.5 pt-2" data-testid={testId}>
+      <h3 className="px-1 text-label font-semibold text-ink-2">
+        {words} · {count.toLocaleString()}
       </h3>
       <ul className="flex flex-col">{children}</ul>
     </section>
   );
 }
 
-const MARKS = {
-  subagent: <IconSubtasks width={12} height={12} aria-hidden="true" />,
-  session: <IconSessions width={12} height={12} aria-hidden="true" />,
-} as const;
-
-/** One conversation on a branch: an elbow to it, its kind's mark, its
- * name and what it is. */
-function Leaf({ last, picked, onClick, mark, live = false, danger = false, title, meta, testId }: { last: boolean; picked: boolean; onClick: () => void; mark: keyof typeof MARKS; live?: boolean; danger?: boolean; title: string; meta: ReactNode; testId: string }): JSX.Element {
+/** A list's last line: the rest, on the Subagents tab. */
+function MoreLine({ words, testId }: { words: string; testId: string }): JSX.Element {
   return (
-    <li className="relative pl-4">
-      <span aria-hidden="true" className="absolute left-0 top-0 h-[15px] w-3 rounded-bl-md border-b border-l border-faint" />
-      {!last && <span aria-hidden="true" className="absolute bottom-0 left-0 top-[15px] border-l border-faint" />}
+    <li className="flex">
+      <Elbows guides={[]} last at={14} />
+      <button type="button" onClick={() => showTab("subagents")} className="min-h-6 min-w-0 flex-1 rounded px-1.5 py-1 text-left text-label text-accent-hi underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid={testId}>
+        {words}
+      </button>
+    </li>
+  );
+}
+
+/** The session itself: the main agent every row hangs from. */
+function Root({ model, picked, onClick, meta }: { model: SessionModel; picked: boolean; onClick: () => void; meta: string }): JSX.Element {
+  const { look, works } = rootOf(model.state, model.live);
+  return (
+    <button
+      type="button"
+      aria-current={picked ? "true" : undefined}
+      onClick={onClick}
+      className={
+        "flex w-full min-w-0 items-start gap-2 rounded-lg px-1.5 py-1.5 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-accent/60 " +
+        (picked ? SELECTED : "text-ink-2 hover:bg-surface-2/60 hover:text-ink")
+      }
+      data-testid="switcher-own"
+    >
+      <span className="mt-[3px] flex">
+        <KindMark kind="main" works={works} size={12} />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="line-clamp-2 break-words text-meta font-semibold leading-[1.35] text-ink">This session</span>
+        <span className="flex flex-wrap items-center gap-x-1.5">
+          <KindTag kind="main" />
+          <StateWords look={look} narrow />
+        </span>
+        <span className="text-label font-normal text-muted">{meta}</span>
+      </span>
+    </button>
+  );
+}
+
+/** One row, in the tab's words: its lines, its kind's mark, its name, its
+ * kind and its state. `flat`: listed by itself (what finished). */
+function Leaf({ row, flat, picked, onClick }: { row: SubagentRowInfo; flat: boolean; picked: boolean; onClick: () => void }): JSX.Element | null {
+  const facts = factsOf(row);
+  if (!facts) return null;
+  return (
+    <li className={"flex " + (row.context ? "opacity-60" : "")}>
+      <Elbows guides={flat ? [] : row.guides} last={!flat && row.last} at={14} />
       <button
         type="button"
         aria-current={picked ? "true" : undefined}
         onClick={onClick}
-        title={title}
+        title={facts.name}
         className={
-          "flex w-full min-w-0 items-start gap-1.5 rounded-lg px-1.5 py-1 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-accent/60 " +
+          "flex min-w-0 flex-1 items-start gap-1.5 rounded-lg px-1.5 py-1 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-accent/60 " +
           (picked ? SELECTED : "text-ink-2 hover:bg-surface-2/60 hover:text-ink")
         }
-        data-testid={testId}
+        data-testid={facts.kind === "session" ? "switcher-session" : "switcher-subagent"}
       >
-        <span aria-hidden="true" className={"relative mt-[2px] flex shrink-0 " + (danger ? "text-danger" : live ? "text-live" : "text-muted")}>
-          {MARKS[mark]}
-          {live && <span className="dot-live absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-live" />}
+        <span className="mt-[3px] flex">
+          <KindMark kind={facts.kind} works={facts.works} size={12} />
         </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="line-clamp-2 break-words text-meta font-medium leading-[1.35]">{title}</span>
-          <span className="flex items-center gap-1 text-label text-muted">{meta}</span>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="line-clamp-2 break-words text-meta font-medium leading-[1.35]">{facts.name}</span>
+          <span className="flex flex-wrap items-center gap-x-1.5">
+            <KindTag kind={facts.kind} type={facts.type} />
+            <StateWords look={facts.look} narrow />
+          </span>
         </span>
       </button>
     </li>
@@ -316,22 +257,24 @@ function BackButton({ onBack, label }: { onBack: () => void; label: string }): J
 
 /** A subagent's conversation in the session's own chat view. */
 function SubagentPane({ model, agent, onBack }: { model: SessionModel; agent: SubagentInfo; onBack: () => void }): JSX.Element {
-  const conversationId = model.conversationId ?? "";
+  // One of a started session's is read in that session.
+  const conversationId = agent.session?.conversation_id ?? model.conversationId ?? "";
+  const profileId = agent.session?.account_id ?? model.profileId;
   const running = agent.status === "running";
   const reader = useMemo<FeedSource>(
-    () => ({ key: `${model.profileId}\u0000${conversationId}\u0000${agent.id}`, follow: (max, onDelta) => subagentsFollow(model.profileId, conversationId, agent.id, max, onDelta) }),
-    [model.profileId, conversationId, agent.id],
+    () => ({ key: `${profileId}\u0000${conversationId}\u0000${agent.id}`, follow: (max, onDelta) => subagentsFollow(profileId, conversationId, agent.id, max, onDelta) }),
+    [profileId, conversationId, agent.id],
   );
   // Its own state: followed while it runs; it asks no one.
-  const sub = useMemo<SessionModel>(() => ({ ...model, live: model.live && running, state: { ...model.state, asks: false, working: running } }), [model, running]);
-  return <LastMessages key={agent.id} model={sub} visible source={reader} title={titleOf(agent)} asker="The session asked" head={<BackButton onBack={onBack} label="Back to this session's conversation" />} />;
+  const sub = useMemo<SessionModel>(() => ({ ...model, live: (agent.session !== null || model.live) && running, state: { ...model.state, asks: false, working: running } }), [model, agent.session, running]);
+  return <LastMessages key={reader.key} model={sub} visible source={reader} title={titleOf(agent)} asker="The session asked" head={<BackButton onBack={onBack} label="Back to this session's conversation" />} />;
 }
 
 /** A session it started: its conversation here, and its own page a click away. */
 function StartedPane({ session, onBack }: { session: StartedSessionInfo; onBack: () => void }): JSX.Element {
   const { all } = useConversations();
   const host = useActionHost();
-  const found = all.find((c) => c.tool === session.tool && c.id === session.conversation_id);
+  const found = all.find((c) => c.tool === session.tool && c.id === session.conversation_id && (session.account_id === null || c.account_id === session.account_id));
   const model = useMemo(() => (found ? fromConversation(found) : null), [found]);
   if (!found || !model) {
     return (
@@ -346,7 +289,7 @@ function StartedPane({ session, onBack }: { session: StartedSessionInfo; onBack:
       key={found.id}
       model={model}
       visible
-      title={session.title || "A session it started"}
+      title={sessionName(session)}
       head={
         <span className="flex items-center gap-1">
           <BackButton onBack={onBack} label="Back to this session's conversation" />
