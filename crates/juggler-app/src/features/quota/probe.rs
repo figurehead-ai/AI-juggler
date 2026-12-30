@@ -187,8 +187,12 @@ fn perform(state: &Arc<AppState>, ask: &Ask) -> &'static str {
             command_outcome(end.ended, before, after, signed_out)
         }
         Ask::Service(adapter, account)
-            if adapter.plan_usage_waits_for_free_folder()
-                && held_by_tool(adapter.as_ref(), &account.state_dir) =>
+            if must_wait(
+                adapter.as_ref(),
+                &account.state_dir,
+                &crate::features::conversations::procs::table(),
+                &crate::features::conversations::scan::open_files,
+            ) =>
         {
             "folder_in_use"
         }
@@ -201,15 +205,33 @@ fn perform(state: &Arc<AppState>, ask: &Ask) -> &'static str {
     }
 }
 
+/// Whether asking `adapter`'s tool's own service for `folder`'s usage
+/// waits (Codex: asking may renew its sign-in) because a process of that
+/// tool holds `folder` open now ([`held_by_tool`]).
+fn must_wait(
+    adapter: &dyn juggler_adapter::HarnessAdapter,
+    folder: &std::path::Path,
+    table: &crate::features::conversations::procs::Table,
+    open_files: &dyn Fn(u32) -> Option<Vec<std::path::PathBuf>>,
+) -> bool {
+    adapter.plan_usage_waits_for_free_folder() && held_by_tool(adapter, folder, table, open_files)
+}
+
 /// 0.5.9 (D-197): whether a process of `adapter`'s tool (a session of it,
-/// or its session server) holds a file in `folder` open now, by `ps` and
-/// the open-file listing: never a process's environment (D-37). When it
-/// can't be told for a process, it counts as holding (never ask beside it).
-fn held_by_tool(adapter: &dyn juggler_adapter::HarnessAdapter, folder: &std::path::Path) -> bool {
+/// or its session server) holds a file in `folder` open now, by the
+/// process table (`table`) and each one's open files (`open_files`):
+/// never a process's environment (D-37). When it can't be told for a
+/// process, it counts as holding (never ask beside it).
+fn held_by_tool(
+    adapter: &dyn juggler_adapter::HarnessAdapter,
+    folder: &std::path::Path,
+    table: &crate::features::conversations::procs::Table,
+    open_files: &dyn Fn(u32) -> Option<Vec<std::path::PathBuf>>,
+) -> bool {
     let folder = folder
         .canonicalize()
         .unwrap_or_else(|_| folder.to_path_buf());
-    crate::features::conversations::procs::table()
+    table
         .values()
         .filter(|process| {
             let exe = process.exe.as_deref();
@@ -217,7 +239,7 @@ fn held_by_tool(adapter: &dyn juggler_adapter::HarnessAdapter, folder: &std::pat
                 || adapter.session_process(exe, &process.args).is_some()
         })
         .any(|process| {
-            crate::features::conversations::scan::open_files(process.pid)
+            open_files(process.pid)
                 .is_none_or(|open| open.iter().any(|file| file.starts_with(&folder)))
         })
 }
@@ -800,3 +822,7 @@ pub async fn quota_probe_run(
     })
     .await
 }
+
+#[cfg(test)]
+#[path = "probe_tests.rs"]
+mod tests;

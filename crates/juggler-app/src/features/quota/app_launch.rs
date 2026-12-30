@@ -118,8 +118,12 @@ pub trait Watch: Starter {
         instance: &Path,
         since_ms: i64,
     ) -> Option<(u32, Option<i64>)>;
-    /// Whether the app `app_id` runs on `instance` now (any process).
-    fn runs(&self, hosts: &HostRegistry, app_id: &str, instance: &Path) -> bool;
+    /// Whether the app `app_id` runs on `instance` now (any process);
+    /// `None` when the read failed.
+    fn runs(&self, hosts: &HostRegistry, app_id: &str, instance: &Path) -> Option<bool>;
+    /// Whether our process `pid` (started at `start`) still runs, as read
+    /// now: `Some(false)` once it has ended, `None` when the read failed.
+    fn lives(&self, pid: u32, start: Option<i64>) -> Option<bool>;
     /// Waits `span`.
     fn pause(&self, span: Duration) {
         std::thread::sleep(span);
@@ -421,7 +425,7 @@ fn watch_until(
         if back(mac.here()) {
             return end("user_returned");
         }
-        if !mac.alive(pid, start) {
+        if mac.lives(pid, start) != Some(true) {
             return if arrived() { "refreshed" } else { "no_change" };
         }
         if arrived() {
@@ -438,15 +442,15 @@ fn watch_until(
 /// one that didn't is asked once more, and each miss is logged.
 fn quit(mac: &dyn Watch, pid: u32, start: Option<i64>) {
     for attempt in 1..=2 {
-        if !mac.alive(pid, start) {
+        if mac.lives(pid, start) != Some(true) {
             return;
         }
         let asked = mac.quit(pid);
         let until = mac.now_ms().saturating_add(ms(ENDS));
-        while mac.alive(pid, start) && mac.now_ms() < until {
+        while mac.lives(pid, start) == Some(true) && mac.now_ms() < until {
             mac.pause(LOOK);
         }
-        if !mac.alive(pid, start) {
+        if mac.lives(pid, start) != Some(true) {
             if attempt > 1 {
                 tracing::info!("the app opened for a usage reading quit when asked again");
             }
@@ -471,11 +475,17 @@ fn quit(mac: &dyn Watch, pid: u32, start: Option<i64>) {
 /// and it's left alone.
 pub fn before_exit(state: &Arc<AppState>) {
     let open = OPEN.lock().ok().and_then(|open| *open);
+    let mac = System {
+        state: Arc::clone(state),
+    };
+    quit_open(&mac, open);
+}
+
+/// Quits the app a launch opened and watches now (`open`: its pid and
+/// start) on `mac`, by [`quit`]'s rule; with nothing open, nothing is done.
+fn quit_open(mac: &dyn Watch, open: Option<(u32, Option<i64>)>) {
     if let Some((pid, start)) = open {
-        let mac = System {
-            state: Arc::clone(state),
-        };
-        quit(&mac, pid, start);
+        quit(mac, pid, start);
     }
 }
 
@@ -546,7 +556,9 @@ pub fn due(
                     .instance_dir
                     .as_deref()
                     .or(place.given.as_deref())
-                    .is_some_and(|instance| !mac.runs(hosts, &place.app_id, instance))
+                    .is_some_and(|instance| {
+                        !mac.runs(hosts, &place.app_id, instance).unwrap_or(false)
+                    })
         })?;
         Some(Planned {
             folder: folder.id.clone(),
@@ -683,14 +695,19 @@ impl Watch for System {
             })
             .map(|app| (app.pid, app.start))
     }
-    fn runs(&self, hosts: &HostRegistry, app_id: &str, instance: &Path) -> bool {
+    fn runs(&self, hosts: &HostRegistry, app_id: &str, instance: &Path) -> Option<bool> {
         let Some(home) = juggler_platform::user::home() else {
-            return true;
+            return Some(true);
         };
         let table = crate::features::conversations::procs::table();
-        crate::features::conversations::places::running_apps(&table, hosts, &home)
-            .iter()
-            .any(|app| app.runs(app_id, Some(instance)))
+        Some(
+            crate::features::conversations::places::running_apps(&table, hosts, &home)
+                .iter()
+                .any(|app| app.runs(app_id, Some(instance))),
+        )
+    }
+    fn lives(&self, pid: u32, start: Option<i64>) -> Option<bool> {
+        Some(Starter::alive(self, pid, start))
     }
 }
 

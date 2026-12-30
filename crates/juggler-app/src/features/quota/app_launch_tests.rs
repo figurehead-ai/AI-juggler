@@ -44,11 +44,10 @@ struct Script {
     found: (u32, Option<i64>),
     /// The profile runs already.
     runs: bool,
-    /// Reading which apps run fails (`ps` unread): the profile runs, but
-    /// today's read says it doesn't.
+    /// Reading which apps run fails (`ps` unread): not known.
     runs_unread: bool,
     /// The read of whether our process lives fails at this call (counted
-    /// from 1): today's read says it ended, though it runs on.
+    /// from 1): not known, though it runs on.
     alive_unread_at: Option<u32>,
     alive_reads: AtomicU32,
     starts: AtomicU32,
@@ -113,12 +112,8 @@ impl Starter for Script {
         self.quit.lock().unwrap().push((pid, now));
         Ok(())
     }
-    fn alive(&self, _: u32, _: Option<i64>) -> bool {
-        let read = self.alive_reads.fetch_add(1, Ordering::SeqCst) + 1;
-        if self.alive_unread_at == Some(read) {
-            return false;
-        }
-        self.alive && self.quit.lock().unwrap().is_empty()
+    fn alive(&self, pid: u32, start: Option<i64>) -> bool {
+        self.lives(pid, start) == Some(true)
     }
 }
 
@@ -132,8 +127,15 @@ impl Watch for Script {
             .is_none_or(|at| now >= at)
             .then_some(self.found)
     }
-    fn runs(&self, _: &HostRegistry, _: &str, _: &Path) -> bool {
-        self.runs && !self.runs_unread
+    fn runs(&self, _: &HostRegistry, _: &str, _: &Path) -> Option<bool> {
+        (!self.runs_unread).then_some(self.runs)
+    }
+    fn lives(&self, _: u32, _: Option<i64>) -> Option<bool> {
+        let read = self.alive_reads.fetch_add(1, Ordering::SeqCst) + 1;
+        if self.alive_unread_at == Some(read) {
+            return None;
+        }
+        Some(self.alive && self.quit.lock().unwrap().is_empty())
     }
     fn here(&self) -> Option<Here> {
         let look = self.looks.fetch_add(1, Ordering::SeqCst);
@@ -728,4 +730,39 @@ fn due_never_opens_a_profile_whose_running_cant_be_read() {
     mac.runs = true;
     mac.runs_unread = true;
     assert!(lab.due(&mac).is_none(), "opened a profile that runs");
+}
+
+/// AI Juggler quitting while a launch watches its app: that app is quit.
+#[test]
+fn the_app_open_at_exit_is_quit() {
+    let mac = Script::new();
+    quit_open(&mac, Some((42, Some(1))));
+    assert_eq!(mac.quit_pids(), [42]);
+}
+
+/// AI Juggler quitting with nothing open quits nothing and reads nothing.
+#[test]
+fn nothing_open_at_exit_does_nothing() {
+    let mac = Script::new();
+    quit_open(&mac, None);
+    assert_eq!(mac.quits.load(Ordering::SeqCst), 0);
+    assert_eq!(mac.alive_reads.load(Ordering::SeqCst), 0);
+}
+
+/// A quit at exit that doesn't take is asked once more, and logged.
+#[test]
+fn a_quit_at_exit_that_fails_is_asked_again() {
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let mut mac = Script::new();
+    mac.fail_first = true;
+    caught(&lines, || quit_open(&mac, Some((42, Some(1)))));
+    assert_eq!(mac.quits.load(Ordering::SeqCst), 2, "asked twice");
+    assert_eq!(mac.quit_pids(), [42]);
+    let lines = lines.lock().unwrap();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("WARN") && line.contains("quit")),
+        "{lines:?}"
+    );
 }
