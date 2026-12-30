@@ -69,14 +69,15 @@ nothing left says which session started it. A tool's own background tasks
 | Won't be touched | AI Juggler can't be sure it is the process the session started, so it offers no way to stop it. |
 | Ended | It has ended. |
 
-**Why a process outlives its session:** a program a session starts, such
-as a dev server or a watcher, runs as a process of its own. When the
-session ends, its tool doesn't always stop what it started, so the
-program keeps running after it. AI Juggler stops
-nothing by itself unless you turn on [Automatic cleanup](#automatic-cleanup):
-it shows the process as **Left behind**, counts it in **To look at**, and
-its session's line says why what it left still runs, for example "Left
-behind: Orphaned":
+## Why a process outlives its session
+
+A program a session starts, such as a dev server or a watcher, runs as a
+process of its own. When the session ends, its tool doesn't always stop
+what it started, so the program keeps running after it. AI Juggler stops
+nothing by itself unless you turn on [Automatic
+cleanup](#automatic-cleanup): it shows the process as **Left behind**,
+counts it in **To look at**, and its session's line says why what it left
+still runs, for example "Left behind: Orphaned":
 
 - **Stopped by you:** you stopped the session, and they weren't stopped
   with it.
@@ -141,14 +142,14 @@ From a process's **⋯** menu you can also:
 
 ### Another app's leftovers
 
-A session the ChatGPT app or a terminal runs can leave processes behind
-too. AI Juggler can stop one of those only when you ask, and only after
-that session has ended. Before it does, it checks that the process is the
-one it saw in that session (same process number, start time and program,
-since this Mac last started). It stops only that process: never the app,
-never the session itself, and never anything else of it. No automatic rule
-ever stops another app's process. Each stop is in Cleanup history, as
-"You (a leftover)".
+A session the Codex app (ChatGPT) or a terminal runs can leave processes
+behind too. AI Juggler can stop one of those only when you ask, and only
+after that session has ended. Before it does, it checks that the process
+is the one it saw in that session (same process number, start time and
+program, since this Mac last started). It stops only that process: never
+the app, never the session itself, and never anything else of it. No
+automatic rule ever stops another app's process. Each stop is in Cleanup
+history, as "You (a leftover)".
 
 ## Automatic cleanup
 

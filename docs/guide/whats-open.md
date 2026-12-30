@@ -108,7 +108,7 @@ Each session shows:
 When a state is worked out rather than read from the app, it says
 "probably".
 
-**What each state means:**
+## What each state means
 
 - **Asks you:** the session waits on you, with a question or a
   permission. It changes once the tool records that the session went on,
@@ -128,21 +128,22 @@ A session that needs you for another reason says why in place of its
 state: **Limit reached**, **Room again** (its limit has reset since it
 stopped), **Stopped with an error** or **Cut off: Resume it**. One that
 stopped at a usage limit, with nothing since, says **Paused: out of
-usage** and when its limit resets.
+usage**, followed by when its limit resets if that's known.
 
 "Probably" shows in two words:
 
 - **Probably asks you:** the tool didn't say so, but the end of the
   session's transcript does: an open question, or a tool call that has
-  waited a minute with nothing new written.
-- **Probably stuck:** the session has shown no output for a while and is
-  barely using the CPU. AI Juggler can tell this only where it sees the
-  session's output, such as a session whose terminal runs inside AI
-  Juggler. How long counts as stuck is **Stuck after** in Settings ›
-  Sessions (5 minutes at first).
-
-Either goes away as soon as the session writes again or its tool records
-a state of its own.
+  waited a minute with nothing new written. It's worked out again each
+  time the transcript changes.
+- **Probably stuck:** a turn is still under way, but nothing new has been
+  written for as long as **Stuck after** in Settings › Sessions (5
+  minutes at first), and the session uses little CPU where that can be
+  measured. AI Juggler works this out for open sessions in Desktop and
+  CLI apps alike, from when their transcript or output last changed. With
+  **A session looks stuck** on in Settings › Notifications, it sends a
+  notification. It clears once the session writes again or its turn
+  ends.
 
 ## Everything opens here
 
@@ -184,14 +185,19 @@ permission by itself.
 ## View
 
 **View** (⇧V) changes what the list shows. Its button has a dot when
-anything differs from the defaults.
+anything under Show or Only differs from the defaults.
 
-- **Group by:** App (the default), Project, Account or Pool. **Account**
-  puts the apps signed in to one subscription together, under its name.
-- **Show:** inactive, quiet, ended, background runs, sub-agents, your other
-  Macs, archived.
-- **Only:** one app, account, project or Mac.
-- **Back to the defaults.**
+- **Show:** Inactive, Quiet ones, Ended today, Background runs, Other
+  Macs, Archived.
+- **Only:** one app, account, project, pool or Mac, where you have more
+  than one.
+- **Reset**, at the top of the menu once something differs, puts Show
+  and Only back to the defaults, with **Undo**. The grouping stays.
+
+The grouping isn't in View: it's the switch under the list's search box,
+with **App** (the default), **Project**, **Account**, and **Pool** once a
+pool of yours has sessions in it. **Account** puts the apps signed in to
+one subscription together, under its name.
 
 Search takes the same words: `is:ended`, `is:inactive`, `app:`,
 `account:`, `project:` and `mac:`, then any other words.
@@ -249,7 +255,7 @@ subagent shows **Unknown**: AI Juggler never guesses.
 | Tool | Subagents | Their conversations |
 | --- | --- | --- |
 | Claude Code, and the Claude app's Code tab | Yes | Yes |
-| Codex, and Codex in ChatGPT | Yes | Yes |
+| Codex, and the Codex app (ChatGPT) | Yes | Yes |
 | Kimi Code, and Kimi Code Desktop | Yes | Not yet |
 | Grok Build | Yes | Not yet |
 | OpenCode, and OpenCode Desktop | Yes | Not yet |

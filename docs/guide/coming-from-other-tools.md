@@ -13,8 +13,8 @@ Claude Squad runs each session in its own git worktree, under
 
 - **Your sessions:** they're ordinary Claude Code and Codex conversations,
   so AI Juggler lists them like any other session, and under their projects
-  when you choose **View** › **Group by** › **Project**. Each row shows its
-  branch, which carries the session's name.
+  when you choose **Project** in the switch under the list's search box.
+  Each row shows its branch, which carries the session's name.
 - **Their worktrees:** each one is grouped with its repository. Claude
   Squad removes a worktree when you pause or kill its session. AI Juggler
   reads which repository each worktree belongs to from Claude Squad's own

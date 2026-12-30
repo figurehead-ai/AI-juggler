@@ -156,8 +156,8 @@ apart, your other Macs, other pools its agents may write to) are under
 Adding a member or changing a role shows at once, dimmed, until AI
 Juggler has saved it; if it can't, it goes back and says why.
 
-Once a pool of yours exists, the list's **View** (⇧V) offers **Group by ›
-Pool** (greyed until then): Open now shows your sessions under their
+Once a pool of yours has sessions in it, the switch under the list's
+search box offers **Pool**: Open now shows your sessions under their
 pools, and a pool's **Open** goes to its page. The list keeps the grouping
 you chose; making a pool doesn't change it. Home stays the whole desktop:
 a pool's own view is its page.

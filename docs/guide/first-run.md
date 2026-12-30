@@ -59,12 +59,13 @@ sees your password or your tokens.
 - **New session** starts the tool you choose, in the app you choose, in
   the folder you choose.
 
-**An empty list right after setup** is normal when nothing is running:
-the list shows only what's open now. It says "No sessions yet", or "No
-sessions running" when some ran earlier. Start one with **New session**,
-or open one in your apps, and it shows there. Ended sessions are under
-the "Also:" line and in [History](history.md). If something is still
-missing:
+## An empty list right after setup
+
+An empty list is normal when nothing is running: the list shows only
+what's open now. It says "No sessions yet", or "No sessions running" when
+some ran earlier. Start one with **New session**, or open one in your
+apps, and it shows there. Ended sessions are under the "Also:" line and in
+[History](history.md). If something is still missing:
 
 - An app that's running but not added is listed under **Running, not
   added**. Choose **Add**, and its sessions show.

@@ -13,8 +13,9 @@ there, its sessions (all of them, then the open ones), its tasks, and its
 tokens this week. **Search projects** finds one by name or folder. **Pin to
 top** keeps a project first.
 
-To see the list on the left by project instead of by app, choose **View** ›
-**Group by** › **Project**. See [What's open](whats-open.md#view).
+To see the list on the left by project instead of by app, choose
+**Project** in the switch under its search box. See
+[What's open](whats-open.md#view).
 
 ## Start a new project
 

@@ -64,13 +64,15 @@ Hover a post, or move to it with **J** and **K**:
 - **This is wrong** beside a line a model wrote tells AI Juggler so. Your
   mark stays on this Mac.
 
-**Why a post is in your feed:** it's something AI Juggler recorded as it
-happened: a turn or a session that ended, a switch, a limit, a task or
-pool change, a pull request, something on this Mac. Apart from the
-filters and your choices below, nothing decides which of them you see;
-repeats are grouped (several sessions at once are one post). What you
-did yourself, such as a session you stopped or archived, is left out
-unless **⋯** › **Include my actions** is on.
+## Why a post is in your feed
+
+Each post is something AI Juggler recorded as it happened: a turn or a
+session that ended, a switch, a limit, a task or pool change, a pull
+request, something on this Mac. Apart from the filters and your choices
+below, nothing decides which of them you see; repeats are grouped (several
+sessions at once are one post). What you did yourself, such as a session
+you stopped or archived, is left out unless **⋯** › **Include my actions**
+is on.
 
 **More like this** and **Less like this** don't add or remove posts.
 Within each part of the feed, such as a day, posts you want more of come

@@ -82,10 +82,10 @@ which kind it is before you confirm.
   the handover's folder, so it doesn't stop to ask.
 
 A switch continues in a desktop app only in a Claude app profile, and
-only for a Claude Code conversation. The ChatGPT app, which AI Juggler
-shows as **Codex app**, can't be picked as where a switch continues: to
-carry a conversation to Codex, pick a Codex CLI app, such as **Codex ·
-Work**, and it continues there in a terminal.
+only for a Claude Code conversation. The Codex app (ChatGPT) can't be
+picked as where a switch continues: to carry a conversation to Codex,
+pick a Codex CLI app, such as **Codex · Work**, and it continues there in
+a terminal.
 
 A conversation that was compacted loses nothing in a switch. Between two
 apps of the same tool, the whole session file moves, every message from

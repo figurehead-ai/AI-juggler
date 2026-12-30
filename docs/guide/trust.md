@@ -6,18 +6,20 @@ AI Juggler sits next to your coding tools and your accounts, so you should know 
 
 The same list is in the app: More › **Privacy**, and Settings › Privacy links to it.
 
-**In short:** it reads your tools' own files on this Mac to show what's
-open and what happened, but never the passwords, tokens or keys they
-keep, with one exception for Kimi Code's limits. What it keeps lives in
-its own folder and Keychain items. It changes your setups and projects
-only when you apply or turn on a change that says so first, and stops a
-process a session left running only after checking it. It makes no
-requests to Anthropic, OpenAI or any other AI provider (again apart from
-Kimi Code's limits); it checks for updates and configuration, and sends
-usage statistics or crash reports only if you turn them on. Each part is
-spelled out below: [what it reads](#what-it-reads-on-your-mac-only),
-[changes](#what-it-changes) and [sends](#what-it-sends), and
-[what it never does](#what-it-never-does).
+## In short
+
+It reads your tools' own files on this Mac to show what's open and what
+happened, but never the passwords, tokens or keys they keep, with one
+exception for Kimi Code's limits. What it keeps lives in its own folder
+and Keychain items. It changes your setups and projects only when you
+apply or turn on a change that says so first, and stops a process a
+session left running only after checking it. It makes no requests to
+Anthropic, OpenAI or any other AI provider (again apart from Kimi Code's
+limits); it checks for updates and configuration, and sends usage
+statistics or crash reports only if you turn them on. Each part is spelled
+out below: [what it reads](#what-it-reads-on-your-mac-only),
+[changes](#what-it-changes) and [sends](#what-it-sends), and [what it
+never does](#what-it-never-does).
 
 ## What it reads, on your Mac only
 
