@@ -61,14 +61,14 @@ sees your password or your tokens.
 
 ## An empty list right after setup
 
-When no session is open and none needs you, the list says so: "No sessions
-yet", or "No sessions running" when some ran earlier. The rest of the list
-still shows: apps found running that you haven't added, under **Running,
-not added**; grouped by app, your apps with nothing open, under **Inactive
-apps**; and the "Also:" line, which counts sessions that ended today.
-Start a session with **New session**, or open one in your apps, and it
-shows there. Every ended session is in [History](history.md). If something
-is still missing:
+When none of your apps is running, no session is open and none needs you,
+the list says so: "No sessions yet", or "No sessions running" when some
+ran earlier. Grouped by app, the default, the rest of the list still
+shows: apps found running that you haven't added, under **Running, not
+added**, and your apps with nothing open, under **Inactive apps**. The
+"Also:" line counts sessions that ended today. Start a session with **New
+session**, or open one in your apps, and it shows there. Every ended
+session is in [History](history.md). If something is still missing:
 
 - An app that's running but not added is listed under **Running, not
   added**. Choose **Add**, and its sessions show.

@@ -127,6 +127,55 @@ fn away_is_locked_or_five_idle_minutes_and_back_is_input_unlocked() {
     assert!(back(None), "can't tell is back");
 }
 
+/// D-197: a launch starts only while the user is away; can't tell is
+/// here, so nothing starts.
+#[test]
+fn a_launch_starts_only_while_the_user_is_away() {
+    let mut mac = Script::new();
+    // Locked and idle ten minutes: away.
+    assert!(may_start_now(&mac));
+    // Unlocked, with input two seconds ago: here.
+    mac.back_from = Some(0);
+    assert!(!may_start_now(&mac));
+    // It can't tell who is there: counted as here.
+    mac.back_from = None;
+    mac.tells = false;
+    assert!(!may_start_now(&mac), "can't tell counts as here");
+}
+
+/// D-197: on unless turned off, and off means off: the switch in
+/// Settings › Accounts › Usage readings writes this key
+/// (`UsageReadingsSwitch.tsx`), and the cadence's turn does nothing.
+#[test]
+fn off_means_off() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = Arc::new(
+        AppState::init_with_registry(dir.path().join("data"), crate::state::default_registry())
+            .unwrap(),
+    );
+    assert_eq!(SETTING_KEY, "limits_app_launch");
+    assert!(on(&state), "on unless turned off");
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .app_settings()
+        .set(SETTING_KEY, "off")
+        .unwrap();
+    assert!(!on(&state));
+    tick(&state, &[], 0);
+    assert!(!LAUNCHING.load(Ordering::Acquire), "nothing was launched");
+}
+
+/// The figures the Privacy page names: at most 30 seconds, away after 5
+/// idle minutes, once every 30 minutes for each account.
+#[test]
+fn the_page_names_these_figures() {
+    assert_eq!(CAP, Duration::from_secs(30));
+    assert_eq!(AWAY_IDLE, Duration::from_secs(5 * 60));
+    assert_eq!(EVERY_MS, 30 * 60_000);
+}
+
 #[test]
 fn one_that_ended_on_its_own_is_not_quit() {
     let mut mac = Script::new();

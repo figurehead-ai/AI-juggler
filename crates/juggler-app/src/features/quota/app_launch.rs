@@ -331,7 +331,7 @@ pub fn due(
             older(at, super::probe::EVERY_MS).then_some((at.unwrap_or(i64::MIN), f))
         })
         .collect();
-    if candidates.is_empty() || mac.not_now().is_some() || !away(mac.here()) {
+    if candidates.is_empty() || !may_start_now(mac) {
         return None;
     }
     candidates.sort_by_key(|(at, _)| *at);
@@ -375,6 +375,12 @@ pub fn due(
             adapter,
         })
     })
+}
+
+/// Whether a launch may start now: the Mac allows it (no low battery, the
+/// lid open) and the user is away; can't tell is here ([`away`]).
+fn may_start_now(mac: &dyn Watch) -> bool {
+    mac.not_now().is_none() && away(mac.here())
 }
 
 /// D-197's lab guard (as D-196's for the progress note): a Dev-identity

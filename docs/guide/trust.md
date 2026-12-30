@@ -12,14 +12,12 @@ It reads your tools' own files on this Mac to show what's open and what
 happened, but never the passwords, tokens or keys they keep, with one
 exception for Kimi Code's limits. It changes your setups and projects only
 when you apply or turn on a change that says so first, and stops a process
-a session left running only after checking it. It makes no requests to
-Anthropic, OpenAI or any other AI provider, with two exceptions, both for
-limits: when a Claude Code app's limit reading is old, it runs Claude
-Code's own usage check (claude -p /usage), and Claude Code asks Anthropic
-with its own sign-in; and for a Kimi Code account, it asks Kimi Code's own
-server on your Mac, which asks Moonshot. It checks for updates and
-configuration, and sends usage statistics or crash reports only if you
-turn them on. Each part is spelled out below: [what it
+a session left running only after checking it. AI Juggler itself makes no
+requests to Anthropic, OpenAI or any other AI provider; to read limits, it
+can have your own tools ask theirs: Claude Code's usage check, Kimi Code's
+server, or a closed Claude app profile it opens while you're away. It
+checks for updates and configuration, and sends usage statistics or crash
+reports only if you turn them on. Each part is spelled out below: [what it
 reads](#what-it-reads-on-your-mac-only), [changes](#what-it-changes) and
 [sends](#what-it-sends), and [what it never does](#what-it-never-does).
 
@@ -31,10 +29,11 @@ reads](#what-it-reads-on-your-mac-only), [changes](#what-it-changes) and
 - If you use Claude Squad or Vibe Kanban, it reads their own lists for which repository each of their worktrees belongs to and which config folders their profiles use, and nothing else they keep. It never opens their sign-in or key files.
 - To show what's open, it reads each tool's own session files: Claude Code's list of running sessions, and from the Claude app only each session's ids, folder, title, times, archived mark and status word, never its summaries. For the Codex app it reads which of its files the app has open. It never reads a running program's environment, where the Claude app keeps a sign-in token.
 - For a Claude account's limits, it reads three of Claude's own records, on your Mac: the Claude app's plan-usage-history.json (percent used and when), the limit-hit lines in Claude Code's transcripts (which limit and when it resets, never the message) and cachedUsageUtilization in Claude Code's .claude.json (percent used and resets). It keeps no other field and logs none of it.
-- When a Claude Code app's limit reading is old and the app is in use, AI Juggler runs Claude Code's own usage check there (claude -p /usage, with hooks off), at most every 15 minutes. Claude Code asks Anthropic with its own sign-in, as /usage does: no message goes to Claude, AI Juggler sends nothing, never sees the sign-in and keeps no output. Each app's page turns it off.
+- When the limit reading for a Claude Code app's account is more than 15 minutes old, AI Juggler runs Claude Code's own usage check there (claude -p /usage, with hooks off), in the background or just before Bot answers a question, at most once every 15 minutes for each app. Claude Code asks Anthropic with its own sign-in, as /usage does: no message goes to Claude, AI Juggler sends nothing, never sees the sign-in and keeps no output. Each app's page turns it off.
 - To show a Kimi Code account's limits (labelled experimental), AI Juggler asks Kimi Code's own local server on your Mac, kimi web, starting it briefly if it isn't running and stopping it at once. That server asks Moonshot's account service with your Kimi sign-in, and may refresh that sign-in. When AI Juggler uses a kimi web you already run, it reads that Kimi Code home's server.token for the one request, sends it only to that server on 127.0.0.1, and never keeps, logs or copies it. Only for an account signed in with its Kimi membership, on the same schedule as the limit check above, and the same switch on each app's page turns it off. A turn that stopped at a Kimi limit is read from Kimi Code's own session log, which window and when, never the message.
+- When a Claude app profile is closed, its account's limit reading is more than 15 minutes old and Claude Code's own usage check can't read it, AI Juggler may open that profile while you're away (the screen locked, or no keyboard or mouse input for 5 minutes; when it can't tell, it counts you as here), for at most 30 seconds and at most once every 30 minutes for each account. The app fetches its own usage, and AI Juggler reads only that reading. It quits the app it opened, and nothing else, as soon as the reading arrives, at 30 seconds, or at once when you come back. It never opens a profile that is running or that Keep alive is on for, and never on low battery or with the lid closed. It's on unless you turn off Settings › Accounts › Usage readings › Open a closed Claude app profile to read its usage.
 - To know which app a session runs in, it reads the names of running programs, the apps that started them and the options they started with, on your Mac only, and never their environment.
-- It remembers each app it has seen running, on your Mac only: where the app is, the folder of the profile it was started with and which sessions were open in it (at most 32, forgotten after 90 days unseen). It starts one only when you click Open, Start or Open in, or when you turned on Keep alive for it, and then exactly as it last ran: never on another account, and only if no other user can change the app.
+- It remembers each app it has seen running, on your Mac only: where the app is, the folder of the profile it was started with and which sessions were open in it (at most 32, forgotten after 90 days unseen). It starts one only when you click Open, Start or Open in, when you turned on Keep alive for it, or to read a closed Claude app profile's usage while you're away (above), and then exactly as it last ran: never on another account, and only if no other user can change the app.
 - Once you say yes on an app's page (Find this app's other profiles), it reads the names of the folders beside a Claude app profile it saw running, such as ~/Library/Application Support/ClaudeProfiles, so the profiles that aren't running are offered too; you add the ones you use. Only the names: it opens nothing inside those folders. Settings › Desktop apps turns it off and forgets the profiles found that way.
 - To show apps' icons, AI Juggler reads the icon from each app installed on your Mac; nothing is sent or copied elsewhere. It reads only inside the app itself, and keeps a small copy in its cache on your Mac until the app changes.
 - To show what else is using memory, This Mac names the biggest other apps, and Processes lists the rest of your Mac when you include other apps: by app or program name, with their memory. It never shows their folders or the options they started with, and it can't stop them.
@@ -45,7 +44,7 @@ reads](#what-it-reads-on-your-mac-only), [changes](#what-it-changes) and
 
 ## What it changes
 
-- What it keeps lives in its own folder, ~/Library/Application Support/AI Juggler (AI Juggler Nightly for Nightly), and in its own Keychain items.
+- What it keeps lives in its own folder, ~/Library/Application Support/AI Juggler (AI Juggler Nightly for Nightly), and in its own Keychain items, except what a switch that moves a session keeps, which is in AI Juggler Shared beside that folder, one every AI Juggler on this Mac uses. macOS keeps some data for it too, in folders named by its bundle id, ai.figurehead.juggler (ai.figurehead.juggler.nightly for Nightly): the window's web data in ~/Library/WebKit and ~/Library/Caches, and the sandbox of each on-device AI helper it runs in ~/Library/Containers (ai.figurehead.juggler.apple-ai and ai.figurehead.juggler.local-ai, for both).
 - Bot's conversation and the notes you ask it to remember are kept on this Mac only. Clear deletes the conversation, and Forget deletes a note from every turn it was in.
 - Watches you set are kept on this Mac only, with what each one told you. Remove ends one at once, and Undo brings it back.
 - With Search the words of every session on, its index holds the words to search, not the conversations, in its own folder; turning it off deletes the index.
@@ -67,11 +66,11 @@ reads](#what-it-reads-on-your-mac-only), [changes](#what-it-changes) and
 - Tasks stay in AI Juggler's own data on this computer, with every change in a history that can't be rewritten. A task's words are its writer's and change nothing. The title and state of a GitHub issue a task links to are looked up only when you click, by GitHub's own command line with your own sign-in there. Nothing about tasks goes over Fleet.
 - When you open a CLI app's session with Open, New session or Continue, AI Juggler runs your own installed tool, unmodified: Codex through its own app-server, and Claude Code in its terminal, with Claude Code's own hooks added to that launch only so it can say what the session is doing. Nothing is written into your setup. Running Claude Code without a terminal is a Beta you pick for one session at a time.
 - Before you uninstall, it can take out the one setting it may have added to a Claude Code app, and keep any edits you made since.
-- It stops a process a session left running only after that session has ended, and only once it has checked it is the same process it saw: never an app, the session itself, or AI Juggler and its hooks. It does that when you ask or, if you turned on automatic cleanup for that account, after the grace period for a session that closed between turns, with a notice and Undo first. Each stop is in Cleanup history.
+- It stops a process a session left running only after that session has ended, and only once it has checked it is the same process it saw: never an app, the session itself, or AI Juggler and its hooks. It does that when you ask or, if you turned on automatic cleanup for that session's app, after the grace period for a session that closed between turns, with a notice and Undo first. Each stop is in Cleanup history.
 
 ## What it sends
 
-- It makes no requests to Anthropic, OpenAI or any other AI provider. Your tools talk to their AI providers themselves. The one exception is a Kimi Code account's limits: AI Juggler asks Kimi Code's own server on your Mac, and that server asks Moonshot (see What it reads).
+- AI Juggler itself makes no requests to Anthropic, OpenAI or any other AI provider. Your tools talk to their AI providers themselves. To read limits, it can have your own tools ask theirs: Claude Code's own usage check (claude -p /usage), Kimi Code's own server on your Mac, which asks Moonshot, and a closed Claude app profile it opens while you're away (see What it reads).
 - It never sits between your tools and their AI providers: it sets no proxy for them. It sets an AI provider's address only for an account you add through another service, and only the address that service publishes.
 - It checks GitHub for updates when it starts, about every 6 hours while it runs and when your Mac wakes, if that's on, or when you choose Check now.
 - Once a day, if that's on, it asks npm's public registry for the newest version of each tool you have an app for, and shows it on that tool's page. It never updates a tool for you.
