@@ -220,7 +220,7 @@ pub struct NoticeTarget {
     /// line. Left out when empty, so the other lines' stored data doesn't
     /// change.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[ts(optional)]
+    #[ts(as = "Option<Vec<String>>", optional)]
     pub sessions: Vec<String>,
 }
 

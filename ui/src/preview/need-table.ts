@@ -6,7 +6,7 @@
  * backend (`preview/shown`) and test data only; the window reads the
  * served value and never works it out.
  */
-import table from "../lib/fixtures/session-needs.json";
+import table from "../lib/fixtures/session-needs.json" with { type: "json" };
 import type { ConversationInfo } from "../lib/ipc/conversations";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 
