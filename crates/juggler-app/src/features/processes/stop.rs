@@ -59,6 +59,8 @@ pub mod refusal {
         "It has already finished and waits for its parent; only the parent can clear it.";
     /// Gone.
     pub const GONE: &str = "It has already ended.";
+    /// The process couldn't be read: whether it runs can't be told.
+    pub const UNREAD: &str = "AI Juggler couldn't check this process just now, so it won't touch it. Try again in a moment.";
     /// 0.5.6 finding 6: another user's process (or one whose owner can't
     /// be told).
     pub const NOT_MINE: &str = "This process isn't yours, so AI Juggler won't touch it.";
@@ -88,8 +90,10 @@ pub struct Now {
 pub struct Facts {
     /// The process's sighting.
     pub sighting: Option<Sighting>,
-    /// The process now (`None`: gone).
+    /// The process now (`None`: gone, or not read).
     pub now: Option<Now>,
+    /// The read of the process failed: `now` says nothing.
+    pub now_unread: bool,
     /// This boot.
     pub boot_id: String,
     /// Its session's own process(es) still run.
@@ -139,7 +143,11 @@ pub fn check(pid: u32, facts: &Facts) -> Result<(), &'static str> {
         return Err(refusal::UNSEEN);
     };
     let Some(now) = facts.now.as_ref() else {
-        return Err(refusal::GONE);
+        return Err(if facts.now_unread {
+            refusal::UNREAD
+        } else {
+            refusal::GONE
+        });
     };
     if sighting.boot_id != facts.boot_id || sighting.pid != pid {
         return Err(refusal::OTHER);
@@ -174,26 +182,42 @@ pub fn check(pid: u32, facts: &Facts) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// The process now, from one targeted read (no scan, no environment).
+/// The process now, from one targeted read (no scan, no environment). The
+/// read asks for AI Juggler's own process too, by the live look's rule
+/// ([`crate::features::conversations::procs::sees`]): a read that doesn't
+/// find it failed, so a process it lacks can't be called gone.
 #[must_use]
-pub fn read_now(pid: u32) -> Option<Now> {
+pub fn read_now(pid: u32) -> Seen {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, UpdateKind};
+    let me = std::process::id();
     let mut system = sysinfo::System::new();
-    let target = sysinfo::Pid::from_u32(pid);
+    let targets = [sysinfo::Pid::from_u32(pid), sysinfo::Pid::from_u32(me)];
     system.refresh_processes_specifics(
-        ProcessesToUpdate::Some(&[target]),
+        ProcessesToUpdate::Some(&targets),
         true,
         ProcessRefreshKind::nothing()
             .without_tasks()
             .with_exe(UpdateKind::Always),
     );
-    let process = system.process(target)?;
-    Some(Now {
-        start_time: i64::try_from(process.start_time()).unwrap_or_default(),
-        exe: process.exe().map(|exe| exe.to_string_lossy().into_owned()),
-        name: process.name().to_string_lossy().into_owned(),
-        zombie: process.status() == sysinfo::ProcessStatus::Zombie,
-    })
+    let mut read: std::collections::HashMap<u32, Now> = system
+        .processes()
+        .iter()
+        .map(|(found, process)| {
+            (
+                found.as_u32(),
+                Now {
+                    start_time: i64::try_from(process.start_time()).unwrap_or_default(),
+                    exe: process.exe().map(|exe| exe.to_string_lossy().into_owned()),
+                    name: process.name().to_string_lossy().into_owned(),
+                    zombie: process.status() == sysinfo::ProcessStatus::Zombie,
+                },
+            )
+        })
+        .collect();
+    if !crate::features::conversations::procs::sees(&read, me) {
+        return Seen::Unread;
+    }
+    read.remove(&pid).map_or(Seen::Gone, Seen::Running)
 }
 
 /// What one targeted read of a process says.
@@ -207,17 +231,11 @@ pub enum Seen {
     Unread,
 }
 
-/// [`read_now`] as a [`Seen`].
-#[must_use]
-pub fn read_seen(pid: u32) -> Seen {
-    read_now(pid).map_or(Seen::Gone, Seen::Running)
-}
-
 /// Gathers the facts for `pid` now: its sighting (memory, else the store),
 /// the live process, its session's own processes, the ledger, the apps.
 #[must_use]
 pub fn facts_now(state: &Arc<AppState>, pid: u32, start: Option<i64>) -> Facts {
-    facts_with(state, pid, start, &read_seen)
+    facts_with(state, pid, start, &read_now)
 }
 
 /// [`facts_now`] with each process read by `read`.
@@ -227,10 +245,6 @@ pub(crate) fn facts_with(
     start: Option<i64>,
     read: &dyn Fn(u32) -> Seen,
 ) -> Facts {
-    let read_now = |pid: u32| match read(pid) {
-        Seen::Running(now) => Some(now),
-        Seen::Gone | Seen::Unread => None,
-    };
     let boot_id = state.ledger.boot_id().to_owned();
     let mut sighting = start.and_then(|start| state.processes.sighting(pid, start));
     // 0.5.6 finding 6: a process outside every session, as the graph
@@ -254,8 +268,12 @@ pub(crate) fn facts_with(
                 .unwrap_or_default();
         }
     }
-    let session_alive = roots.iter().any(|root| {
-        read_now(root.pid).is_some_and(|now| now.start_time == root.start_time && !now.zombie)
+    // Not known is never "not running": a session process that couldn't
+    // be read counts as running, so nothing of its session is stopped.
+    let session_alive = roots.iter().any(|root| match read(root.pid) {
+        Seen::Running(now) => now.start_time == root.start_time && !now.zombie,
+        Seen::Unread => true,
+        Seen::Gone => false,
     });
     let session_listed = sighting.as_ref().is_some_and(|sighting| {
         state
@@ -269,7 +287,11 @@ pub(crate) fn facts_with(
                     && !entry.places.is_empty()
             })
     });
-    let now = read_now(pid);
+    let (now, now_unread) = match read(pid) {
+        Seen::Running(now) => (Some(now), false),
+        Seen::Gone => (None, false),
+        Seen::Unread => (None, true),
+    };
     let outside_blocked = outside.as_ref().map(|outside| {
         let exe = now
             .as_ref()
@@ -308,6 +330,7 @@ pub(crate) fn facts_with(
     Facts {
         sighting,
         now,
+        now_unread,
         boot_id,
         session_alive,
         session_listed,
@@ -480,11 +503,19 @@ pub fn execute_as(
         .map_err(|_| AppError::AuditUnavailable)?;
     let cancel = Arc::clone(cancel_flag);
     // The last check, a moment before the first signal.
+    // A read that failed sends nothing and is never told as "gone".
     let expected = sighting.start_time;
-    let members = move || {
-        read_now(pid)
-            .filter(|now| now.start_time == expected && !now.zombie)
-            .map_or_else(Vec::new, |_| vec![pid])
+    let unread = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let members = {
+        let unread = Arc::clone(&unread);
+        move || match read_now(pid) {
+            Seen::Running(now) if now.start_time == expected && !now.zombie => vec![pid],
+            Seen::Running(_) | Seen::Gone => Vec::new(),
+            Seen::Unread => {
+                unread.store(true, std::sync::atomic::Ordering::Relaxed);
+                Vec::new()
+            }
+        }
     };
     let outcome = juggler_supervisor::terminate_group(
         std::time::Duration::from_secs(crate::features::cleanup::sweep::setting_u64(
@@ -500,9 +531,15 @@ pub fn execute_as(
         pid,
         outcome.cancelled,
     );
+    let unread = unread.load(std::sync::atomic::Ordering::Relaxed);
+    let none_word = if unread {
+        juggler_supervisor::tree::ProcessOutcome::CouldNotSignal.as_str()
+    } else {
+        "already gone"
+    };
     if !outcome.cancelled {
         let words = if outcome.members.is_empty() {
-            format!("pid {pid}: already gone")
+            format!("pid {pid}: {none_word}")
         } else {
             outcome
                 .members
@@ -525,7 +562,7 @@ pub fn execute_as(
     let members: Vec<KillMemberOutcome> = if outcome.members.is_empty() {
         vec![KillMemberOutcome {
             pid,
-            outcome: "already gone".into(),
+            outcome: none_word.into(),
         }]
     } else {
         outcome
@@ -539,7 +576,11 @@ pub fn execute_as(
     };
     Ok(KillExecuteInfo {
         refusal: None,
-        all_succeeded: outcome.members.is_empty() || outcome.all_succeeded(),
+        all_succeeded: if outcome.members.is_empty() {
+            !unread
+        } else {
+            outcome.all_succeeded()
+        },
         members,
         cancelled: outcome.cancelled,
         still_holding,
