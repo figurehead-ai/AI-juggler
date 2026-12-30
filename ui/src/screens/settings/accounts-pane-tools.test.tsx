@@ -41,7 +41,7 @@ describe("Settings › Accounts › Usage readings", () => {
   it("opening a closed Claude app profile while you're away is on by default, says what on does, and turns off", async () => {
     render(<AccountsPane />);
     const row = await screen.findByTestId("usage-app-launch");
-    expect(row.textContent).toContain("may be opened for up to 30 seconds while you're away (screen locked or idle 5 minutes)");
+    expect(row.textContent).toContain("may be opened while you're away (screen locked or idle 5 minutes)");
     expect(row.textContent).toContain("It's quit as soon as the usage arrives or you come back, normally within about 30 seconds, and an app you may have opened yourself is never closed.");
     const box = row.querySelector<HTMLInputElement>("input[type=checkbox], [role=switch]")!;
     await vi.waitFor(() => expect(box.getAttribute("aria-checked") ?? String(box.checked)).toBe("true"));
