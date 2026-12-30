@@ -61,11 +61,14 @@ sees your password or your tokens.
 
 ## An empty list right after setup
 
-An empty list is normal when nothing is running: the list shows only
-what's open now. It says "No sessions yet", or "No sessions running" when
-some ran earlier. Start one with **New session**, or open one in your
-apps, and it shows there. Ended sessions are under the "Also:" line and in
-[History](history.md). If something is still missing:
+When no session is open and none needs you, the list says so: "No sessions
+yet", or "No sessions running" when some ran earlier. The rest of the list
+still shows: apps found running that you haven't added, under **Running,
+not added**; grouped by app, your apps with nothing open, under **Inactive
+apps**; and the "Also:" line, which counts sessions that ended today.
+Start a session with **New session**, or open one in your apps, and it
+shows there. Every ended session is in [History](history.md). If something
+is still missing:
 
 - An app that's running but not added is listed under **Running, not
   added**. Choose **Add**, and its sessions show.

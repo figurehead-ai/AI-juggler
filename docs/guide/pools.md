@@ -158,9 +158,9 @@ Juggler has saved it; if it can't, it goes back and says why.
 
 Once a pool of yours has sessions in it, the switch under the list's
 search box offers **Pool**: Open now shows your sessions under their
-pools, and a pool's **Open** goes to its page. The list keeps the grouping
-you chose; making a pool doesn't change it. Home stays the whole desktop:
-a pool's own view is its page.
+pools, and the ↗ on a pool's heading (**Open its page**) goes to its page.
+The list keeps the grouping you chose; making a pool doesn't change it.
+Home stays the whole desktop: a pool's own view is its page.
 
 ## Keep a project apart
 

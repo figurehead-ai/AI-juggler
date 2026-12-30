@@ -143,13 +143,18 @@ From a process's **⋯** menu you can also:
 ### Another app's leftovers
 
 A session the Codex app (ChatGPT) or a terminal runs can leave processes
-behind too. AI Juggler can stop one of those only when you ask, and only
-after that session has ended. Before it does, it checks that the process
-is the one it saw in that session (same process number, start time and
-program, since this Mac last started). It stops only that process: never
-the app, never the session itself, and never anything else of it. No
-automatic rule ever stops another app's process. Each stop is in Cleanup
-history, as "You (a leftover)".
+behind too, and AI Juggler stops one of those only after that session has
+ended. Before it does, it checks that the process is the one it saw in
+that session (same process number, start time and program, since this Mac
+last started). It stops only that process: never the app, never the
+session itself, and never anything else of it. It stops one when you ask,
+or by itself when **Tidy left-behind dev servers** is on for that
+session's app under [Automatic cleanup](#automatic-cleanup): then only a
+dev server or a watcher, only when the session closed between turns, and
+no sooner than a minute after it ended. Processes first shows a notice,
+and the process stops 30 seconds later unless you choose **Undo: keep it
+running**. Each stop is in Cleanup history: "You (a leftover)" when you
+asked, "Automatic: tidy left-behind dev servers" when the rule did.
 
 ## Automatic cleanup
 

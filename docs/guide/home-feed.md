@@ -66,10 +66,13 @@ Hover a post, or move to it with **J** and **K**:
 
 ## Why a post is in your feed
 
-Each post is something AI Juggler recorded as it happened: a turn or a
-session that ended, a switch, a limit, a task or pool change, a pull
-request, something on this Mac. Apart from the filters and your choices
-below, nothing decides which of them you see; repeats are grouped (several
+Most posts are something AI Juggler recorded as it happened: a turn or a
+session that ended, a switch, a limit, a task or pool change, a message
+one agent sent another, a pull request, something on this Mac. Others AI
+Juggler writes itself: a digest of the agents that changed, one line per
+agent; a line for each earlier day that had usage; and [Bot
+reports](#bot-reports). Apart from the filters and your choices below,
+nothing decides which of them you see; repeats are grouped (several
 sessions at once are one post). What you did yourself, such as a session
 you stopped or archived, is left out unless **⋯** › **Include my actions**
 is on.
