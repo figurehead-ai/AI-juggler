@@ -99,7 +99,7 @@ export function ConversationPage({
   const { all, loaded, refresh } = useConversations();
   const { row, gone } = useSteadyRow(all, accountId, id);
   // Its page open in front is looking at it (a failure, room again, work done).
-  useLookingAt(row ? `c:${accountId}/${id}` : null, row?.need);
+  useLookingAt(row ? `c:${accountId}/${id}` : null, row?.need, row?.need === "resume" ? row.paused?.resets_at_ms : row?.last_activity_ms);
   // AJ-E1552: the skeleton only while the list is read (Still loading
   // after 3 s, an error with Retry at the deadline); "gone" only once the
   // list answered without it.

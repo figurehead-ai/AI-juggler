@@ -235,9 +235,23 @@ impl Lab {
     /// (`look_fails`) or the stuck verdicts (`verdicts_fail`) couldn't be
     /// read.
     fn ticked_failing(&self, look_fails: bool, verdicts_fail: bool) -> (Vec<String>, u32) {
+        self.tick(&self.sources_failing(false, look_fails, verdicts_fail))
+    }
+
+    /// The sources read now, with AI Juggler's sessions (`sessions_fail`),
+    /// the look at other apps' sessions (`look_fails`) or the stuck
+    /// verdicts (`verdicts_fail`) unreadable.
+    fn sources_failing(
+        &self,
+        sessions_fail: bool,
+        look_fails: bool,
+        verdicts_fail: bool,
+    ) -> super::super::NeedSources {
         use super::super::{Reads, read_session_rows, sources_from};
         let reads = Reads {
-            sessions: read_session_rows(&self.state, self.now),
+            sessions: (!sessions_fail)
+                .then(|| read_session_rows(&self.state, self.now))
+                .flatten(),
             conversations: (!look_fails).then(|| {
                 crate::features::conversations::commands::working_impl(&self.state, self.now)
                     .unwrap()
@@ -246,7 +260,14 @@ impl Lab {
                 .then(|| crate::features::sessions::attention::stuck_verdicts(&self.state))
                 .flatten(),
         };
-        self.tick(&sources_from(&self.state, self.now, reads))
+        sources_from(&self.state, self.now, reads)
+    }
+
+    /// As just after the app started: no source read yet.
+    fn forget_reads(&self) {
+        self.state
+            .notifier
+            .last_reads(|last| *last = super::super::LastReads::default());
     }
 
     /// Needs you's keys as kept after a tick from `sources` (sorted), and
@@ -1027,32 +1048,37 @@ fn an_unreadable_transcript_keeps_its_own_line_and_holds_back_no_other() {
     }
 }
 
-/// The look at the other apps' sessions failing keeps their lines as last
-/// read and holds back none of AI Juggler's own: one of its sessions that
-/// asks meanwhile shows in Needs you, the bell and the count.
+/// The look at the other apps' sessions failing keeps their lines (as
+/// last read, or as stored when it hasn't been read once since the start)
+/// and holds back none of AI Juggler's own: one of its sessions that asks
+/// meanwhile shows in Needs you, the bell and the count.
 #[test]
 fn a_failed_look_keeps_other_apps_lines_and_updates_ai_jugglers_own() {
     use juggler_core::model::SessionStatus;
-    for app in BOTH {
+    for (app, never_read) in BOTH.into_iter().flat_map(|app| [(app, false), (app, true)]) {
         let mut lab = lab();
         let (berth, _) = lab.at_limit("Berth Sizes", app);
         assert_eq!(lab.ticked(), (vec![key_of(&berth)], 1), "{app:?}");
+        if never_read {
+            lab.forget_reads();
+        }
         let term = lab.in_terminal("Dock Term", SessionStatus::WaitingUser, None, 3 * MIN);
         let mut both = vec![key_of(&berth), format!("s:{term}")];
         both.sort();
         assert_eq!(
             lab.ticked_failing(true, false),
             (both, 2),
-            "{app:?}: the ask shows, the other app's limit stays"
+            "{app:?}, never read {never_read}: the ask shows, the other app's limit stays"
         );
     }
 }
 
-/// The stuck verdicts unreadable keep only the "probably stuck" lines as
-/// last read: a session that asks meanwhile still shows.
+/// The stuck verdicts unreadable keep only the "probably stuck" lines (as
+/// last read, or as stored when they haven't been read once since the
+/// start): a session that asks meanwhile still shows.
 #[test]
 fn unreadable_stuck_verdicts_keep_only_the_stuck_lines() {
-    for app in BOTH {
+    for (app, never_read) in BOTH.into_iter().flat_map(|app| [(app, false), (app, true)]) {
         let mut lab = lab();
         let talk =
             |lab: &Lab, ago: i64| [prompt_line(lab.now - ago - MIN), reply_line(lab.now - ago)];
@@ -1062,10 +1088,14 @@ fn unreadable_stuck_verdicts_keep_only_the_stuck_lines() {
         lab.look(&[(&crane, app, State::Working), (&quay, app, State::Idle)]);
         lab.stuck(&crane);
         assert_eq!(lab.ticked(), (vec![key_of(&crane)], 1), "{app:?}");
+        if never_read {
+            lab.forget_reads();
+        }
         lab.look(&[(&crane, app, State::Working), (&quay, app, State::AsksYou)]);
         let mut both = vec![key_of(&crane), key_of(&quay)];
         both.sort();
-        assert_eq!(lab.ticked_failing(false, true), (both, 2), "{app:?}");
+        let ticked = lab.ticked_failing(false, true);
+        assert_eq!(ticked, (both, 2), "{app:?}, never read {never_read}");
     }
 }
 
@@ -1107,12 +1137,7 @@ fn a_looked_at_failure_keeps_its_mark_past_the_cap() {
     assert!(failed(&lab), "a failure needs you");
     lab.seen(&key, lab.now - 20 * MIN);
     assert!(!failed(&lab), "looked at since");
-    for n in 0..=MARKS_KEPT {
-        lab.seen(
-            &format!("c:{ACCOUNT}/c-other-{n}"),
-            lab.now - 10 * MIN + i64::try_from(n).unwrap(),
-        );
-    }
+    later_looks(&lab);
     assert!(!failed(&lab), "after {} later looks", MARKS_KEPT + 1);
     let marks = seen_marks(&lab.state.storage.lock().unwrap());
     assert!(marks.contains_key(&key), "its mark stays");
@@ -1161,6 +1186,47 @@ fn a_line_turning_into_a_group_and_back_is_no_news_for_the_first() {
             unread_after(&mut lab, &[pier.clone(), wharf.clone()], app),
             [group],
             "{app:?}: the second at its limit again is news again"
+        );
+    }
+}
+
+/// The seen marks are trimmed only on a whole read: with AI Juggler's
+/// sessions unread, a look that holds one's room again back can't be seen
+/// to, so no mark goes; read whole, the oldest other one goes and that
+/// look stays.
+#[test]
+fn seen_marks_are_trimmed_only_on_a_whole_read() {
+    use crate::features::sessions::need::{MARKS_KEPT, seen_marks};
+    use juggler_core::model::SessionStatus;
+    let lab = lab();
+    let term = lab.in_terminal(
+        "Room Term",
+        SessionStatus::Running,
+        Some(crate::features::sessions::limits::ROOM_RULE),
+        30 * MIN,
+    );
+    let key = format!("s:{term}");
+    lab.seen(&key, lab.now - 20 * MIN);
+    later_looks(&lab);
+    let marks = |lab: &Lab| seen_marks(&lab.state.storage.lock().unwrap());
+    let sources = lab.sources_failing(true, false, false);
+    assert!(sources.unread);
+    assert_eq!(marks(&lab).len(), MARKS_KEPT + 2, "nothing trimmed");
+    assert!(lab.needs().iter().all(|need| need.key != key), "looked at");
+    assert_eq!(marks(&lab).len(), MARKS_KEPT + 1, "the oldest other went");
+    assert!(
+        marks(&lab).contains_key(&key),
+        "the look that holds it back stays"
+    );
+}
+
+/// One more look than the seen marks keep, each at another session and
+/// later than any before it.
+fn later_looks(lab: &Lab) {
+    for n in 0..=crate::features::sessions::need::MARKS_KEPT {
+        lab.seen(
+            &format!("c:{ACCOUNT}/c-other-{n}"),
+            lab.now - 10 * MIN + i64::try_from(n).unwrap(),
         );
     }
 }

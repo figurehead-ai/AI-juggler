@@ -31,24 +31,36 @@ it.each(["failed", "resume", "review"])("a page open in front when its session's
   const { result: seen } = renderHook(() => useSeen());
   const before = Date.now();
   const none: { now: string | null } = { now: null };
-  const { rerender } = renderHook(({ now }: { now: string | null }) => useLookingAt("s:s-dock", now), { initialProps: none });
+  const { rerender } = renderHook(({ now }: { now: string | null }) => useLookingAt("s:s-dock", now, 1_000), { initialProps: none });
   expect(seen.current["s:s-dock"]).toBeUndefined();
   rerender({ now: need });
   expect(seen.current["s:s-dock"]).toBeGreaterThanOrEqual(before);
 });
 
+it("a second finish between two reads, its need still review, is looked at again", () => {
+  inFront(true);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(5_000);
+  const { result: seen } = renderHook(() => useSeen());
+  const first: { since: number } = { since: 4_000 };
+  const { rerender } = renderHook(({ since }: { since: number }) => useLookingAt("c:acct-work/c-quay", "review", since), { initialProps: first });
+  expect(seen.current["c:acct-work/c-quay"]).toBe(5_000);
+  clock.mockReturnValue(9_000);
+  rerender({ since: 8_000 });
+  expect(seen.current["c:acct-work/c-quay"]).toBe(9_000);
+});
+
 it("a need a look doesn't end, or no page, marks nothing", () => {
   inFront(true);
   const { result: seen } = renderHook(() => useSeen());
-  renderHook(() => useLookingAt("c:acct-work/c-quay", "asks"));
-  renderHook(() => useLookingAt(null, "failed"));
+  renderHook(() => useLookingAt("c:acct-work/c-quay", "asks", 1_000));
+  renderHook(() => useLookingAt(null, "failed", 1_000));
   expect(seen.current).toEqual({});
 });
 
 it("in the back it waits until the window comes to front on the page", () => {
   inFront(false);
   const { result: seen } = renderHook(() => useSeen());
-  renderHook(() => useLookingAt("c:acct-work/c-quay", "review"));
+  renderHook(() => useLookingAt("c:acct-work/c-quay", "review", 1_000));
   expect(seen.current["c:acct-work/c-quay"]).toBeUndefined();
   inFront(true);
   act(() => {

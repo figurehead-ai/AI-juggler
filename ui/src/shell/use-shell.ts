@@ -85,7 +85,7 @@ export function useShell() {
     [selection, sessions],
   );
   // A session's page open in front is looking at it (`useLookingAt`).
-  useLookingAt(global === null && selectedSession ? `s:${selectedSession.id}` : null, selectedSession?.need);
+  useLookingAt(global === null && selectedSession ? `s:${selectedSession.id}` : null, selectedSession?.need, selectedSession?.attention?.since_ms ?? selectedSession?.last_activity_ms);
   const selectedProject = useMemo(
     () =>
       selection.kind === "project"

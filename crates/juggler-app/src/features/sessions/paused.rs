@@ -264,8 +264,8 @@ fn pause_of(
 /// whose adapter reads limit stops. One pass over the index finds their
 /// files; a file is read again only when it changed. Each row's need is
 /// stamped again with its pause in (`sessions::need`), as of `now_ms`.
-/// An open one whose transcript can't be read keeps its last known pause
-/// ([`pause_of`]), so only its own need stands as it was.
+/// An open one whose transcript can't be read keeps its last known pause,
+/// so only its own need stands as it was.
 pub fn attach(
     state: &AppState,
     rows: &mut [crate::features::conversations::dto::ConversationInfo],

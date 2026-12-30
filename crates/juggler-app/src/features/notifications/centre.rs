@@ -644,6 +644,32 @@ pub fn sync_needs(storage: &Storage, needs: &[NeedInput], now: i64) -> AppResult
         .collect())
 }
 
+/// Needs you's lines as stored now, as the tick last wrote them.
+#[must_use]
+pub fn stored_needs(storage: &Storage) -> Vec<NeedInput> {
+    storage
+        .notices()
+        .open_needs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|row| row.origin == ORIGIN_NEEDS)
+        .map(|row| {
+            let data: NoticeData = serde_json::from_str(&row.data).unwrap_or_default();
+            NeedInput {
+                key: subject_of(&row.key).to_owned(),
+                kind: row.kind,
+                title: row.title,
+                detail: row.detail,
+                project_id: row.project_id,
+                project: row.project,
+                target: data.target,
+                action: row.action,
+                facts: data.facts,
+            }
+        })
+        .collect()
+}
+
 /// The sessions a need line stands for, by key: a group's sessions
 /// (`NoticeTarget::sessions`), else the line's own key (one session's,
 /// `s:<id>` or `c:<account>/<id>`; another need's own subject).

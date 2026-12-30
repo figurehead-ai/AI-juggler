@@ -71,11 +71,16 @@ pub struct NeedSources {
     /// The sessions in other apps the no-output rule calls stuck, by their
     /// key (`sessions::seen::key_of`).
     pub stuck: HashSet<String>,
-    /// A read failed that nothing last read stands in for (storage, AI
-    /// Juggler's sessions, or a source never read yet): the list stands as
-    /// it was rather than say nothing needs the user. A source read before
-    /// stands as last read instead ([`LastReads`]).
+    /// Storage or AI Juggler's sessions couldn't be read: the list stands
+    /// as it was rather than say nothing needs the user. A source read
+    /// before that fails stands as last read instead ([`LastReads`]).
     pub unread: bool,
+    /// The look at other apps' sessions hasn't been read once yet: their
+    /// lines stand as stored, and the rest updates.
+    pub others_unread: bool,
+    /// The stuck verdicts haven't been read once yet: the "probably stuck"
+    /// lines stand as stored, and the rest updates.
+    pub stuck_unread: bool,
     /// The sessions the crash restarter is trying again now
     /// (`sessions::restart::restarting`): a failure is no need meanwhile.
     pub restarting: HashSet<String>,
@@ -919,10 +924,10 @@ pub(crate) fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
 
 /// [`read_sources`] from what was read. A source that failed stands as it
 /// was last read ([`LastReads`]), and every other one updates, so a new
-/// need elsewhere still shows; only storage, AI Juggler's sessions or a
-/// source never read leave the sources unread (the tick then keeps the
-/// whole list). The seen marks past their cap are trimmed here, never one
-/// that still holds a need back ([`need::trim_marks`]).
+/// need elsewhere still shows. A source never read yet keeps its own
+/// stored lines; only storage or AI Juggler's sessions unread keep the
+/// whole list. On a whole read the seen marks past their cap are trimmed
+/// here, never one that still holds a need back ([`need::trim_marks`]).
 pub(crate) fn sources_from(state: &Arc<AppState>, now: i64, reads: Reads) -> NeedSources {
     let clock = state.notifier.clock();
     // Read before storage is locked (the book loads from storage).
@@ -933,7 +938,8 @@ pub(crate) fn sources_from(state: &Arc<AppState>, now: i64, reads: Reads) -> Nee
             last.stuck(reads.stuck),
         )
     });
-    let unread = reads.sessions.is_none() || conversations.is_none() || stuck.is_none();
+    let unread = reads.sessions.is_none();
+    let (others_unread, stuck_unread) = (conversations.is_none(), stuck.is_none());
     let (sessions, conversations, stuck) = (
         reads.sessions,
         conversations.unwrap_or_default(),
@@ -945,6 +951,8 @@ pub(crate) fn sources_from(state: &Arc<AppState>, now: i64, reads: Reads) -> Nee
         conversations,
         stuck,
         unread,
+        others_unread,
+        stuck_unread,
         restarting: crate::features::sessions::restart::restarting(state),
         accounts: state.notifier.sign_ins(now, SIGN_INS_FRESH_MS, || {
             crate::features::account::accounts_info(state).unwrap_or_default()
@@ -991,7 +999,11 @@ pub(crate) fn sources_from(state: &Arc<AppState>, now: i64, reads: Reads) -> Nee
         // worked in since shows again, its needs with it).
         sources.forgotten = shown::forgotten_projects(&storage);
         sources.seen = need::seen_marks(&storage);
-        need::trim_marks(&storage, &sources.seen, &kept::held_marks(&sources));
+        // Only on a whole read: a look whose session wasn't read can't be
+        // seen to hold its need back.
+        if !(sources.unread || sources.others_unread || sources.stuck_unread) {
+            need::trim_marks(&storage, &sources.seen, &kept::held_marks(&sources));
+        }
         sources.hidden_apps = hidden_apps(&storage);
     } else {
         sources.unread = true;
@@ -1040,6 +1052,7 @@ pub fn refresh_from(state: &Arc<AppState>, sources: &NeedSources, now: i64) -> b
         };
         let ended = storage.notices().end_snoozes(now).unwrap_or(0);
         let (needs, open) = work_out(sources);
+        let needs = kept::with_stored(&storage, needs, sources);
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         for need in &needs {
             // H33: a level change alone (tight to under pressure) syncs too.

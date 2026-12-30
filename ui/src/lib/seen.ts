@@ -99,13 +99,16 @@ function inFront(): boolean {
  * need turns into one a look ends (it fails, gets room again, finishes
  * work) while its page is open in front, or the window comes to front on
  * that page, it is marked seen then, as opening it does. `key`: the
- * page's session (`s:<id>`, `c:<account>/<id>`); null when none is open. */
-export function useLookingAt(key: string | null, need: string | null | undefined): void {
+ * page's session (`s:<id>`, `c:<account>/<id>`); null when none is open.
+ * `since`: when its need began (its last activity, its reset, its
+ * failure), so a second finish between two reads is looked at too. */
+export function useLookingAt(key: string | null, need: string | null | undefined, since: number | null | undefined): void {
   const ends = key !== null && need != null && LOOK_ENDS.has(need);
   useEffect(() => {
     if (!ends || key === null) return undefined;
+    // Never before the need began: a look in front is a look since it.
     const look = (): void => {
-      if (inFront()) markKey(key, Date.now());
+      if (inFront()) markKey(key, Math.max(Date.now(), since ?? 0));
     };
     look();
     window.addEventListener("focus", look);
@@ -114,7 +117,7 @@ export function useLookingAt(key: string | null, need: string | null | undefined
       window.removeEventListener("focus", look);
       document.removeEventListener("visibilitychange", look);
     };
-  }, [key, ends]);
+  }, [key, ends, since]);
 }
 
 /** Tests: start empty. */

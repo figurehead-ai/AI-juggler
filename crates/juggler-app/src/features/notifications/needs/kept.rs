@@ -4,14 +4,18 @@
 //! and everything that was read updates. So one unreadable source never
 //! holds back a new need anywhere else. (An open session's transcript
 //! that can't be read keeps its own last known pause:
-//! `sessions::paused::attach`.) Only storage unreadable, or a source never
-//! read yet, leaves the whole list as it was.
+//! `sessions::paused::attach`.) Only storage, or AI Juggler's sessions,
+//! unreadable leave the whole list as it was.
+//!
+//! A source never read yet (since the app started) keeps its own lines as
+//! stored instead ([`with_stored`]).
 //!
 //! It also names the seen marks that still hold a need back, so they are
 //! never let go (`sessions::need::trim_marks`).
 
 use std::collections::HashSet;
 
+use super::super::centre::{self, NeedInput};
 use super::NeedSources;
 use crate::features::conversations::dto::ConversationInfo;
 use crate::features::sessions::need;
@@ -76,6 +80,35 @@ pub fn held_marks(sources: &NeedSources) -> HashSet<String> {
         .then_some(key)
     });
     own.chain(theirs).collect()
+}
+
+/// Needs you with each source never read yet keeping its own lines as
+/// stored: the other apps' sessions' (a line on one of them, or a group
+/// holding one), or the "probably stuck" ones on them. The rest is as
+/// worked out now.
+pub fn with_stored(
+    storage: &juggler_core::storage::Storage,
+    needs: Vec<NeedInput>,
+    sources: &NeedSources,
+) -> Vec<NeedInput> {
+    if !sources.others_unread && !sources.stuck_unread {
+        return needs;
+    }
+    let theirs = |need: &NeedInput| {
+        need.key.starts_with("c:") || need.target.sessions.iter().any(|key| key.starts_with("c:"))
+    };
+    let mut out: Vec<NeedInput> = needs
+        .into_iter()
+        .filter(|need| !(sources.others_unread && theirs(need)))
+        .collect();
+    for line in centre::stored_needs(storage) {
+        let keep = (sources.others_unread && theirs(&line))
+            || (sources.stuck_unread && line.kind == need::STUCK && line.key.starts_with("c:"));
+        if keep && !out.iter().any(|one| one.key == line.key) {
+            out.push(line);
+        }
+    }
+    out
 }
 
 #[cfg(test)]
