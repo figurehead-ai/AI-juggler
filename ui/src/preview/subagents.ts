@@ -12,81 +12,14 @@ import type { SubagentInfo } from "../types/generated/SubagentInfo";
 import type { StartedSessionInfo } from "../types/generated/StartedSessionInfo";
 import type { SubagentRowInfo } from "../types/generated/SubagentRowInfo";
 import type { SubagentsQuery } from "../types/generated/SubagentsQuery";
-import type { SubagentDetailInfo } from "../types/generated/SubagentDetailInfo";
-import type { SeededTurn } from "./conversation-feed";
-import type { ConversationInfo } from "../types/generated/ConversationInfo";
 import { MOCK_SESSIONS } from "./fixtures";
+import { fixture, info, type SeedAgent, type Seeded, type SeedStarted } from "./subagent-seeds";
 import { shortName } from "../lib/session-titles";
 import { conversationTitle } from "../lib/conversations";
 
-/** A seeded subagent: the row's fields, and what its page shows. */
-export type SeedAgent = Partial<SubagentInfo> & {
-  id: string;
-  /** The message its turn began with (its own page says it). */
-  asked?: string | null;
-  asked_ms?: number | null;
-  prompt?: string | null;
-  result?: string | null;
-  failure?: string | null;
-  files?: string[];
-  detail?: Partial<SubagentDetailInfo>;
-};
-
-/** A seeded session another one started (its own subagents are seeded
- * under its conversation id). */
-type SeedStarted = Partial<StartedSessionInfo> & { conversation_id: string };
-
-/** What a preview (or a spec) seeds, by conversation id. */
-export type Seeded = {
-  /** Its title (a project's view names it). */
-  title?: string;
-  /** The sessions it started. */
-  started?: SeedStarted[];
-  state?: string;
-  reason?: string | null;
-  live?: boolean;
-  reading?: boolean;
-  conversations_note?: string | null;
-  tool?: string;
-  /** The session's own tokens (for the share). */
-  session_tokens?: number;
-  items: SeedAgent[];
-  /** Each subagent's turns, by its id. */
-  turns?: Record<string, SeededTurn[]>;
-};
-
-type Fixture = { subagents?: Record<string, Seeded>; projectSubagents?: Record<string, string[]>; conversations?: ConversationInfo[] };
-
-function fixture(): Fixture {
-  return (window as unknown as { __AIJ_FIXTURE__?: Fixture }).__AIJ_FIXTURE__ ?? {};
-}
-
-function info(seed: SeedAgent, live: boolean, all: SeedAgent[]): SubagentInfo {
-  const children = all.filter((other) => other.parent === seed.id);
-  const own = seed.own_tokens ?? seed.tokens ?? null;
-  const below = (id: string): number => all.filter((o) => o.parent === id).reduce((sum, o) => sum + (o.own_tokens ?? o.tokens ?? 0) + below(o.id), 0);
-  const status = seed.status ?? "done";
-  return {
-    kind: null,
-    task: null,
-    started_ms: null,
-    ended_ms: null,
-    duration_ms: null,
-    last_activity_ms: null,
-    parent: null,
-    depth: 1,
-    background: null,
-    has_conversation: true,
-    model: null,
-    parent_unrecorded: (seed.depth ?? 1) > 1 && !all.some((other) => other.id === seed.parent),
-    session: null,
-    ...seed,
-    status: (status === "running" || status === "left") && !live ? "unknown" : status,
-    own_tokens: own,
-    tokens: own === null ? null : own + below(seed.id),
-    children: children.length,
-  };
-}
+// What is seeded, and a subagent's own page, live beside it.
+export type { SeedAgent, Seeded } from "./subagent-seeds";
+export { blankDetail, previewDetail, seededTurns } from "./subagent-detail";
 
 /** One session's part of the tree, as `features/subagents/tree.rs` has it. */
 type Part = { session: StartedSessionInfo; seeded: Seeded | undefined; parent: number | null; own: boolean; counted: boolean; read: boolean };
@@ -361,53 +294,4 @@ export function previewProject(projectId: string, query: SubagentsQuery, page: P
     return [{ session: sessionOf({ conversation_id: id, title, account_id: account, live, instance, conversation }, false), seeded, own: false }];
   });
   return listed(roots, query, page);
-}
-
-/** A subagent's page with nothing on it, from `tool`: what the backend
- * answers for one it doesn't know (specs build theirs on it too). */
-export function blankDetail(tool: string): SubagentDetailInfo {
-  return {
-    state: "none", reason: null, agent: null, chain: [], prompt: null, result: null, failure: null, messages_off: false, asked: null, tools: null, lines: null,
-    files: [], files_total: 0, children: [], children_total: 0, tokens: null, counted: "none", cost_usd: null, share_pct: null, processes: [], process_session: null,
-    commands: 0, stop_hint: null, worktree: null, branch: null, stopped_by_user: null, tool,
-  };
-}
-
-export function previewDetail(conversationId: string, subagentId: string): SubagentDetailInfo {
-  const seeded = fixture().subagents?.[conversationId];
-  const seed = seeded?.items.find((item) => item.id === subagentId);
-  const empty = blankDetail(seeded?.tool ?? "Claude Code");
-  if (!seeded || !seed) return empty;
-  const live = seeded.live ?? false;
-  const chain: SubagentDetailInfo["chain"] = [];
-  for (let up = seed.parent; up; ) {
-    const parent = seeded.items.find((item) => item.id === up);
-    if (!parent) break;
-    chain.unshift({ id: parent.id, title: parent.task ?? parent.kind ?? null });
-    up = parent.parent ?? null;
-  }
-  let root: SeedAgent = seed;
-  while (root.parent) root = seeded.items.find((item) => item.id === root.parent) ?? { ...root, parent: null };
-  const kids = seeded.items.filter((item) => item.parent === seed.id).map((item) => info(item, live, seeded.items));
-  return {
-    ...empty,
-    state: "shown",
-    agent: info(seed, live, seeded.items),
-    chain,
-    prompt: seed.prompt ?? null,
-    result: seed.result ?? null,
-    failure: seed.failure ?? null,
-    asked: root.asked ?? null,
-    files: seed.files ?? [],
-    files_total: seed.files?.length ?? 0,
-    children: kids,
-    children_total: kids.length,
-    counted: seed.own_tokens ? "in_session" : "none",
-    stop_hint: seeded.tool && seeded.tool !== "Claude Code" ? null : "In Claude Code: /tasks, select it, press x.",
-    ...seed.detail,
-  };
-}
-
-export function seededTurns(conversationId: string, subagentId: string): SeededTurn[] | undefined {
-  return fixture().subagents?.[conversationId]?.turns?.[subagentId];
 }

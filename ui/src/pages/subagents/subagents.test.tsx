@@ -16,6 +16,7 @@ import type { ProcessGraphRowInfo } from "../../lib/ipc/processes";
 import { useHasSubagents } from "../session/useSubagents";
 import { ProjectSubagentsView as ProjectSubagents } from "./ProjectSubagentsView";
 import { SubagentsShareLine } from "./ShareLine";
+import { setSeam } from "../../test/fixtures";
 import { kindWords, modelWords, shareWords, tokenWords, dayCounts } from "./words";
 
 afterEach(() => {
@@ -191,19 +192,19 @@ describe("AJ-E1520 (0.3) a project's subagents", () => {
   it("the header's numbers add up to its headings', three levels deep", async () => {
     const working = (id: string) => ({ id, task: `Task ${id}`, status: "running", started_ms: T0 - MIN });
     const done = (id: string) => ({ id, task: `Task ${id}`, status: "done", started_ms: T0 - 3 * MIN, ended_ms: T0 - 2 * MIN });
-    (window as unknown as { __AIJ_FIXTURE__: unknown }).__AIJ_FIXTURE__ = {
+    setSeam("__AIJ_FIXTURE__", {
       subagents: {
         c: { live: true, title: "Plan the release", items: [working("c1"), done("c2")], started: [{ conversation_id: "d", title: "Split the checkout", state: "working", last_activity_ms: T0 }] },
         d: { live: true, items: [working("d1"), working("d2"), done("d3")], started: [{ conversation_id: "e", title: "Port the parser", state: "working", last_activity_ms: T0 }] },
         e: { live: true, items: [working("e1"), done("e2")] },
       },
       projectSubagents: { p1: ["c"] },
-    };
+    });
     render(<ProjectSubagents projectId="p1" now={T0} />);
     await screen.findAllByTestId("session-row");
-    const said = screen.getByTestId("subagents-summary").textContent!;
+    const said = screen.getByTestId("subagents-summary").textContent;
     const number = (noun: RegExp) => Number(said.match(noun)?.[1] ?? 0);
-    const headings = screen.getAllByTestId("tree-heading").map((h) => Number(h.textContent!.match(/(\d+)$/)![1]));
+    const headings = screen.getAllByTestId("tree-heading").map((h) => Number(h.textContent.match(/(\d+)$/)?.[1] ?? Number.NaN));
     expect(said).toBe("6 working now·5 subagents·2 sessions");
     expect(number(/(\d+) subagents?/) + number(/(\d+) sessions?/)).toBe(headings.reduce((a, b) => a + b, 0));
   });

@@ -2110,9 +2110,6 @@
   "eslint(complexity)": 1,
   "typescript(no-unsafe-type-assertion)": 3
  },
- "src/preview/subagents.ts": {
-  "typescript(no-unsafe-type-assertion)": 1
- },
  "src/preview/support.ts": {
   "typescript(no-unsafe-type-assertion)": 1
  },
