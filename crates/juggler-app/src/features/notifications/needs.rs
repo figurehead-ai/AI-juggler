@@ -259,7 +259,7 @@ struct SessionNeed {
 /// one line, where the first of them stood. It names the Account, how many
 /// and which; its target holds the Account and every session's key.
 /// One session keeps its own line.
-fn by_account(sessions: Vec<SessionNeed>) -> Vec<NeedInput> {
+fn by_account(sessions: &[SessionNeed]) -> Vec<NeedInput> {
     let group_of = |one: &SessionNeed| {
         matches!(one.need.kind.as_str(), need::LIMIT | need::RESUME)
             .then(|| one.account.clone())
@@ -575,7 +575,7 @@ pub fn work_out(sources: &NeedSources) -> (Vec<NeedInput>, OpenNowInput) {
                 .or_default() += 1;
         }
     }
-    needs.extend(by_account(sessions));
+    needs.extend(by_account(&sessions));
     let signing_in: Vec<&AccountInfo> = sources
         .accounts
         .iter()

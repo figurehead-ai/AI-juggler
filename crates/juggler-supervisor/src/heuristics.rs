@@ -496,7 +496,7 @@ mod tests {
         let held = std::sync::Arc::clone(&engine);
         let poisoned = std::thread::spawn(move || {
             let _guard = held.states.lock();
-            std::panic::panic_any("the lock is held as this thread fails");
+            unreachable!("the lock is held as this thread fails");
         })
         .join();
         assert!(poisoned.is_err());

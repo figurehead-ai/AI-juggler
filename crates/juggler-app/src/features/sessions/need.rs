@@ -220,9 +220,9 @@ pub const MARKS_KEPT: usize = 300;
 /// again on its row wherever it shows. The setting is written only when a
 /// mark goes; the window adds its marks to what's stored
 /// (`ui/src/lib/seen.ts`), so one let go stays gone.
-pub fn trim_marks<S: std::hash::BuildHasher>(
+pub fn trim_marks<M: std::hash::BuildHasher, S: std::hash::BuildHasher>(
     storage: &juggler_core::storage::Storage,
-    marks: &HashMap<String, i64>,
+    marks: &HashMap<String, i64, M>,
     held: &HashSet<String, S>,
 ) {
     if marks.len() <= MARKS_KEPT {
