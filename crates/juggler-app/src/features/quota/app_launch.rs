@@ -17,14 +17,21 @@
 //!    the profile keeps its account; our process is found by `ps` (the
 //!    app's main program, with that profile's folder, started after the
 //!    launch).
-//! 2. Only that process is quit: when the reading arrives, at [`CAP`], or
-//!    at once when the user comes back ([`back`]: unlocked, with input in
-//!    the last [`BACK_IDLE`]; `user_returned`): it's ours and they haven't
-//!    touched it yet.
+//! 2. Only that process is quit: when the reading arrives, at [`CAP`] from
+//!    the launch, or at once when the user comes back ([`back`]: unlocked,
+//!    with input in the last [`BACK_IDLE`]; `user_returned`), watched from
+//!    the first look: it's ours and they haven't touched it yet. One not
+//!    found by then is looked for [`LATE`] more and quit when it shows, but
+//!    only if it's ours ([`ours`]): never an app the user opened
+//!    themselves. A quit that doesn't take is asked once more, and logged.
+//!    AI Juggler quitting quits it first ([`before_exit`]); after a crash
+//!    it's left alone.
 //! 3. Never for a profile that runs, that Keep alive is on for, or that a
 //!    move holds; never on low battery or with the lid closed.
-//! 4. At most every [`EVERY_MS`] per Account, one launch at a time, and only
-//!    when the Account's freshest reading is older than the probe's cadence.
+//! 4. At most every [`EVERY_MS`] per Account (kept with AI Juggler's data,
+//!    so a restart doesn't launch again at once), one launch at a time, and
+//!    only when the Account's freshest reading is older than the probe's
+//!    cadence.
 //! 5. Nothing is read but the app's usage history (the adapter's
 //!    `limits_app_reading_at`): never a sign-in, a cookie, or another
 //!    process's environment (D-37).
@@ -48,12 +55,21 @@ use crate::state::AppState;
 pub const SETTING_KEY: &str = "limits_app_launch";
 /// The least time between two launches for one Account.
 pub const EVERY_MS: i64 = 30 * 60_000;
-/// A launch is quit after this, reading or not.
+/// A launch is quit this long after it started, reading or not.
 pub const CAP: Duration = Duration::from_secs(30);
-/// How long the launched app has to show up in `ps`.
-const FIND: Duration = Duration::from_secs(10);
+/// An app not found by [`CAP`], or by the user's return, is looked for
+/// this long more, and quit when it shows (if it's ours).
+pub const LATE: Duration = Duration::from_mins(2);
+/// A process found late is ours only if it started within this of the
+/// launch.
+const CLOSE: Duration = Duration::from_secs(10);
+/// How long a quit has to take before it's asked again.
+const ENDS: Duration = Duration::from_secs(5);
 /// Between two looks.
 const LOOK: Duration = Duration::from_millis(500);
+/// The app setting that keeps an Account's last launch, epoch ms (after
+/// this prefix, the Account).
+const LAST_PREFIX: &str = "limits_app_launch_at:";
 
 /// No input for this long is away.
 pub const AWAY_IDLE: Duration = Duration::from_mins(5);
@@ -140,10 +156,60 @@ fn launches() -> &'static Mutex<HashMap<String, (i64, Outcome)>> {
 /// A launch is under way (one at a time).
 static LAUNCHING: AtomicBool = AtomicBool::new(false);
 
+/// Lets go of [`LAUNCHING`] however the launch's thread ends, a panic too.
+struct Launching;
+
+impl Drop for Launching {
+    fn drop(&mut self) {
+        LAUNCHING.store(false, Ordering::Release);
+    }
+}
+
+/// The process a launch opened and watches now (its pid and start), for
+/// [`before_exit`].
+static OPEN: Mutex<Option<(u32, Option<i64>)>> = Mutex::new(None);
+
+/// Forgets [`OPEN`] when the watch ends, however it ends.
+struct Watched;
+
+impl Drop for Watched {
+    fn drop(&mut self) {
+        if let Ok(mut open) = OPEN.lock() {
+            *open = None;
+        }
+    }
+}
+
 /// The last launch for Account `account`: when, and how it ended.
 #[must_use]
 pub fn last(account: &str) -> Option<(i64, Outcome)> {
     launches().lock().ok()?.get(account).copied()
+}
+
+/// When the last launch for Account `account` started, kept with AI
+/// Juggler's data or, newer, in memory.
+fn launched_at(state: &Arc<AppState>, account: &str) -> Option<i64> {
+    let kept = state.storage.lock().ok().and_then(|storage| {
+        storage
+            .app_settings()
+            .get(&format!("{LAST_PREFIX}{account}"))
+            .ok()
+            .flatten()
+            .and_then(|at| at.parse::<i64>().ok())
+    });
+    kept.max(last(account).map(|(at, _)| at))
+}
+
+/// Keeps that a launch for Account `account` started at `at`.
+fn keep_launched(state: &Arc<AppState>, account: &str, at: i64) {
+    let kept = state.storage.lock().map(|storage| {
+        storage
+            .app_settings()
+            .set(&format!("{LAST_PREFIX}{account}"), &at.to_string())
+    });
+    if !matches!(kept, Ok(Ok(()))) {
+        tracing::warn!("a launch for a usage reading couldn't be kept with AI Juggler's data");
+    }
 }
 
 /// Whether it is on (D-197: on unless turned off).
@@ -228,6 +294,7 @@ pub fn launch(
     hosts: &HostRegistry,
     mac: &dyn Watch,
 ) -> Outcome {
+    keep_launched(state, &plan.account, mac.now_ms());
     let outcome = run(plan, hosts, mac, state);
     if let Ok(mut all) = launches().lock() {
         let before = all.insert(plan.account.clone(), (mac.now_ms(), outcome));
@@ -251,51 +318,171 @@ fn run(plan: &Planned, hosts: &HostRegistry, mac: &dyn Watch, state: &Arc<AppSta
         return "not_started";
     };
     let before = plan.adapter.limits_app_reading_at(&instance);
-    let since = mac.now_ms();
+    let launched = mac.now_ms();
     if crate::features::places::start::start_hidden(state, &plan.place, hosts, mac).is_err() {
         return "not_started";
     }
-    let mut waited = Duration::ZERO;
-    let found = loop {
-        if let Some(found) = mac.find(hosts, &plan.place.app_id, &instance, since - 2_000) {
-            break found;
+    let find = || mac.find(hosts, &plan.place.app_id, &instance, launched - 2_000);
+    follow(mac, launched, find, || newer(plan, &instance, before))
+}
+
+/// Follows the launch made at `launched` (epoch ms) to its end, from the
+/// first look: the app `find` looks for is watched until its reading comes
+/// in (`arrived`), the user comes back, it ends, or [`CAP`] from the
+/// launch. One not found by then, or by the user's return, is looked for
+/// [`LATE`] more and quit when it shows, if it's [`ours`]; else (or never
+/// found) it's left alone, and the log says so.
+pub fn follow(
+    mac: &dyn Watch,
+    launched: i64,
+    find: impl Fn() -> Option<(u32, Option<i64>)>,
+    arrived: impl Fn() -> bool,
+) -> Outcome {
+    let cap = launched.saturating_add(ms(CAP));
+    // Up to when every look found the user not back: due() found them
+    // away right before the launch.
+    let mut quiet = launched;
+    let mut came_back = false;
+    let mut late_until: Option<i64> = None;
+    loop {
+        let now = mac.now_ms();
+        if !came_back {
+            if back(mac.here()) {
+                came_back = true;
+            } else {
+                quiet = now;
+            }
         }
-        if waited >= FIND {
+        if let Some((pid, start)) = find() {
+            if !came_back && late_until.is_none() {
+                return watch_until(mac, pid, start, cap, &arrived);
+            }
+            let outcome = if arrived() {
+                "refreshed"
+            } else if came_back {
+                "user_returned"
+            } else {
+                "no_change"
+            };
+            match ours(start, launched, quiet) {
+                Some(true) => quit(mac, pid, start),
+                Some(false) => tracing::info!(
+                    "the app found after a usage reading's launch started after you came back or long after the launch: left open"
+                ),
+                None => tracing::warn!(
+                    "whether the app found after a usage reading's launch is the one it opened can't be told: left open"
+                ),
+            }
+            return outcome;
+        }
+        if late_until.is_none() && (came_back || now >= cap) {
+            late_until = Some(now.saturating_add(ms(LATE)));
+        }
+        if late_until.is_some_and(|until| now >= until) {
+            tracing::warn!("the app opened for a usage reading never showed up: nothing was quit");
             return "not_started";
         }
         mac.pause(LOOK);
-        waited += LOOK;
-    };
-    let (pid, start) = found;
-    watch(mac, pid, start, || newer(plan, &instance, before))
+    }
+}
+
+/// Whether a process found late, started at `start` (epoch seconds, as
+/// `ps` tells it), is the one the launch at `launched` opened: it started
+/// close to the launch ([`CLOSE`]) and surely by `quiet`, up to when every
+/// look found the user not back, so before they could have opened it
+/// themselves. `None`: its start isn't known.
+#[must_use]
+pub fn ours(start: Option<i64>, launched: i64, quiet: i64) -> Option<bool> {
+    let from = start?.checked_mul(1000)?;
+    // Started within the second `ps` names.
+    let by = from.saturating_add(1000);
+    Some(by > launched - 2_000 && from <= launched.saturating_add(ms(CLOSE)) && by <= quiet)
+}
+
+/// Watches our process `pid` (started at `start`) for [`CAP`] from now:
+/// as [`follow`] does once it's found.
+pub fn watch(mac: &dyn Watch, pid: u32, start: Option<i64>, arrived: impl Fn() -> bool) -> Outcome {
+    let cap = mac.now_ms().saturating_add(ms(CAP));
+    watch_until(mac, pid, start, cap, &arrived)
 }
 
 /// Watches our process `pid` (started at `start`) until its reading comes
-/// in (`arrived`), the user comes back, it ends, or [`CAP`]; quits it
-/// unless it ended by itself.
-pub fn watch(mac: &dyn Watch, pid: u32, start: Option<i64>, arrived: impl Fn() -> bool) -> Outcome {
-    let quit = |outcome: Outcome| {
-        if mac.alive(pid, start) {
-            let _ = mac.quit(pid);
-        }
+/// in (`arrived`), the user comes back, it ends, or `cap` (epoch ms);
+/// quits it unless it ended by itself.
+fn watch_until(
+    mac: &dyn Watch,
+    pid: u32,
+    start: Option<i64>,
+    cap: i64,
+    arrived: &dyn Fn() -> bool,
+) -> Outcome {
+    if let Ok(mut open) = OPEN.lock() {
+        *open = Some((pid, start));
+    }
+    let _watched = Watched;
+    let end = |outcome: Outcome| {
+        quit(mac, pid, start);
         outcome
     };
-    let mut waited = Duration::ZERO;
     loop {
         if back(mac.here()) {
-            return quit("user_returned");
+            return end("user_returned");
         }
         if !mac.alive(pid, start) {
             return if arrived() { "refreshed" } else { "no_change" };
         }
         if arrived() {
-            return quit("refreshed");
+            return end("refreshed");
         }
-        if waited >= CAP {
-            return quit("no_change");
+        if mac.now_ms() >= cap {
+            return end("no_change");
         }
         mac.pause(LOOK);
-        waited += LOOK;
+    }
+}
+
+/// Quits our process `pid` (started at `start`) and checks that it ended:
+/// one that didn't is asked once more, and each miss is logged.
+fn quit(mac: &dyn Watch, pid: u32, start: Option<i64>) {
+    for attempt in 1..=2 {
+        if !mac.alive(pid, start) {
+            return;
+        }
+        let asked = mac.quit(pid);
+        let until = mac.now_ms().saturating_add(ms(ENDS));
+        while mac.alive(pid, start) && mac.now_ms() < until {
+            mac.pause(LOOK);
+        }
+        if !mac.alive(pid, start) {
+            if attempt > 1 {
+                tracing::info!("the app opened for a usage reading quit when asked again");
+            }
+            return;
+        }
+        match asked {
+            Ok(()) => tracing::warn!(
+                attempt,
+                "the app opened for a usage reading was still running after it was asked to quit"
+            ),
+            Err(error) => tracing::warn!(
+                attempt,
+                %error,
+                "the app opened for a usage reading didn't quit when asked"
+            ),
+        }
+    }
+}
+
+/// AI Juggler quitting: the app a launch opened and watches now is quit
+/// first, by the same rule ([`quit`]). After a crash nothing runs here,
+/// and it's left alone.
+pub fn before_exit(state: &Arc<AppState>) {
+    let open = OPEN.lock().ok().and_then(|open| *open);
+    if let Some((pid, start)) = open {
+        let mac = System {
+            state: Arc::clone(state),
+        };
+        quit(&mac, pid, start);
     }
 }
 
@@ -325,7 +512,7 @@ pub fn due(
     let mut candidates: Vec<(i64, &super::probe::Weighed)> = folders
         .iter()
         .filter(|f| f.on && super::probe::outcome_of(&f.id) == Some("signed_out"))
-        .filter(|f| older(last(&key(f)).map(|(at, _)| at), EVERY_MS))
+        .filter(|f| older(launched_at(state, &key(f)), EVERY_MS))
         .filter_map(|f| {
             let at = freshest.get(&key(f)).copied().flatten();
             older(at, super::probe::EVERY_MS).then_some((at.unwrap_or(i64::MIN), f))
@@ -440,8 +627,8 @@ fn tick_on<M: Watch + 'static>(
     LAUNCHING.store(true, Ordering::Release);
     let state = Arc::clone(state);
     std::thread::spawn(move || {
+        let _launching = Launching;
         launch(&state, &plan, &hosts, mac.as_ref());
-        LAUNCHING.store(false, Ordering::Release);
     });
 }
 
