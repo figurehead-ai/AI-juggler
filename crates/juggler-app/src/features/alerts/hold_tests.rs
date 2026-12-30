@@ -242,6 +242,13 @@ const HOLD_STATEMENTS: u64 = 30;
 const HOLD_ROWS: u64 = 20_000;
 const HOLD_STEPS: u64 = 1_200_000;
 
+/// Steady ticks after the golden's two (a minute apart, at noon): the CPU
+/// bound holds each hold's median over tick 1 and these, so one pause of
+/// the runner in one hold can't fail it, and a hold slow on every tick
+/// still does. They come after the golden is read, so it compares the
+/// same two ticks.
+const STEADY_TICKS: i64 = 4;
+
 #[test]
 fn the_tick_on_the_maintainers_shape_holds_the_lock_briefly_and_gives_the_same_results() {
     let (_dir, state) = shaped(SPAN);
@@ -284,23 +291,38 @@ fn the_tick_on_the_maintainers_shape_holds_the_lock_briefly_and_gives_the_same_r
                 "tick {tick}: one hold of the storage lock read {reads:?}"
             );
         }
-        // 0.5.10 (CI's macOS runner: tick 0's longest hold 190 ms, 1.4 s in
-        // all; tick 1's, the same 15 holds, 31 ms and 288 ms): the first
-        // tick on a freshly written database pays its cold reads. The
-        // steady tick, as the app runs one every few seconds, is held to
-        // the bound; the first gives the same holds and results. 0.5.11: a
-        // hold is the work done under it, in the thread's CPU time (on a
-        // loaded runner the wall clock read tick 1's longest as 60 ms).
-        if tick == 0 {
-            continue;
+    }
+    // 0.5.10 (CI's macOS runner: tick 0's longest hold 190 ms, 1.4 s in
+    // all; tick 1's, the same 15 holds, 31 ms and 288 ms): the first tick
+    // on a freshly written database pays its cold reads. The steady tick,
+    // as the app runs one every few seconds, is held to the bound; the
+    // first gives the same holds and results. 0.5.11: a hold is the work
+    // done under it, in the thread's CPU time (on a loaded runner the wall
+    // clock read tick 1's longest as 60 ms); each hold's median over the
+    // steady ticks (main's CI once read one hold of tick 1 at 59 ms).
+    let mut steady: Vec<Vec<Duration>> = held[1].iter().map(|hold| vec![hold.cpu]).collect();
+    for tick in 1..=STEADY_TICKS {
+        let mut readings = Vec::new();
+        let mut holds = Vec::new();
+        step_alerts(
+            &state,
+            NOW + (2 + tick) * MINUTE,
+            Some(12),
+            &mut readings,
+            &mut holds,
+        );
+        assert_eq!(holds.len(), steady.len(), "steady tick {tick}'s holds");
+        for (times, hold) in steady.iter_mut().zip(&holds) {
+            times.push(hold.cpu);
         }
-        for hold in holds {
-            assert!(
-                hold.cpu < Duration::from_millis(50),
-                "tick {tick} held the storage lock {:?} at once",
-                hold.cpu
-            );
-        }
+    }
+    for (at, times) in steady.iter_mut().enumerate() {
+        times.sort_unstable();
+        let median = times[times.len() / 2];
+        assert!(
+            median < Duration::from_millis(50),
+            "hold {at} of the steady ticks held the storage lock {median:?} at once (its median; each tick: {times:?})"
+        );
     }
 }
 

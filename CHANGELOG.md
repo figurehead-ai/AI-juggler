@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Reading a conversation with a huge line no longer hangs.** A line
+  longer than 16 MB (a large tool output) left the reader going over the
+  same 16 MB again and again, forever. Scheduled reports, the session
+  page and Bot's look at a session's turns could stop for good on such a
+  session. The reader now passes the line, counts it against its 48 MB
+  limit, and finds the turns before it.
+- **Searching a session whose last line is over 4 MB no longer runs
+  forever.**
+
 ### Fixed (0.3.9)
 
 - **A long conversation switches** (docs/releases/0.3.9.md): on

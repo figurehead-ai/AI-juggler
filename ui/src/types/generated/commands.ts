@@ -462,6 +462,8 @@ export interface Commands {
   backup_verify: { args: { path: string }; result: RestorePlanInfo };
   /** Write features::bot::commands::bot_ask */
   bot_ask: { args: { input: BotAskInput; ask?: string | null }; result: BotTurnInfo };
+  /** Write features::bot::commands::bot_card_closed */
+  bot_card_closed: { args: { turn: string }; result: void };
   /** Write features::bot::commands::bot_clear */
   bot_clear: { args: Record<string, never>; result: number };
   /** Read features::bot::commands::bot_count */

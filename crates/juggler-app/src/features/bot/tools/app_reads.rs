@@ -35,6 +35,9 @@ pub struct AppReads {
     /// from the topic's own earlier turns; none for a run that isn't a
     /// conversation's (a report, a sub-agent).
     topic: Option<(String, Vec<(String, String)>)>,
+    /// 0.5.11: the memories the topic's last answer asked to forget.
+    asked_forget: Vec<String>,
+    forget_fresh: bool,
 }
 
 impl AppReads {
@@ -84,7 +87,19 @@ impl AppReads {
             world: OnceLock::new(),
             walked: AtomicUsize::new(0),
             topic: None,
+            asked_forget: Vec::new(),
+            forget_fresh: true,
         }
+    }
+
+    /// 0.5.11: the memories the conversation's open card asks to forget
+    /// (its keys), for the user's yes or no in this turn, and whether a
+    /// bare yes may answer it (`fresh`).
+    #[must_use]
+    pub fn with_asked_forget(mut self, keys: Vec<String>, fresh: bool) -> Self {
+        self.asked_forget = keys;
+        self.forget_fresh = fresh;
+        self
     }
 
     /// The reads for a conversation's turn: its topic and its last
@@ -336,6 +351,23 @@ impl Reads for AppReads {
 
     fn machine(&self) -> MachineStatus {
         machine_status(&self.state)
+    }
+
+    fn asked_forget(&self) -> Vec<String> {
+        self.asked_forget.clone()
+    }
+
+    fn forget_card_fresh(&self) -> bool {
+        self.forget_fresh
+    }
+
+    fn memory_text(&self, key: &str) -> Result<Option<String>, ToolError> {
+        let storage = self
+            .state
+            .storage
+            .lock()
+            .map_err(|_| ToolError::Failed("the memory couldn't be read"))?;
+        Ok(crate::features::bot::memory::current(&storage, key).map(|memory| memory.text))
     }
 
     fn memories(&self, query: &str) -> Result<Vec<crate::features::ai::tools::Row>, ToolError> {

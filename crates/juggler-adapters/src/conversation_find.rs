@@ -389,7 +389,10 @@ pub fn find_back(
 
 /// The whole lines just before `end` (a line's start, or the file's
 /// end): where they start and their bytes; `None` when no line starts
-/// within [`LINE_SCAN_MAX`] before it.
+/// within [`LINE_SCAN_MAX`] before it. A newline that is the window's
+/// last byte starts no line before `end`: a window whose only newline it
+/// is lies inside one line, and grows (0.5.11: taken as a start, it gave
+/// an empty window at `end` itself, and the find read it forever).
 fn window_before(file: &mut std::fs::File, end: u64) -> std::io::Result<Option<(u64, Vec<u8>)>> {
     let mut size = WINDOW;
     loop {
@@ -398,7 +401,7 @@ fn window_before(file: &mut std::fs::File, end: u64) -> std::io::Result<Option<(
         if start == 0 {
             return Ok(Some((0, buf)));
         }
-        if let Some(newline) = memchr::memchr(b'\n', &buf) {
+        if let Some(newline) = memchr::memchr(b'\n', &buf[..buf.len().saturating_sub(1)]) {
             let from = start + newline as u64 + 1;
             return Ok(Some((from, buf[newline + 1..].to_vec())));
         }

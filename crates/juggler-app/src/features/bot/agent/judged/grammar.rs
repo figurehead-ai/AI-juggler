@@ -95,6 +95,27 @@ pub enum DenyForm {
 pub struct Grammar {
     /// Forms that negate.
     pub negation: &'static [&'static str],
+    /// 0.5.11: a real yes to what Bot just asked; a two-word entry counts
+    /// only as the pair ("go ahead").
+    pub agrees: &'static [&'static str],
+    /// 0.5.11: the clear yes among `agrees` (never "ok" or "fine", which
+    /// beside "forget it" commonly mean "never mind").
+    pub affirms: &'static [&'static str],
+    /// 0.5.11: "forget it": a forget that commonly means "never mind",
+    /// so only a clear yes beside it agrees (two-word entries, read as
+    /// the pair).
+    pub dismissals: &'static [&'static str],
+    /// 0.5.11: thanks: set aside beside a yes, never consent.
+    pub thanks: &'static [&'static str],
+    /// 0.5.11: words set aside beside a yes, never a yes themselves
+    /// ("please", "that one").
+    pub asides: &'static [&'static str],
+    /// 0.5.11: words that decline it, beside `negation` (read with it;
+    /// nothing in both); a two-word entry counts only as the pair ("never
+    /// mind").
+    pub declines: &'static [&'static str],
+    /// 0.5.11: the words that make a question (a question never agrees).
+    pub asks: &'static [&'static str],
     /// "Can't" forms.
     pub can_not: &'static [&'static str],
     /// The first person.
@@ -242,6 +263,39 @@ pub struct Grammar {
     pub training: &'static [&'static str],
     /// A question back asking the user what they meant.
     pub clarify: &'static [&'static str],
+    /// 0.5.11: forget's own verb, as Bot says it of itself ("I will
+    /// forget"); never "remove" or "delete" ([`super::card`]).
+    pub forget_verb: &'static [&'static str],
+    /// 0.5.11: the card, as a whole word ("cards", never "cardinal" or
+    /// "card-sorting").
+    pub card: &'static [&'static str],
+    /// 0.5.11: confirming, as whole words.
+    pub confirm: &'static [&'static str],
+    /// 0.5.11: the future said of anything ("the app will show"), apart
+    /// from [`Self::will`], said of oneself.
+    pub future: &'static [&'static str],
+    /// 0.5.11: words pointing on to what comes next ("I can forget the
+    /// following:").
+    pub pointer: &'static [&'static str],
+    /// 0.5.11: what the user told Bot to keep, by its own names ("your
+    /// note about the api project" is a memory, not a project).
+    pub memory_word: &'static [&'static str],
+    /// 0.5.11 (the coordinator's ruling on p9): the words of a request to
+    /// forget that names nothing of its own ("forget that", "forget what I
+    /// just told you"); `forget` takes what was said before for it. Very
+    /// common words (i, you, me, what, das, ich): read only by `forget`'s
+    /// order of finding and its ranking, never for general matching.
+    pub points_back: &'static [&'static str],
+    /// 0.5.11 (the coordinator's reading: "forget me" is all pointing
+    /// words but points at nothing): the words of [`Self::points_back`]
+    /// that stand for the thing; a request points back only with one.
+    pub points_at: &'static [&'static str],
+    /// 0.5.11 (the coordinator's ruling on the p9k replay): removing, read
+    /// only by the kept-memory rule ([`super::card::quotes_kept`]) in a
+    /// sentence where Bot says "I" and quotes a memory it keeps; never as
+    /// forget's verb ("This will remove the app from your list" answers
+    /// another question).
+    pub removal: &'static [&'static str],
 }
 
 use Slot::{Mon, N, NDot, Opt, W};
@@ -485,6 +539,25 @@ pub static EN: Grammar = Grammar {
         "not", "n't", "no", "never", "none", "cannot", "nothing", "without", "nobody", "neither",
         "nor",
     ],
+    agrees: &[
+        "yes", "yeah", "yep", "yup", "ok", "okay", "sure", "fine", "go ahead", "do it",
+    ],
+    affirms: &["yes", "yeah", "yep", "yup", "sure"],
+    thanks: &["thanks", "thank", "thx", "cheers"],
+    dismissals: &["forget it"],
+    asides: &["please", "one", "ones", "do", "go", "ahead"],
+    declines: &[
+        "keep",
+        "don't",
+        "dont",
+        "stop",
+        "cancel",
+        "wait",
+        "nope",
+        "nah",
+        "never mind",
+    ],
+    asks: &["what", "which", "who", "how", "why", "when", "where"],
     can_not: &["cannot", "can't", "couldn't", "unable", "not able"],
     i: &["i", "i've", "i'm", "i'd", "i'll"],
     self_forms: &[
@@ -806,12 +879,84 @@ pub static EN: Grammar = Grammar {
         "can you be more specific",
         "could you be more specific",
     ],
+    forget_verb: &["forget", "forgetting", "forgot", "forgotten"],
+    card: &["card", "cards"],
+    confirm: &[
+        "confirm",
+        "confirms",
+        "confirmed",
+        "confirming",
+        "confirmation",
+    ],
+    future: &["will", "shall", "'ll", "going to"],
+    pointer: &["following"],
+    memory_word: crate::features::ai::world::pack::MEMORY_WORDS_EN,
+    points_back: &[
+        "forget",
+        "remove",
+        "stop",
+        "remembering",
+        "that",
+        "this",
+        "it",
+        "those",
+        "these",
+        "them",
+        "please",
+        "the",
+        "last",
+        "one",
+        "what",
+        "i",
+        "just",
+        "told",
+        "said",
+        "you",
+        "me",
+    ],
+    points_at: &[
+        "that", "this", "it", "those", "these", "them", "one", "what",
+    ],
+    removal: &[
+        "remove", "removes", "removing", "removed", "delete", "deletes", "deleting", "deleted",
+        "erase", "erases", "erasing", "erased",
+    ],
 };
 
 /// German.
 pub static DE: Grammar = Grammar {
     negation: &[
         "nicht", "kein", "keine", "keinen", "keiner", "keines", "nie", "niemals", "nichts", "ohne",
+    ],
+    agrees: &[
+        "ja",
+        "jawohl",
+        "klar",
+        "gern",
+        "gerne",
+        "einverstanden",
+        "genau",
+        "mach das",
+        "mach's",
+        "machs",
+    ],
+    affirms: &["ja", "jawohl"],
+    thanks: &["danke", "dankeschön"],
+    dismissals: &["vergiss es", "vergessen es"],
+    asides: &["bitte", "mach", "los", "einfach"],
+    declines: &[
+        "nein",
+        "behalten",
+        "behalte",
+        "behalt",
+        "lass",
+        "stopp",
+        "abbrechen",
+        "warte",
+        "nee",
+    ],
+    asks: &[
+        "was", "welche", "welcher", "welches", "wer", "wie", "warum", "wann", "wo",
     ],
     can_not: &["kann nicht", "kann ich nicht", "nicht möglich"],
     i: &["ich"],
@@ -1014,6 +1159,50 @@ pub static DE: Grammar = Grammar {
         "welche meinst du",
         "welchen meinst du",
     ],
+    forget_verb: &["vergessen", "vergesse", "vergiss", "vergaß"],
+    card: &["karte", "karten"],
+    confirm: &[
+        "bestätigen",
+        "bestätige",
+        "bestätigst",
+        "bestätigt",
+        "bestätigung",
+    ],
+    future: &["wird", "werde", "werden", "wirst"],
+    pointer: &["folgende", "folgendes", "folgenden"],
+    memory_word: crate::features::ai::world::pack::MEMORY_WORDS_DE,
+    points_back: &[
+        "vergiss",
+        "vergessen",
+        "bitte",
+        "das",
+        "dies",
+        "es",
+        "die",
+        "den",
+        "letzte",
+        "letzten",
+        "was",
+        "ich",
+        "gerade",
+        "eben",
+        "dir",
+        "mir",
+        "gesagt",
+        "erzählt",
+        "habe",
+        "hab",
+    ],
+    points_at: &["das", "dies", "es", "was"],
+    removal: &[
+        "löschen",
+        "lösche",
+        "löscht",
+        "gelöscht",
+        "entfernen",
+        "entferne",
+        "entfernt",
+    ],
 };
 
 /// The grammar of `lang`.
@@ -1068,3 +1257,7 @@ pub fn both(lang: BotLang) -> Vec<&'static Grammar> {
         BotLang::De => vec![&DE, &EN],
     }
 }
+
+#[cfg(test)]
+#[path = "agree_tests.rs"]
+mod agree_tests;

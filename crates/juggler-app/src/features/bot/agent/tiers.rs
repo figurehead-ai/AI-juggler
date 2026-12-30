@@ -43,6 +43,7 @@ use crate::features::bot::agent::judged::record::{self, Line, Section};
 use crate::features::bot::agent::judged::{self, Draft, Fault, Now, Verdict};
 use crate::features::bot::debug_log::note;
 use crate::features::bot::given_before::{GivenBefore, LINES_KEPT, Source, lead as lead_of};
+use crate::features::bot::tools::forget;
 
 /// The redrafts one chat turn may ask for, in all.
 pub(in crate::features::bot::agent) const REDRAFTS: u8 = 2;
@@ -66,7 +67,22 @@ pub(in crate::features::bot::agent) struct Kept {
     answers: bool,
 }
 
+/// 0.5.11: a note on a sentence misstating forget on a turn without a
+/// card ([`judged::card`]): a card promised that isn't there, or a record
+/// that isn't a memory offered for forgetting.
+fn misstates_the_card(n: &Fault) -> bool {
+    matches!(
+        n.class,
+        judged::Class::Unshown | judged::Class::NotMemory | judged::Class::KeptQuoted
+    )
+}
+
 impl Kept {
+    /// It misstates the card ([`misstates_the_card`]).
+    fn promises(&self) -> bool {
+        self.notes.iter().any(misstates_the_card)
+    }
+
     fn open(&self) -> usize {
         self.notes.len() + usize::from(self.front.is_some()) + usize::from(self.run_on)
     }
@@ -127,6 +143,9 @@ impl Run<'_, '_> {
             .steps
             .iter()
             .filter(|s| s.kind == Some(StepKind::Tool) && s.outcome == "ok")
+            // 0.5.11: a drafting step whose keep changes nothing backs no
+            // claim that it was done.
+            .filter(|s| !s.changed_nothing)
             .filter_map(|s| s.tool.clone())
             .collect();
         let given = &self.goal.thread.given;
@@ -143,7 +162,7 @@ impl Run<'_, '_> {
                 .find(|g| g.line.text == l.text)
                 .map_or(Now::Unreadable, |g| self.reread(g))
         };
-        judged::judge(&Draft {
+        let mut verdict = judged::judge(&Draft {
             prompt: &self.sent(),
             text: &text,
             cited: &cited,
@@ -152,7 +171,126 @@ impl Run<'_, '_> {
             ran,
             earlier: &earlier,
             reread: &reread,
-        })
+        });
+        let misstated = if self.shows_a_card() {
+            Vec::new()
+        } else {
+            let mut faults = judged::card::unshown(&text, self.goal.lang);
+            if !self.forget_called() {
+                let kept: Vec<String> = self
+                    .cx
+                    .reads
+                    .memories("")
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|row| row.title)
+                    .collect();
+                for f in judged::card::quotes_kept(&text, self.goal.lang, &kept) {
+                    if !faults.iter().any(|u| u.sentence == f.sentence) {
+                        faults.push(f);
+                    }
+                }
+            }
+            faults
+        };
+        // Its own note replaces the will-do note on the same sentence ("I
+        // will forget your name").
+        verdict.notes.retain(|n| {
+            n.class != judged::Class::Acting || !misstated.iter().any(|u| u.sentence == n.sentence)
+        });
+        verdict.notes.extend(misstated);
+        verdict
+    }
+
+    /// 0.5.11 (the coordinator's ruling: under a card the only true thing
+    /// to say is its question): whether this turn is the forget card's, and
+    /// whether the card holds several memories. It is when this run's
+    /// `forget` made the card, or when the card is still open, the message
+    /// answers it ([`forget::about_asked`]: "yes", "no, keep it") and the
+    /// model didn't call `forget`. A message about something else gets its
+    /// own answer.
+    pub(super) fn card_turn(&self) -> Option<bool> {
+        match &self.draft {
+            Some(crate::features::ai::tools::ConfirmDraft::ForgetAsk { keys, .. }) => {
+                Some(keys.len() > 1)
+            }
+            Some(_) => None,
+            None => {
+                let open = self.cx.reads.asked_forget();
+                (!open.is_empty()
+                    && !self.forget_called()
+                    && forget::about_asked(self.cx.reads, &self.goal.question, &open))
+                .then_some(open.len() > 1)
+            }
+        }
+    }
+
+    /// Whether this run called `forget` (run or refused).
+    fn forget_called(&self) -> bool {
+        self.seen.iter().any(|s| s.0 == forget::FORGET.name)
+            || self.failures.iter().any(|(t, _)| t == forget::FORGET.name)
+    }
+
+    /// 0.5.11 (the coordinator's ruling on the rerun of d99524322: p2's
+    /// drafts after the send-back said the same in other words, "I cannot
+    /// forget what the user said …", an account offered to confirm in the
+    /// project menu): once a draft misstating forget was sent back, the
+    /// next draft of a turn with no `forget` call ends on the fixed line,
+    /// whatever it says. The note leaves two ways: call `forget`, or say
+    /// none was found, and the fixed line is true for the second too. A
+    /// draft after a `forget` call (nothing found) stands.
+    fn forget_note_unheeded(&self) -> bool {
+        self.card_told && !self.forget_called()
+    }
+
+    /// 0.5.11: whether the user sees a card this turn: one this run made,
+    /// or the forget card still open from an earlier turn.
+    fn shows_a_card(&self) -> bool {
+        self.draft.is_some() || !self.cx.reads.asked_forget().is_empty()
+    }
+
+    /// 0.5.11 (the coordinator's ruling): a draft still misstating the
+    /// card after its one send-back ends on one fixed line in the turn's
+    /// language: with the forget card on screen, the card's own question;
+    /// with none, that nothing was forgotten and where everything kept is.
+    pub(in crate::features::bot::agent) fn card_end(&mut self, sink: &mut dyn RunSink) -> Outcome {
+        use crate::features::bot::agent::resort;
+        let (text, code) = match self.card_turn() {
+            Some(several) => (
+                resort::card_question_for(several, self.goal.lang),
+                "answer_card_question",
+            ),
+            None => (resort::unshown(self.goal.lang), "answer_unshown"),
+        };
+        self.fixed_end(sink, text, code)
+    }
+
+    /// 0.5.11: `forget` found nothing and no card is up: one fixed line
+    /// (D-200: a fixed line saying what a tool did).
+    pub(in crate::features::bot::agent) fn found_none_end(
+        &mut self,
+        sink: &mut dyn RunSink,
+    ) -> Outcome {
+        use crate::features::bot::agent::resort;
+        self.fixed_end(
+            sink,
+            resort::found_none(self.goal.lang),
+            "answer_found_none",
+        )
+    }
+
+    /// The turn ends on one fixed line, recorded under `code`.
+    fn fixed_end(&mut self, sink: &mut dyn RunSink, text: &str, code: &str) -> Outcome {
+        let out = Checked {
+            parts: vec![crate::features::bot::dto::BotWrittenPart {
+                text: text.to_owned(),
+                cites: Vec::new(),
+            }],
+            rows: Vec::new(),
+            general: true,
+        };
+        self.record_answer(sink, &Value::Null, code, &[]);
+        Outcome::Answered(out)
     }
 
     /// An earlier turn's line, read again by its key: a record's line from
@@ -247,6 +385,14 @@ impl Run<'_, '_> {
         if let Some(fixed) = self.setup_said(sink, true) {
             return Next::Done(Outcome::Answered(fixed));
         }
+        if self.card_turn().is_some() {
+            self.record_answer(sink, args, "card_asks", &[]);
+            return Next::Done(self.card_end(sink));
+        }
+        if self.forget_note_unheeded() {
+            self.record_answer(sink, args, "judged_note", &[]);
+            return Next::Done(self.card_end(sink));
+        }
         let (checked, front) = match self.check_noted_with(args, tone) {
             Ok((checked, front)) => (Ok(checked), front),
             Err(refusal) => (Err(refusal), None),
@@ -275,6 +421,11 @@ impl Run<'_, '_> {
         // a turn whose only open notes are style ones gets one, not two.
         // The reviewer's code review, point 5: a kept check's note is sent
         // back once, as a style note is.
+        let misstates = verdict.notes.iter().any(misstates_the_card);
+        if misstates && self.card_told {
+            self.record_answer(sink, args, "judged_note", &[]);
+            return Next::Done(self.card_end(sink));
+        }
         let style_only = !hard && verdict.notes.iter().all(|n| n.class.is_style());
         let budget_left = if style_only {
             self.redrafts_left.saturating_sub(REDRAFTS - 1)
@@ -321,6 +472,7 @@ impl Run<'_, '_> {
                 // a read.
                 self.redraft_only = false;
                 self.asked_run_on |= run_on;
+                self.card_told |= misstates;
                 self.retry = told;
                 if self.first_draft.is_none() {
                     self.first_draft = Some(args.clone());
@@ -384,12 +536,18 @@ impl Run<'_, '_> {
         if let Some(fixed) = self.setup_said(sink, true) {
             return Outcome::Answered(fixed);
         }
+        // 0.5.11: a kept draft misstating the card never ships; with only
+        // those, the fixed line.
         let best = self
             .kept
             .iter()
             .enumerate()
+            .filter(|(_, k)| !k.promises())
             .min_by_key(|(at, k)| (!k.answers, k.open(), std::cmp::Reverse(*at)))
             .map(|(at, _)| at);
+        if best.is_none() && (self.card_told || self.kept.iter().any(Kept::promises)) {
+            return self.card_end(sink);
+        }
         if let Some(at) = best {
             let kept = self.kept.swap_remove(at);
             for open in &kept.notes {

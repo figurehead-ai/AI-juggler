@@ -837,6 +837,16 @@ pub enum BotCard {
         /// web-app").
         labels: Vec<String>,
     },
+    /// 0.5.11: forget one of these memories? Each is shown in its own
+    /// words, read again from the store by its key (no words kept here),
+    /// with Forget (the memory screen's own sheet) and Keep it; nothing
+    /// goes before the user's yes.
+    Forget {
+        /// The memories' keys, best match first.
+        keys: Vec<String>,
+        /// How many more matched (they are in What Bot remembers).
+        more: u32,
+    },
     /// AJ-E3871: a step of setting AI Juggler up with Bot (`bot::setup`):
     /// its button opens the app's own flow; only the user's click does.
     Setup {

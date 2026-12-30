@@ -31,13 +31,13 @@ export function useQuietLine(): string | null {
   return quiet;
 }
 
-/** The card: its eyebrow, its close, and what it holds. */
-export function ConfirmShell({ label, testId, onClose, children, cardRef, eyebrow = WORDS.confirmEyebrow }: { label: string; testId: string; onClose: () => void; children: ReactNode; cardRef?: (node: HTMLElement | null) => void; eyebrow?: string }): JSX.Element {
+/** The card: its eyebrow, its close (named `closeLabel`: "Cancel" while it asks), and what it holds. */
+export function ConfirmShell({ label, testId, onClose, children, cardRef, eyebrow = WORDS.confirmEyebrow, closeLabel = WORDS.cancel }: { label: string; testId: string; onClose: () => void; children: ReactNode; cardRef?: (node: HTMLElement | null) => void; eyebrow?: string; closeLabel?: string }): JSX.Element {
   return (
     <section ref={cardRef} aria-label={label} className="flex flex-col gap-3 rounded-[14px] bg-[color-mix(in_srgb,var(--color-accent)_6%,var(--color-surface))] p-3.5 inset-ring-1 inset-ring-hairline/75 [[data-theme=dark]_&]:bg-[color-mix(in_srgb,var(--color-accent)_9%,var(--color-surface))]" data-testid={testId}>
       <div className="flex items-center gap-2">
         <span className="grow text-label font-semibold tracking-[.07em] text-accent-hi uppercase">{eyebrow}</span>
-        <button type="button" className="grid size-6 place-items-center rounded-lg text-muted outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/60" title={WORDS.cancel} aria-label={WORDS.cancel} onClick={onClose}>
+        <button type="button" className="grid size-6 place-items-center rounded-lg text-muted outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/60" title={closeLabel} aria-label={closeLabel} onClick={onClose}>
           <IconClose width={14} height={14} aria-hidden="true" />
         </button>
       </div>

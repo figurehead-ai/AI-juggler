@@ -12,6 +12,7 @@
 //! Code never writes or edits the answer (D-200): a check only says what
 //! doesn't match, and the model says it again.
 
+pub mod card;
 pub mod denied;
 pub mod done;
 pub mod grammar;
@@ -81,6 +82,16 @@ pub enum Class {
     /// The user's records said as Bot's ("I have 4 accounts"; a style
     /// note).
     Holdings,
+    /// 0.5.11: a card or a forget promised on a turn that shows no card
+    /// ([`card`]).
+    Unshown,
+    /// 0.5.11: a record that isn't a memory (an account, a session)
+    /// offered as what Bot would forget, on a turn that shows no card
+    /// ([`card`]).
+    NotMemory,
+    /// 0.5.11: a memory Bot keeps, quoted as what Bot would forget, on a
+    /// turn with no card and no `forget` call ([`card::quotes_kept`]).
+    KeptQuoted,
 }
 
 impl Class {
@@ -110,6 +121,9 @@ impl Class {
             Self::Training => "training",
             Self::AskedBack => "asked_back",
             Self::Holdings => "holdings",
+            Self::Unshown => "card_unshown",
+            Self::NotMemory => "forget_not_memory",
+            Self::KeptQuoted => "forget_kept_quoted",
         }
     }
 
@@ -619,6 +633,9 @@ pub fn fix_line(f: &Fault, denial_is_all: bool) -> String {
             format!("{q} speaks of things the user told you, but no line holds one.")
         }
         Class::Acting => format!("{q} says you will do something no tool did this turn ({d})."),
+        Class::Unshown => format!("{q}: {}", card::UNSHOWN_NOTE),
+        Class::NotMemory => format!("{q}: {}", card::NOT_MEMORY_NOTE),
+        Class::KeptQuoted => format!("{q}: {}", card::KEPT_NOTE),
         Class::Ability => format!(
             "{q} says you can do this, but the line given says how it is done: \u{201c}{d}\u{201d}."
         ),

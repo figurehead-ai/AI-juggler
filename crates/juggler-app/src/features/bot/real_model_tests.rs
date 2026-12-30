@@ -1454,3 +1454,6 @@ pub(super) fn cites_of(turn: &crate::features::bot::dto::BotTurnInfo) -> Vec<u32
         .map(|w| w.parts.iter().flat_map(|p| p.cites.clone()).collect())
         .unwrap_or_default()
 }
+
+#[path = "forget_real_model_tests.rs"]
+mod forget_real_model_tests;

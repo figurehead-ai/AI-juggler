@@ -336,6 +336,9 @@ impl super::Run<'_, '_> {
         self.steps
             .iter()
             .filter(|step| step.kind == Some(super::StepKind::Tool) && step.outcome == "ok")
+            // 0.5.11: a drafting step whose keep changes nothing backs no
+            // claim that it was done.
+            .filter(|step| !step.changed_nothing)
             .filter_map(|step| {
                 let tool = step.tool.clone()?;
                 let spec = self.cx.registry.specs().find(|spec| spec.name == tool);

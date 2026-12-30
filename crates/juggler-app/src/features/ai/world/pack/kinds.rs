@@ -606,6 +606,13 @@ pub const KINDS: &[NodeKind] = &[
     },
 ];
 
+/// 0.5.11: what a told memory goes by in English, the `memory` and `note`
+/// rows' word and plural: "your note about the api project" names a
+/// memory, not a project (the forget card's check, `judged::card`).
+pub const MEMORY_WORDS_EN: &[&str] = &["memory", "memories", "note", "notes"];
+/// [`MEMORY_WORDS_EN`] in German.
+pub const MEMORY_WORDS_DE: &[&str] = &["erinnerung", "erinnerungen", "notiz", "notizen"];
+
 /// The entity kinds a link between things may join.
 const ENTITIES: &[&str] = &[
     "user",

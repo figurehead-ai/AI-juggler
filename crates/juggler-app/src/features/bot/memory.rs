@@ -550,6 +550,23 @@ pub fn remember_lang(
     )
 }
 
+/// 0.5.11: what each kind the user tells about themselves is called, in
+/// each language Bot answers in (a label and its forms, lower case): its
+/// record's words are Bot's English sentence ("Your name is Rosa."), so a
+/// German ask ("vergiss meinen Namen") finds it only by these.
+pub const TOLD_LABELS: [(&str, &[(&str, &str)]); 2] = [
+    (NAME_KEY, &[("en", "name"), ("de", "name"), ("de", "namen")]),
+    (LANG_KEY, &[("en", "language"), ("de", "sprache")]),
+];
+
+/// The labels of the kind `key` is kept as (none for most).
+pub fn labels_of(key: &str) -> impl Iterator<Item = &'static str> {
+    TOLD_LABELS
+        .iter()
+        .filter(move |(told, _)| *told == key)
+        .flat_map(|(_, labels)| labels.iter().map(|(_, label)| *label))
+}
+
 /// 0.5.10 (Bot memory v2 §10a): the predicates the user's name and
 /// language are States of, on their own node (functional: a new one
 /// closes the old).

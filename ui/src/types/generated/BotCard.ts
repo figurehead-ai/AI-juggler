@@ -15,7 +15,15 @@ changes: Array<ReportPrefChange>,
  * Each change's setting name, code's words ("Reports only about
  * web-app").
  */
-labels: Array<string>, } | { "card": "setup", 
+labels: Array<string>, } | { "card": "forget", 
+/**
+ * The memories' keys, best match first.
+ */
+keys: Array<string>, 
+/**
+ * How many more matched (they are in What Bot remembers).
+ */
+more: number, } | { "card": "setup", 
 /**
  * The topic's id (`bot::setup::TOPICS`).
  */
