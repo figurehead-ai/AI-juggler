@@ -75,7 +75,7 @@ struct Case {
 
 fn start_of(pid: u32) -> i64 {
     let stop::Seen::Running(now) = stop::read_now(pid) else {
-        panic!("a running child is readable");
+        unreachable!("a running child is readable");
     };
     now.start_time
 }

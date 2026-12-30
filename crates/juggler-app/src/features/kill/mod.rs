@@ -942,7 +942,7 @@ mod verified_members_tests {
         let crate::features::processes::stop::Seen::Running(own_now) =
             crate::features::processes::stop::read_now(own)
         else {
-            panic!("this test's own process is readable");
+            unreachable!("this test's own process is readable");
         };
         let own_start = own_now.start_time;
         // Pids far above any real one: nothing runs there.
