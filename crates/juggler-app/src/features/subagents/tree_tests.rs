@@ -40,7 +40,7 @@ fn row<'a>(info: &'a SubagentsInfo, key: &str) -> &'a SubagentRowInfo {
         .items
         .iter()
         .find(|row| row.key == key)
-        .unwrap_or_else(|| panic!("{key} in {:?}", keys(&info.page.items)))
+        .unwrap_or_else(|| unreachable!("{key} in {:?}", keys(&info.page.items)))
 }
 
 /// A session started by the part at `parent`, in `state`.
