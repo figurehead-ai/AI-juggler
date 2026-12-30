@@ -98,7 +98,11 @@
             "crates/juggler-adapters/src/codex_usage.rs::the_windows_codex_names_are_read_as_measured",
             "crates/juggler-adapters/src/codex_usage.rs::null_or_odd_windows_are_left_out",
             "crates/juggler-app/tests/claude_limits_records.rs::the_cadence_keeps_every_account_fresh_and_counts_its_folders_together",
-            "crates/juggler-app/tests/claude_limits_records.rs::asking_claude_code_is_on_by_default_and_off_everywhere_when_turned_off"
+            "crates/juggler-app/tests/claude_limits_records.rs::asking_claude_code_is_on_by_default_and_off_everywhere_when_turned_off",
+            "crates/juggler-app/src/features/quota/probe_tests.rs::codex_waits_while_a_codex_has_its_folder_open",
+            "crates/juggler-app/src/features/quota/probe_tests.rs::codex_is_asked_while_no_codex_has_its_folder_open",
+            "crates/juggler-app/src/features/quota/probe_tests.rs::a_codex_whose_open_files_cant_be_read_counts_as_holding",
+            "crates/juggler-app/src/features/quota/probe_tests.rs::a_failed_process_listing_counts_as_holding"
           ]
         },
         {
@@ -154,7 +158,12 @@
             "crates/juggler-app/src/features/quota/app_launch_tests.rs::a_quit_that_fails_the_first_time_is_tried_again_and_logged",
             "crates/juggler-app/src/features/quota/app_launch_tests.rs::one_that_ended_on_its_own_is_not_quit",
             "crates/juggler-app/src/features/quota/app_launch_tests.rs::the_lid_is_read_from_ioreg",
-            "crates/juggler-app/src/features/quota/app_launch_tests.rs::off_means_off"
+            "crates/juggler-app/src/features/quota/app_launch_tests.rs::off_means_off",
+            "crates/juggler-app/src/features/quota/app_launch_tests.rs::a_failed_read_while_watching_never_counts_as_ended",
+            "crates/juggler-app/src/features/quota/app_launch_tests.rs::due_never_opens_a_profile_whose_running_cant_be_read",
+            "crates/juggler-app/src/features/quota/app_launch_tests.rs::the_app_open_at_exit_is_quit",
+            "crates/juggler-app/src/features/quota/app_launch_tests.rs::nothing_open_at_exit_does_nothing",
+            "crates/juggler-app/src/features/quota/app_launch_tests.rs::a_quit_at_exit_that_fails_is_asked_again"
           ]
         },
         {
