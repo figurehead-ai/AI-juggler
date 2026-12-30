@@ -425,7 +425,8 @@ fn watch_until(
         if back(mac.here()) {
             return end("user_returned");
         }
-        if mac.lives(pid, start) != Some(true) {
+        // A read that failed says nothing: it's looked at again.
+        if mac.lives(pid, start) == Some(false) {
             return if arrived() { "refreshed" } else { "no_change" };
         }
         if arrived() {
@@ -439,18 +440,34 @@ fn watch_until(
 }
 
 /// Quits our process `pid` (started at `start`) and checks that it ended:
-/// one that didn't is asked once more, and each miss is logged.
+/// one that didn't is asked once more, and each miss is logged. A read
+/// that failed is never taken as ended: it's read again, and one that
+/// still can't tell by [`ENDS`] isn't asked to quit, and says so.
 fn quit(mac: &dyn Watch, pid: u32, start: Option<i64>) {
     for attempt in 1..=2 {
-        if mac.lives(pid, start) != Some(true) {
-            return;
+        match known(mac, pid, start) {
+            Some(true) => {}
+            Some(false) => return,
+            None => {
+                tracing::warn!(
+                    attempt,
+                    "couldn't tell whether the app opened for a usage reading still runs, so it wasn't asked to quit"
+                );
+                return;
+            }
         }
         let asked = mac.quit(pid);
         let until = mac.now_ms().saturating_add(ms(ENDS));
-        while mac.lives(pid, start) == Some(true) && mac.now_ms() < until {
+        let ended = loop {
+            if mac.lives(pid, start) == Some(false) {
+                break true;
+            }
+            if mac.now_ms() >= until {
+                break false;
+            }
             mac.pause(LOOK);
-        }
-        if mac.lives(pid, start) != Some(true) {
+        };
+        if ended {
             if attempt > 1 {
                 tracing::info!("the app opened for a usage reading quit when asked again");
             }
@@ -467,6 +484,19 @@ fn quit(mac: &dyn Watch, pid: u32, start: Option<i64>) {
                 "the app opened for a usage reading didn't quit when asked"
             ),
         }
+    }
+}
+
+/// Whether our process `pid` (started at `start`) still runs, read again
+/// while a read fails, for up to [`ENDS`]; `None`: still not known.
+fn known(mac: &dyn Watch, pid: u32, start: Option<i64>) -> Option<bool> {
+    let until = mac.now_ms().saturating_add(ms(ENDS));
+    loop {
+        let lives = mac.lives(pid, start);
+        if lives.is_some() || mac.now_ms() >= until {
+            return lives;
+        }
+        mac.pause(LOOK);
     }
 }
 
@@ -556,9 +586,8 @@ pub fn due(
                     .instance_dir
                     .as_deref()
                     .or(place.given.as_deref())
-                    .is_some_and(|instance| {
-                        !mac.runs(hosts, &place.app_id, instance).unwrap_or(false)
-                    })
+                    // Not known is never "not running".
+                    .is_some_and(|instance| mac.runs(hosts, &place.app_id, instance) == Some(false))
         })?;
         Some(Planned {
             folder: folder.id.clone(),
@@ -696,10 +725,12 @@ impl Watch for System {
             .map(|app| (app.pid, app.start))
     }
     fn runs(&self, hosts: &HostRegistry, app_id: &str, instance: &Path) -> Option<bool> {
-        let Some(home) = juggler_platform::user::home() else {
-            return Some(true);
-        };
+        let home = juggler_platform::user::home()?;
         let table = crate::features::conversations::procs::table();
+        // A listing without this app in it failed: no look at what runs.
+        if !crate::features::conversations::procs::sees(&table, std::process::id()) {
+            return None;
+        }
         Some(
             crate::features::conversations::places::running_apps(&table, hosts, &home)
                 .iter()
@@ -707,7 +738,14 @@ impl Watch for System {
         )
     }
     fn lives(&self, pid: u32, start: Option<i64>) -> Option<bool> {
-        Some(Starter::alive(self, pid, start))
+        use crate::features::processes::stop::{Seen, read_now};
+        match read_now(pid) {
+            Seen::Running(now) => {
+                Some(!now.zombie && juggler_adapter::live::same_start(start, Some(now.start_time)))
+            }
+            Seen::Gone => Some(false),
+            Seen::Unread => None,
+        }
     }
 }
 

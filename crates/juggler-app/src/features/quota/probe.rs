@@ -221,13 +221,17 @@ fn must_wait(
 /// or its session server) holds a file in `folder` open now, by the
 /// process table (`table`) and each one's open files (`open_files`):
 /// never a process's environment (D-37). When it can't be told for a
-/// process, it counts as holding (never ask beside it).
+/// process, or the listing failed (this app isn't in it), it counts as
+/// holding (never ask beside it).
 fn held_by_tool(
     adapter: &dyn juggler_adapter::HarnessAdapter,
     folder: &std::path::Path,
     table: &crate::features::conversations::procs::Table,
     open_files: &dyn Fn(u32) -> Option<Vec<std::path::PathBuf>>,
 ) -> bool {
+    if !crate::features::conversations::procs::sees(table, std::process::id()) {
+        return true;
+    }
     let folder = folder
         .canonicalize()
         .unwrap_or_else(|_| folder.to_path_buf());
