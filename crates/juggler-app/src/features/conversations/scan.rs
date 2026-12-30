@@ -69,6 +69,18 @@ pub trait Os {
     fn blind(&self) -> bool {
         false
     }
+    /// Every process, or `None` when the listing failed: an empty or
+    /// partial table is then no look at the Mac, never "nothing runs".
+    fn table_read(&self) -> Option<Table> {
+        let table = self.table();
+        (!self.blind()).then_some(table)
+    }
+    /// Only these processes, or `None` when the listing failed. A pid that
+    /// is gone is simply absent from a read that worked.
+    fn some_read(&self, pids: &[u32]) -> Option<Table> {
+        let table = self.some(pids);
+        (!self.blind()).then_some(table)
+    }
 }
 
 /// The real OS: sysinfo for processes (no environments), `lsof` for a
@@ -88,6 +100,38 @@ impl Os for RealOs {
     fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>> {
         open_files(pid)
     }
+
+    /// AI Juggler always runs, so a whole table without its own process
+    /// is a listing that failed ([`super::procs::sees`]).
+    fn table_read(&self) -> Option<Table> {
+        let table = self.table();
+        super::procs::sees(&table, std::process::id()).then_some(table)
+    }
+
+    fn some_read(&self, pids: &[u32]) -> Option<Table> {
+        some_with_me(|asked| self.some(asked), pids)
+    }
+}
+
+/// [`Os::some_read`] on the Mac running this app: a read of a few pids
+/// can't tell a gone process from a failed listing by itself, so `read`
+/// is asked for AI Juggler's own process too ([`super::procs::sees`]). A
+/// read that doesn't find it failed (`None`); one that does says the
+/// others are gone.
+pub fn some_with_me(read: impl FnOnce(&[u32]) -> Table, pids: &[u32]) -> Option<Table> {
+    let me = std::process::id();
+    let mut asked = pids.to_vec();
+    if !asked.contains(&me) {
+        asked.push(me);
+    }
+    let mut table = read(&asked);
+    if !super::procs::sees(&table, me) {
+        return None;
+    }
+    if !pids.contains(&me) {
+        table.remove(&me);
+    }
+    Some(table)
 }
 
 /// The paths `pid` holds open, from `/usr/sbin/lsof` (names only), within
@@ -361,6 +405,13 @@ pub struct Scanner {
     remembered_files: HashMap<PathBuf, Cached<AppSession>>,
     /// The remembered records as last read, and at which listing.
     remembered_last: Option<(u32, Vec<AppEntry>)>,
+    /// The last look, which stands while the process listing fails.
+    last: LiveModel,
+    /// The listing has failed since the last read that worked (told once).
+    failing: bool,
+    /// A read has worked since the start: until one has, no look stands
+    /// ([`Scanner::has_read`]).
+    read: bool,
 }
 
 /// The desktop apps' record folders watched, and what the last listing
@@ -555,13 +606,24 @@ impl Scanner {
             || due(self.full_at, FULL_EVERY, now)
             || self.full_until.is_some_and(|until| now < until);
         if full {
-            self.table = os.table();
+            // A failed listing changes nothing: the last look stands, its
+            // apps and what servers hold included, and the next tick reads
+            // the whole table again.
+            let Some(table) = os.table_read() else {
+                self.fresh = true;
+                return self.failed();
+            };
+            self.table = table;
             self.full_at = Some(now);
             self.alive_at = Some(now);
             self.apps = Some(running_apps(&self.table, &hosts, home));
         }
         let sessions = self.watched_session_files(adapters, profiles, now);
-        self.refresh_pids(os, &sessions, now);
+        if !self.refresh_pids(os, &sessions, now) {
+            return self.failed();
+        }
+        self.failing = false;
+        self.read = true;
         // A pid counts only while its start time matches the file's.
         let found: Vec<Found> = sessions
             .into_iter()
@@ -596,7 +658,28 @@ impl Scanner {
             model.started = started_links(&every);
             model.archived = archived_of(&every);
         }
+        self.last.clone_from(&model);
         model
+    }
+
+    /// Whether a process listing has worked since the start. Until one
+    /// has, a tick's look is no look at the Mac (what it returns is empty
+    /// for want of a read, not because nothing runs).
+    #[must_use]
+    pub const fn has_read(&self) -> bool {
+        self.read
+    }
+
+    /// A tick whose process listing failed: the last look, told once
+    /// until a read works again.
+    fn failed(&mut self) -> LiveModel {
+        if !self.failing {
+            self.failing = true;
+            tracing::warn!(
+                "the process list couldn't be read: the last look at what is open stands"
+            );
+        }
+        self.last.clone()
     }
 
     /// The Apps the user has (desktop profiles, running or not) whose
@@ -705,8 +788,15 @@ impl Scanner {
     }
 
     /// New pids are read with their parent chains, pid by pid; known ones
-    /// every few seconds (gone ones leave, reused ones change).
-    fn refresh_pids(&mut self, os: &dyn Os, sessions: &[(Profile, LiveSession)], now: Instant) {
+    /// every few seconds (gone ones leave, reused ones change). `false`
+    /// when the liveness read failed: nothing leaves, and the next tick
+    /// reads again.
+    fn refresh_pids(
+        &mut self,
+        os: &dyn Os,
+        sessions: &[(Profile, LiveSession)],
+        now: Instant,
+    ) -> bool {
         let missing: Vec<u32> = sessions
             .iter()
             .filter_map(|(_, session)| session.pid)
@@ -716,9 +806,8 @@ impl Scanner {
             fill_chain(&mut self.table, pid, os);
         }
         if !due(self.alive_at, ALIVE_EVERY, now) {
-            return;
+            return true;
         }
-        self.alive_at = Some(now);
         let mut pids: Vec<u32> = sessions
             .iter()
             .filter_map(|(_, session)| session.pid)
@@ -726,7 +815,10 @@ impl Scanner {
         pids.extend(self.held.keys().map(|(pid, _)| *pid));
         pids.sort_unstable();
         pids.dedup();
-        let fresh = os.some(&pids);
+        let Some(fresh) = os.some_read(&pids) else {
+            return false;
+        };
+        self.alive_at = Some(now);
         for pid in pids {
             match fresh.get(&pid) {
                 Some(process) => {
@@ -737,6 +829,7 @@ impl Scanner {
                 }
             }
         }
+        true
     }
 
     /// The apps' own session state, for each running instance. With file
