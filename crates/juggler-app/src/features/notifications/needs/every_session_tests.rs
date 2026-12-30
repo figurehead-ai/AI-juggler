@@ -736,12 +736,23 @@ fn one_accounts_limit_on_two_or_more_sessions_is_one_line() {
                 "{app:?}: its own row"
             );
         }
+        // Bot holds each session as its own record, and its needs part
+        // says their one cause in one sentence naming them.
         let reads = crate::features::bot::tools::app_reads::AppReads::new(&lab.state, lab.now);
         let bot_limits = crate::features::bot::tools::count::needing(&reads, false)
             .into_iter()
             .filter(|row| row.state == Some(BotState::Limit))
             .count();
-        assert_eq!(bot_limits, 1, "{app:?}: Bot's needs list, one line");
+        assert_eq!(bot_limits, ids.len(), "{app:?}: Bot's records");
+        let part = crate::features::bot::tools::count::needs_line(&reads, false).unwrap();
+        assert_eq!(
+            part.matches("out of usage").count(),
+            1,
+            "{app:?}: one sentence: {part}"
+        );
+        for name in names {
+            assert!(part.contains(name), "{app:?}: names {name}: {part}");
+        }
     }
 }
 
