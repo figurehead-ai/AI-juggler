@@ -393,10 +393,13 @@ fn may_start_now(mac: &dyn Watch) -> bool {
 #[cfg(aij_dev_identity)]
 fn dev_lab_allows(place: &crate::features::places::book::KnownPlace) -> bool {
     let id = crate::features::places::book::place_id(&place.app_id, place.instance_dir.as_deref());
-    crate::features::reports::notes::dev_lab::allows_in(
-        std::env::var("AIJ_USAGE_LAB_APPS").ok().as_deref(),
-        Some(id.as_str()),
-    )
+    // A unit test names its lab's profiles itself, on its own thread, and
+    // never through the environment.
+    #[cfg(test)]
+    let list = tests::lab_list();
+    #[cfg(not(test))]
+    let list = std::env::var("AIJ_USAGE_LAB_APPS").ok();
+    crate::features::reports::notes::dev_lab::allows_in(list.as_deref(), Some(id.as_str()))
 }
 
 /// A shipped edition's build: every profile the rules allow.
@@ -408,20 +411,36 @@ const fn dev_lab_allows(_place: &crate::features::places::book::KnownPlace) -> b
 /// The cadence's turn (the probe's pass, when no probe run is due): the
 /// launch [`due`] names, on its own thread, one at a time.
 pub(crate) fn tick(state: &Arc<AppState>, folders: &[super::probe::Weighed], now_ms: i64) {
+    let mac = Arc::new(System {
+        state: Arc::clone(state),
+    });
+    tick_on(
+        state,
+        folders,
+        now_ms,
+        HostRegistry::of(&state.registry),
+        mac,
+    );
+}
+
+/// [`tick`] on the Mac `mac` (the tests' scripted one).
+fn tick_on<M: Watch + 'static>(
+    state: &Arc<AppState>,
+    folders: &[super::probe::Weighed],
+    now_ms: i64,
+    hosts: HostRegistry,
+    mac: Arc<M>,
+) {
     if !on(state) || LAUNCHING.load(Ordering::Acquire) {
         return;
     }
-    let hosts = HostRegistry::of(&state.registry);
-    let mac = System {
-        state: Arc::clone(state),
-    };
-    let Some(plan) = due(state, folders, now_ms, &hosts, &mac) else {
+    let Some(plan) = due(state, folders, now_ms, &hosts, mac.as_ref()) else {
         return;
     };
     LAUNCHING.store(true, Ordering::Release);
     let state = Arc::clone(state);
     std::thread::spawn(move || {
-        launch(&state, &plan, &hosts, &mac);
+        launch(&state, &plan, &hosts, mac.as_ref());
         LAUNCHING.store(false, Ordering::Release);
     });
 }

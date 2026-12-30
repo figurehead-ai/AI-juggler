@@ -5,6 +5,18 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::*;
 
+thread_local! {
+    /// The lab list this thread's test set ([`lab_list`]).
+    static LAB: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The lab list a Dev build's gate reads in a unit test: the one this
+/// thread's test set, else none (as with no list).
+#[cfg_attr(not(aij_dev_identity), allow(dead_code))]
+pub(super) fn lab_list() -> Option<String> {
+    LAB.with(|lab| lab.borrow().clone())
+}
+
 /// A scripted Mac: who is at it at each look, and what was quit.
 struct Script {
     /// From which look on the user is back.
