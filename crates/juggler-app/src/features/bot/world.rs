@@ -744,15 +744,21 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         .collect();
     mark_sign_ins(state, &mut accounts, &rows, now_ms);
     // 0.5.7 (P2, must 5 and 10: "billing-migration out until 3:10 PM"):
-    // a session out of usage is back when its Account's fullest window
-    // resets.
+    // a session out of usage is back when its record's window resets,
+    // else when its Account's fullest window does.
     for (session, row) in sessions.iter_mut().zip(&rows) {
         if session.state == Some(BotState::Limit) {
             session.resets_at_ms = row
-                .account_id
-                .as_deref()
-                .and_then(|id| accounts.iter().find(|a| a.folders.iter().any(|f| f == id)))
-                .and_then(|account| back_at(account, now_ms));
+                .quota
+                .as_ref()
+                .and_then(|quota| quota.resets_at_ms)
+                .filter(|at| *at > now_ms)
+                .or_else(|| {
+                    row.account_id
+                        .as_deref()
+                        .and_then(|id| accounts.iter().find(|a| a.folders.iter().any(|f| f == id)))
+                        .and_then(|account| back_at(account, now_ms))
+                });
         }
     }
     Ok(World {

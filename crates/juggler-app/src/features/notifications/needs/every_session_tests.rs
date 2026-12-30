@@ -1335,7 +1335,7 @@ fn bots_request_says_each_sessions_need() {
             .sessions
             .iter()
             .find(|row| row.id.ends_with(id))
-            .unwrap_or_else(|| panic!("{id} is in Bot's records"));
+            .unwrap_or_else(|| unreachable!("{id} is in Bot's records"));
         let line = crate::features::bot::agent::prompt::row_line("r1", row, lab.now, 0);
         println!("{line}");
         (row.need, line)
