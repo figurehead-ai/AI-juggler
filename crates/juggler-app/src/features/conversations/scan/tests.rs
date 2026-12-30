@@ -721,16 +721,23 @@ fn endings(looks: &[&LiveModel]) -> usize {
         .count()
 }
 
-/// A process listing that fails gives an empty table: that is no look at
-/// the Mac, never "nothing runs". The whole-table read and the liveness
-/// read both keep what was open, so no ending is told.
-#[test]
-fn a_failed_listing_keeps_every_session_open_and_tells_no_end() {
+/// [`one_session`], looked at once by a new scanner: the lab, its Mac,
+/// the scanner, when it looked, and what it saw (the one session).
+fn one_session_seen() -> (Lab, FakeOs, Scanner, Instant, LiveModel) {
     let (lab, os) = one_session();
     let mut scanner = Scanner::default();
     let start = Instant::now();
     let before = lab.tick(&mut scanner, &os, start);
     assert_eq!(before.entries.len(), 1);
+    (lab, os, scanner, start, before)
+}
+
+/// A process listing that fails gives an empty table: that is no look at
+/// the Mac, never "nothing runs". The whole-table read and the liveness
+/// read both keep what was open, so no ending is told.
+#[test]
+fn a_failed_listing_keeps_every_session_open_and_tells_no_end() {
+    let (lab, os, mut scanner, start, before) = one_session_seen();
     os.fails(true);
     let whole = lab.tick(&mut scanner, &os, start + FULL_EVERY);
     assert_eq!(
@@ -746,11 +753,7 @@ fn a_failed_listing_keeps_every_session_open_and_tells_no_end() {
 /// check, as before.
 #[test]
 fn a_real_exit_still_ends_within_the_liveness_check() {
-    let (lab, os) = one_session();
-    let mut scanner = Scanner::default();
-    let start = Instant::now();
-    let before = lab.tick(&mut scanner, &os, start);
-    assert_eq!(before.entries.len(), 1);
+    let (lab, os, mut scanner, start, before) = one_session_seen();
     os.table.lock().unwrap().remove(&12);
     let after = lab.tick(&mut scanner, &os, start + ALIVE_EVERY);
     assert!(after.entries.is_empty());
@@ -761,10 +764,7 @@ fn a_real_exit_still_ends_within_the_liveness_check() {
 /// once, at the good read, and stays ended.
 #[test]
 fn a_failed_listing_then_a_good_one_without_the_session_ends_it_once() {
-    let (lab, os) = one_session();
-    let mut scanner = Scanner::default();
-    let start = Instant::now();
-    let before = lab.tick(&mut scanner, &os, start);
+    let (lab, os, mut scanner, start, before) = one_session_seen();
     os.fails(true);
     let failed = lab.tick(&mut scanner, &os, start + FULL_EVERY);
     assert_eq!(failed.entries, before.entries);
