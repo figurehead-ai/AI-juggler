@@ -288,6 +288,25 @@ fn the_lid_is_read_from_ioreg() {
     assert!(!clamshell_closed(""));
 }
 
+/// An `ioreg` that didn't run, or ran and failed, can't tell: counted as
+/// a closed lid, so nothing opens.
+#[test]
+fn an_ioreg_that_fails_counts_as_a_closed_lid() {
+    let closed = "    |   \"AppleClamshellState\" = Yes\n";
+    assert!(lid_says_closed(None), "didn't run");
+    assert!(lid_says_closed(Some((false, ""))), "ran and failed");
+    assert!(lid_says_closed(Some((true, closed))));
+    assert!(!lid_says_closed(Some((true, ""))), "no lid, or open");
+}
+
+/// The battery that can't be read counts as low: nothing opens.
+#[test]
+fn a_battery_that_cant_be_read_means_not_now() {
+    assert_eq!(battery_not_now(Some(false)), None);
+    assert_eq!(battery_not_now(Some(true)), Some("the battery is low"));
+    assert_eq!(battery_not_now(None), Some("the battery can't be read"));
+}
+
 /// D-197's lab guard: a Dev-identity build (a test build is one) opens no
 /// Claude app profile for a usage reading unless the lab's list names it,
 /// so a Dev walk on the real HOME never opens the user's own profiles.

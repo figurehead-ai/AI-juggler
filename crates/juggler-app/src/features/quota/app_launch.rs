@@ -691,8 +691,15 @@ impl Starter for System {
 
 impl Watch for System {
     fn not_now(&self) -> Option<&'static str> {
-        if crate::features::schedule::idle::facts(&self.state).battery_low {
-            return Some("the battery is low");
+        let battery_low = self
+            .state
+            .machine
+            .lock()
+            .ok()
+            .and_then(|watch| watch.sampler.snapshot().power)
+            .map(|power| power.battery_low);
+        if let Some(why) = battery_not_now(battery_low) {
+            return Some(why);
         }
         if lid_closed() {
             return Some("the lid is closed");
@@ -749,16 +756,40 @@ impl Watch for System {
     }
 }
 
+/// Why the battery says not now: the low-battery warning shows, or the
+/// battery can't be read (`battery_low` is `None`: not sampled yet), which
+/// counts as low.
+fn battery_not_now(battery_low: Option<bool>) -> Option<&'static str> {
+    match battery_low {
+        Some(false) => None,
+        Some(true) => Some("the battery is low"),
+        None => Some("the battery can't be read"),
+    }
+}
+
 /// Whether the Mac's lid is closed (`ioreg`'s `AppleClamshellState`);
 /// can't tell counts as closed.
 fn lid_closed() -> bool {
-    let Ok(out) = juggler_adapter::process::helper("/usr/sbin/ioreg")
+    let out = juggler_adapter::process::helper("/usr/sbin/ioreg")
         .args(["-r", "-k", "AppleClamshellState", "-d", "1"])
-        .output()
-    else {
-        return true;
-    };
-    clamshell_closed(&String::from_utf8_lossy(&out.stdout))
+        .output();
+    match out {
+        Ok(out) => lid_says_closed(Some((
+            out.status.success(),
+            &String::from_utf8_lossy(&out.stdout),
+        ))),
+        Err(_) => lid_says_closed(None),
+    }
+}
+
+/// Whether `ioreg`'s read (whether it succeeded, and its listing) says the
+/// lid is closed: one that didn't run (`None`) or failed can't tell, and
+/// counts as closed.
+fn lid_says_closed(read: Option<(bool, &str)>) -> bool {
+    match read {
+        Some((true, listing)) => clamshell_closed(listing),
+        _ => true,
+    }
 }
 
 /// `true` when `ioreg`'s listing says `"AppleClamshellState" = Yes`.
