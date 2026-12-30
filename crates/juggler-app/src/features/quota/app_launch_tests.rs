@@ -6,13 +6,14 @@ use std::sync::atomic::{AtomicI64, AtomicU32, Ordering};
 use super::*;
 
 thread_local! {
-    /// The lab list this thread's test set ([`lab_list`]).
+    /// The lab list this thread's test set, read by `lab_list`.
     static LAB: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The lab list a Dev build's gate reads in a unit test: the one this
-/// thread's test set, else none (as with no list).
-#[cfg_attr(not(aij_dev_identity), allow(dead_code))]
+/// thread's test set, else none (as with no list). Only a Dev build has
+/// that gate; elsewhere every profile is allowed and nothing reads it.
+#[cfg(aij_dev_identity)]
 pub(super) fn lab_list() -> Option<String> {
     LAB.with(|lab| lab.borrow().clone())
 }
