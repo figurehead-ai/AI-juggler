@@ -48,11 +48,23 @@ if [[ "${1:-}" = "--selftest" ]]; then
   fi
   ( cd "$scratch/b" && env -u AIJ_HEAVY_HELD AIJ_TARGET_TAKEOVER=1 CARGO_TARGET_DIR="$scratch/shared" bash "$self" true ) 2>/dev/null \
     || { echo "heavy.sh selftest: FAIL (a takeover was refused)"; exit 1; }
+  # Unset, the target is the checkout's own at its top level, wherever in
+  # it the run starts: a run from ui/ makes no ui/target.
+  mkdir -p "$scratch/c/ui"
+  git -C "$scratch/c" init -q
+  ( cd "$scratch/c/ui" && env -u AIJ_HEAVY_HELD -u CARGO_TARGET_DIR bash "$self" true ) \
+    || { echo "heavy.sh selftest: FAIL (a run from a subfolder was refused)"; exit 1; }
+  if [[ -e "$scratch/c/ui/target" || ! -d "$scratch/c/target" ]]; then
+    echo "heavy.sh selftest: FAIL (a run from a subfolder made a target there, not at the top)"; exit 1
+  fi
   echo "heavy.sh selftest: OK"
   exit 0
 fi
 
-target="${CARGO_TARGET_DIR:-$(pwd)/target}"
+here="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+# Unset, the checkout's own target at its top level, wherever in it the
+# run starts (one run from ui/ made a stray ui/target); outside git, here.
+target="${CARGO_TARGET_DIR:-${here:-$(pwd)}/target}"
 mkdir -p "$target"
 # 2026-12-03: a target belongs to one checkout at a time. Twice in a day a
 # temporary checkout of another commit built into the shared target (r05):
@@ -63,7 +75,6 @@ mkdir -p "$target"
 # same branch moved to a new worktree) sets AIJ_TARGET_TAKEOVER=1, which
 # says so and moves the ownership. A temporary checkout uses its own
 # CARGO_TARGET_DIR instead (AIJuggler-shared-target/<name>, deleted after).
-here="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [[ -n "$here" ]]; then
   owner_file="$target/.aij-owner"
   owner="$(cat "$owner_file" 2>/dev/null || true)"
