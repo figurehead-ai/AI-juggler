@@ -94,3 +94,12 @@ fn a_tool_that_needs_no_free_folder_never_waits() {
         &open_files(inside(&home))
     ));
 }
+
+/// A process listing that failed (empty: this app isn't in it) is no look
+/// at what holds the folder: Codex waits. Red until the wait reads it as
+/// not known, as the live look does (`procs::sees`).
+#[test]
+fn a_failed_process_listing_counts_as_holding() {
+    let (_dir, home) = folder();
+    assert!(must_wait(&codex(), &home, &Table::new(), &open_files(None)));
+}
