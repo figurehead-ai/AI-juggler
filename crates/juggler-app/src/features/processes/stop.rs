@@ -672,4 +672,98 @@ mod tests {
         assert_eq!(check(99, &facts()), Err(refusal::OWN), "AI Juggler itself");
         assert_eq!(check(1, &facts()), Err(refusal::OWN), "launchd");
     }
+
+    /// Pids far above any real one: nothing runs there.
+    const ROOT: u32 = 4_100_001;
+    const LEFT: u32 = 4_100_002;
+
+    /// An app state whose store holds a closed session's own process
+    /// ([`ROOT`], started at 900) and a process it left ([`LEFT`], a
+    /// `node` started at 1,000), sighted in this boot.
+    fn sighted() -> (tempfile::TempDir, Arc<AppState>) {
+        let dir = tempfile::tempdir().unwrap();
+        let state = Arc::new(AppState::init(dir.path().join("data")).unwrap());
+        let boot_id = state.ledger.boot_id().to_owned();
+        let mut root = sighting(true);
+        root.pid = ROOT;
+        root.start_time = 900;
+        root.exe_name = "claude".into();
+        let mut left = sighting(false);
+        left.pid = LEFT;
+        left.parent_pid = Some(ROOT);
+        for one in [&mut root, &mut left] {
+            one.boot_id.clone_from(&boot_id);
+        }
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .sightings()
+            .record(&[root, left])
+            .unwrap();
+        (dir, state)
+    }
+
+    fn running(start_time: i64, exe: &str) -> Seen {
+        Seen::Running(Now {
+            start_time,
+            exe: Some(exe.into()),
+            name: exe.rsplit('/').next().unwrap_or(exe).into(),
+            zombie: false,
+        })
+    }
+
+    /// The left process runs as sighted; its session's own process is
+    /// read as `root`.
+    fn verdict(state: &Arc<AppState>, root: Seen, left: Seen) -> Result<(), &'static str> {
+        let read = move |pid: u32| match pid {
+            ROOT => root.clone(),
+            LEFT => left.clone(),
+            _ => Seen::Gone,
+        };
+        check(LEFT, &facts_with(state, LEFT, Some(1_000), &read))
+    }
+
+    /// A session's own process that couldn't be read is taken as still
+    /// running, so no stop goes ahead: Tier 1's (`cleanup::observed`) and
+    /// the user's click ([`execute`], and its verify sheet) both decide by
+    /// this check.
+    #[test]
+    fn an_unreadable_session_process_counts_as_running_and_refuses_the_stop() {
+        let (_dir, state) = sighted();
+        assert_eq!(
+            verdict(&state, Seen::Unread, running(1_000, "/usr/local/bin/node")),
+            Err(refusal::SESSION_RUNS)
+        );
+    }
+
+    /// A session's own process that the read found gone still lets the
+    /// stop go ahead.
+    #[test]
+    fn a_session_process_really_gone_still_allows_the_stop() {
+        let (_dir, state) = sighted();
+        assert_eq!(
+            verdict(&state, Seen::Gone, running(1_000, "/usr/local/bin/node")),
+            Ok(())
+        );
+        assert_eq!(
+            verdict(
+                &state,
+                running(901, "/usr/local/bin/claude"),
+                running(1_000, "/usr/local/bin/node")
+            ),
+            Ok(()),
+            "its pid reused by another process: it has ended"
+        );
+    }
+
+    /// A process that couldn't be read is never stopped and never said
+    /// to have ended.
+    #[test]
+    fn an_unreadable_process_is_refused_and_never_called_ended() {
+        let (_dir, state) = sighted();
+        let verdict = verdict(&state, Seen::Gone, Seen::Unread);
+        assert!(verdict.is_err(), "no stop without a read");
+        assert_ne!(verdict, Err(refusal::GONE), "it may still run");
+    }
 }

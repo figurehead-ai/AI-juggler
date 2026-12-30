@@ -776,3 +776,104 @@ fn a_failed_listing_then_a_good_one_without_the_session_ends_it_once() {
     assert!(again.entries.is_empty());
     assert_eq!(endings(&[&before, &failed, &good, &again]), 1);
 }
+
+/// The first look since AI Juggler started tells nothing of what was
+/// open all along. A first listing that fails is no look: the first good
+/// one is the first, so a session open all along is never told as
+/// started. Over the live thread's own path (`live_look_now`), the
+/// index, the watches and their notices; only the process table is
+/// scripted, and only the lab's folders are read.
+#[test]
+fn a_failed_first_listing_then_a_good_one_tells_no_session_as_started() {
+    use crate::features::watches::conditions::Registry;
+    use crate::features::watches::model::{
+        Condition, Lifetime, Matching, Watch, WatchId, WatchTarget,
+    };
+    use crate::features::watches::store::{Origin, WatchStore};
+
+    let mut lab = Lab::new();
+    let state = crate::test_support::claude_state(lab.home.path(), true);
+    lab.profile = lab.home.path().join("work");
+    let os = FakeOs::default();
+    lab.desktop(&os, 12, STARTED);
+    pid_file(&lab.profile, 12, "s-1", "idle", "local_a");
+    let now = crate::commands::now_millis();
+    crate::test_support::outside_conversation(
+        &state,
+        ("acct-work", juggler_adapters::CLAUDE_CODE_ID),
+        "s-1",
+        "Tidy the release notes",
+        lab.home.path(),
+        now - 30_000,
+    );
+    // The index was read whole: a look after the first tells what changed.
+    state
+        .conversations
+        .first_done
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    // The folders the live view reads: the lab's alone.
+    let stamp = crate::features::relations::stored_now(&state)
+        .ok()
+        .map(|stamps| stamps.folders);
+    *state.conversations.profiles.lock().unwrap() = Some((Instant::now(), stamp, lab.profiles()));
+    // Two watches: any session that starts, and this one ending.
+    let session = crate::features::sessions::seen::source_key("acct-work", "s-1");
+    {
+        let storage = state.storage.lock().unwrap();
+        let registry = Registry::shipped();
+        let writers = juggler_core::storage::memory::Writers::for_tests();
+        for (id, target, code) in [
+            ("w-5a", WatchTarget::Any, "starts"),
+            ("w-e4", WatchTarget::Session(session.clone()), "ends"),
+        ] {
+            let watch = Watch {
+                id: WatchId(id.into()),
+                targets: vec![target],
+                matching: Matching::Each,
+                conditions: vec![Condition {
+                    code: code.into(),
+                    param: None,
+                }],
+                lifetime: Lifetime::Once,
+                paused: false,
+                even_in_quiet_hours: true,
+                created_ms: now - 60_000,
+            };
+            WatchStore::new(&storage, &registry)
+                .create(
+                    &writers.watches,
+                    &crate::features::ai::memory::RedactionSecrets,
+                    &watch,
+                    &Origin::WatchesView,
+                    now - 60_000,
+                )
+                .unwrap();
+        }
+    }
+    let look = || super::super::live_look_now(&state, &os, lab.home.path()).unwrap();
+    os.fails(true);
+    look();
+    os.fails(false);
+    // Open all along.
+    look();
+    // It closes: told, after anything the looks before told.
+    os.table.lock().unwrap().remove(&12);
+    look();
+    let told = |prefix: &str| -> i64 {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .raw_conn()
+            .query_row(
+                "SELECT COUNT(*) FROM notices WHERE kind = 'watch' AND key LIKE ?1",
+                [format!("watch:{prefix}:%")],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let waited = Instant::now();
+    while told("w-e4") == 0 && waited.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(told("w-e4"), 1, "its close is told");
+    assert_eq!(told("w-5a"), 0, "open all along: never told as started");
+}
