@@ -1,5 +1,7 @@
 # E38 — AI jobs through one router, and Chat (read-only) (0.5, D-121)
 
+> **Working on Bot? Read [How we make Bot better](../design/bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 > Source: the maintainer, 2026-11-16: "not every model needs to be used for
 > everything… Mac models if available could be used for summarization, and
 > querying about things, while maybe more powerful model enable bot

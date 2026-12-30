@@ -1,5 +1,7 @@
 # Bot briefings: reasoned per-project reports (0.5.9 headline)
 
+> **Working on Bot? Read [How we make Bot better](bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 > Status: APPROVED by the coordinator with changes, 2026-12-11 (D-196 for the progress note). The maintainer's vision (2026-12-10):
 > a report reads like a colleague's briefing, grouped per project over a stated window, saying
 > where each project stands against its goal and what the user must decide, with a link to each

@@ -1,5 +1,7 @@
 # Task Catalog — All Tasks (generated from epic files, verify with grep)\n| AJ-E2326 | One conversation open in two places is seen and said: both live places shown, a notice with one click to stop ours, and a continued session says where it came from | E23-session-runtime.md | P0 | M | AJ-E2315, AJ-E2317 |
 
+> **Every task about Bot or AI follows [How we make Bot better](../design/bot-strategy.md) (D-203, D-204).** A task that asks for code to check, block or change what Bot answers is done without that part.
+
 | ID | Title | Epic file | Pri | Effort | Depends |
 |---|---|---|---|---|---|
 | AJ-E101 | ADR-0008 terminology charter and rename freeze | E1-terminology-and-naming.md | P0 | S | — |

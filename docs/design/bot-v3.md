@@ -1,5 +1,7 @@
 # Bot v3: the design from the five-angle review
 
+> **Working on Bot? Read [How we make Bot better](bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 **Status:** approved by the maintainer on 2026-12-18 (D-200). It builds out the north star (`bot-north-star.md`) in three phases, each slice its own pull request to main, measured on the gate (§3.8) before and after.
 
 
@@ -93,12 +95,12 @@ About 5,500 lines of code-written "about Bot" sections live outside the graph, w
 
 ## 2. Principles of the design
 
-1. **The model writes every answer.** Code supplies data, checks claims and shows records. It never writes prose for the model to recite, and never replaces the model's answer.
+1. **The model writes every answer.** Code supplies data and shows records. It never writes prose for the model to recite, and never checks, refuses, sends back or replaces the model's answer ([the golden rule](bot-north-star.md#the-golden-rule)).
 2. **Context is data, not sentences.** Facts are structured fields (`times=9:00,13:00,18:00 days=every change_by=tell Bot`), never finished answer sentences and never `"; "` chains.
 3. **One graph.** Everything Bot knows is a world-model node with a resolver, links and a reasoning question: the user's world, and Bot's own features, settings, screens, reports, guide and FAQ.
 4. **Core memory is always there.** A real `<user>` block is present on every turn and never stripped. Retrieval fills whatever room is left, as much as it can use.
 5. **Memory fills from what actually happens.** Every notice kind and every user act becomes an event, and patterns, preferences and facts are derived from them. Failures are logged with reasons.
-6. **Narrow tools and fix-it errors.** Five tools with unambiguous arguments. A refused draft gets a specific fix-it note, with up to two redrafts.
+6. **Narrow tools.** Five tools with unambiguous arguments. A call a tool can't run comes back with what was wrong with its arguments.
 7. **The gate gates.** Every must-pass row is scored, on long-running data as well as personas, for facts, forbidden claims and readability. Machine verdicts only. The installed Nightly is checked too.
 
 ---
@@ -171,20 +173,14 @@ The budgets are per window: this is the 4K row, and larger windows scale up (§6
 - Error results say how to fix the call.
 - Small engines use guided JSON `{answer, cites[]}`. The prose is always the model's.
 
-### 3.6 Loop and checks
+### 3.6 The loop
 
-- **Hard checks stay:** secrets, numbers or names not in context, counts, and denying a memory or feature that the context holds.
-- **The other classes fold into a single fix-it note** that names the offending sentence. Up to **2 redrafts**.
-- **The readability check (already in `fix/bot-answer-shape`) stays:** answer first, short bullets, no `"; "` runs. The model rewrites its own text.
-- **The last resort** is the linked records under one neutral lead line, for example "Here's what I found:". Never code prose, never a blind call.
-- **Refusal or note: the redraft test** (the reviewer's kept-checks ruling, 2026-12-23). For each check, ask: *if every redraft repeats the fault, is the user better off with the draft or with the ending?*
-  - **The ending is better: a refusal.** The draft is false and the user would act on it. Examples: a state or share its record contradicts, a reset on another day, room claimed on a full window, a lead-in with nothing after it, a time untold after one was said, or a refusal the run never had.
-  - **The draft is better: a note.** It's sent back once with the sentence named and what's wrong; if every redraft repeats it, it ships as written. Examples: bare names that name a record, a question back before an answer, a disclaimer lead before the value, other talk of Bot's own steps, a citation mark ("(1)"), or an asked account with no row to show.
-  - **A link follows the words.** A sentence that names one record while citing another of the same kind links, and is checked against, the record it names (`cite_moved` in the debug log).
-- **Labels reflect the grounding:**
-  - "From your records" when records are cited;
-  - "From what Bot knows" for the user block, memory, features or guide;
-  - "Bot's own answer" only when no context was used.
+> Replaced on 2026-12-30 by the [golden rule](bot-north-star.md#the-golden-rule) (D-203). This section used to define checks on the model's answer. They are removed, not moved.
+
+- **The model's answer is shown as it wrote it.** No code checks, refuses, sends back, rewrites or swaps it.
+- **The loop goes on only when the model asks for it:** it calls a tool, reads the result, and answers.
+- **Around the answer, code only** masks secrets, links the records it names, lays out its words, and handles a reply that is empty, failed or cut off. A step that was cut off is asked for once more.
+- **A wrong answer is fixed by what the model was given:** context, world model, memory, tools and reasoning questions.
 
 ### 3.7 Reasoning questions, answered
 
@@ -192,7 +188,12 @@ The budgets are per window: this is the 4K row, and larger windows scale up (§6
 - A structured `checks` field in the draft answers them from context, on every engine. The answers appear in "What Bot looked at" and feed back as facts. They never choose the answer.
 - Each failed must-pass or maintainer case adds a stored question on the node that failed, with its provenance. Dreaming prunes questions that are never used.
 
+**Guidelines are found the same way (D-204).** How to behave and how to format an answer are guideline nodes in the graph, linked to the kinds and the sorts of request they apply to. They are found by meaning with everything else and arrive when they apply. A short core (who Bot is, the user's language, how tools are called) is sent every time; the rest is not one long fixed prompt.
+
 ### 3.8 The gate
+
+> **Changed by D-204 (2026-12-30).** Testing judges answers and tells us which knob to turn. It isn't part of the engine, and an imperfect answer doesn't hold a release once everything designed is built and the log shows the right context, guidelines and tools reached the model. Verdicts come from AI models or people reasoning over the answer and its log, not from code.
+
 
 1. **Every must-pass row is scored** (1–87 and V1–V7). A coverage check by code fails the run on any unscored row.
 2. **Two data states per row:** its persona, and a **long-running fixture**: weeks of sessions, 30–100 memories across tiers, a name, reports with skips, and non-default schedules. The fixture is generated, never copied from real data.
@@ -230,7 +231,7 @@ Today the recommender (`ai/service.rs:199`, `ai/models/recommend.rs`) picks Appl
 
 | Phase | Contents | Exit test |
 |---|---|---|
-| **1: stop the bleeding** (next 1–2 Nightlies) | 3.1 budget and `<user>` block; remove every code-written answer and fallback and "My memory is empty"; facts as fields; 3.4 retrieval reaches the user; 3.6 checks and labels; 3.8 items 1–4, 8 and 9; the post-Nightly check (3.8.7) | #42, #2, #66 and all complaint rows pass on the long-running fixture and on the installed Nightly |
+| **1: stop the bleeding** (next 1–2 Nightlies) | 3.1 budget and `<user>` block; remove every code-written answer and fallback and "My memory is empty"; facts as fields; 3.4 retrieval reaches the user; 3.6 the loop (no checks on answers, D-203); 3.8 items 1–4, 8 and 9; the post-Nightly check (3.8.7) | #42, #2, #66 and all complaint rows pass on the long-running fixture and on the installed Nightly |
 | **2: memory fills, a smart engine choice** | 3.3 in full; aliveness counts; 3.10 detection and recommendation with the larger local models, measured on the gate | on the maintainer's install, after a few days of use, Events, Patterns and preferences grow from real activity; reflect and rate show no silent failures |
 | **3: one graph, opt-in cloud engines** | 3.2 new kinds and the retirement of the code sections; 3.5 five tools; 3.7 answered and grown questions; 3.8 items 5–6; 3.10 Claude, Codex and API engines through their sanctioned routes | the full must-pass set on both data states, pass^k on paraphrases, no regressions pairwise |
 
@@ -258,29 +259,5 @@ Question 1's design check (try 2's debug logs, 35 designed parts on its path) fo
 5. **"Decided by meaning":** the user node is always a seed. It gets a description of its own in the meaning scores, since nothing there stood for the user (every about-me wording measured nearest to "needs"). Meaning sets its weight.
 6. **§3.4's memory topic against §3.2:** §3.2 wins. The memory text section is retired. The named items stay, coming from the graph's own nodes through resolvers.
 7. **"Nothing is compacted"** stays true of what is sent now. The sitting rule is a rule about old answers: an answer from an older sitting, or to the same question asked again, is left out of the conversation part. The debug log says so, with the reason.
-8. **Labels go by what the answer used and cites**, not by what was present in the request. A block that was present but not used doesn't make an answer "From what Bot knows".
-
-9. **§3.6's two tiers, as built** (`crates/juggler-app/src/features/bot/agent/judged/`). One record of what a step was given and one reader (sentences, figures, frames, names) serve every check. The grammar each check reads is data per language, beside the thing it describes: an act tool's done and will words sit beside the tool, and the nouns that name the user's memory as a whole sit on the user node's kind.
-   - **Hard** (2 redrafts, then the last resort): a secret; a figure, name or count that nothing given holds; denying what the context holds; claiming that Bot did something this turn that no tool did. The last one is added to §3.6's list because it is a false claim the user would act on ("I've set a watch", and no watch exists).
-   - **Note** (every other class, folded into one fix-it note per draft, 2 redrafts, then the draft ships): each note quotes the sentence and the given line. Notes never lead to the last resort.
-   - **What is given:** a tool's result always (only the step's own wording is left out). The user's words hold a figure, time or name said back, never a denial or a claimed act. Bot's own earlier reply is a note (said before) only for the same figure of the same subject. An earlier turn's line holds a figure of its own first named subject while its record is unchanged; changed, the note quotes the line as it is now; unreadable, it is a note.
-   - **In a chat turn** (`agent/tiers.rs`): one budget of 2 redrafts in all, shared by the answer's check, the tiers, the run-on and the output cap. Each redraft gets one note holding everything open: hard faults first, then notes, then the run-on; a step cut at the cap is told to say it shorter. With the budget used, the drafts with no hard fault are the candidates: the one with the fewest open notes ships (the latest among equals), each open note logged; the last resort only when every draft had a hard fault. The checks the tiers read, and every older check that judged truth by words, no longer run on a chat turn's draft; other runs keep them.
-   - **Earlier turns' lines** (`bot/given_before.rs`): each answered turn's given lines that hold a figure are kept with where each came from (a record by kind and id, a user-block line by its nodes and lead, another line by its lead), in memory, per conversation, for the last 3 turns. Before a figure one of them holds is trusted, the line is read again by that key: a record from the record now, the others from the lines the run built now.
-   - **Known gaps** (cause, then owner):
-     - unread-6 and -7: "per-client" resolves only by meaning to the per-account lines. Owner: group 1, the context.
-     - unread-8 and -9: "it" is the account, and the guide never speaks of it. Owner: subject binding, a later group.
-     - unread-23 and -24: the context. Owner: group 1.
-     - read_first: the class is removed; a draft that only asks back is the model's own call, read by the reviewers.
-     - A language mix ("2 laufende Subagenten" in an English draft, or English with "and" made "und"): no tier reads it. Only the language send-back before the tiers does, by the recognizer, and that is fooled by a few words of the other language. Owner: a later group.
-   - **Style notes** (the reviewer's cause-2 ruling): talk of how Bot works inside ("There was an error in the arguments"), a training disclaimer when context was given, a question back when what was given answers it, and the user's records said as Bot's ("I have 4 accounts"), each by grammar data per language. A turn whose only open notes are style ones (these and the run-on) gets one redraft, not two, since a redraft costs the user about 10 s. "Here's what I found:" and "Shall I dig into anything more?" after an answer are none.
-   - **What a line is spoken of with:** a kind declares the nouns of what its lines say (an Account's "% left" line answers "room"), and the computer's own line declares its own ("machine", "memory"). The Mac's nouns stand beside its line in `environment.rs` for now; they move to the world pack when the Mac becomes a kind there (the `machine` node kind above). A line is read with them when it, or the heading it stands under, is led by the kind's word. A feature node declares its act verbs (the reports: change, control, set, adjust) and what its facts hold ("report days: every day" holds weekends), so denying either is hard.
-   - **"Learned" is held only to what Bot noticed:** "I haven't learned anything about you yet" is a false denial only over a line that says Bot noticed something, or its count of patterns. The accounts and sessions set up in the app are no learning, and the projects and apps a block lists from the user's activity aren't told apart from them yet: no line says where it came from. Over such a block the sentence passes. **The fix, at the merge:** the user card's activity rollups ("Apps the user's sessions ran in this week …", "Projects the user's sessions were in …") are built from Events and Patterns, and a `Keyed` line carries its nodes; "learned" is then held to the Keyed lines whose nodes are of a learned kind (a pattern or an event is learned; an account or a session is set up), by a flag on the kind in the world pack, never a list of words.
-   - **A false ask of the user's, said back, is not judged:** on the loop's round 3, "I've also noted that you've asked me to set up AI Juggler, which hasn't started yet" was hard only for its keep claim ("I've also noted that …" with no keep this turn), not because the user never asked it. "You asked me to set up AI Juggler" on its own passes. The words it came from are no longer in the prompt, so no rule is added for it.
-   - **What the tiers prove, and what they don't** (the live group-3 drafts, 2026-12-23): a reader rejected four drafts the tiers passed. So the tiers are never evidence that an answer is good. They are only the last guard against a few hard faults. An answer is judged good by a reader who reasons over the request and the draft.
-   - **Two gaps, fixed at the source with no new class** (the reviewer's ruling; these drafts are the cases if either shows again):
-     - **A claimed observation over a guide line:** "I noticed you've set up Notifications in Settings › Notifications" over the guide's general passage, which holds no fact about the user. The source is the guide passage in the request; group 1's gate keeps it out.
-     - **The role swap:** Bot says the user's acts and told lines in the first person ("I am working on the project …", "I have not told you anything to remember"), or speaks of the user in the third person to them. Most likely, the source is the card's "the user" against the instructions' "you"; group 1's voice replay decides that.
-     - If either still shows in a live answer after that, it gets a note (one redraft), never a refusal.
-   - **A true draft that misses the question passes the tiers** (the reviewer's code review, 2026-12-23). Asked "how much memory this machine has ?", run 11's redraft "I have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 2 moves." ships: every figure is held, and nothing in it is false. No tier asks whether the answer answers. Between kept drafts, one that answers (a fact a given line holds, or a record cited) wins over one that doesn't, but a draft that answers something else still counts.
-   - **The kept checks** in front of the tiers are listed in `agent/in_front.rs` (its module doc), each with its complaint row.
-   - **Closed (the reviewer, 2026-12-23):** this is word grammar judging sentences; its job is to stop plain falsehoods, not to make Bot good. No new class, verb list or noun list without a false answer seen on the real install. A miss a complaint test covers keeps its old check in front of the tiers until the tiers cover it; any other miss is listed here.
+8. **Labels:** "From your records" when the answer links records; otherwise no label, until the model itself says what it used (§3.7).
+9. **Removed (D-203, 2026-12-30).** The two tiers that judged a draft broke the golden rule. Their code and data are deleted in their own change, not kept anywhere.

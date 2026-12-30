@@ -11,6 +11,9 @@
    D-01..D-18 (10 min). These are settled with the maintainer. Do not
    re-ask, re-litigate or "improve" them; a change requires a new
    recorded decision with maintainer approval.
+   For anything about Bot or AI, read
+   [How we make Bot better](../design/bot-strategy.md) (D-203, D-204) before
+   the task: it wins over older Bot pages.
 3. Skim [TASK-CATALOG.md](../tasks/TASK-CATALOG.md); note the epic of your task.
 4. Read your task in full, then read every source it cites under
    **Research basis** (repo files at cited lines, pass2/deep sections).

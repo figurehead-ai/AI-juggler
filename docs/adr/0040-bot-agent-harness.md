@@ -1,5 +1,7 @@
 # ADR-0040: Bot as an agent harness: a tool loop over typed read-only tools, references instead of pasted text, sub-agents and background jobs
 
+> **Working on Bot? Read [How we make Bot better](../design/bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 **Status:** Accepted (2026-11-30, the maintainer through the coordinating session: D-162, direction and storage). Builds on [ADR-0041](./0041-ai-broker.md), which is built first.
 **Date:** 2026-11-30
 **Deciders:** the maintainer (the direction; the `bot_jobs` and `bot_job_steps` tables); Opus (design)

@@ -1,5 +1,7 @@
 # ADR-0041: One AI broker: every model call through one queue with priority lanes, one warm instance per model, an in-process actor shaped to move out later
 
+> **Working on Bot? Read [How we make Bot better](../design/bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 **Status:** Accepted (2026-11-30, the maintainer through the coordinating session: D-163). Built before [ADR-0040](./0040-bot-agent-harness.md)'s harness, which submits through it.
 **Date:** 2026-11-30
 **Deciders:** the maintainer (one queue, the lanes, in-process now and a daemon later); Opus (design)

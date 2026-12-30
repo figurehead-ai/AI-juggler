@@ -1,5 +1,7 @@
 # ADR-0042: Bot reports and observed memory: one cross-account report built on the digest, report preferences the user confirms, and learning from what the user does
 
+> **Working on Bot? Read [How we make Bot better](../design/bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 **Status:** Accepted (2026-12-03). The coordinating session reviewed the design, its six UX calls and the 3-row rule for report posts (J23: the report text, one expandable status line, an action line only when there is an action). The maintainer answered the two questions left (2026-12-03, "Yes to both"): V60 adds `bot_reports` and `world_observations` (create-only, IF NOT EXISTS, safe to run again under H51, with its own test; its number rechecked across every branch before it is committed), and learning is on by default with the Settings switch to turn it off. The UI surfaces in §10 are built after their mocks, in both themes, are shown to the maintainer.
 **Date:** 2026-12-03
 **Deciders:** the maintainer (D-169: the direction, the triggers, the default filter, learning from behaviour); Opus (design); the coordinating session (review of this ADR and of V60)

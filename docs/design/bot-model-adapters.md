@@ -1,5 +1,7 @@
 # Bot's per-model adapters
 
+> **Working on Bot? Read [How we make Bot better](bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 **Status:** 0.5.11, first adapter: Apple's on-device model. Follows Bot v3 §3.10 ("There's no per-engine logic outside the engine adapters") and the progressive model strategy (Bot is smart on any model; a bigger model is an optional upgrade).
 
 ## Why

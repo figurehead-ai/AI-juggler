@@ -4607,3 +4607,24 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - If the design itself looks wrong, the measurement goes to the maintainer; the design is never changed quietly.
   - It holds for all of Bot v3, not only question 1, and goes into every brief.
 - **Where:** `docs/design/bot-v3.md`, `docs/design/bot-north-star.md`; Bot evaluations in `docs/RELEASING.md`.
+
+### D-203 — Bot's golden rule: no deterministic functionality ever decides how Bot thinks (2026-12-30)
+
+- **The ruling** (the maintainer, 2026-12-30): "You will never, ever, use deterministic functionality to decide how bot thinks. End of story. The way we make our bot accurate and better is by guiding it by providing right context at the right time, by providing right world model, memory, tools, and information it needs at the right time. That is the only way we can help." It is Bot's north star, "never ever to be broken".
+- **Why:** code had grown behind the model that compared every answer with the given lines and refused it or sent it back. In one round of nine answers it emptied four correct ones. The maintainer: "checking if answer is right with some pre-deterministic list is same if you just answered it that way. Instead of putting it up front you put up at the back, but it is the same thing."
+- **What it replaces:** `bot-v3.md` §3.6's hard checks, notes, redrafts and kept checks; its §6 item 9; the north star's "Check" step; and every later ruling built on them. The code is deleted, not switched off, moved to the log or kept for tests.
+- **What it covers:** both sides of the model. In front: canned answers, keyword routing, word lists and conditions on the question's words. Behind: checking, scoring, refusing, sending back, rewriting or swapping an answer.
+- **What code may do around an answer:** mask secrets, run the tool the model called, link the records it names, lay out its words, and handle an empty, failed or cut-off reply.
+- **How answers are judged:** by people or AI models reasoning over the answer and its log.
+- **Where:** `docs/design/bot-north-star.md` (the golden rule), `docs/design/bot-v3.md` §3.6.
+
+### D-204 — How we make Bot better: targeted context, guidelines and tools are the only knobs; the rest is up to the model (2026-12-30)
+
+- **The strategy** (the maintainer, 2026-12-30): "Only thing we can ever do for bot and model, is provide right context that is super targeted, and provide guidelines to the bot on how to behave and format responses, which again are all guidelines. Those are our only knobs to turn to optimize. Stop trying to cut corners, by hacking the responses, and policing it, those are dirty shortcut hacks."
+- **How:** "by recognizing what the prompt or question or work is about, and semantically in graphs searching our memory, world model, reasoning questions, guidelines, data, and making sure our tools we provide to the model are also capable of all of that."
+- **The order of work:** first all of the architecture is built and all needed and available smart context is properly retrieved; then the right guidelines come at the right time.
+- **When Bot is good enough:** "The rest is up to the model, and if everything we do right, and maybe still not perfect, then so be it, we release it, and think about optimizations way later." So a release waits for the architecture and for the log to show that the right context, guidelines and tools reached the model. It doesn't wait for perfect answers.
+- **Checking and validating:** "The only checking and validating you can do is during testing of it."
+- **Models:** they differ by the user's computer. "Our job is to provide the best we can, and make the models better than they are by default."
+- **What it replaces:** D-201's rule that Beta and Stable need every complaint row to pass, and the code verdicts in Bot's gate. D-202 stays: what is designed is built, with no best effort; and D-199's days of use on each channel stay.
+- **Where:** `docs/design/bot-strategy.md`, linked from every Bot design page, ADR, task file and test guide; `docs/RELEASING.md`.

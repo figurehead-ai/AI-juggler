@@ -3,6 +3,23 @@
 > Set by the maintainer, 2026-12-05. **This is what sets AI Juggler's Bot apart from every other assistant.**
 > Every Bot change is measured against this page. A design, a task, a release or a gate that works against it is wrong, even if its tests pass.
 
+## The golden rule
+
+> Set by the maintainer, 2026-12-30. It is never broken. It wins over every other page, ruling, task and gate, and over anything below that seems to say otherwise.
+
+**Never, ever, use deterministic functionality to decide how Bot thinks.**
+
+The only way to make Bot more accurate and better is to **guide the model**: the right context at the right time, the right world model, memory, tools and information. [How we make Bot better](bot-strategy.md) is the strategy, and every change to Bot follows it.
+
+- **Nothing before the model decides the answer.** No canned answers, no routing by keywords, no word lists or conditions on the question's words.
+- **Nothing after the model decides the answer.** No code checks whether it is right, scores it, refuses it, sends it back, rewrites it or swaps it. A check at the back is the same thing as a canned answer at the front.
+- **Checking belongs to testing only.** There, people or AI models judge an answer by reasoning over it and its log. It shows us what to improve in what the model was given, and never becomes part of the engine.
+- **A wrong answer means Bot was guided wrongly.** Find what was missing, late or unclear in its context, world model, memory, tools or reasoning questions, and fix that. Never add a rule.
+- **Code that breaks this rule is deleted when it's found.** It isn't queued, softened, moved or kept for testing.
+- **Around an answer, code may only** mask secrets, run the tool the model called, link the records it names, lay out its words, and handle a reply that is empty, failed or cut off.
+
+Before any change to Bot, ask: **does this give the model something better to think with, or does it think for the model?** If it thinks for the model, it isn't built.
+
 ## The promise
 
 Bot knows your AI work the way a good colleague does:
@@ -37,8 +54,7 @@ Every request gets a fresh context. Nothing is compacted, and nothing is carried
 6. **Attach.** Add the reasoning questions of the kinds that went in.
 7. **Pack.** Fit everything into the engine's budget row. Core sections are never cut. Droppable sections give way lowest-priority first. Each fact gets one slot.
 8. **Reason.** The model answers from that context. When the answer needs more, it calls a tool: records, the world graph, `about_bot`, the guide, a session's turns. Tool results **join** the context. They never replace it.
-9. **Check.** Every name and number in the answer must come from what Bot actually read. If one doesn't, the reason goes back to the model as one more step.
-10. **Show.** Records come back as linked rows the user can open, with "Show all" for long lists, and "What Bot looked at" lists every item and the matcher that brought it in.
+9. **Show.** The model's answer is shown as it wrote it (the golden rule). Records come back as linked rows the user can open, with "Show all" for long lists, and "What Bot looked at" lists every item and the matcher that brought it in.
 
 ## 2. The world model
 
@@ -105,6 +121,8 @@ Bot can explain itself in chat: its memory, what it has learned, how reports are
 
 ## The never list
 
+- Deterministic code that decides how Bot thinks, before or after the model (the golden rule).
+- Code that checks, scores, refuses, sends back, rewrites or swaps the model's answer.
 - Keyword or phrase **routing** that decides the answer instead of the model. (Keyword and phrase **retrieval** for context is the core of smart context and stays.)
 - A flag, remote switch or "planned" mode that turns reasoning off.
 - Tool output replacing the smart-context sections.

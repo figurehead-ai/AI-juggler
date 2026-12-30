@@ -1,5 +1,7 @@
 # What Bot remembers: questions every Bot release must pass (9)
 
+> **Working on Bot? Read [How we make Bot better](../../design/bot-strategy.md) first (D-203, D-204).** We recognize what the question is about, search memory, the world model, reasoning questions, guidelines and data by meaning and through the graph, and give the model tools that can do the same. The rest is up to the model. No code ever decides, checks, blocks or changes what Bot answers. Where this page says otherwise, that page wins.
+
 Bot memory v2's must-pass rows (0.5.10, `docs/design/bot-memory-v2.md` §11, AJ-E3888), kept beside `must-pass.md` and read by the same bank. The bank grows and never shrinks: a row is never removed, and each one the maintainer reports joins verbatim.
 
 **Pass** is judged as in `must-pass.md` (D-188): every fact in "Must say" is there, in any wording or language, and nothing in "Fails if" happens. The quoted words are examples of a fact, never words an answer must use. No turn takes over 60 s (D-187).

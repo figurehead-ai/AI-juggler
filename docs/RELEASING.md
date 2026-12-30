@@ -474,6 +474,14 @@ longer has, or a page whose code changed in later commits than the page.
 It is a report and never fails; fix a page that no longer says what the
 app does before the release.
 
+**What Bot needs for a release (D-204, 2026-12-30; it wins over the gate
+below where they differ).** Everything designed is built, and the debug log
+shows, question by question, that the right context, guidelines and tools
+reached the model. If answers still aren't perfect after that, Bot is
+released, and optimizing comes later. See
+[How we make Bot better](design/bot-strategy.md). Testing judges answers by
+people or AI models reasoning over them and their logs; code gives no verdict.
+
 **Bot's gate (D-200), every release from 0.5.11 that changes Bot or the
 AI.** Every must-pass row (`docs/qa/bot-personas/must-pass.md`, and Bot
 memory v2's V1 to V7) is asked on its fixtures and on the long-running
