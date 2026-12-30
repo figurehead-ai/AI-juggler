@@ -294,7 +294,7 @@ Today there is one token (`--radius-card`, 14 px) and ten radii in use (AUDIT; `
 - **ICN-4.** Every menu line and action line has a 16 px icon (choice lines may show ✓ instead). (D-57, M:desktop-first-navigation)
 - **ICN-5.** Status glyphs (✕ ⚠ ○ ● ◐ ✓) are `aria-hidden` and never part of an accessible name; the word carries the meaning. (D-117, a11y gate glyph check)
 - **ICN-6.** Profile badges sit beside the app icon, never over it. (M:app-icons-at-runtime)
-- **ICN-7.** Status mapping (always icon + word): Working ● static live dot, In background ● the same dot with muted words (the one word on every row and in the header; beside Done, "● 1"; a server left on is "Idle · server on"; the words are the backend's `still_running`, ADR-0032 0.5.16), Asks you ● amber, Probably asks you ○ amber ring, May be stuck? ○ ring with "?", Out of room ⊘, Done ✓ (review it), Failed or stopped with an error ⊘/✕ red, Stopped ■, Handed over ↗. (DEEP §2.4, SPEC §9.3, D-117)
+- **ICN-7.** Status mapping (always icon + word): Working ● static live dot, In background ● the same dot with muted words (the one word on every row and in the header; beside Done, "● 1"; a server left on is "Idle · server on"; the words are the backend's `still_running`, ADR-0032), Asks you ● amber, Probably asks you ○ amber ring, May be stuck? ○ ring with "?", Out of room ⊘, Done ✓ (review it), Failed or stopped with an error ⊘/✕ red, Stopped ■, Handed over ↗. (DEEP §2.4, SPEC §9.3, D-117)
 
 ### 3.7 Motion
 

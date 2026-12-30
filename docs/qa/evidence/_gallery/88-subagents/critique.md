@@ -142,7 +142,7 @@ Only the backdrop changed. Scores stand.
 
 ## One view of who is working
 
-The tab read as a wall of facts connected to nothing; it said nothing was running while the Overview listed a started session at work; and it grouped by "You asked: …" though a primary agent starts subagents, not the user. The tab, the Overview's list, the page's line and the rail's row now draw the same rows from the same read, in the drawing the maintainer approved.
+The tab read as a wall of facts connected to nothing; it said nothing was running while the Overview listed a started session at work; and it grouped by "You asked: …" though a primary agent starts subagents, not the user. The tab, the Overview's list, the page's line and the rail's row now draw the same rows from the same read.
 
 | Check | Finding |
 |---|---|
