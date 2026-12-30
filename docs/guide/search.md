@@ -13,8 +13,18 @@ at first). **Esc** closes it and puts you back where you were.
 
 ## Before you type
 
-It shows what you can do with what's selected, then **Recent**, a few
-common actions, and the sessions open now.
+It shows what you can do with what's selected, then:
+
+- **Recent:** the last things you chose from ⌘K, up to 8: sessions,
+  apps, projects, accounts and actions. AI Juggler keeps only which items
+  they were, on this Mac, never their titles or words. One that's gone
+  drops off, and clearing the local cache clears them.
+- **Actions:** **New session…**, **Watch a session…** and **Settings**,
+  then **Processes** when something was left running and
+  **Notifications** when some are unread, each with its count.
+- **Suggested:** questions such as **What needs me** and **What finished
+  today**. Picking one puts it in the search box.
+- **Running:** the sessions open now.
 
 ## Type to find
 

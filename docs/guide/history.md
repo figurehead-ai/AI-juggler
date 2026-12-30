@@ -51,3 +51,17 @@ records of ended sessions is set in Settings › Advanced › **Data: storage
 & retention** (see
 [Settings › Advanced](settings-advanced.md#data-storage-and-retention)).
 Your tools' own files are never deleted by it.
+
+## What Delete removes
+
+Delete removes only AI Juggler's own records of the session: its record
+(account, project, status, model, usage numbers), its history of events,
+its lines in the search index, and its account checks if it has any.
+**Delete permanently** can't be undone.
+
+What stays: the tool's own transcript file, which AI Juggler never
+deletes; the record of the processes it ran and what was stopped; and its
+usage in your usage totals.
+
+A session that is still running can't be deleted (stop it first), nor
+one that is part of a switch's history (archive it instead).

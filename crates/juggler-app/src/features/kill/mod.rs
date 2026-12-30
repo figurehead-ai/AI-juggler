@@ -36,15 +36,24 @@ pub const KILL_REFUSAL_COPY: &str =
 pub const KILL_GONE_COPY: &str = "This process has already ended — there's nothing to stop.";
 
 /// Why a target didn't verify, in the words that are true now: it has
-/// ended, it's a zombie only its parent clears, or the pid is another
-/// program's. Read after the verdict, never instead of it: every case
-/// sends zero signals.
-fn unverified_copy(pid: u32) -> &'static str {
-    match crate::features::processes::stop::read_now(pid) {
-        None => KILL_GONE_COPY,
-        Some(now) if now.zombie => crate::features::processes::stop::refusal::ZOMBIE,
-        Some(_) => KILL_REFUSAL_COPY,
+/// ended, it couldn't be read just now, it's a zombie only its parent
+/// clears, or the pid is another program's; and whether it has ended (its
+/// row then leaves the live list). Only a read that worked and didn't find
+/// it says it ended: not known is never "gone". Read after the verdict,
+/// never instead of it: every case sends zero signals.
+fn unverified(seen: crate::features::processes::stop::Seen) -> (&'static str, bool) {
+    use crate::features::processes::stop::{Seen, refusal};
+    match seen {
+        Seen::Gone => (KILL_GONE_COPY, true),
+        Seen::Unread => (refusal::UNREAD, false),
+        Seen::Running(now) if now.zombie => (refusal::ZOMBIE, false),
+        Seen::Running(_) => (KILL_REFUSAL_COPY, false),
     }
+}
+
+/// [`unverified`] for `pid`, read now.
+fn unverified_now(pid: u32) -> (&'static str, bool) {
+    unverified(crate::features::processes::stop::read_now(pid))
 }
 
 /// The AJ-E511 foreign-machine refusal (Req.2): typed
@@ -278,7 +287,7 @@ pub fn kill_verify_inner(
     };
     Ok(KillVerifyInfo {
         verified,
-        refusal: (!verified).then(|| unverified_copy(pid).to_string()),
+        refusal: (!verified).then(|| unverified_now(pid).0.to_string()),
         cmdline: truncate_cmdline(&cmdline),
         cwd,
         ports,
@@ -385,7 +394,7 @@ fn kill_collateral(
     let mut tree_pids: Vec<u32> = rows
         .iter()
         .filter(|row| row.state == "running" || row.state == "orphaned")
-        .filter(|row| still_as_recorded(row))
+        .filter(|row| as_recorded(row) == Some(true))
         .filter_map(|row| row.pid)
         .collect();
     tree_pids.sort_unstable();
@@ -496,8 +505,8 @@ pub fn kill_execute_as(
             "leftover.verify_refused",
             &[("reason", "ownership_unverified")],
         );
-        let refusal = unverified_copy(pid);
-        if refusal == KILL_GONE_COPY {
+        let (refusal, ended) = unverified_now(pid);
+        if ended {
             // SK-10: it has ended, so its row leaves the live list now.
             record_ended(state, &rows, &[(pid, ("unknown", false))]);
         }
@@ -791,7 +800,7 @@ pub(crate) fn verified_members(
         }
         let outcome = if recorded.is_empty() {
             LEFT_NOT_OURS
-        } else if recorded.iter().any(|row| still_as_recorded(row)) {
+        } else if recorded.iter().any(|row| as_recorded(row) != Some(false)) {
             LEFT_UNVERIFIED
         } else {
             juggler_supervisor::tree::ProcessOutcome::AlreadyGone.as_str()
@@ -804,13 +813,27 @@ pub(crate) fn verified_members(
     (signal, left)
 }
 
-/// The process a ledger row recorded still runs at its pid (same start
-/// time, not a zombie) — whether or not the full check confirms it.
-fn still_as_recorded(row: &juggler_core::storage::LedgerRow) -> bool {
-    row.pid.zip(row.started_at).is_some_and(|(pid, start)| {
-        crate::features::processes::stop::read_now(pid)
-            .is_some_and(|now| now.start_time == start && !now.zombie)
-    })
+/// Whether the process a ledger row recorded still runs at its pid (same
+/// start time, not a zombie), whether or not the full check confirms it:
+/// `None` when its read failed, so it is neither stopped nor called gone.
+fn as_recorded(row: &juggler_core::storage::LedgerRow) -> Option<bool> {
+    as_recorded_by(row, crate::features::processes::stop::read_now)
+}
+
+/// [`as_recorded`] with the process read by `read`.
+fn as_recorded_by(
+    row: &juggler_core::storage::LedgerRow,
+    read: impl Fn(u32) -> crate::features::processes::stop::Seen,
+) -> Option<bool> {
+    use crate::features::processes::stop::Seen;
+    let Some((pid, start)) = row.pid.zip(row.started_at) else {
+        return Some(false);
+    };
+    match read(pid) {
+        Seen::Running(now) => Some(now.start_time == start && !now.zombie),
+        Seen::Gone => Some(false),
+        Seen::Unread => None,
+    }
 }
 
 /// The post-ladder port re-probe (FMEA C2): who STILL holds each of
@@ -916,9 +939,12 @@ mod verified_members_tests {
     #[test]
     fn only_members_that_pass_the_check_are_signalled() {
         let own = std::process::id();
-        let own_start = crate::features::processes::stop::read_now(own)
-            .expect("this test's own process is readable")
-            .start_time;
+        let crate::features::processes::stop::Seen::Running(own_now) =
+            crate::features::processes::stop::read_now(own)
+        else {
+            unreachable!("this test's own process is readable");
+        };
+        let own_start = own_now.start_time;
         // Pids far above any real one: nothing runs there.
         let (anchor, ok, ended, stranger) = (4_000_001, 4_000_002, 4_000_003, 4_000_004);
         let rows = vec![
@@ -952,6 +978,54 @@ mod verified_members_tests {
                 (own, LEFT_UNVERIFIED),
             ],
             "each member left alone says why"
+        );
+    }
+
+    fn running(start_time: i64, zombie: bool) -> crate::features::processes::stop::Seen {
+        crate::features::processes::stop::Seen::Running(crate::features::processes::stop::Now {
+            start_time,
+            exe: Some("/bin/sleep".into()),
+            name: "sleep".into(),
+            zombie,
+        })
+    }
+
+    /// A refused stop whose target couldn't be read says so and never
+    /// marks its row ended; only a read that worked and didn't find it
+    /// does.
+    #[test]
+    fn an_unreadable_target_is_never_called_ended_nor_its_row_marked() {
+        use crate::features::processes::stop::{Seen, refusal};
+        assert_eq!(super::unverified(Seen::Unread), (refusal::UNREAD, false));
+        assert_eq!(super::unverified(Seen::Gone), (super::KILL_GONE_COPY, true));
+        assert_eq!(
+            super::unverified(running(1, true)),
+            (refusal::ZOMBIE, false)
+        );
+        assert_eq!(
+            super::unverified(running(1, false)),
+            (super::KILL_REFUSAL_COPY, false)
+        );
+    }
+
+    /// A member whose read failed is neither stopped nor called gone.
+    #[test]
+    fn a_member_that_couldnt_be_read_is_neither_running_nor_gone() {
+        use crate::features::processes::stop::Seen;
+        let recorded = row(4_000_005, 7);
+        assert_eq!(super::as_recorded_by(&recorded, |_| Seen::Unread), None);
+        assert_eq!(
+            super::as_recorded_by(&recorded, |_| Seen::Gone),
+            Some(false)
+        );
+        assert_eq!(
+            super::as_recorded_by(&recorded, |_| running(7, false)),
+            Some(true)
+        );
+        assert_eq!(
+            super::as_recorded_by(&recorded, |_| running(8, false)),
+            Some(false),
+            "its pid reused"
         );
     }
 }

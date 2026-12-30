@@ -48,7 +48,7 @@ export function AccountProbe({ accountId, label }: { accountId: string; label?: 
       <p className="text-section font-semibold text-ink">Ask Claude Code for its limits</p>
       <p className="text-label text-muted" data-testid="account-probe-words">
         {status.state === "on"
-          ? "On: when the Claude app's meter is older than 15 minutes and this app is in use, AI Juggler runs Claude Code's own usage check here."
+          ? "On: when the Claude app's meter is older than 15 minutes, AI Juggler runs Claude Code's own usage check here."
           : "When the Claude app isn't open on its account, its meter goes old. AI Juggler can run Claude Code's own usage check here instead."}
         {last && ` ${last}`}
       </p>
@@ -107,7 +107,7 @@ export function AccountProbe({ accountId, label }: { accountId: string; label?: 
               <li>Claude Code uses its own sign-in. AI Juggler never sees it, and macOS asks nothing.</li>
               <li>Claude Code asks Anthropic for this account's usage, as /usage does. AI Juggler sends nothing.</li>
               <li>Claude Code saves the answer in its own state file, where AI Juggler reads it.</li>
-              <li>At most every 15 minutes, only while it's in use and the app's meter is old.</li>
+              <li>At most every 15 minutes, while the app's meter is old.</li>
             </ul>
             <p className="text-ink-2">Turn it off here at any time.</p>
             {problem && (

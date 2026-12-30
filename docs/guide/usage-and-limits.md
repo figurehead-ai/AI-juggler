@@ -93,7 +93,12 @@ Your plan's 5-hour and weekly limits, as the tool itself reports them.
 
 Codex records its limits in its session logs, so AI Juggler can show them
 for every Codex session, wherever you started it, along with your credit
-balance. It shows only the limits Codex reports for your plan.
+balance. It shows only the limits Codex reports for your plan. When a
+signed-in Codex account has no reading from the last 15 minutes, AI
+Juggler also asks Codex's own app-server for it, while no Codex has its app's
+folder open (its CLI app's page, Settings,
+turns it off; see [What AI Juggler
+touches](trust.md#what-it-reads-on-your-mac-only)).
 
 ### Claude Code
 
@@ -107,16 +112,22 @@ with nothing to set up:
   icon in the last day, so its meter can go quiet for days while you work.
 - **Limit hits.** When Claude Code hits a limit, it records which limit it
   was and when it resets: "Hit its limit at 2:02 PM · resets 7:00 PM".
-- **Claude Code's last `/usage`.** When you run `/usage`, Claude Code keeps
-  its answer, with both windows and their resets, and any weekly limit on
-  one model only. While an app is in use and its reading is older than 15
-  minutes, AI Juggler runs Claude Code's `/usage` there itself (its CLI
-  app's page, Settings: **Ask Claude Code for its limits**). It says how
-  the last ask went: a newer reading came in, nothing newer came in, or
+- **Claude Code's last `/usage`.** When you run `/usage`, Claude Code
+  keeps its answer, with both windows and their resets, and any weekly
+  limit on one model only. When an app's account has no reading from the
+  last 15 minutes, AI Juggler runs Claude Code's `/usage` there itself,
+  in the background or just before Bot answers a question (its CLI app's
+  page, Settings: **Ask Claude Code for its limits**). It says how the
+  last ask went: a newer reading came in, nothing newer came in, or
   Claude Code's own sign-in there has ended. A Claude Code sign-in lasts
   about a month, and a profile you only use through the Claude app keeps
   one that ends (the app signs its own sessions in, so they still work).
-  **Sign in again…** there fixes it.
+  **Sign in again…** there fixes it. Until then, for a Claude app
+  profile, AI Juggler may open the profile while you're away, normally
+  for about 30 seconds, so the app reads its own usage (Settings › Accounts ›
+  Usage readings › **Open a closed Claude app profile to read its
+  usage**; see [What AI Juggler
+  touches](trust.md#what-it-reads-on-your-mac-only)).
 
 A 5-hour reading older than five hours says nothing about now, so it shows
 as history: "Last reading 13 h ago: 40% used; that window has reset since".

@@ -9,8 +9,9 @@ grouped by the app each runs in, such as "Claude Code · Work Max". A
 terminal session sits under its tool and folder, with its terminal as a
 detail ("in Terminal"). What needs you is on
 top, and ended or inactive sessions are one click away under the "Also:"
-line. To see your projects with their sessions instead, choose **View** ›
-**Group by** › **Project**. [What's open, and getting to it](whats-open.md)
+line. To see your projects with their sessions instead, choose
+**Project** in the switch under the list's search box.
+[What's open, and getting to it](whats-open.md)
 explains the list, **Go to it** and **View**.
 
 History holds every session that has ended, and you can search it.

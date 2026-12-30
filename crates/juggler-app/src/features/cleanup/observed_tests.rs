@@ -74,7 +74,10 @@ struct Case {
 }
 
 fn start_of(pid: u32) -> i64 {
-    stop::read_now(pid).unwrap().start_time
+    let stop::Seen::Running(now) = stop::read_now(pid) else {
+        unreachable!("a running child is readable");
+    };
+    now.start_time
 }
 
 fn sighting(state: &AppState, pid: u32, start: i64, root: bool) -> Sighting {

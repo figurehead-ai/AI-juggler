@@ -1298,8 +1298,8 @@ pub fn run() {
             use tauri::Manager;
             match app.try_state::<Arc<state::AppState>>() {
                 Some(state) => {
-                    // 0.5.3 (AJ-E805 R3): the usage reading kept in memory.
-                    usage_pipeline::save_kept(&state);
+                    // The usage reading kept in memory (0.5.3), and an app opened for one quit.
+                    usage_pipeline::before_exit(&state);
                     features::app::crash::before_exit(&state);
                 }
                 None => features::app::crash::end_run(&data_dir),

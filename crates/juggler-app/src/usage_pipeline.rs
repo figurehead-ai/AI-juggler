@@ -1291,6 +1291,14 @@ pub fn forget_account_offsets(state: &Arc<AppState>, account: &str) {
     }
 }
 
+/// On quit: stores what the running pipeline kept ([`save_kept`]), and
+/// quits an app opened for a usage reading first
+/// ([`crate::features::quota::app_launch::before_exit`]).
+pub fn before_exit(state: &Arc<AppState>) {
+    save_kept(state);
+    crate::features::quota::app_launch::before_exit(state);
+}
+
 /// 0.5.3: stores what the running pipeline kept, if it changed (on quit).
 pub fn save_kept(state: &Arc<AppState>) {
     let Ok(mut kept) = state.usage_kept.lock() else {

@@ -15,6 +15,20 @@ struct FakeOs {
     table: Mutex<Table>,
     open: Mutex<HashMap<u32, Vec<PathBuf>>>,
     reads: Mutex<usize>,
+    /// The process listing fails: every read comes back empty and says so
+    /// ([`Os::blind`]), as a listing that failed would.
+    failing: std::sync::atomic::AtomicBool,
+}
+
+impl FakeOs {
+    fn fails(&self, failing: bool) {
+        self.failing
+            .store(failing, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn failing(&self) -> bool {
+        self.failing.load(std::sync::atomic::Ordering::SeqCst)
+    }
 }
 
 impl FakeOs {
@@ -29,10 +43,16 @@ impl FakeOs {
 impl Os for FakeOs {
     fn table(&self) -> Table {
         *self.reads.lock().unwrap() += 1;
+        if self.failing() {
+            return Table::new();
+        }
         self.table.lock().unwrap().clone()
     }
 
     fn some(&self, pids: &[u32]) -> Table {
+        if self.failing() {
+            return Table::new();
+        }
         let table = self.table.lock().unwrap();
         pids.iter()
             .filter_map(|pid| table.get(pid).map(|p| (*pid, p.clone())))
@@ -41,6 +61,10 @@ impl Os for FakeOs {
 
     fn open_files(&self, pid: u32) -> Option<Vec<PathBuf>> {
         self.open.lock().unwrap().get(&pid).cloned()
+    }
+
+    fn blind(&self) -> bool {
+        self.failing()
     }
 }
 
@@ -667,4 +691,189 @@ fn a_closed_profiles_records_still_say_who_started_whom() {
         model.entries.is_empty(),
         "nothing is open: still only the live view's"
     );
+}
+
+/// A look's open sessions by key, as `seen::transitions` reads them.
+fn keyed(model: &LiveModel) -> HashMap<super::super::live::Live, LiveEntry> {
+    model
+        .entries
+        .iter()
+        .map(|entry| {
+            (
+                (
+                    entry.account_id.clone().unwrap_or_default(),
+                    entry.tool.clone(),
+                    entry.session_id.clone(),
+                ),
+                entry.clone(),
+            )
+        })
+        .collect()
+}
+
+/// How many endings the looks in order tell.
+fn endings(looks: &[&LiveModel]) -> usize {
+    looks
+        .windows(2)
+        .flat_map(|pair| super::super::seen::transitions(&keyed(pair[0]), &keyed(pair[1])))
+        .flat_map(|moved| moved.events)
+        .filter(|event| matches!(event, crate::features::observe::Observed::Ended { .. }))
+        .count()
+}
+
+/// [`one_session`], looked at once by a new scanner: the lab, its Mac,
+/// the scanner, when it looked, and what it saw (the one session).
+fn one_session_seen() -> (Lab, FakeOs, Scanner, Instant, LiveModel) {
+    let (lab, os) = one_session();
+    let mut scanner = Scanner::default();
+    let start = Instant::now();
+    let before = lab.tick(&mut scanner, &os, start);
+    assert_eq!(before.entries.len(), 1);
+    (lab, os, scanner, start, before)
+}
+
+/// A process listing that fails gives an empty table: that is no look at
+/// the Mac, never "nothing runs". The whole-table read and the liveness
+/// read both keep what was open, so no ending is told.
+#[test]
+fn a_failed_listing_keeps_every_session_open_and_tells_no_end() {
+    let (lab, os, mut scanner, start, before) = one_session_seen();
+    os.fails(true);
+    let whole = lab.tick(&mut scanner, &os, start + FULL_EVERY);
+    assert_eq!(
+        whole.entries, before.entries,
+        "the whole table's read failed"
+    );
+    let alive = lab.tick(&mut scanner, &os, start + FULL_EVERY + ALIVE_EVERY);
+    assert_eq!(alive.entries, before.entries, "the liveness read failed");
+    assert_eq!(endings(&[&before, &whole, &alive]), 0);
+}
+
+/// A session whose process really exits still ends within the liveness
+/// check, as before.
+#[test]
+fn a_real_exit_still_ends_within_the_liveness_check() {
+    let (lab, os, mut scanner, start, before) = one_session_seen();
+    os.table.lock().unwrap().remove(&12);
+    let after = lab.tick(&mut scanner, &os, start + ALIVE_EVERY);
+    assert!(after.entries.is_empty());
+    assert_eq!(endings(&[&before, &after]), 1);
+}
+
+/// A failed listing, then a good one that lacks the session: it ends
+/// once, at the good read, and stays ended.
+#[test]
+fn a_failed_listing_then_a_good_one_without_the_session_ends_it_once() {
+    let (lab, os, mut scanner, start, before) = one_session_seen();
+    os.fails(true);
+    let failed = lab.tick(&mut scanner, &os, start + FULL_EVERY);
+    assert_eq!(failed.entries, before.entries);
+    os.table.lock().unwrap().remove(&12);
+    os.fails(false);
+    let good = lab.tick(&mut scanner, &os, start + FULL_EVERY + TICK);
+    assert!(good.entries.is_empty());
+    let again = lab.tick(&mut scanner, &os, start + FULL_EVERY * 2 + TICK);
+    assert!(again.entries.is_empty());
+    assert_eq!(endings(&[&before, &failed, &good, &again]), 1);
+}
+
+/// The first look since AI Juggler started tells nothing of what was
+/// open all along. A first listing that fails is no look: the first good
+/// one is the first, so a session open all along is never told as
+/// started. Over the live thread's own path (`live_look_now`), the
+/// index, the watches and their notices; only the process table is
+/// scripted, and only the lab's folders are read.
+#[test]
+fn a_failed_first_listing_then_a_good_one_tells_no_session_as_started() {
+    use crate::features::watches::conditions::Registry;
+    use crate::features::watches::model::{
+        Condition, Lifetime, Matching, Watch, WatchId, WatchTarget,
+    };
+    use crate::features::watches::store::{Origin, WatchStore};
+
+    let mut lab = Lab::new();
+    let state = crate::test_support::claude_state(lab.home.path(), true);
+    lab.profile = lab.home.path().join("work");
+    let os = FakeOs::default();
+    lab.desktop(&os, 12, STARTED);
+    pid_file(&lab.profile, 12, "s-1", "idle", "local_a");
+    let now = crate::commands::now_millis();
+    crate::test_support::outside_conversation(
+        &state,
+        ("acct-work", juggler_adapters::CLAUDE_CODE_ID),
+        "s-1",
+        "Tidy the release notes",
+        lab.home.path(),
+        now - 30_000,
+    );
+    // The index was read whole: a look after the first tells what changed.
+    state
+        .conversations
+        .first_done
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    // The folders the live view reads: the lab's alone.
+    let stamp = crate::features::relations::stored_now(&state)
+        .ok()
+        .map(|stamps| stamps.folders);
+    *state.conversations.profiles.lock().unwrap() = Some((Instant::now(), stamp, lab.profiles()));
+    // Two watches: any session that starts, and this one ending.
+    let session = crate::features::sessions::seen::source_key("acct-work", "s-1");
+    {
+        let storage = state.storage.lock().unwrap();
+        let registry = Registry::shipped();
+        let writers = juggler_core::storage::memory::Writers::for_tests();
+        for (id, target, code) in [
+            ("w-5a", WatchTarget::Any, "starts"),
+            ("w-e4", WatchTarget::Session(session.clone()), "ends"),
+        ] {
+            let watch = Watch {
+                id: WatchId(id.into()),
+                targets: vec![target],
+                matching: Matching::Each,
+                conditions: vec![Condition {
+                    code: code.into(),
+                    param: None,
+                }],
+                lifetime: Lifetime::Once,
+                paused: false,
+                even_in_quiet_hours: true,
+                created_ms: now - 60_000,
+            };
+            WatchStore::new(&storage, &registry)
+                .create(
+                    &writers.watches,
+                    &crate::features::ai::memory::RedactionSecrets,
+                    &watch,
+                    &Origin::WatchesView,
+                    now - 60_000,
+                )
+                .unwrap();
+        }
+    }
+    let look = || super::super::live_look_now(&state, &os, lab.home.path()).unwrap();
+    os.fails(true);
+    look();
+    os.fails(false);
+    // Open all along.
+    look();
+    // It closes: told, after anything the looks before told.
+    os.table.lock().unwrap().remove(&12);
+    look();
+    let told = |prefix: &str| -> i64 {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .raw_conn()
+            .query_row(
+                "SELECT COUNT(*) FROM notices WHERE kind = 'watch' AND key LIKE ?1",
+                [format!("watch:{prefix}:%")],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let waited = Instant::now();
+    while told("w-e4") == 0 && waited.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(told("w-e4"), 1, "its close is told");
+    assert_eq!(told("w-5a"), 0, "open all along: never told as started");
 }

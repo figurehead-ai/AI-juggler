@@ -47,7 +47,10 @@ mark beside them. One question never shouts at you five times.
 
 - **An app's icon is always in full colour**, running or not. Whether it
   runs is said by its dot, its words ("Not running") and its order in the
-  list (running apps first). A grey icon never means "broken".
+  list (running apps first). A grey icon never means "broken". A grey
+  square is an icon that's still loading; a grey tile with the app's
+  first letter stands in when the app isn't installed on this Mac or its
+  icon can't be read.
 - **Each app has one colour of its own**: its small dot and profile badge,
   the same on every screen. It says which app, never how it is doing.
 - Charts on **Usage** keep a colour per account: that is data, not a

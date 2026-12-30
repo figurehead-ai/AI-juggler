@@ -885,3 +885,29 @@ fn a_401_from_the_sync_unlinks_and_never_falls_back_to_anonymous() {
     assert_eq!(f.net.count("GET"), 0);
     assert!(f.dir.join("skipped/2026-W42.json").exists());
 }
+
+/// The gauges (in the app, each installed tool's version among them, read
+/// by running its version command) are read once for each week that
+/// closes, and never while statistics are off or the week is still open.
+#[test]
+fn the_gauges_are_read_once_a_closed_week_and_never_while_off() {
+    let f = Fixture::new();
+    let reads = std::cell::Cell::new(0);
+    let counting = || {
+        reads.set(reads.get() + 1);
+        Vec::new()
+    };
+    let run = |effective: EffectiveMode, now_ms: i64| {
+        let mut ctx = f.ctx(effective, now_ms);
+        ctx.gauges = &counting;
+        tick(&f.dir, &ctx).unwrap();
+    };
+    run(effective(Mode::Off, &Environment::default()), W42_END);
+    assert_eq!(reads.get(), 0, "off reads nothing");
+    run(share(), W42_END - 1);
+    assert_eq!(reads.get(), 0, "an open week reads nothing");
+    run(share(), W42_END);
+    assert_eq!(reads.get(), 1, "the closed week reads them once");
+    run(share(), W42_END + 1);
+    assert_eq!(reads.get(), 1, "and not again");
+}
