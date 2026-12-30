@@ -36,20 +36,6 @@ pub fn list_impl(state: &Arc<AppState>) -> AppResult<Vec<ConversationInfo>> {
 ///
 /// As [`list_impl`].
 pub fn working_impl(state: &Arc<AppState>, now_ms: i64) -> AppResult<Vec<ConversationInfo>> {
-    working_read(state, now_ms).map(|(rows, _)| rows)
-}
-
-/// [`working_impl`]'s rows, and whether every open one's pause could be
-/// read (`sessions::paused::attach`): Needs you keeps what it last knew
-/// when one couldn't, never reading it as nothing.
-///
-/// # Errors
-///
-/// As [`list_impl`].
-pub fn working_read(
-    state: &Arc<AppState>,
-    now_ms: i64,
-) -> AppResult<(Vec<ConversationInfo>, bool)> {
     super::read_if_cold(state)?;
     let index = &state.conversations;
     let open: Vec<super::live::Live> = index
@@ -80,8 +66,8 @@ pub fn working_read(
         now_ms,
     );
     // 0.5.5 J25: a row stopped at a usage limit says it's paused.
-    let read = crate::features::sessions::paused::attach(state, &mut rows, now_ms);
-    Ok((rows, read))
+    crate::features::sessions::paused::attach(state, &mut rows, now_ms);
+    Ok(rows)
 }
 
 /// 0.5.11: the conversations `keep` holds of that are open now, or

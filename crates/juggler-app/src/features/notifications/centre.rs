@@ -592,6 +592,7 @@ pub fn sync_needs(storage: &Storage, needs: &[NeedInput], now: i64) -> AppResult
         return Err(invalid("Too many items to keep in step."));
     }
     let repo = storage.notices();
+    let read = read_sessions(&repo.open_needs()?);
     let mut keep = Vec::with_capacity(needs.len());
     let mut fresh = Vec::new();
     for need in needs {
@@ -619,7 +620,17 @@ pub fn sync_needs(storage: &Storage, needs: &[NeedInput], now: i64) -> AppResult
             now,
         )?;
         if let Written::New(id) = written {
-            fresh.push(id);
+            // One session's line becoming its Account's (another joined
+            // it), or back: news only for a session no read line of its
+            // kind held.
+            if members(&need.key, &need.target)
+                .iter()
+                .all(|one| read.contains(&(need.kind.clone(), (*one).to_owned())))
+            {
+                repo.mark_read(id, now)?;
+            } else {
+                fresh.push(id);
+            }
         }
         keep.push(key);
     }
@@ -631,6 +642,35 @@ pub fn sync_needs(storage: &Storage, needs: &[NeedInput], now: i64) -> AppResult
         .filter_map(|id| repo.get(id).ok().flatten())
         .map(|row| info(row, &marks))
         .collect())
+}
+
+/// The sessions a need line stands for, by key: a group's sessions
+/// (`NoticeTarget::sessions`), else the line's own key (one session's,
+/// `s:<id>` or `c:<account>/<id>`; another need's own subject).
+fn members<'a>(key: &'a str, target: &'a NoticeTarget) -> Vec<&'a str> {
+    if target.sessions.is_empty() {
+        vec![key]
+    } else {
+        target.sessions.iter().map(String::as_str).collect()
+    }
+}
+
+/// The sessions of the open need lines the user has read, each with its
+/// line's kind.
+fn read_sessions(open: &[Notice]) -> std::collections::HashSet<(String, String)> {
+    let mut read = std::collections::HashSet::new();
+    for row in open
+        .iter()
+        .filter(|row| row.origin == ORIGIN_NEEDS && row.read_at.is_some())
+    {
+        let data: NoticeData = serde_json::from_str(&row.data).unwrap_or_default();
+        read.extend(
+            members(subject_of(&row.key), &data.target)
+                .into_iter()
+                .map(|one| (row.kind.clone(), one.to_owned())),
+        );
+    }
+    read
 }
 
 /// Opens (or brings up to date) one of AI Juggler's own needs. Returns

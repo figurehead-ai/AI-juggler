@@ -24,6 +24,7 @@ import { conversationTitle, useConversations } from "../lib/conversations";
 import { useSubscriptions, accountOfProfile } from "../lib/subscriptions";
 import { lazyNamed } from "../lib/lazy";
 import { useReadState } from "../lib/loading";
+import { useLookingAt } from "../lib/seen";
 import { LoadingState } from "./LoadingState";
 import type { ConversationInfo } from "../lib/ipc/conversations";
 import { SessionNotices } from "./SessionNotices";
@@ -97,6 +98,8 @@ export function ConversationPage({
 }): JSX.Element {
   const { all, loaded, refresh } = useConversations();
   const { row, gone } = useSteadyRow(all, accountId, id);
+  // Its page open in front is looking at it (a failure, room again, work done).
+  useLookingAt(row ? `c:${accountId}/${id}` : null, row?.need);
   // AJ-E1552: the skeleton only while the list is read (Still loading
   // after 3 s, an error with Retry at the deadline); "gone" only once the
   // list answered without it.

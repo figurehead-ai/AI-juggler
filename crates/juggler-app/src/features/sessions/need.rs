@@ -18,11 +18,12 @@
 //!   replaced it; once the restarter gives up, it is.
 //! - `review`, `resume` and `failed` end once the user has looked at the
 //!   session since the need began (its last activity, its reset, its
-//!   failure).
+//!   failure). Their seen marks are capped ([`MARKS_KEPT`]), but a mark
+//!   that still holds a need back is never let go ([`trim_marks`]).
 //! - A need at level 0 (D-117: a session parked until its reset) is no
 //!   need.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::features::conversations::dto::ConversationInfo;
 use crate::features::notifications::centre;
@@ -206,6 +207,48 @@ pub fn seen_marks(storage: &juggler_core::storage::Storage) -> HashMap<String, i
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The most seen marks kept, the newest, besides those that still hold a
+/// need back ([`trim_marks`]).
+pub const MARKS_KEPT: usize = 300;
+
+/// Lets the oldest of the seen `marks` go past [`MARKS_KEPT`], but never
+/// one in `held` (a look that still holds a session's need back: a
+/// failure, room again, finished work reviewed), nor one on a session of
+/// AI Juggler's that stopped with an error, whose failure would be news
+/// again on its row wherever it shows. The setting is written only when a
+/// mark goes; the window adds its marks to what's stored
+/// (`ui/src/lib/seen.ts`), so one let go stays gone.
+pub fn trim_marks<S: std::hash::BuildHasher>(
+    storage: &juggler_core::storage::Storage,
+    marks: &HashMap<String, i64>,
+    held: &HashSet<String, S>,
+) {
+    if marks.len() <= MARKS_KEPT {
+        return;
+    }
+    let mut newest: Vec<(&String, &i64)> = marks.iter().collect();
+    newest.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+    let failed = |key: &str| {
+        key.strip_prefix("s:").is_some_and(|id| {
+            storage
+                .sessions()
+                .get(&juggler_core::model::SessionId::new(id))
+                .is_ok_and(|record| record.status == juggler_core::model::SessionStatus::Failed)
+        })
+    };
+    let kept: HashMap<&String, &i64> = newest
+        .into_iter()
+        .enumerate()
+        .filter(|(at, (key, _))| *at < MARKS_KEPT || held.contains(*key) || failed(key.as_str()))
+        .map(|(_, mark)| mark)
+        .collect();
+    if kept.len() < marks.len()
+        && let Ok(raw) = serde_json::to_string(&kept)
+    {
+        let _ = storage.app_settings().set(SEEN_KEY, &raw);
+    }
 }
 
 /// Each of `rows` with its need on it, as the window gets them

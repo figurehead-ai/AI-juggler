@@ -149,6 +149,9 @@ pub struct Notifier {
     kept_rows: Mutex<Option<needs::KeptRows>>,
     /// How many times Needs you read those rows from storage.
     rows_read: std::sync::atomic::AtomicU64,
+    /// Needs you's last good read of each source that fails on its own
+    /// ([`needs::LastReads`]).
+    last_reads: Mutex<needs::LastReads>,
     /// NY1 (0.4.6 rc3a): the views are told one change at a time
     /// ([`views::refresh_on`]), in the order each was worked out.
     telling: Mutex<()>,
@@ -178,6 +181,7 @@ impl Default for Notifier {
             sign_ins: Mutex::new(None),
             needs_signature: Mutex::new(None),
             kept_rows: Mutex::new(None),
+            last_reads: Mutex::default(),
             rows_read: std::sync::atomic::AtomicU64::new(0),
             telling: Mutex::new(()),
         }
@@ -293,6 +297,17 @@ impl Notifier {
             *kept = Some(read);
         }
         Some(rows)
+    }
+
+    /// Needs you's last good reads, to use and keep up to date. A poisoned
+    /// lock still holds them.
+    pub(crate) fn last_reads<T>(&self, use_them: impl FnOnce(&mut needs::LastReads) -> T) -> T {
+        use_them(
+            &mut self
+                .last_reads
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
 
     /// How many times Needs you read AI Juggler's session rows from

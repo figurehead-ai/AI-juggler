@@ -96,7 +96,9 @@ const mk = (n: number, status: InstanceInfo["status"], label: string): InstanceI
       attention === null
         ? null
         : {
-            rule: attention === "waiting_user" ? "waiting_prompt" : attention === "stuck" ? "stuck_no_output" : "quota_exit",
+            // At its limit and still open (`limit_hit`): it waits on the
+            // user. One that ended there (`quota_exit`) is closed, no need.
+            rule: attention === "waiting_user" ? "waiting_prompt" : attention === "stuck" ? "stuck_no_output" : attention === "quota_blocked" ? "limit_hit" : "quota_exit",
             inputs:
               attention === "waiting_user"
                 ? ["prompt alive", `no output ${n}m`]

@@ -228,10 +228,40 @@ impl Lab {
     /// What the bell and the one count show after a tick now: Needs
     /// you's keys as kept, and the count.
     fn ticked(&self) -> (Vec<String>, u32) {
-        let sources = read_sources(&self.state, self.now);
-        crate::features::notifications::needs::refresh_from(&self.state, &sources, self.now);
-        let keys = self
-            .state
+        self.tick(&read_sources(&self.state, self.now))
+    }
+
+    /// [`Self::ticked`], in a tick where the look at other apps' sessions
+    /// (`look_fails`) or the stuck verdicts (`verdicts_fail`) couldn't be
+    /// read.
+    fn ticked_failing(&self, look_fails: bool, verdicts_fail: bool) -> (Vec<String>, u32) {
+        use super::super::{Reads, read_session_rows, sources_from};
+        let reads = Reads {
+            sessions: read_session_rows(&self.state, self.now),
+            conversations: (!look_fails).then(|| {
+                crate::features::conversations::commands::working_impl(&self.state, self.now)
+                    .unwrap()
+            }),
+            stuck: (!verdicts_fail)
+                .then(|| crate::features::sessions::attention::stuck_verdicts(&self.state))
+                .flatten(),
+        };
+        self.tick(&sources_from(&self.state, self.now, reads))
+    }
+
+    /// Needs you's keys as kept after a tick from `sources` (sorted), and
+    /// the count.
+    fn tick(&self, sources: &super::super::NeedSources) -> (Vec<String>, u32) {
+        crate::features::notifications::needs::refresh_from(&self.state, sources, self.now);
+        let mut keys = self.kept(|_| true);
+        keys.sort();
+        let count = crate::features::notifications::views::summary_now(&self.state).count;
+        (keys, count)
+    }
+
+    /// The keys of Needs you's lines as kept that `pick` takes.
+    fn kept(&self, pick: impl Fn(&juggler_core::storage::Notice) -> bool) -> Vec<String> {
+        self.state
             .storage
             .lock()
             .unwrap()
@@ -239,10 +269,9 @@ impl Lab {
             .open_needs()
             .unwrap()
             .into_iter()
-            .map(|need| need.key)
-            .collect();
-        let count = crate::features::notifications::views::summary_now(&self.state).count;
-        (keys, count)
+            .filter(|need| pick(need))
+            .map(|need| crate::features::notifications::centre::subject_of(&need.key).to_owned())
+            .collect()
     }
 
     /// `id`'s transcript, as [`Self::session`] wrote it.
@@ -956,25 +985,182 @@ fn a_session_closed_at_its_limit_is_no_need_before_or_after_its_reset() {
     }
 }
 
-/// A read that fails is never "nothing needs you": a session at its limit
-/// whose transcript can't be read any more (its pause not known) leaves
-/// Needs you, the bell and the one count as they were, until a read
-/// succeeds; then what's read stands (closed, it needs nothing).
+/// Opening `ids` in `app` (and closing every other), then reading what
+/// the bell holds: Needs you's lines not read yet.
+fn unread_after(lab: &mut Lab, ids: &[String], app: App) -> Vec<String> {
+    lab.open_in(ids, app);
+    lab.ticked();
+    lab.kept(|need| need.read_at.is_none())
+}
+
+/// One open session's transcript that can't be read holds back nothing
+/// else: its own line stays as last known, and another session that asks
+/// meanwhile shows in Needs you, the bell and the count at once. Once it
+/// closes, it needs nothing.
 #[test]
-fn a_pause_that_cant_be_read_keeps_what_needs_you() {
+fn an_unreadable_transcript_keeps_its_own_line_and_holds_back_no_other() {
     for app in BOTH {
         let mut lab = lab();
-        let (id, _) = lab.at_limit("Berth Sizes", app);
-        let key = format!("c:{ACCOUNT}/{id}");
-        let before = lab.ticked();
-        assert_eq!(before, (vec![key.clone()], 1), "{app:?}: at its limit");
-        std::fs::remove_file(lab.transcript(&id)).unwrap();
-        assert!(
-            read_sources(&lab.state, lab.now).unread,
-            "{app:?}: its pause can't be read"
+        let (berth, _) = lab.at_limit("Berth Sizes", app);
+        let quay = lab.session(
+            "Quay Fees",
+            2 * MIN,
+            &[
+                prompt_line(lab.now - 3 * MIN),
+                reply_line(lab.now - 2 * MIN),
+            ],
         );
-        assert_eq!(lab.ticked(), before, "{app:?}: kept, never nothing");
+        lab.look(&[(&berth, app, State::Idle), (&quay, app, State::Idle)]);
+        assert_eq!(lab.ticked(), (vec![key_of(&berth)], 1), "{app:?}");
+        std::fs::remove_file(lab.transcript(&berth)).unwrap();
+        lab.look(&[(&berth, app, State::Idle), (&quay, app, State::AsksYou)]);
+        let mut both = vec![key_of(&berth), key_of(&quay)];
+        both.sort();
+        assert_eq!(
+            lab.ticked(),
+            (both, 2),
+            "{app:?}: the ask shows, the limit stays"
+        );
+        assert_eq!(lab.served(&berth, "need"), serde_json::json!("limit"));
+        lab.look(&[(&quay, app, State::AsksYou)]);
+        assert_eq!(lab.ticked(), (vec![key_of(&quay)], 1), "{app:?}: closed");
+    }
+}
+
+/// The look at the other apps' sessions failing keeps their lines as last
+/// read and holds back none of AI Juggler's own: one of its sessions that
+/// asks meanwhile shows in Needs you, the bell and the count.
+#[test]
+fn a_failed_look_keeps_other_apps_lines_and_updates_ai_jugglers_own() {
+    use juggler_core::model::SessionStatus;
+    for app in BOTH {
+        let mut lab = lab();
+        let (berth, _) = lab.at_limit("Berth Sizes", app);
+        assert_eq!(lab.ticked(), (vec![key_of(&berth)], 1), "{app:?}");
+        let term = lab.in_terminal("Dock Term", SessionStatus::WaitingUser, None, 3 * MIN);
+        let mut both = vec![key_of(&berth), format!("s:{term}")];
+        both.sort();
+        assert_eq!(
+            lab.ticked_failing(true, false),
+            (both, 2),
+            "{app:?}: the ask shows, the other app's limit stays"
+        );
+    }
+}
+
+/// The stuck verdicts unreadable keep only the "probably stuck" lines as
+/// last read: a session that asks meanwhile still shows.
+#[test]
+fn unreadable_stuck_verdicts_keep_only_the_stuck_lines() {
+    for app in BOTH {
+        let mut lab = lab();
+        let talk =
+            |lab: &Lab, ago: i64| [prompt_line(lab.now - ago - MIN), reply_line(lab.now - ago)];
+        let crane = lab.session("Crane Log", 10 * MIN, &talk(&lab, 10 * MIN));
+        let quay = lab.session("Quay Fees", 2 * MIN, &talk(&lab, 2 * MIN));
         lab.look(&[]);
-        assert_eq!(lab.ticked(), (vec![], 0), "{app:?}: read again, closed");
+        lab.look(&[(&crane, app, State::Working), (&quay, app, State::Idle)]);
+        lab.stuck(&crane);
+        assert_eq!(lab.ticked(), (vec![key_of(&crane)], 1), "{app:?}");
+        lab.look(&[(&crane, app, State::Working), (&quay, app, State::AsksYou)]);
+        let mut both = vec![key_of(&crane), key_of(&quay)];
+        both.sort();
+        assert_eq!(lab.ticked_failing(false, true), (both, 2), "{app:?}");
+    }
+}
+
+/// A session just opened whose transcript isn't written yet is no failed
+/// read: it isn't paused, needs nothing, and another session's ask shows.
+#[test]
+fn a_transcript_not_written_yet_is_no_failed_read() {
+    for app in BOTH {
+        let mut lab = lab();
+        let fresh = lab.session("Fresh Start", MIN, &[]);
+        std::fs::remove_file(lab.transcript(&fresh)).unwrap();
+        let quay = lab.session(
+            "Quay Fees",
+            2 * MIN,
+            &[
+                prompt_line(lab.now - 3 * MIN),
+                reply_line(lab.now - 2 * MIN),
+            ],
+        );
+        lab.look(&[]);
+        lab.look(&[(&fresh, app, State::Idle), (&quay, app, State::AsksYou)]);
+        assert!(!read_sources(&lab.state, lab.now).unread, "{app:?}");
+        assert_eq!(lab.ticked(), (vec![key_of(&quay)], 1), "{app:?}");
+        assert!(lab.row(&fresh).paused.is_none(), "{app:?}: not paused");
+    }
+}
+
+/// A failure looked at stays looked at: the seen marks are capped, but
+/// later looks at other sessions never let a mark go that still holds a
+/// need back, so the old failure never comes back as new.
+#[test]
+fn a_looked_at_failure_keeps_its_mark_past_the_cap() {
+    use crate::features::sessions::need::{MARKS_KEPT, seen_marks};
+    use juggler_core::model::SessionStatus;
+    let lab = lab();
+    let term = lab.in_terminal("Dock Term", SessionStatus::Failed, None, 30 * MIN);
+    let key = format!("s:{term}");
+    let failed = |lab: &Lab| lab.needs().iter().any(|need| need.key == key);
+    assert!(failed(&lab), "a failure needs you");
+    lab.seen(&key, lab.now - 20 * MIN);
+    assert!(!failed(&lab), "looked at since");
+    for n in 0..=MARKS_KEPT {
+        lab.seen(
+            &format!("c:{ACCOUNT}/c-other-{n}"),
+            lab.now - 10 * MIN + i64::try_from(n).unwrap(),
+        );
+    }
+    assert!(!failed(&lab), "after {} later looks", MARKS_KEPT + 1);
+    let marks = seen_marks(&lab.state.storage.lock().unwrap());
+    assert!(marks.contains_key(&key), "its mark stays");
+    assert_eq!(marks.len(), MARKS_KEPT + 1, "the oldest other one went");
+    assert!(!failed(&lab), "and stays looked at");
+}
+
+/// One session's limit line becoming its Account's when a second session
+/// hits the same limit, and back, tells nothing new about the first: the
+/// group is news only for the second; back to one, the first's line is
+/// read as the group was.
+#[test]
+fn a_line_turning_into_a_group_and_back_is_no_news_for_the_first() {
+    for app in BOTH {
+        let mut lab = lab();
+        let lines = lab.stopped(lab.now + 2 * HOUR);
+        let pier = lab.session("Pier One", 20 * MIN, &lines);
+        let wharf = lab.session("Pier Two", 20 * MIN, &lines);
+        let read_all = |lab: &Lab| {
+            lab.state
+                .storage
+                .lock()
+                .unwrap()
+                .notices()
+                .mark_all_read(lab.now)
+                .unwrap();
+        };
+        assert_eq!(
+            unread_after(&mut lab, &[pier.clone()], app),
+            [key_of(&pier)]
+        );
+        read_all(&lab);
+        let group = format!("limit:{ACCOUNT}");
+        assert_eq!(
+            unread_after(&mut lab, &[pier.clone(), wharf.clone()], app),
+            [group.clone()],
+            "{app:?}: news, for the second session"
+        );
+        read_all(&lab);
+        assert!(
+            unread_after(&mut lab, &[pier.clone()], app).is_empty(),
+            "{app:?}: back to one, the first's line is no news"
+        );
+        assert_eq!(lab.ticked().0, [key_of(&pier)]);
+        assert_eq!(
+            unread_after(&mut lab, &[pier.clone(), wharf.clone()], app),
+            [group],
+            "{app:?}: the second at its limit again is news again"
+        );
     }
 }

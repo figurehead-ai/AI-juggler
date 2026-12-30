@@ -34,6 +34,9 @@ use crate::features::tasks::dto::TaskNeedInfo;
 use crate::machine_health::ThisMacInfo;
 use crate::state::AppState;
 
+mod kept;
+pub use kept::LastReads;
+
 /// AI Juggler's own place, as the rail names it.
 pub const OWN_APP: &str = "AI Juggler";
 
@@ -68,8 +71,10 @@ pub struct NeedSources {
     /// The sessions in other apps the no-output rule calls stuck, by their
     /// key (`sessions::seen::key_of`).
     pub stuck: HashSet<String>,
-    /// A read failed (the sessions, or storage): the list stands as it was
-    /// rather than say nothing needs the user.
+    /// A read failed that nothing last read stands in for (storage, AI
+    /// Juggler's sessions, or a source never read yet): the list stands as
+    /// it was rather than say nothing needs the user. A source read before
+    /// stands as last read instead ([`LastReads`]).
     pub unread: bool,
     /// The sessions the crash restarter is trying again now
     /// (`sessions::restart::restarting`): a failure is no need meanwhile.
@@ -892,31 +897,48 @@ pub fn left_behind_detail(paused_sessions: u32) -> String {
     }
 }
 
-/// The other apps' sessions read, and whether a read failed: the sessions
-/// in AI Juggler's terminal (`sessions_failed`), the look at the other
-/// apps' sessions, one's pause (its transcript), or the stuck verdicts
-/// (`verdicts_failed`). Needs you then keeps the list it last knew.
-fn unread_or(
-    sessions_failed: bool,
-    conversations: Option<(Vec<ConversationInfo>, bool)>,
-    verdicts_failed: bool,
-) -> (Vec<ConversationInfo>, bool) {
-    match conversations {
-        Some((rows, pauses_read)) => (rows, sessions_failed || verdicts_failed || !pauses_read),
-        None => (Vec::new(), true),
-    }
+/// What the tick reads that can fail on its own; `None` where it couldn't.
+pub(crate) struct Reads {
+    /// AI Juggler's sessions.
+    pub sessions: Option<Vec<InstanceInfo>>,
+    /// The look at the other apps' sessions.
+    pub conversations: Option<Vec<ConversationInfo>>,
+    /// The no-output rule's verdicts.
+    pub stuck: Option<HashSet<String>>,
 }
 
 /// Reads the sources now (the storage lock is held only to read).
 pub(crate) fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
+    let reads = Reads {
+        sessions: read_session_rows(state, now),
+        conversations: crate::features::conversations::commands::working_impl(state, now).ok(),
+        stuck: crate::features::sessions::attention::stuck_verdicts(state),
+    };
+    sources_from(state, now, reads)
+}
+
+/// [`read_sources`] from what was read. A source that failed stands as it
+/// was last read ([`LastReads`]), and every other one updates, so a new
+/// need elsewhere still shows; only storage, AI Juggler's sessions or a
+/// source never read leave the sources unread (the tick then keeps the
+/// whole list). The seen marks past their cap are trimmed here, never one
+/// that still holds a need back ([`need::trim_marks`]).
+pub(crate) fn sources_from(state: &Arc<AppState>, now: i64, reads: Reads) -> NeedSources {
     let clock = state.notifier.clock();
     // Read before storage is locked (the book loads from storage).
     let through_app = crate::features::places::handoff::folders_signed_in_through_apps(state);
-    let sessions = read_session_rows(state, now);
-    let conversations = crate::features::conversations::commands::working_read(state, now).ok();
-    let verdicts = crate::features::sessions::attention::stuck_verdicts(state);
-    let (conversations, unread) = unread_or(sessions.is_none(), conversations, verdicts.is_none());
-    let stuck = verdicts.unwrap_or_default();
+    let (conversations, stuck) = state.notifier.last_reads(|last| {
+        (
+            last.conversations(reads.conversations),
+            last.stuck(reads.stuck),
+        )
+    });
+    let unread = reads.sessions.is_none() || conversations.is_none() || stuck.is_none();
+    let (sessions, conversations, stuck) = (
+        reads.sessions,
+        conversations.unwrap_or_default(),
+        stuck.unwrap_or_default(),
+    );
     let mut sources = NeedSources {
         through_app,
         sessions: sessions.unwrap_or_default(),
@@ -969,6 +991,7 @@ pub(crate) fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
         // worked in since shows again, its needs with it).
         sources.forgotten = shown::forgotten_projects(&storage);
         sources.seen = need::seen_marks(&storage);
+        need::trim_marks(&storage, &sources.seen, &kept::held_marks(&sources));
         sources.hidden_apps = hidden_apps(&storage);
     } else {
         sources.unread = true;

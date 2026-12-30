@@ -663,8 +663,12 @@ fn order_of(row: &SessionRowInfo) -> (Rank, i64) {
             .runtime
             .as_ref()
             .and_then(|info| info.state.as_deref());
+        let rule = session
+            .attention
+            .as_ref()
+            .map(|reason| reason.rule.as_str());
         let last = session.last_activity_ms.unwrap_or(session.started_at_ms);
-        return (Rank::of_session(status, runtime), last);
+        return (Rank::of_session(status, rule, runtime), last);
     }
     let conversation = row.conversation.as_ref().unwrap();
     let last = conversation
