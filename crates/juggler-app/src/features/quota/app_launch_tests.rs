@@ -43,6 +43,13 @@ struct Script {
     found: (u32, Option<i64>),
     /// The profile runs already.
     runs: bool,
+    /// Reading which apps run fails (`ps` unread): the profile runs, but
+    /// today's read says it doesn't.
+    runs_unread: bool,
+    /// The read of whether our process lives fails at this call (counted
+    /// from 1): today's read says it ended, though it runs on.
+    alive_unread_at: Option<u32>,
+    alive_reads: AtomicU32,
     starts: AtomicU32,
     /// The start panics (a fault in the launch's thread).
     panics: bool,
@@ -63,6 +70,9 @@ impl Script {
             found_at: None,
             found: (42, Some(1)),
             runs: false,
+            runs_unread: false,
+            alive_unread_at: None,
+            alive_reads: AtomicU32::new(0),
             starts: AtomicU32::new(0),
             panics: false,
         }
@@ -103,6 +113,10 @@ impl Starter for Script {
         Ok(())
     }
     fn alive(&self, _: u32, _: Option<i64>) -> bool {
+        let read = self.alive_reads.fetch_add(1, Ordering::SeqCst) + 1;
+        if self.alive_unread_at == Some(read) {
+            return false;
+        }
         self.alive && self.quit.lock().unwrap().is_empty()
     }
 }
@@ -118,7 +132,7 @@ impl Watch for Script {
             .then_some(self.found)
     }
     fn runs(&self, _: &HostRegistry, _: &str, _: &Path) -> bool {
-        self.runs
+        self.runs && !self.runs_unread
     }
     fn here(&self) -> Option<Here> {
         let look = self.looks.fetch_add(1, Ordering::SeqCst);
@@ -689,4 +703,28 @@ fn caught<T>(lines: &Arc<Mutex<Vec<String>>>, body: impl FnOnce() -> T) -> T {
     }
     let subscriber = tracing_subscriber::registry().with(Catch(Arc::clone(lines)));
     tracing::subscriber::with_default(subscriber, body)
+}
+
+/// A read of whether our process lives that fails once, mid-watch, says
+/// nothing: the app is still watched and quit, never taken as ended and
+/// left open. Red until the read can say "not known" (`alive` taking the
+/// process table's read as seen or unread, as PR 335 does elsewhere).
+#[test]
+fn a_failed_read_while_watching_never_counts_as_ended() {
+    let mut mac = Script::new();
+    mac.alive_unread_at = Some(3);
+    assert_eq!(launched(&mac, || false), "no_change");
+    assert_eq!(mac.quit_pids(), [42], "left open after one failed read");
+}
+
+/// A failed read of which apps run never says a profile is closed: not
+/// known means it isn't opened. Red until `runs` can say "not known".
+#[test]
+fn due_never_opens_a_profile_whose_running_cant_be_read() {
+    let lab = lab("runs-unread");
+    let mut mac = Script::new();
+    assert!(lab.due(&mac).is_some(), "due while closed");
+    mac.runs = true;
+    mac.runs_unread = true;
+    assert!(lab.due(&mac).is_none(), "opened a profile that runs");
 }
