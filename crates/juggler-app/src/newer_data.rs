@@ -80,6 +80,7 @@ const SCHEMA_RELEASES: &[(i64, &str)] = &[
     (65, "0.5.9"),
     (66, "0.5.9"),
     (67, "0.5.10"),
+    (69, "0.5.18"),
 ];
 
 /// The schemas no release stayed on: each came in with a newer one in the
@@ -98,6 +99,7 @@ const NEVER_SHIPPED_ALONE: &[(std::ops::RangeInclusive<i64>, &str)] = &[
     (56..=56, "0.5.2 ships 56 and 57 together"),
     (59..=60, "0.5.5 ships 59 to 61 together"),
     (62..=63, "0.5.7 ships 62 to 64 together"),
+    (68..=68, "0.5.18 ships 68 and 69 together"),
 ];
 
 /// The released version that reads `schema`, when it is known.

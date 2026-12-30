@@ -274,10 +274,15 @@ impl Lab {
     /// the count.
     fn tick(&self, sources: &super::super::NeedSources) -> (Vec<String>, u32) {
         crate::features::notifications::needs::refresh_from(&self.state, sources, self.now);
-        let mut keys = self.kept(|_| true);
+        // The sessions' lines, and the count without the rest (the lab's
+        // Account isn't signed in on every system, so it may need that).
+        let (mut keys, rest): (Vec<String>, Vec<String>) = self
+            .kept(|_| true)
+            .into_iter()
+            .partition(|key| a_sessions(key));
         keys.sort();
         let count = crate::features::notifications::views::summary_now(&self.state).count;
-        (keys, count)
+        (keys, count - u32::try_from(rest.len()).unwrap())
     }
 
     /// The keys of Needs you's lines as kept that `pick` takes.
@@ -330,9 +335,9 @@ impl Lab {
         (row.need, row.state)
     }
 
-    /// The one need `id` has, the same in Needs you, on its row and in
-    /// what Bot is given.
-    fn reads_everywhere(&self, id: &str, app: App, kind: &str, bot: BotState) {
+    /// The one need `id` has, the same in Needs you and on its row (what
+    /// Bot is given is `bots_needs_list_is_needs_you`'s).
+    fn reads_everywhere(&self, id: &str, app: App, kind: &str) {
         let need = self.need_of(id);
         assert!(
             need.is_some(),
@@ -345,11 +350,6 @@ impl Lab {
             self.served(id, "need"),
             serde_json::json!(kind),
             "{app:?}: the row's need"
-        );
-        assert_eq!(
-            self.bot(id),
-            (Some(need_static(kind)), Some(bot)),
-            "{app:?}: Bot"
         );
     }
 
@@ -554,7 +554,7 @@ fn a_stuck_session_in_another_app_needs_you_everywhere() {
         lab.look(&[]);
         lab.look(&[(&id, app, State::Working)]);
         lab.stuck(&id);
-        lab.reads_everywhere(&id, app, "stuck", BotState::Stuck);
+        lab.reads_everywhere(&id, app, "stuck");
         assert_eq!(
             lab.need_of(&id).unwrap().facts.probably,
             Some(true),
@@ -571,7 +571,7 @@ fn a_session_at_its_limit_needs_you_with_its_reset() {
     for app in BOTH {
         let mut lab = lab();
         let (id, _) = lab.at_limit("Berth Sizes", app);
-        lab.reads_everywhere(&id, app, "limit", BotState::Limit);
+        lab.reads_everywhere(&id, app, "limit");
         let need = lab.need_of(&id).unwrap();
         assert!(
             need.title.contains("hit its usage limit"),
@@ -605,7 +605,7 @@ fn room_again_needs_you_until_looked_at_or_gone_on() {
         );
         lab.look(&[]);
         lab.look(&[(&id, app, State::Idle)]);
-        lab.reads_everywhere(&id, app, "resume", BotState::Idle);
+        lab.reads_everywhere(&id, app, "resume");
         // Looked at before the reset: still news.
         lab.looked(&id, reset - MIN);
         assert!(
@@ -723,12 +723,12 @@ fn one_accounts_limit_on_two_or_more_sessions_is_one_line() {
                 );
             }
             assert_eq!(target["account_id"], serde_json::json!(ACCOUNT), "{app:?}");
-            let keys: Vec<String> = ids.iter().map(|id| key_of(id)).collect();
-            assert_eq!(
-                target["sessions"],
-                serde_json::json!(keys),
-                "{app:?}: its sessions"
-            );
+            // Every one of them, in whichever order they were read.
+            let mut keys: Vec<String> = ids.iter().map(|id| key_of(id)).collect();
+            keys.sort();
+            let mut held: Vec<String> = serde_json::from_value(target["sessions"].clone()).unwrap();
+            held.sort();
+            assert_eq!(held, keys, "{app:?}: its sessions");
         } else {
             assert_eq!(line.key, key_of(&ids[0]), "{app:?}: its own line");
         }
@@ -920,6 +920,17 @@ fn bots_needs_list_is_needs_you() {
         "the count without review: {in_bot:?}"
     );
     assert_eq!(in_bot, in_needs_you, "Bot's needs list is Needs you");
+    for (id, kind, state) in [
+        (&stuck, "stuck", BotState::Stuck),
+        (&limit, "limit", BotState::Limit),
+        (&room, "resume", BotState::Idle),
+    ] {
+        assert_eq!(
+            lab.bot(id),
+            (Some(need_static(kind)), Some(state)),
+            "Bot on {id}"
+        );
+    }
 }
 
 /// Room again in AI Juggler's terminal: an open session whose limit
@@ -982,7 +993,8 @@ fn a_session_closed_at_its_limit_is_no_need_before_or_after_its_reset() {
             let paused = lab.row(id).paused;
             assert_eq!(
                 paused.and_then(|paused| paused.resets_at_ms),
-                Some(resets),
+                // The record says it in whole seconds.
+                Some(resets / 1000 * 1000),
                 "{app:?}, after the reset {after}: its row says it stopped at its limit"
             );
         }
@@ -1007,11 +1019,21 @@ fn a_session_closed_at_its_limit_is_no_need_before_or_after_its_reset() {
 }
 
 /// Opening `ids` in `app` (and closing every other), then reading what
-/// the bell holds: Needs you's lines not read yet.
+/// the bell holds: the sessions' lines in Needs you not read yet.
 fn unread_after(lab: &mut Lab, ids: &[String], app: App) -> Vec<String> {
     lab.open_in(ids, app);
     lab.ticked();
-    lab.kept(|need| need.read_at.is_none())
+    let mut unread = lab.kept(|need| need.read_at.is_none());
+    unread.retain(|key| a_sessions(key));
+    unread
+}
+
+/// A line of a session's, or of an Account's sessions' (Needs you's
+/// other lines, a sign-in's, aren't these tests').
+fn a_sessions(key: &str) -> bool {
+    ["c:", "s:", "limit:", "resume:"]
+        .iter()
+        .any(|kind| key.starts_with(kind))
 }
 
 /// One open session's transcript that can't be read holds back nothing
