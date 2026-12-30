@@ -81,6 +81,14 @@ fn runs() -> &'static Mutex<HashMap<String, (i64, &'static str)>> {
     RUNS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// A test's folder whose last run ended `outcome`, as a run leaves it.
+#[cfg(test)]
+pub(crate) fn ran_as(account_id: &str, outcome: &'static str) {
+    if let Ok(mut runs) = runs().lock() {
+        runs.insert(account_id.to_owned(), (0, outcome));
+    }
+}
+
 fn account_key(account_id: &str) -> String {
     format!("{ACCOUNT_KEY_PREFIX}{account_id}")
 }
