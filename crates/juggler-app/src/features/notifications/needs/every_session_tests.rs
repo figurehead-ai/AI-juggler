@@ -48,6 +48,9 @@ struct Lab {
     now: i64,
     /// What is open now, as the live look last saw it.
     open: Vec<(String, App, State)>,
+    /// The sessions whose state the look works out from their transcript
+    /// (`probably`) rather than is told by their app.
+    probably: std::collections::HashSet<String>,
 }
 
 fn lab() -> Lab {
@@ -68,6 +71,7 @@ fn lab() -> Lab {
         state,
         now: crate::commands::now_millis(),
         open: Vec::new(),
+        probably: std::collections::HashSet::new(),
     }
 }
 
@@ -144,7 +148,7 @@ impl Lab {
                     app_session: None,
                 }],
                 state: Some(*state),
-                probably: false,
+                probably: self.probably.contains(id),
                 viewed_ms: None,
                 app_title: None,
                 background: false,
@@ -471,14 +475,7 @@ impl Lab {
                     Some((account, id)) => format!("c:{account}/{id}"),
                     None => format!("s:{}", row.id),
                 };
-                let kind = match row.state? {
-                    BotState::AsksYou => "asks",
-                    BotState::Stuck => "stuck",
-                    BotState::Limit => "limit",
-                    BotState::Failed => "failed",
-                    _ => row.need?,
-                };
-                Some((key, kind.to_owned()))
+                Some((key, row.need?.to_owned()))
             })
             .collect()
     }
@@ -1251,4 +1248,127 @@ fn later_looks(lab: &Lab) {
             lab.now - 10 * MIN + i64::try_from(n).unwrap(),
         );
     }
+}
+
+/// What Bot is given in a request: one install holding every kind of
+/// need (asks, probably asks, stuck, at its limit, room again, failed,
+/// finished work to review) in a desktop app, a terminal and AI Juggler's
+/// terminal. The needs part says each kind in Needs you's words, and each
+/// session's record line names it with its need; a calm one has none.
+/// Both are printed for reading (`--nocapture`).
+#[test]
+fn bots_request_says_each_sessions_need() {
+    use crate::features::sessions::limits;
+    use juggler_core::model::SessionStatus;
+    let mut lab = lab();
+    let talk = |lab: &Lab, ago: i64| [prompt_line(lab.now - ago - MIN), reply_line(lab.now - ago)];
+    let reset = lab.now - 30 * MIN;
+    let asks = lab.session("Quay Plan", 2 * MIN, &talk(&lab, 2 * MIN));
+    let maybe = lab.session("Quay Hunch", 3 * MIN, &talk(&lab, 3 * MIN));
+    let stuck = lab.session("Crane Log", 10 * MIN, &talk(&lab, 10 * MIN));
+    let limit = lab.session("Crane Hours", 20 * MIN, &lab.stopped(lab.now + 2 * HOUR));
+    let room = lab.session(
+        "Crane Fees",
+        3 * HOUR,
+        &[
+            prompt_line(lab.now - 4 * HOUR),
+            hit_line(lab.now - 3 * HOUR, reset),
+        ],
+    );
+    let done = lab.session("Crane Report", 4 * MIN, &talk(&lab, 4 * MIN));
+    let calm = lab.session("Crane Notes", 2 * MIN, &talk(&lab, 2 * MIN));
+    let own = [
+        ("Dock Ask", SessionStatus::WaitingUser, None, "asks"),
+        ("Dock Stall", SessionStatus::Stuck, None, "stuck"),
+        (
+            "Dock Quota",
+            SessionStatus::QuotaBlocked,
+            Some(limits::RULE),
+            "limit",
+        ),
+        (
+            "Dock Room",
+            SessionStatus::Running,
+            Some(limits::ROOM_RULE),
+            "resume",
+        ),
+        ("Dock Crash", SessionStatus::Failed, None, "failed"),
+    ]
+    .map(|(name, status, rule, kind)| (lab.in_terminal(name, status, rule, 30 * MIN), kind));
+    lab.probably.insert(maybe.clone());
+    lab.look(&[]);
+    lab.look(&[
+        (&asks, App::Desktop, State::AsksYou),
+        (&maybe, App::Cli, State::AsksYou),
+        (&stuck, App::Desktop, State::Working),
+        (&limit, App::Cli, State::Idle),
+        (&room, App::Desktop, State::Idle),
+        (&done, App::Cli, State::DoneReview),
+        (&calm, App::Desktop, State::Idle),
+    ]);
+    lab.stuck(&stuck);
+    let reads = crate::features::bot::tools::app_reads::AppReads::new(&lab.state, lab.now);
+    let part = crate::features::bot::tools::count::needs_line(&reads, false).unwrap();
+    println!("The needs part:\n{part}");
+    // Each kind, in its own words, named or counted.
+    for words in [
+        "waiting on you",
+        "probably needs your reply",
+        "stuck",
+        "out of usage",
+        "room again",
+        "failed",
+        "for your review",
+    ] {
+        assert!(
+            part.contains(words),
+            "the needs part says {words:?}: {part}"
+        );
+    }
+    // Each session's record line: its name and its need, in Needs you's
+    // words; the calm one with none.
+    let world = crate::features::ai::tools::reads::Reads::world(&reads)
+        .ok()
+        .expect("Bot's records");
+    let line_of = |id: &str| {
+        let row = world
+            .sessions
+            .iter()
+            .find(|row| row.id.ends_with(id))
+            .unwrap_or_else(|| panic!("{id} is in Bot's records"));
+        let line = crate::features::bot::agent::prompt::row_line("r1", row, lab.now, 0);
+        println!("{line}");
+        (row.need, line)
+    };
+    let others = [
+        (&asks, "asks", "asks you"),
+        (&maybe, "asks", "probably needs your reply"),
+        (&stuck, "stuck", "looks stuck"),
+        (&limit, "limit", "reached its limit"),
+        (&room, "resume", "has room again"),
+        (&done, "review", "finished and waits for your review"),
+    ];
+    let own_words = |kind: &str| match kind {
+        "asks" => "asks you",
+        "stuck" => "looks stuck",
+        "limit" => "reached its limit",
+        "resume" => "has room again",
+        _ => "failed",
+    };
+    for (id, kind, words) in others
+        .iter()
+        .map(|(id, kind, words)| ((*id).clone(), *kind, *words))
+        .chain(
+            own.iter()
+                .map(|(id, kind)| (id.clone(), *kind, own_words(kind))),
+        )
+    {
+        let (need, line) = line_of(&id);
+        assert_eq!(need, Some(kind), "{id}: {line}");
+        assert!(line.contains(words), "{id} says {words:?}: {line}");
+        assert!(line.contains("needs you"), "{id}: {line}");
+    }
+    let (need, line) = line_of(&calm);
+    assert_eq!(need, None, "{line}");
+    assert!(!line.contains("needs you"), "{line}");
 }

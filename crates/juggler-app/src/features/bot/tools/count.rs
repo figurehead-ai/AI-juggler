@@ -696,7 +696,27 @@ pub fn needs_line(
 /// Account's window resetting then.
 fn need_words(row: &crate::features::bot::dto::BotRowInfo, now_ms: i64) -> (String, String) {
     use crate::features::bot::dto::{BotRowKind, BotState};
-    let (one, many) = match row.state {
+    use crate::features::sessions::need;
+    // A session by its own need (Needs you's kinds), whatever its state.
+    let state = match (row.kind, row.need) {
+        (BotRowKind::Session, Some(need::STUCK)) => Some(BotState::Stuck),
+        (BotRowKind::Session, Some(need::LIMIT)) => Some(BotState::Limit),
+        (BotRowKind::Session, Some(need::FAILED)) => Some(BotState::Failed),
+        (BotRowKind::Session, Some(need::RESUME)) => {
+            return (
+                "has room again and can carry on".to_owned(),
+                "have room again and can carry on".to_owned(),
+            );
+        }
+        (BotRowKind::Session, Some(need::REVIEW)) => {
+            return (
+                "finished and waits for your review".to_owned(),
+                "finished and wait for your review".to_owned(),
+            );
+        }
+        _ => row.state,
+    };
+    let (one, many) = match state {
         Some(BotState::AsksYou) => ("is waiting on you", "are waiting on you"),
         Some(BotState::Stuck) => ("looks stuck", "look stuck"),
         Some(BotState::Limit) => match row.resets_at_ms.filter(|at| *at > now_ms) {
@@ -885,7 +905,13 @@ pub fn needs_line_of(
         let name = row.title.split(" \u{b7} ").next().unwrap_or(&row.title);
         let title: String = name.chars().take(48).collect();
         let noun = kind_noun(row.kind);
-        if row.state == Some(BotState::AsksYou) {
+        // A session asks by its own need; any other record by its state.
+        let asks = if row.kind == crate::features::bot::dto::BotRowKind::Session {
+            row.need == Some(crate::features::sessions::need::ASKS)
+        } else {
+            row.state == Some(BotState::AsksYou)
+        };
+        if asks {
             if told >= NEEDS_TOLD || asks_named >= NEEDS_NAMED {
                 asks_rest.push(noun);
                 continue;
@@ -910,10 +936,18 @@ pub fn needs_line_of(
                     // Named as every other item is ("The session “e2e-flake”
                     // [r1] …"): the final bank, must 9 and 15, "The login-flow
                     // session [r4] asks" was the one item left out.
-                    || format!("The {noun} \u{201c}{title}\u{201d}{cite} is waiting on you."),
+                    || {
+                        let waits = if row.probably {
+                            "probably needs your reply"
+                        } else {
+                            "is waiting on you"
+                        };
+                        format!("The {noun} \u{201c}{title}\u{201d}{cite} {waits}.")
+                    },
                     |quote| {
+                        let asks = if row.probably { "probably asks" } else { "asks" };
                         format!(
-                            "The {noun} \u{201c}{title}\u{201d}{cite} asks: \u{201c}{quote}\u{201d}"
+                            "The {noun} \u{201c}{title}\u{201d}{cite} {asks}: \u{201c}{quote}\u{201d}"
                         )
                     },
                 ) + &waited,

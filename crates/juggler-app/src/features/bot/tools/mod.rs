@@ -372,6 +372,11 @@ impl StateArg {
                     .used_percent
                     .is_some_and(|used| used >= crate::features::bot::usage::NEAR);
             }
+            // A session by its own need, Needs you's one rule (room again
+            // and finished work to review included).
+            if row.kind == crate::features::bot::dto::BotRowKind::Session {
+                return row.need.is_some();
+            }
             return matches!(
                 row.state,
                 Some(

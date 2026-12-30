@@ -272,6 +272,15 @@ fn needs(row: &BotRowInfo, claim: &[BotState]) -> bool {
     }
 }
 
+/// The words a session's own need is said in (its row's `need`, in
+/// Needs you's words); none for any other record.
+fn need_said(row: &BotRowInfo) -> Vec<String> {
+    row.need
+        .filter(|_| row.kind == BotRowKind::Session)
+        .map(|need| words(super::written::need_words(need, row.probably)))
+        .unwrap_or_default()
+}
+
 /// Words that say a time the rows don't carry as words.
 const TIME: &[&str] = &[
     "yesterday",
@@ -1235,10 +1244,13 @@ fn check_part(
     // 0.5.2 G15: the words a cited record's own state is written in
     // ("asks you (waiting on the user)", "failed (stopped with an error)")
     // say that state, so a sentence repeating them says what it holds.
+    // So do the words its own need is said in (a session's: "has room
+    // again and can carry on", "finished and waits for your review").
     let state_said: Vec<String> = cited
         .iter()
         .filter_map(|r| r.state)
         .flat_map(|s| words(super::written::state_words(s)))
+        .chain(cited.iter().flat_map(|r| need_said(r)))
         .collect();
     check_numbers(&cited, all_cited, &rest, &sentence, question_numbers)?;
     // 0.5.5: a record's figure said only of that record, named quoted or not.
@@ -1271,7 +1283,7 @@ fn check_part(
                 if NEEDS_WORDS.contains(&word.as_str()) {
                     needs(r, claim)
                 } else {
-                    r.state.is_some_and(|s| claim.contains(&s))
+                    r.state.is_some_and(|s| claim.contains(&s)) || need_said(r).contains(word)
                 }
             };
             let of = owners.get(i).map_or(cited.as_slice(), Vec::as_slice);

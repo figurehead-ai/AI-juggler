@@ -171,6 +171,10 @@ fn row_facts(row: &BotRowInfo, now_ms: i64) -> Vec<(Option<Facet>, String)> {
     if let Some(state) = row.state {
         facts.push((Some(Facet::State), format!("{} now", state_words(state))));
     }
+    // A session's need its state doesn't say, in Needs you's words.
+    if let Some(words) = crate::features::bot::written::need_unsaid(row) {
+        facts.push((Some(Facet::State), words.to_owned()));
+    }
     // 214 (the misses audit: "what branch is web on" had no branch).
     if let Some(branch) = &row.branch {
         facts.push((Some(Facet::Branch), format!("on branch {}", quoted(branch))));

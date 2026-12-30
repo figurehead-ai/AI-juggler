@@ -502,7 +502,7 @@ fn current(world: &World) -> Vec<String> {
                 let state = row
                     .need
                     .filter(|_| with_state)
-                    .map(|need| format!(" ({})", needs_words(need)))
+                    .map(|need| format!(" ({})", super::written::need_words(need, row.probably)))
                     .unwrap_or_default();
                 format!("{}{project}{state}", quoted(name))
             })
@@ -529,9 +529,9 @@ fn current(world: &World) -> Vec<String> {
             named(&running, false)
         ));
     }
-    // The reviewer on a33fdc8fd: what waits is Home's Needs you, by its
-    // one rule (the row's `need`, `notifications::needs::session_kind`),
-    // never every session whose state once asked or failed.
+    // What waits is Home's Needs you, by its one rule (the row's `need`,
+    // `sessions::need`), never every session whose state once asked or
+    // failed.
     let waiting: Vec<&super::dto::BotRowInfo> = world
         .sessions
         .iter()
@@ -546,20 +546,6 @@ fn current(world: &World) -> Vec<String> {
         ));
     }
     out
-}
-
-/// What a session needs of the user, by Home's Needs you's kind
-/// (`notifications::needs::session_kind`), said to them (one voice:
-/// never "the user").
-fn needs_words(need: &str) -> &'static str {
-    match need {
-        "asks" => "asks you",
-        "stuck" => "may be stuck",
-        "limit" => "reached its limit",
-        "resume" => "waits to be resumed",
-        "failed" => "failed",
-        _ => "needs you",
-    }
 }
 
 /// 0.5.11 (the reviewers): the Accounts the user used most this week, by
