@@ -416,10 +416,9 @@ impl HeuristicEngine {
     /// read as "none".
     #[must_use]
     pub fn confirmed_as(&self, status: SessionStatus) -> Option<Vec<SessionId>> {
-        let states = self.states.lock().ok()?;
+        let held = self.states.lock().ok()?;
         Some(
-            states
-                .iter()
+            held.iter()
                 .filter(|(_, state)| {
                     state.confirmed_at.is_some()
                         && state
