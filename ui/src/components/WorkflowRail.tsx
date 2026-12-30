@@ -651,7 +651,7 @@ function BoardRow({
   // AJ-E1537: right-click, ⋯ or Shift+F10 — the session's one menu.
   const menu = useItemMenu("session", row, sessionTitle(row));
   // Its ↗ while it runs in another app's window (always shown when it needs you).
-  const where = goToWhere(sessionItem(row, () => null, false)), needs = row.needs_attention !== null && !isSnoozed(row, snooze, now);
+  const where = goToWhere(sessionItem(row, () => null, false)), needs = row.need != null && !isSnoozed(row, snooze, now);
   const drift = density === "comfortable" ? driftOf(row) : null;
   return (
     <div className="group relative" data-rail-row {...menu.triggerProps}>

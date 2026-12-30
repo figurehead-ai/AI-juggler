@@ -17,6 +17,7 @@ import { RelatedList, type Anchor } from "./RelatedList";
 import { ActionHostProvider } from "./ItemMenu";
 import { sessionRow } from "../pages/SessionsList";
 import { allPairs } from "../test/pairwise";
+import { served } from "../test/fixtures";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
@@ -55,7 +56,8 @@ function spec(page: Page, i: number) {
 
 function session(page: Page, i: number): InstanceInfo {
   const s = spec(page, i);
-  return {
+  // As the backend serves it: its `open` and `need` on it.
+  return served({
     id: `s${i}`,
     status: s.kind === "needs" ? "waiting_user" : s.kind === "ended" ? "finished" : "running",
     runtime: s.kind === "open" ? { kind: "terminal", state: "idle", asks: [], can_steer: false } : null,
@@ -73,7 +75,7 @@ function session(page: Page, i: number): InstanceInfo {
     machine_id: "this-mac",
     kind: "terminal",
     cwd: "/w",
-  } as unknown as InstanceInfo;
+  } as unknown as InstanceInfo);
 }
 
 const ANCHOR: Record<Page, Anchor> = { project: { project_id: "p1" }, app: { app_id: "cli:acc-a" }, account: { subscription_id: "acct:a" } };

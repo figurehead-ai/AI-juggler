@@ -41,12 +41,14 @@ export const NO_CHIP_FILTERS: ChipFilters = { chips: [], provider: null, account
 
 // --- severity (Needs-me sort) --------------------------------------------------
 
-/** Attention severity rank: lower = more urgent (Req.1 order). */
+/** Attention severity rank: lower = more urgent (Req.1 order), by the
+ * backend's one need (`sessions::need`). */
 export function severityRank(row: InstanceInfo): number {
-  switch (row.needs_attention) {
+  switch (row.need) {
     case "failed": return 0;
-    case "quota_blocked": return 1;
-    case "waiting_user": return 2;
+    case "limit": return 1;
+    case "asks": return 2;
+    case "resume":
     case "stuck": return 3;
     default:
       return row.status === "running" || row.status === "starting" ? 4 : 5;
@@ -206,7 +208,7 @@ export function filterSessions(
     if (filters.chips.length > 0) {
       const matches = filters.chips.some((chip) => {
         switch (chip) {
-          case "needs": return row.needs_attention !== null;
+          case "needs": return row.need != null;
           case "running": return row.status === "running" || row.status === "starting";
           case "ended": return ["finished", "stopped", "failed", "handed_over"].includes(row.status);
         }
@@ -238,7 +240,7 @@ export function filterSessions(
 
 export function chipCounts(rows: InstanceInfo[]): Record<ChipId, number> {
   return {
-    needs: rows.filter((row) => row.needs_attention !== null).length,
+    needs: rows.filter((row) => row.need != null).length,
     running: rows.filter((row) => row.status === "running" || row.status === "starting").length,
     ended: rows.filter((row) => ["finished", "stopped", "failed", "handed_over"].includes(row.status)).length,
   };
@@ -293,7 +295,7 @@ export function groupSessions(sorted: InstanceInfo[], by: GroupBy, projects: Pro
 
 export function rollupOf(rows: InstanceInfo[]): string {
   const running = rows.filter((row) => row.status === "running" || row.status === "starting").length;
-  const needs = rows.filter((row) => row.needs_attention !== null).length;
+  const needs = rows.filter((row) => row.need != null).length;
   const parts = [`${running} running`];
   if (needs > 0) parts.push(`${needs} needs you`);
   const lowestLeft = rows

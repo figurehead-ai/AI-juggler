@@ -29,10 +29,11 @@ import { SELECTED_FILL } from "./controls/selected";
 /** Ended outside conversations shown per project under the Ended filter. */
 export const RECENT_SHOWN = 3;
 
-/** AJ-E2103: an open one whose app says it waits on you, or finished
- * something to look at (the app's own word, D-37). */
+/** AJ-E2103: an open one that needs you, as the backend serves it
+ * (`sessions::need`: it asks, is stuck, at its limit or past it, or
+ * finished something to look at), never worked out here. */
 export function asksYou(conversation: ConversationInfo): boolean {
-  return conversation.live && (conversation.state === "asks_you" || conversation.state === "done_review");
+  return conversation.live && conversation.need != null;
 }
 
 /** Open now under its project: open (the backend's one rule), not asking. */

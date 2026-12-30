@@ -13,6 +13,7 @@ import { refreshPools } from "../../lib/pools";
 import type { ContextCard } from "../../types/generated/ContextCard";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 import { first, resetCanvasTests, seams, second, seedTeam } from "./canvas.test-kit";
+import { served } from "../../test/fixtures";
 import { CanvasEdges } from "./CanvasEdges";
 import { CanvasNode } from "./CanvasNode";
 import { fitView, layout, nodeMiddle, NODE_H, NODE_W, type LayoutNode, type Point } from "./layout";
@@ -37,7 +38,8 @@ const card: ContextCard = {
   files: [],
   files_unavailable: null,
 };
-const member = (over: Partial<InstanceInfo> = {}): MemberNode => ({ id: first.id, session: { ...first, status: "running", needs_attention: null, ...over }, card, role: "member", name: "A" });
+// As the backend serves the session: its `open` and `need` from its facts.
+const member = (over: Partial<InstanceInfo> = {}): MemberNode => ({ id: first.id, session: served({ ...first, status: "running", needs_attention: null, open: undefined, need: undefined, ...over }), card, role: "member", name: "A" });
 const ask: NodeAskInfo = { session_id: first.id, source: "message", id: "ask-1", title: "A wants to message B", offer_always: false, at_ms: 0 };
 const hop = (to = first.id): CanvasEdgeInfo => ({ from_session_id: "s-cart", to_session_id: to, messages: 6, tasks: 0, last_at_ms: 0, thread_id: "t", pending: [{ message_id: "m", thread_id: "t", subject: "s", recipient: `session:${to}`, kind: "hop_limit", ask_id: "k", at_ms: 0 }] });
 const paused: Paused = { edge: hop(), from: "Fix the cart totals" };

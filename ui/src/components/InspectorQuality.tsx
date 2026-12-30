@@ -36,6 +36,8 @@ function stuckRuleWords(rule: string): string {
       return "Waiting for your reply";
     case "quota_exit": case "limit_hit": // ended, or open at its limit (0.3)
       return "Hit its limit";
+    case "limit_reset": case "limit_room": // its limit has reset since, ended or open
+      return "Its limit has reset";
     default:
       return "Looks stuck";
   }

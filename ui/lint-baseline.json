@@ -1540,7 +1540,7 @@
  "src/lib/rail-items.ts": {
   "eslint(complexity)": 2,
   "typescript(no-unnecessary-boolean-literal-compare)": 1,
-  "typescript(no-unsafe-type-assertion)": 2
+  "typescript(no-unsafe-type-assertion)": 1
  },
  "src/lib/rail-lines.ts": {
   "eslint(complexity)": 1
@@ -2199,7 +2199,7 @@
  "src/screens/Home.tsx": {
   "eslint(max-lines)": 1,
   "jsx-a11y(no-static-element-interactions)": 1,
-  "typescript(consistent-return)": 2
+  "typescript(consistent-return)": 1
  },
  "src/screens/NewProjectSheet.tsx": {
   "jsx-a11y(no-static-element-interactions)": 1,

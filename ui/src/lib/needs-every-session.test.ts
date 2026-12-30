@@ -15,9 +15,12 @@ const NOW = new Date(2026, 11, 2, 9, 0).getTime();
 const RESETS_AHEAD = new Date(2026, 11, 2, 11, 40).getTime();
 const RESET_SINCE = new Date(2026, 11, 2, 8, 30).getTime();
 
+/** What a test names of a row: its facts, and its `need` (null: none). */
+type Over = Partial<Omit<ConversationInfo, "need">> & { need?: string | null };
+
 /** A session in another app, with the backend row's `need` and `ended_how`. */
-function conversation(over: Record<string, unknown>): ConversationInfo {
-  return served({
+function conversation({ need, ...over }: Over): ConversationInfo {
+  const row: ConversationInfo = served({
     id: "conv-1",
     tool: "claude-code",
     account_id: "acct-work",
@@ -43,10 +46,14 @@ function conversation(over: Record<string, unknown>): ConversationInfo {
     inactive: false,
     subtask_count: null,
     ...over,
-  } as unknown as ConversationInfo);
+  });
+  // The test's own need stands (null: none); else the rule's.
+  if (need === null) delete row.need;
+  else if (need !== undefined) row.need = need;
+  return row;
 }
 
-const item = (over: Record<string, unknown>) => conversationItem(conversation(over), () => null, null);
+const item = (over: Over) => conversationItem(conversation(over), () => null, null);
 
 describe("a session in another app reads the need its row carries", () => {
   beforeEach(() => {
@@ -90,6 +97,6 @@ describe("a session in another app reads the need its row carries", () => {
     expect(row.need).toBeNull();
     expect(needWord(row)).toBe("Closed during a turn");
     // Closed between turns: just Ended.
-    expect(needWord(item({ live: false, state: null, ended_how: null }))).toBe("Ended");
+    expect(needWord(item({ live: false, state: null }))).toBe("Ended");
   });
 });

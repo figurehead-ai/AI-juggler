@@ -16,7 +16,7 @@ function desktop(status: InstanceInfo["status"]): InstanceInfo {
     open: true,
     id: "s1", launch_recipe_id: "p", adopted: false, provider: "claude-code", account_id: "a1", account_label: "Work Max", model: "opus",
     launch_model: "opus", running_model: null, model_source: "launch", status, quota: null, tokens: null, cpu_pct: null, rss_bytes: null,
-    child_count: null, subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: status === "failed" ? "failed" : null, attention: null,
+    child_count: null, subtask_count: null, git_branch: "main", git_dirty_count: null, needs_attention: status === "failed" ? "failed" : null, ...(status === "failed" ? { need: "failed" } : {}), attention: null,
     started_at_ms: NOW - 60_000, last_activity_ms: NOW - 30_000, machine_id: "this-mac", cwd: "/w/app", kind: "desktop", isolation_label: null,
     project_id: null, conversation_id: null, title: "Rename the photo exports",
   };

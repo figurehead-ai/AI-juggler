@@ -62,8 +62,18 @@ export function useSeen(): Record<string, number> {
 
 /** The user opened or went to it now. */
 export function markSeen(accountId: string, conversationId: string, at = Date.now()): void {
+  markKey(`c:${accountId}/${conversationId}`, at);
+}
+
+/** The user opened one of AI Juggler's sessions now: what ends its
+ * "Room again" or "Stopped with an error" in Needs you (`sessions::need`). */
+export function markSessionSeen(sessionId: string, at = Date.now()): void {
+  markKey(`s:${sessionId}`, at);
+}
+
+function markKey(mark: string, at: number): void {
   load();
-  const next = { ...marks, [`c:${accountId}/${conversationId}`]: at };
+  const next = { ...marks, [mark]: at };
   const keys = Object.keys(next);
   if (keys.length > KEEP) {
     for (const key of keys.sort((a, b) => next[a]! - next[b]!).slice(0, keys.length - KEEP)) delete next[key];

@@ -11,6 +11,7 @@
 import type { ConversationInfo } from "../types/generated/ConversationInfo";
 import type { PlaceInfo } from "../types/generated/PlaceInfo";
 import type { KnownPlaceInfo } from "../types/generated/KnownPlaceInfo";
+import { needOf, servedNeed } from "./need-table";
 
 const CLAUDE_WORK: PlaceInfo = { app: "Claude", shown: "Claude app", app_id: "claude-app", profile: "Work Max", instance: "Work", pid: 4242, kind: "desktop", app_pid: 4100, label: "Claude app · Work" };
 const CLAUDE_PERSONAL: PlaceInfo = { app: "Claude", shown: "Claude app", app_id: "claude-app", profile: "Personal", instance: "Personal", pid: 4343, kind: "desktop", app_pid: 4101, label: "Claude app · Personal" };
@@ -66,7 +67,8 @@ export function placesConversations(now: number, extra = 0): ConversationInfo[] 
     const place = PREVIEW_PLACES[n % PREVIEW_PLACES.length]!;
     rows.push(open(`more-${n}`, place, { title: TITLES[n % TITLES.length]!, state: n % 5 === 0 ? "working" : "idle", last_activity_ms: now - (n + 3) * 7 * 60_000 }));
   }
-  return rows;
+  // As the backend serves them: each with its `need` (`sessions::need`).
+  return rows.map((row) => ({ ...row, ...needOf(servedNeed(row, null, now)) }));
 }
 
 /** 0.3.3: the apps and profiles remembered on that desktop: both Claude

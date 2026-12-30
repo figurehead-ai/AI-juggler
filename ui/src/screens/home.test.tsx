@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HomeScreen, needOf, needWords, placeOf, toReview } from "./Home";
+import { HomeScreen, placeOf, toReview } from "./Home";
 import { renderWithNeeds } from "../test/needs-kit";
 import { endingItem } from "../preview/feed";
 import { EMPTY_FEED } from "../lib/feed-words";
@@ -20,7 +20,7 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import type { QuotaDisplayData } from "../lib/ipc/quota";
-import { loadSubscriptions, staleSubscriptions, type SubscriptionInfo } from "../lib/subscriptions";
+import { loadSubscriptions, staleSubscriptions } from "../lib/subscriptions";
 import * as subs from "../lib/ipc/subscriptions";
 import { cpuTimed } from "../test/cpuTime";
 import { account as folderFixture, seamCalls, served } from "../test/fixtures";
@@ -86,30 +86,6 @@ beforeEach(() => {
 });
 
 describe("D-25 Home — the rules", () => {
-  it("a need comes from the status, or from the attention flag", () => {
-    expect(needOf(mk("a", { status: "failed" }))).toBe("failed");
-    expect(needOf(mk("b", { status: "running", needs_attention: "waiting_user" }))).toBe("waiting_user");
-    expect(needOf(mk("c"))).toBeNull();
-  });
-
-  it("each need is one sentence and one action", () => {
-    expect(needWords("waiting_user", mk("a"))).toEqual({ what: "Waiting for your reply", action: "Open" });
-    expect(needWords("quota_blocked", mk("a")).what).toBe("Work Max hit its limit");
-    expect(needWords("quota_blocked", mk("a")).action).toBe("Switch account…");
-  });
-
-  it("D-62: a limit is named by the Account its folder is signed in to; a folder in none keeps its own name", () => {
-    const row = (folder: string, account_id: string | null, display_name: string): SubscriptionInfo => ({
-      key: `k-${folder}`, account_id, name: null, display_name, tool: "claude-code", state: account_id ? "signed_in" : "signed_out",
-      email: null, organisation: null, reason: null, plan: null, renewal_date: null, fee_usd: null, differs: [], choices: [],
-      profiles: [{ id: folder, label: folder, folder: `~/.claude-${folder}`, plan: null, renewal_date: null, fee_usd: null }],
-    });
-    const accounts = [row("work", "acct:anthropic:work", "Claude Max 20x"), row("spare", null, "Not signed in")];
-    expect(needWords("quota_blocked", mk("a"), accounts).what).toBe("Claude Max 20x hit its limit");
-    expect(needWords("quota_blocked", mk("b", { account_id: "spare", account_label: "Spare" }), accounts).what).toBe("Spare hit its limit");
-    expect(needWords("quota_blocked", mk("c", { account_id: "elsewhere", account_label: "Lab" }), accounts).what).toBe("Lab hit its limit");
-  });
-
   it("a place is the project's name and the branch with the account", () => {
     expect(placeOf(mk("a"), PROJECTS)).toEqual({ title: "ai-juggler", detail: "main · Work Max" });
     expect(placeOf(mk("a", { project_id: null, cwd: undefined as never }), []).title).toBe("Work Max");

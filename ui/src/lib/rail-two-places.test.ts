@@ -60,7 +60,7 @@ describe("a conversation AI Juggler runs that the Claude app's Code child opens 
   });
 
   it("never asks twice in Needs you: the session's row carries its need", () => {
-    const asking = { ...RUN, status: "waiting_user", needs_attention: "waiting_user" } as typeof RUN;
+    const asking = instance({ ...RUN, status: "waiting_user", needs_attention: "waiting_user", need: undefined, open: undefined });
     const { items } = rail([held([OURS, CHILD], { state: "asks_you" })], [asking]);
     expect(needsYou(items).map((item) => item.key)).toEqual(["s:sess-echo"]);
   });

@@ -9,14 +9,13 @@ import { identityWords } from "../lib/identity";
 import { parkedWords } from "../lib/parked";
 import { providerDisplayName } from "../lib/providers";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import { attentionBadge, attentionSuffix } from "./attention-badge";
 import type { Freshness } from "../lib/live-deltas";
 import { REFRESH_INTERVALS, staleCaption } from "../lib/density";
 import {
   ChildBadges,
   GitBadge,
   StaleChip,
-  attentionBadge,
-  attentionSuffix,
   attentionTooltip,
   isActiveStatus,
   providerMark,

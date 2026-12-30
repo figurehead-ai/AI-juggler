@@ -24,7 +24,7 @@ import { shortName, tellFactsApart } from "./session-titles";
 import { waitingSince, type NeedRow } from "./waiting";
 import { endedWord } from "./ended-how";
 import { pausedOf, pausedWord } from "./left-behind";
-import { attentionLevel, itemLevel, levelTone, stuckWord } from "./attention";
+import { itemLevel, levelTone, stuckWord } from "./attention";
 import { isRailState, stateWord } from "./rail-state-words";
 import { withEveryPlace, type TwoPlaces } from "./two-places";
 export { goToWhere } from "./go-to-where"; // moved out, so this list stays within its size
@@ -33,6 +33,10 @@ export type RailState = "asks_you" | "working" | "idle" | "done_review" | "ended
 
 /** Why an item is in Needs you (`resume`: its limit reset since it stopped there, AJ-E2312 1). */
 export type Need = "asks" | "limit" | "resume" | "stuck" | "failed" | "review" | "cut_off";
+const NEEDS: ReadonlySet<string> = new Set<Need>(["asks", "limit", "resume", "stuck", "failed", "review", "cut_off"]);
+/** A row's served `need` (`sessions::need`) as the rail's word: none for a word it doesn't know. */
+const isNeed = (word: string): word is Need => NEEDS.has(word);
+const servedNeed = (word: string | null | undefined): Need | null => (word != null && isNeed(word) ? word : null);
 
 /** AI Juggler itself: the `kind` of a place whose window is AI Juggler's
  * own terminal, and the id its icon is asked with. */
@@ -131,6 +135,7 @@ export interface RailItem {
    * Claude app side session): drawn under it (`rail-tree`). */
   parentKey: string | null;
   endedHow?: string | null; // D-96 C: how it ended, when its signal said (`lib/ended-how`)
+  grouped?: boolean; // one of a few sessions with one cause (their account's limit): Needs you lists their one line, not it
   paused?: ConversationInfo["paused"] | null; // 0.5.5 J25: stopped at a usage limit, nothing since: "Paused: out of usage", never "Ended"
 }
 
@@ -138,7 +143,7 @@ export { stateWord }; // its words live in `rail-state-words`, so this list stay
 
 /** Why it needs you, in a few words — the reason line ("Limit reached", "Probably stuck") —
  * else its state in words. One wording for every row that shows a session's state (AJ-E2104 Req.3). */
-export function needWord(item: Pick<RailItem, "need" | "state" | "probably"> & Partial<Pick<RailItem, "endedHow" | "session" | "paused">>): string {
+export function needWord(item: Pick<RailItem, "need" | "state" | "probably"> & Partial<Pick<RailItem, "endedHow" | "session" | "paused">>, now: number = Date.now()): string {
   switch (item.need) {
     case "limit":
       return "Limit reached";
@@ -152,7 +157,9 @@ export function needWord(item: Pick<RailItem, "need" | "state" | "probably"> & P
     case "review":
       return stateWord("done_review");
     default:
-      if (item.paused && (item.state === "ended" || item.state === "idle")) return pausedWord(item.paused); // 0.5.5 J25
+      // Open past its reset: room again, still said once looked at (no need then).
+      if (item.paused && item.state !== "ended" && item.paused.resets_at_ms != null && item.paused.resets_at_ms <= now) return "Room again";
+      if (item.paused && (item.state === "ended" || item.state === "idle")) return pausedWord(item.paused, now); // 0.5.5 J25
       if (item.state === "ended" && item.endedHow) return endedWord(item.endedHow); // D-96 C
       if (item.session?.parked) return "Parked"; // SK-20: apart from Needs you, as the backend's leaves it
       return stateWord(item.state, item.probably);
@@ -169,36 +176,32 @@ export const STATE_TONE: Record<RailState, { text: string; dot: string }> = {
 };
 
 const ENDED = new Set(["finished", "stopped", "failed", "handed_over"]);
-/** A status that is itself a need (as Home has always read it). */
-const NEED_STATUSES = new Set(["waiting_user", "stuck", "quota_blocked", "failed"]);
 const ACTIVE = new Set(["running", "starting"]);
 
 function folderOf(cwd: string | null): string {
   return (cwd ?? "").replace(/\/+$/, "").split("/").pop() ?? "";
 }
 
-/** AI Juggler's own session: Needs you from its attention (a snoozed one,
- * or one parked till its reset, waits in its place), Working, Ended. */
+/** AI Juggler's own session: its need as the backend serves it (`sessions::need`, never
+ * worked out here; a snoozed one waits in its place), Working, Ended. */
 export function sessionItem(row: InstanceInfo, projectName: (id: string | null) => string | null, snoozed: boolean): RailItem {
-  const raw = row.needs_attention ?? (NEED_STATUSES.has(row.status) ? (row.status as NonNullable<InstanceInfo["needs_attention"]>) : null);
-  const parked = Boolean(row.parked); // SK-20: it read "Asks you" here (its need left out, its state kept)
-  const attention = snoozed || parked ? null : raw;
+  const parked = Boolean(row.parked); // SK-20: parked, the backend serves it no need; its state kept
   // AJ-E2310: a turn AI Juggler's stop cut off waits for Resume, nothing
   // asks (the runtime lab 3: it read "Asks you").
-  const cutOff = !snoozed && row.attention?.rule === "turn_cut_off";
-  const ended = ENDED.has(row.status);
+  const rule = row.attention?.rule;
+  const cutOff = !snoozed && rule === "turn_cut_off";
+  // Ended at its limit (before its reset or after): closed, waiting on no one.
+  const closedAtLimit = row.status === "quota_blocked" && (rule === "quota_exit" || rule === "limit_reset");
+  const ended = ENDED.has(row.status) || closedAtLimit;
   // AJ-E2302/E2306: the tool's own word (its protocol or its hooks), never a guess; rc29: so is whether it asks.
   // rc20: only while it runs; an ended one never keeps what it said
   // before it ended ("Asks you" after Stop).
   const exact = ended ? null : (row.runtime?.state as RailState | null | undefined);
-  const said: Need | null = cutOff
-    ? "cut_off"
-    : attention === "waiting_user" ? (exact && exact !== "asks_you" && exact !== "ended" ? null : "asks") : needOfAttention(attention);
-  // D-117, the one rule (as the backend's `session_kind`): a need at level 0 is no need; a
-  // parked session is calm (CI run 43777785232: its limit lit the folded rail, uncounted).
-  const need = said !== null && attentionLevel({ need: said, parked: row.parked != null }) > 0 ? said : null;
-  const guessed: RailState = need === "asks" || need === "stuck" || need === "limit" || need === "resume" || need === "cut_off" ? "asks_you" : ended ? "ended" : ACTIVE.has(row.status) ? "working" : "idle";
+  const need: Need | null = cutOff ? "cut_off" : snoozed ? null : servedNeed(row.need);
+  const guessed: RailState = need === "asks" || need === "stuck" || need === "limit" || need === "resume" || need === "cut_off" ? "asks_you" : ended ? "ended" : ACTIVE.has(row.status) && rule !== "limit_room" ? "working" : "idle";
   const state: RailState = !snoozed && exact && isRailState(exact) ? exact : guessed;
+  // Stopped at its limit, closed or open with room again: its row says so, as another app's does.
+  const paused = closedAtLimit || rule === "limit_room" ? { at_ms: null, resets_at_ms: rule === "quota_exit" ? (row.quota?.resets_at_ms ?? null) : (row.attention?.since_ms ?? null) } : null;
   return {
     key: `s:${row.id}`,
     session: row,
@@ -222,14 +225,14 @@ export function sessionItem(row: InstanceInfo, projectName: (id: string | null) 
     need,
     lastMs: row.last_activity_ms ?? row.started_at_ms,
     viewedMs: null,
-    live: ACTIVE.has(row.status) || attention !== null || (parked && row.attention?.rule === "limit_hit" /* its tool still open */),
+    live: ACTIVE.has(row.status) || (!snoozed && row.need != null) || (parked && rule === "limit_hit" /* its tool still open */),
     background: false,
     inactive: false,
     archived: row.lifecycle === "archived",
     subagents: row.subtask_count ?? 0,
     pinned: row.pinned === true,
     startMs: row.started_at_ms,
-    parentKey: null, endedHow: ended ? (row.ending?.how ?? null) : null,
+    parentKey: null, endedHow: ended ? (row.ending?.how ?? null) : null, paused,
   };
 }
 
@@ -250,26 +253,21 @@ export function statusState(status: string): { state: RailState; word: string } 
   return { state, word: needWord({ need, state, probably: need === "stuck" }) };
 }
 
-/** A session another app runs. "Done, review it" clears once the user has
- * looked: AI Juggler's seen mark, or the app's own last view, after its
- * last activity (AJ-E2107). `pinned`: the rail's pin (AI Juggler's own
+/** A session another app runs: its need as the backend serves it (`sessions::need`, never
+ * worked out here). "Done, review it" and "Room again" leave Needs you once the window's
+ * own seen mark (`seenMs`), or the app's last view, is past when they began, before the
+ * backend reads the mark again (AJ-E2107). `pinned`: the rail's pin (AI Juggler's own
  * record; the app's files are never written). */
 export function conversationItem(c: ConversationInfo, projectName: (id: string | null) => string | null, seenMs: number | null, pinned = false): RailItem {
   const places = c.places ?? [];
   const first = places[0];
   const last = c.last_activity_ms ?? 0;
   const looked = Math.max(seenMs ?? 0, c.viewed_ms ?? 0);
-  const raw = c.live ? c.state : null;
   const paused = pausedOf(c); // 0.5.5 J25: stopped at a usage limit, nothing since: paused, not done
-  const state: RailState = !c.live
-    ? "ended"
-    : raw === "asks_you"
-      ? "asks_you"
-      : raw === "working"
-        ? "working"
-        : raw === "done_review" && looked < last && !paused
-          ? "done_review"
-          : "idle";
+  const served = c.live ? servedNeed(c.need) : null;
+  const since = served === "resume" ? (c.paused?.resets_at_ms ?? 0) : last;
+  const need = (served === "review" || served === "resume") && looked > 0 && looked >= since ? null : served;
+  const state: RailState = !c.live ? "ended" : need === "review" ? "done_review" : need !== null ? "asks_you" : c.state === "working" ? "working" : "idle";
   return {
     key: `c:${c.account_id}/${c.id}`,
     session: null,
@@ -286,8 +284,8 @@ export function conversationItem(c: ConversationInfo, projectName: (id: string |
     accountLabel: c.account_label,
     tool: c.tool,
     state,
-    probably: state === "asks_you" && c.probably === true,
-    need: state === "asks_you" ? "asks" : state === "done_review" ? "review" : null,
+    probably: (need === "asks" && c.probably === true) || need === "stuck",
+    need,
     lastMs: last,
     // A payload without the field (an older reader's) reads as never
     // viewed: "viewed NaN d ago" in the 0.2.0 re-render's replica rows.
@@ -302,7 +300,7 @@ export function conversationItem(c: ConversationInfo, projectName: (id: string |
     pinned,
     startMs: c.started_ms ?? last,
     parentKey: c.started_from ? `c:${c.account_id}/${c.started_from}` : null,
-    paused,
+    paused, endedHow: c.live ? null : (c.ended_how ?? null),
   };
 }
 
@@ -315,7 +313,7 @@ export interface ItemInputs {
   /** The rail's pins of sessions other apps run, by key (`lib/rail-order`). */
   pins?: ReadonlySet<string>;
   /** D-49: the backend's Needs you, by item key (its word decides); H36, H37: `probably`, the keys whose state it worked out (else a stuck one is the supervisor's guess, an ask its row's). */
-  needOf?: ReadonlyMap<string, Need> & { readonly probably?: ReadonlySet<string> };
+  needOf?: ReadonlyMap<string, Need> & { readonly probably?: ReadonlySet<string>; readonly grouped?: ReadonlySet<string> };
 }
 
 /** Every item: the session-table sessions, then the conversation-index ones. */
@@ -332,11 +330,12 @@ export function itemsOf({ sessions, conversations, projects, seen, snoozed = () 
   return items.map((item) => {
     const need = needOf.get(item.key) ?? null;
     const fact = needOf.probably?.has(item.key), guessed = need === "stuck" ? (fact ?? true) : need === "asks" && (fact ?? (item.session === null && item.probably)); // H36, H37: worked out, or reported
-    if (need === item.need && guessed === item.probably) return item;
+    const grouped = needOf.grouped?.has(item.key) === true;
+    if (need === item.need && guessed === item.probably && grouped === (item.grouped === true)) return item;
     // The row's word follows the need (the 0.2 walk, F4: "Done, review it" on Home and in
     // the centre, "Working" on its rail row); D-117: with none, calm (unlit, as uncounted).
     const state: RailState = need === null ? calmState(item) : (NEED_STATE[need] ?? item.state);
-    return { ...item, need, state, probably: guessed, live: item.live || (item.session !== null && need !== null) };
+    return { ...item, need, state, probably: guessed, live: item.live || (item.session !== null && need !== null), grouped };
   });
 }
 
@@ -353,7 +352,7 @@ const NEED_STATE: Partial<Record<Need, RailState>> = { asks: "asks_you", stuck: 
 
 /** Needs you, in `byNeed`'s order (what broke, then what asks, …). */
 export function needsYou(items: RailItem[]): RailItem[] {
-  return items.filter((item) => item.need !== null).sort(byNeed);
+  return items.filter((item) => item.need !== null && item.grouped !== true).sort(byNeed);
 }
 
 /** Needs you's one order, in every grouping (AJ-E2802 R7): the kind of need (failed, L3 on top
@@ -361,11 +360,6 @@ export function needsYou(items: RailItem[]): RailItem[] {
  * began to wait, `lib/waiting`), then a steady tie-break. */
 function byNeed(a: Pick<RailItem, "need" | "lastMs" | "key"> & NeedRow, b: Pick<RailItem, "need" | "lastMs" | "key"> & NeedRow): number {
   return NEED_ORDER.indexOf(a.need!) - NEED_ORDER.indexOf(b.need!) || waitingSince(a) - waitingSince(b) || a.key.localeCompare(b.key);
-}
-
-/** The need an AI Juggler session's attention record says. */
-export function needOfAttention(attention: string | null | undefined): Need | null {
-  return attention === "waiting_user" ? "asks" : attention === "quota_blocked" ? "limit" : attention === "limit_reset" ? "resume" : attention === "stuck" ? "stuck" : attention === "failed" ? "failed" : null;
 }
 
 /** Open now: open and interactive. A session that needs you stays in its

@@ -16,7 +16,7 @@ const NOW = new Date(2026, 10, 4, 12, 0, 0).getTime();
 function own(c: (typeof cases.own)[number]): InstanceInfo {
   return {
     id: "s", provider: "claude-code", account_id: "a1", account_label: "Work", kind: "terminal", project_id: null, cwd: "/w/app",
-    started_at_ms: NOW - 60_000, last_activity_ms: NOW, status: c.status, needs_attention: c.needs_attention,
+    started_at_ms: NOW - 60_000, last_activity_ms: NOW, status: c.status, needs_attention: c.needs_attention, need: c.need ?? undefined,
     runtime: c.runtime === null ? null : { state: c.runtime },
   } as unknown as InstanceInfo;
 }

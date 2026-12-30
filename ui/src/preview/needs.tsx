@@ -29,6 +29,7 @@ import type { BudgetInfo } from "../types/generated/BudgetInfo";
 import type { MessageNeedInfo } from "../lib/ipc/messages";
 import type { TaskNeedInfo } from "../lib/ipc/tasks";
 import { applySummary } from "../lib/notices-store";
+import { needOf, servedNeed } from "./need-table";
 
 /** This computer's own need: its overload alerts, or one already under
  * pressure (needs.rs `room_need`). */
@@ -57,6 +58,7 @@ const QUOTED: Record<string, (title: string) => string> = {
   asks: (title) => `“${title}” needs your reply`,
   stuck: (title) => `“${title}” may be stuck`,
   limit: (title) => `“${title}” hit its usage limit`,
+  resume: (title) => `“${title}” can carry on: its limit has reset`,
   failed: (title) => `“${title}” stopped with an error`,
   review: (title) => `“${title}” is done — review it`,
 };
@@ -101,9 +103,14 @@ export function previewNeedsOf({
   messages = [],
   tasks = [],
 }: PreviewInputs): StandInNeed[] {
+  // The rows as stored: the stand-in works out each one's `need` as the
+  // backend does (`sessions::need`, its table), with the seen marks; a row
+  // that already carries one (a test's served row) keeps it.
+  const stamp = <T extends InstanceInfo | ConversationInfo>(row: T, key: string): T =>
+    "need" in row ? row : { ...row, ...needOf(servedNeed(row, seen[key] ?? null)) };
   const items = itemsOf({
-    sessions: sessions.filter((s) => !s.parked),
-    conversations,
+    sessions: sessions.filter((s) => !s.parked).map((s) => stamp(s, `s:${s.id}`)),
+    conversations: conversations.map((c) => stamp(c, `c:${c.account_id}/${c.id}`)),
     projects,
     seen,
   });
