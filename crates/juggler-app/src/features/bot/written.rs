@@ -56,6 +56,37 @@ pub(crate) fn need_words(kind: &str, probably: bool) -> &'static str {
     }
 }
 
+/// The state a session's need says, where it says one: asks, stuck, at
+/// its limit, failed. Room again and finished work to review say none
+/// (the session is idle, between turns).
+pub(crate) fn need_state(kind: &str) -> Option<BotState> {
+    use crate::features::sessions::need;
+    match kind {
+        need::ASKS => Some(BotState::AsksYou),
+        need::STUCK => Some(BotState::Stuck),
+        need::LIMIT => Some(BotState::Limit),
+        need::FAILED => Some(BotState::Failed),
+        _ => None,
+    }
+}
+
+/// A session's need its state doesn't say, as the needs part says it:
+/// (for one, for many).
+pub(crate) fn need_words_both(kind: &str) -> Option<(&'static str, &'static str)> {
+    use crate::features::sessions::need;
+    match kind {
+        need::RESUME => Some((
+            "has room again and can carry on",
+            "have room again and can carry on",
+        )),
+        need::REVIEW => Some((
+            "finished and waits for your review",
+            "finished and wait for your review",
+        )),
+        _ => None,
+    }
+}
+
 /// A session's need its state doesn't say (room again, finished work to
 /// review, an ask worked out from its transcript), in [`need_words`]; the
 /// rest its state's words already say.

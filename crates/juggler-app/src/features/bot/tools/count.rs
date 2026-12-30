@@ -696,25 +696,15 @@ pub fn needs_line(
 /// Account's window resetting then.
 fn need_words(row: &crate::features::bot::dto::BotRowInfo, now_ms: i64) -> (String, String) {
     use crate::features::bot::dto::{BotRowKind, BotState};
-    use crate::features::sessions::need;
+    use crate::features::bot::written;
     // A session by its own need (Needs you's kinds), whatever its state.
-    let state = match (row.kind, row.need) {
-        (BotRowKind::Session, Some(need::STUCK)) => Some(BotState::Stuck),
-        (BotRowKind::Session, Some(need::LIMIT)) => Some(BotState::Limit),
-        (BotRowKind::Session, Some(need::FAILED)) => Some(BotState::Failed),
-        (BotRowKind::Session, Some(need::RESUME)) => {
-            return (
-                "has room again and can carry on".to_owned(),
-                "have room again and can carry on".to_owned(),
-            );
+    let state = if row.kind == BotRowKind::Session {
+        if let Some((one, many)) = row.need.and_then(written::need_words_both) {
+            return (one.to_owned(), many.to_owned());
         }
-        (BotRowKind::Session, Some(need::REVIEW)) => {
-            return (
-                "finished and waits for your review".to_owned(),
-                "finished and wait for your review".to_owned(),
-            );
-        }
-        _ => row.state,
+        row.need.and_then(written::need_state).or(row.state)
+    } else {
+        row.state
     };
     let (one, many) = match state {
         Some(BotState::AsksYou) => ("is waiting on you", "are waiting on you"),
@@ -907,7 +897,7 @@ pub fn needs_line_of(
         let noun = kind_noun(row.kind);
         // A session asks by its own need; any other record by its state.
         let asks = if row.kind == crate::features::bot::dto::BotRowKind::Session {
-            row.need == Some(crate::features::sessions::need::ASKS)
+            row.need.and_then(crate::features::bot::written::need_state) == Some(BotState::AsksYou)
         } else {
             row.state == Some(BotState::AsksYou)
         };

@@ -268,7 +268,7 @@ pub fn session_row<S: BuildHasher>(
         .as_ref()
         .and_then(|runtime| runtime.state.as_deref())
         .filter(|_| status == Some(BotState::Working));
-    let said = need.and_then(need_state);
+    let said = need.and_then(super::written::need_state);
     let state = match said {
         Some(state) => Some(state),
         // 0.5.2 G73: the rail's rule (`sessionItem`): its tool's own word
@@ -472,7 +472,7 @@ pub fn outside_row<S: BuildHasher>(
         .and_then(crate::features::sessions::need::kind);
     // 0.5.11: a live headless run is running in the background: not
     // open, and never ended while its process runs.
-    let state = if let Some(state) = need.and_then(need_state) {
+    let state = if let Some(state) = need.and_then(super::written::need_state) {
         state
     } else if shown::conversation_open(row) {
         match row.state.as_deref() {
@@ -520,19 +520,6 @@ pub fn outside_row<S: BuildHasher>(
             .into_iter()
             .collect(),
         ..empty_row(BotRowKind::Session, seen::key_of(row), title)
-    }
-}
-
-/// The state a session's need says, where it says one: room again and
-/// finished work to review say none (the session is idle, between turns).
-fn need_state(kind: &str) -> Option<BotState> {
-    use crate::features::sessions::need;
-    match kind {
-        need::ASKS => Some(BotState::AsksYou),
-        need::STUCK => Some(BotState::Stuck),
-        need::LIMIT => Some(BotState::Limit),
-        need::FAILED => Some(BotState::Failed),
-        _ => None,
     }
 }
 
