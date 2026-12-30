@@ -191,9 +191,15 @@ pub fn read_now(pid: u32) -> Seen {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, UpdateKind};
     let me = std::process::id();
     let mut system = sysinfo::System::new();
+    // Each pid once: sysinfo drops a process named twice in one read.
     let targets = [sysinfo::Pid::from_u32(pid), sysinfo::Pid::from_u32(me)];
+    let targets = if pid == me {
+        &targets[1..]
+    } else {
+        &targets[..]
+    };
     system.refresh_processes_specifics(
-        ProcessesToUpdate::Some(&targets),
+        ProcessesToUpdate::Some(targets),
         true,
         ProcessRefreshKind::nothing()
             .without_tasks()
@@ -806,5 +812,15 @@ mod tests {
         let verdict = verdict(&state, Seen::Gone, Seen::Unread);
         assert!(verdict.is_err(), "no stop without a read");
         assert_ne!(verdict, Err(refusal::GONE), "it may still run");
+    }
+
+    /// AI Juggler's own process, the one its read always asks for beside
+    /// the target, reads as running when it is the target too.
+    #[test]
+    fn this_apps_own_process_reads_as_running() {
+        assert!(
+            matches!(read_now(std::process::id()), Seen::Running(now) if now.start_time > 0),
+            "this test's own process runs, its start time read"
+        );
     }
 }
