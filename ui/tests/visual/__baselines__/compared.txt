@@ -437,6 +437,7 @@ linux/limit-dialog-dark-comfortable-1024x680.png
 linux/limit-dialog-dark-comfortable-1280x800.png
 linux/limit-dialog-dark-compact-1024x680.png
 linux/limit-dialog-dark-compact-1280x800.png
+linux/limit-dialog-ended-dark-comfortable-1280x800.png
 linux/limit-dialog-light-comfortable-1024x680.png
 linux/limit-dialog-light-comfortable-1280x800.png
 linux/limit-dialog-light-compact-1024x680.png
