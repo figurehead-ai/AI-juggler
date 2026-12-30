@@ -263,16 +263,16 @@ its snapshot. Nothing else decides what runs or who owns a session.
   aij-test: 4 and 4), every one run by agents in `~/lab/*` or
   `~/Dev/aij-*`; the profiles' own sessions are `claude-desktop`.
 
-## Amendment (0.5.16, 2026-12-24): what a session left running
+## Amendment: what a session left running
 
-The maintainer's Claude session read "Idle" on the rail, "Done, review it"
+A Claude session read "Idle" on the rail, "Done, review it"
 in its header and "Live" over its messages, while a watcher script it had
 started was still running. A session's state is now decided once, with
 what it started that still runs, in `conversations/still_running.rs`.
 
 **The order.** Asks you; a turn running (Working); done and not looked at
 (Done, review it, with what still runs said beside it); something it
-started at work (**Working in background**, `working_background`); Idle.
+started at work (**In background**, `working_background`); Idle.
 Every surface reads the state and the words (`still_running`) from there.
 Whether the user has looked is AI Juggler's own mark, kept by the window;
 the header and every list now read it, as the rail did.
@@ -286,7 +286,7 @@ adapter says which processes are commands the agent ran
 
 | Tool | A command is | Seen on |
 | --- | --- | --- |
-| Claude Code | a shell that first reads its `shell-snapshots/snapshot-…` | the maintainer's Mac, 2.1.355 |
+| Claude Code | a shell that first reads its `shell-snapshots/snapshot-…` | a real Mac, 2.1.355 |
 | Codex | `<shell> -lc …`, alone or in its sandbox | from its shape only, not live |
 | Others | not told: nothing is claimed | |
 

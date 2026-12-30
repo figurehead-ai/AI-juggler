@@ -19,7 +19,12 @@ import { blockOf } from "../../preview/conversation-feed";
 import { LastMessages } from "./LastMessages";
 import { ReplyArea } from "./ReplyArea";
 import { heldOf } from "./reply-held";
-import type { SessionModel } from "./model";
+import { fromInstance, type SessionModel } from "./model";
+import { instance } from "../../test/fixtures";
+import type { InstanceInfo } from "../../types/generated/InstanceInfo";
+
+const RESUME_LINE = "It ended. Resume carries on this conversation.";
+const SWITCH_LINE = "It ended. Switch account… can carry it on in another app.";
 
 afterEach(() => {
   cleanup();
@@ -97,11 +102,12 @@ describe("AJ-E3404 why it can't be answered here", () => {
     const outside = model({ places: [terminalPlace], owner: null });
     expect(heldOf(outside, "Claude Code", undefined)).toMatchObject({ kind: "terminal", why: "Its terminal doesn't take a reply from here, so answer it there." });
     expect(heldOf({ ...outside, sessionId: "s1" }, "Claude Code", undefined).why).toBe("Its terminal doesn't take a reply from here, so answer it there.");
-    expect(heldOf({ ...outside, live: false, places: [] }, "Claude Code", undefined)).toMatchObject({ kind: "ended", why: "It ended, so nothing here can send to it." });
-    expect(heldOf({ ...outside, live: false, places: [], sessionId: "s1" }, "Claude Code", undefined).why).toBe("It ended, and its tool can't go on with it from here.");
+    expect(heldOf({ ...outside, live: false, places: [] }, "Claude Code", undefined)).toMatchObject({ kind: "ended", why: SWITCH_LINE });
+    expect(heldOf({ ...outside, live: false, places: [], sessionId: "s1" }, "Claude Code", undefined).why).toBe(SWITCH_LINE);
+    expect(heldOf({ ...outside, live: false, places: [], sessionId: "s1", resume: true }, "Claude Code", undefined)).toMatchObject({ kind: "ended", why: RESUME_LINE });
     // Each says its consequence, an example and the way on (PAT-SER): in
     // another App, that's the page's own Switch account….
-    for (const held of [heldOf(model(), "Claude app", undefined), heldOf(outside, "Claude Code", undefined), heldOf({ ...outside, live: false, places: [] }, "Claude Code", undefined)]) {
+    for (const held of [heldOf(model(), "Claude app", undefined), heldOf(outside, "Claude Code", undefined), heldOf({ ...outside, live: false, places: [] }, "Claude Code", undefined), heldOf({ ...outside, live: false, places: [], resume: true }, "Claude Code", undefined)]) {
       expect(held.tips).toHaveLength(3);
       expect(held.tips[2]).toBe("To go on in another App instead, use Switch account… on this page. In a CLI App, AI Juggler can send your messages.");
       expect(held.tips.join(" ")).not.toContain("Continue here");
@@ -131,7 +137,26 @@ describe("AJ-E3404 the reply area's choice", () => {
     // Not running and no App known for it: no Go to.
     render(<ReplyArea sessionId={null} model={model({ live: false, places: [], startedIn: null, desktop: false, owner: null })} onGoTo={vi.fn()} speaker="Claude" stateKey="a" />);
     expect(screen.queryByTestId("reply-held-go-to")).toBeNull();
-    expect(screen.getByTestId("reply-held-why").textContent).toBe("It ended, so nothing here can send to it.");
+    expect(screen.getByTestId("reply-held-why").textContent).toBe(SWITCH_LINE);
+  });
+
+  it("says Resume carries it on only where its page offers Resume, else Switch account…", () => {
+    vi.spyOn(places, "useKnownPlaces").mockReturnValue([]);
+    const ended = (over: Partial<InstanceInfo>) => fromInstance(instance({ status: "finished", provider: "claude-code", conversation_id: "c-1", kind: "terminal", ...over }));
+    const said = (m: SessionModel) => {
+      const view = render(<ReplyArea sessionId={null} model={m} speaker="Claude" stateKey="a" />);
+      const why = screen.getByTestId("reply-held-why").textContent;
+      view.unmount();
+      return why;
+    };
+    // Its tool resumes it, and it has a conversation: Resume is offered.
+    expect(said(ended({}))).toBe(RESUME_LINE);
+    // No conversation yet, its tool refuses it, or its tool can't resume: no Resume.
+    expect(said(ended({ conversation_id: null }))).toBe(SWITCH_LINE);
+    expect(said(ended({ resume_refusal: { why: "Its tool won't open this copy by its id", find: null, moving: false } }))).toBe(SWITCH_LINE);
+    expect(said({ ...ended({}), resume: false })).toBe(SWITCH_LINE);
+    // A conversation's page has no Resume.
+    expect(said(model({ live: false, places: [], startedIn: null, desktop: false, owner: null, sessionId: null }))).toBe(SWITCH_LINE);
   });
 
   it("gives the composer for any route the caps name, with no per-app branch", async () => {

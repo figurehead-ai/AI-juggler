@@ -12,35 +12,35 @@ function subagentsRunning(count: number): string {
   return `${plural(count, "subagent", "subagents")} working`;
 }
 
-/** "3 working now · 374 subagents · 1 session it started": what each
- * number counts, zeros left out. `works`: the first part says what works
- * now (the tab draws it strong). `they`: several sessions started them (a
- * project). */
-export function countParts(summary: Pick<SubagentsSummaryInfo, "working" | "total" | "sessions" | "sessions_further">, they = false): { words: string; works: boolean }[] {
-  const { working, total, sessions, sessions_further: further } = summary;
-  const started = they ? "they started" : "it started";
+/** "5 working now · 7 subagents · 2 sessions": what each number counts,
+ * zeros left out. The subagents and sessions are every one the tree lists
+ * under its headings, so they add up to the headings' counts; the tree
+ * itself shows who started which. `works`: the first part says what works
+ * now (the tab draws it strong). */
+export function countParts(summary: Pick<SubagentsSummaryInfo, "working" | "total" | "sessions" | "sessions_further">): { words: string; works: boolean }[] {
+  const { working, total } = summary;
+  const sessions = summary.sessions + summary.sessions_further;
   return [
     working > 0 ? { words: `${working.toLocaleString()} working now`, works: true } : null,
     total > 0 ? { words: plural(total, "subagent", "subagents"), works: false } : null,
-    sessions > 0 ? { words: `${plural(sessions, "session", "sessions")} ${started}`, works: false } : null,
-    further > 0 ? { words: `${further.toLocaleString()} more those started`, works: false } : null,
+    sessions > 0 ? { words: plural(sessions, "session", "sessions"), works: false } : null,
   ].filter((part): part is { words: string; works: boolean } => part !== null);
 }
 
 /** The same, on one line. */
-export function countWords(summary: Parameters<typeof countParts>[0], they = false): string {
-  return countParts(summary, they)
+export function countWords(summary: Parameters<typeof countParts>[0]): string {
+  return countParts(summary)
     .map((part) => part.words)
     .join(" · ");
 }
 
-/** A rail row's number in words: what works for the session now (nothing
- * said when nothing does). `rows`: a group's, over so many of its rows. */
+/** A rail row's number in words, in the same nouns: what works for the
+ * session now (nothing said when nothing does). `rows`: a group's, over so
+ * many of its rows. */
 export function workingWords({ subagents, sessions }: { subagents: number; sessions: number }, rows = 1): string {
   if (subagents + sessions === 0) return "";
   const where = rows > 1 ? ` in ${rows.toLocaleString()} sessions` : "";
   if (sessions === 0) return subagentsRunning(subagents) + where;
-  const by = rows > 1 ? "they started" : "it started";
-  const parts = [plural(sessions, `session ${by}`, `sessions ${by}`), subagents > 0 ? plural(subagents, "subagent", "subagents") : null].filter(Boolean);
+  const parts = [subagents > 0 ? plural(subagents, "subagent", "subagents") : null, plural(sessions, "session", "sessions")].filter(Boolean);
   return `${(subagents + sessions).toLocaleString()} working now${where}: ${parts.join(", ")}`;
 }

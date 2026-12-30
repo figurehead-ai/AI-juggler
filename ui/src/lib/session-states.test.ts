@@ -50,7 +50,7 @@ describe("the header says the rail's word", () => {
 
   // The reported case: the user looked at it in AI Juggler (its own seen
   // mark), the rail said Idle and the header "Done, review it".
-  it.each([[true, "Working in background"], [false, "Idle"]])("looked at in AI Juggler, at work %s → %s in both", (at_work, word) => {
+  it.each([[true, "In background"], [false, "Idle"]])("looked at in AI Juggler, at work %s → %s in both", (at_work, word) => {
     const row = { ...other({ ...cases.other[0]!, state: "done_review", at_work }), viewed_ms: null };
     const item = conversationItem(row, () => null, NOW + 1);
     expect(needWord(item)).toBe(word);

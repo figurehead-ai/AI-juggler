@@ -140,9 +140,9 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 
 Only the backdrop changed. Scores stand.
 
-## One view of who is working (2026-12-24)
+## One view of who is working
 
-The maintainer on Nightly 0.5.15: the tab was "a wall of information which looks foreign and not connected to anything"; it said nothing was running while the Overview listed a started session at work; and it grouped by "You asked: …" though a primary agent starts subagents, not the user. The tab, the Overview's list, the page's line and the rail's row now draw the same rows from the same read, in the drawing the maintainer approved.
+The tab read as a wall of facts connected to nothing; it said nothing was running while the Overview listed a started session at work; and it grouped by "You asked: …" though a primary agent starts subagents, not the user. The tab, the Overview's list, the page's line and the rail's row now draw the same rows from the same read, in the drawing the maintainer approved.
 
 | Check | Finding |
 |---|---|
@@ -150,8 +150,8 @@ The maintainer on Nightly 0.5.15: the tab was "a wall of information which looks
 | Grid | Who · State · Time · Tokens · Model. Names on one level start together whether or not a row folds. Time is one meaning in every row, how long it has run (tab-started-working: the started session 1h35m, its subagents 2m and 3m); when it was last active is the cell's hint. |
 | Lines | An elbow at every level, unbroken between rows; a started session's subagents sit one level under it. |
 | Colour | Working in the live colour, Done green, only a failure red. |
-| Plain words | "Main agent", "Subagent", "Session"; "1 failed of 2"; "started by …" only where the tree above doesn't already show it. No "You asked". |
-| States | A started session says its rail row's word and stands where that belongs (`started-states`): Working in background under "Working now"; Asks you under "Waiting for you", in grey and in no count once snoozed; "Paused: out of usage" under "Paused"; Done, review it and Idle under "Finished". The State column holds the longest of them whole. |
+| Plain words | "Main agent", the type its tool names ("Explore", else "Subagent"), "Session"; "1 failed of 2"; "started by …" only where the tree above doesn't already show it. No "You asked". |
+| States | A started session says its rail row's word and stands where that belongs (`started-states`): In background under "Working now"; Asks you under "Waiting for you", in grey and in no count once snoozed; "Paused: out of usage" under "Paused"; Done, review it and Idle under "Finished". The State column holds the longest of them whole. |
 | Counts | Each `overview-*` and `tab-*` pair says one number, and so do the page's line and the rail's row; the spec checks all four. |
 | Both themes | Every capture opened by eye, dark and light; axe clean. |
 
@@ -160,10 +160,10 @@ Retired: `tab-running-*` and `tab-all-grouped-*` (there is no Running view and n
 Weak:
 - In the Overview's narrow column a row two levels deep puts its state under its kind instead of beside it.
 - The Type filter is dimmed when every subagent is one type, as before.
-- In that column "Working in background" is the rail's "In background", and "Paused: out of usage" is cut; pointing at either says it whole.
+- In that column "Paused: out of usage" is cut; pointing at it says it whole.
 - A snoozed "Asks you" differs from an open one only by its grey and its hint.
 
-## One number, and one left running is no work (2026-12-24)
+## One number, and one left running is no work
 
 From the review on real data. A group's number in the rail is now its sessions' own numbers added up, in the rows' own words, so a group never says less than a row in it. A subagent with no sign of work for 12 hours is "Left running": in no working count anywhere, with its own section after Working now.
 

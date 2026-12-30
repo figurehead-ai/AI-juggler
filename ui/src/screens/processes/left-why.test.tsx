@@ -78,7 +78,7 @@ describe("Processes: why they were left behind", () => {
 
   it("a paused session whose commands are still at work says what its row and its page say", () => {
     const chip = render(<StateChip word="working_background" session paused={PAUSED} />);
-    expect(chip.getByTestId("process-state").textContent).toBe("Working in background");
+    expect(chip.getByTestId("process-state").textContent).toBe("In background");
   });
 
   it("an orphaned session's row says so; one with nothing left says nothing", () => {

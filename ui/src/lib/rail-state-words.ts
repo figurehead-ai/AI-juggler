@@ -10,7 +10,7 @@ import type { StillRunningInfo } from "../types/generated/StillRunningInfo";
 const WORDS: Record<RailState, string> = {
   asks_you: asksWord(false),
   working: "Working",
-  working_background: "Working in background",
+  working_background: "In background",
   idle: "Idle",
   done_review: "Done, review it",
   ended: "Ended",
@@ -42,12 +42,6 @@ const NEEDS = new Set<string>(["asks", "stuck", "limit", "resume", "failed", "re
 /** A word that is a session's need in Needs you (the backend's, checked). */
 export function isNeed(word: string): word is Need {
   return NEEDS.has(word);
-}
-
-/** The word where a row is narrow (the rail's): the state's own, but for
- * the one too long for it. Its tooltip and its name say it whole. */
-export function shortStateWord(word: string): string {
-  return word === WORDS.working_background ? "In background" : word;
 }
 
 /** Something of it runs: a turn, or what it left at work in the

@@ -8,8 +8,8 @@
  *   there, or the backend names that App as its owner). An ended one is
  *   still the app's: the app can open it again.
  * - `terminal`: it runs in a terminal that doesn't take a reply from here.
- * - `ended`: it ended, and nothing here can go on with it (with a session
- *   id, its tool keeps nothing to resume; without, nothing here reaches it).
+ * - `ended`: it ended: Resume carries it on where the page offers it, else
+ *   Switch account… can carry it on in another app.
  */
 import type { KnownPlaceInfo } from "../../types/generated/KnownPlaceInfo";
 import { heldByDesktopApp, picksInSidebar, type SessionModel } from "./model";
@@ -28,7 +28,7 @@ interface Held {
 export const HELD_GUIDE = "sessions-and-the-terminal#when-ai-juggler-cant-send-to-it";
 
 /** What `heldOf` reads of a session. */
-type HeldFacts = Pick<SessionModel, "desktop" | "startedIn" | "owner" | "places" | "tool" | "live" | "sessionId">;
+type HeldFacts = Pick<SessionModel, "desktop" | "startedIn" | "owner" | "places" | "tool" | "live" | "sessionId" | "resume">;
 
 /** Why `model` can't be answered here, with `app` the name of the App it
  * is in ("Claude app") and `record` its App's record when known. */
@@ -59,15 +59,23 @@ export function heldOf(model: HeldFacts, app: string, record: Pick<KnownPlaceInf
       ],
     };
   }
+  // Each only where it is true: Resume where the page offers it.
+  if (model.resume) {
+    return {
+      kind: "ended",
+      why: "It ended. Resume carries on this conversation.",
+      tips: [
+        "AI Juggler sends only to a running session. Resume, at the top of this page, starts this same conversation again on its account, and then you can answer it here.",
+        "For example: a Claude Code session that ended in your own terminal goes on where it stopped, with everything it said before.",
+        elsewhereTip,
+      ],
+    };
+  }
   return {
     kind: "ended",
-    // With a session id: its tool keeps nothing to resume (else its route
-    // would go on here). Without: nothing here can reach it.
-    why: model.sessionId ? "It ended, and its tool can't go on with it from here." : "It ended, so nothing here can send to it.",
+    why: "It ended. Switch account… can carry it on in another app.",
     tips: [
-      model.sessionId
-        ? "Its tool has no way to pick this conversation up again from AI Juggler, so a message here would go nowhere."
-        : "AI Juggler sends only to a running session that takes a reply from here. This one has stopped.",
+      "AI Juggler sends only to a running session, and this one can't be resumed from here.",
       "For example: Switch account… on a Claude Code session that ended in your own terminal picks it up in a CLI App, with its conversation.",
       elsewhereTip,
     ],

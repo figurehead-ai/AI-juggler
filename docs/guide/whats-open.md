@@ -109,12 +109,12 @@ Each session shows:
 When a state is worked out rather than read from the app, it says
 "probably".
 
-### Working in background
+### In background
 
 A session can finish its reply and leave something running: a script that
 watches a release, a long build, a test run, or its own subagents. It isn't
-idle then, so it says **Working in background** (**In background** where the
-row is narrow). Point at it to see what still runs, such as "3 subagents and
+idle then, so it says **In background**, with what still runs beside it on
+its page. Point at it to see what still runs, such as "3 subagents and
 1 command still running". The session's page and
 every list say the same word.
 
@@ -223,8 +223,9 @@ whichever app runs it, once something works for it.
 It is one tree. **This session**, the main agent, is at the top, and each
 row hangs from the one that gave it its work. When the records don't say
 which subagent that was, its row says so. The line above the tree counts
-what is in it, such as "3 working now · 374 subagents · 1 session it
-started".
+what is in it, such as "3 working now · 374 subagents · 2 sessions". Its
+subagents and sessions add up to the counts of the headings under it; the
+tree shows who started which.
 
 - **Working now**: every subagent and every such session at work,
   together.

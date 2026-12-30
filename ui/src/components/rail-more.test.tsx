@@ -126,7 +126,7 @@ describe("a group's number is its rows' numbers together", () => {
     render(<>{heads([kid, parent])}<SessionRow item={parent} density="compact" onSelect={() => {}} now={NOW} /></>);
     // The one under it is in its number already.
     expect([number("row-subagents"), number("place-count-subagents")]).toEqual(["5", "5"]);
-    const words = "5 working now: 1 session it started, 4 subagents";
+    const words = "5 working now: 4 subagents, 1 session";
     const head = screen.getByTestId("place-count-subagents");
     expect(head.getAttribute("title")).toBe(`${words}. Opens its Subagents tab`);
     expect(head.getAttribute("aria-label")).toBe(head.getAttribute("title"));
@@ -139,9 +139,9 @@ describe("a group's number is its rows' numbers together", () => {
     const parent = talk("s", 1, { sessions: 1, subagents: 3 });
     const kid = { ...talk("t", 3), parentKey: parent.key };
     const said = (items: RailItem[]) => headCounts(items).filter((count) => count.kind === "subagents").map((count) => [count.n, countWords(count)]);
-    expect(said([parent])).toEqual([[5, "5 working now: 1 session it started, 4 subagents. Opens its Subagents tab"]]);
+    expect(said([parent])).toEqual([[5, "5 working now: 4 subagents, 1 session. Opens its Subagents tab"]]);
     expect(said([kid])).toEqual([[3, "3 subagents working. Opens its Subagents tab"]]);
-    expect(said([parent, talk("u", 2)])).toEqual([[7, "7 working now in 2 sessions: 1 session they started, 6 subagents. Each click opens the next one's Subagents tab"]]);
+    expect(said([parent, talk("u", 2)])).toEqual([[7, "7 working now in 2 sessions: 6 subagents, 1 session. Each click opens the next one's Subagents tab"]]);
   });
 
   it("while its page is open, both say that page's own read", async () => {

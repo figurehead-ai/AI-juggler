@@ -6,6 +6,8 @@
  * read them, so a session never says one thing there and another here.
  */
 import type { StartedSessionInfo } from "../types/generated/StartedSessionInfo";
+import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import type { ConversationInfo } from "../types/generated/ConversationInfo";
 import { itemsOf, type Need, type RailItem } from "./rail-items";
 import { isNeed, isRailState, stateWord } from "./rail-state-words";
 
@@ -25,7 +27,10 @@ export function railItemOf(session: OfRail & Pick<StartedSessionInfo, "need" | "
   const said = new Map<string, Need>(need !== null && isNeed(need) ? [[key, need]] : []);
   const none = new Map<string, Need>();
   const needOf = Object.assign(snoozed ? none : said, { probably: new Set(need_probably ? [key] : []), snoozed: snoozed ? said : none });
-  return itemsOf({ sessions: instance ? [instance] : [], conversations: conversation ? [conversation] : [], projects: [], seen: {}, needOf }).find((item) => item.key === key) ?? null;
+  const rows = (sessions: InstanceInfo[], conversations: ConversationInfo[]) => itemsOf({ sessions, conversations, projects: [], seen: {}, needOf }).find((item) => item.key === key) ?? null;
+  // The rail lists a run by its successor, and a conversation by the run
+  // it has; here the row stands alone, so it is its own, as its page is.
+  return rows(instance ? [instance] : [], conversation ? [conversation] : []) ?? (instance ? rows([{ ...instance, went_on_in: undefined }], []) : conversation ? rows([], [{ ...conversation, session_id: null }]) : null);
 }
 
 /** Whether it is working now. */

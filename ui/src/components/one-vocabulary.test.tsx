@@ -72,6 +72,6 @@ describe("one state vocabulary (AJ-E2104 Req.3)", () => {
     expect(ariaSummary(session("stuck"), NOW)).toContain("Probably stuck");
     render(<IndicatorLegend />);
     const states = screen.getByLabelText("States");
-    expect([...states.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Asks you", "Probably asks you", "Working", "Working in background", "Idle", "Done, review it", "Ended"]);
+    expect([...states.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Asks you", "Probably asks you", "Working", "In background", "Idle", "Done, review it", "Ended"]);
   });
 });

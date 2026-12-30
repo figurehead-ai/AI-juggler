@@ -42,25 +42,25 @@ beforeEach(resetSeen);
 afterEach(cleanup);
 
 describe("the rail and the header, together", () => {
-  it("say Working in background when idle with a command still running, and why", () => {
+  it("say In background when idle with a command still running, and why", () => {
     const said = both(talk("working_background", COMMAND));
-    expect(said).toMatchObject({ row: "In background", header: "Working in background", note: "1 command still running", hint: COMMAND.hint, tip: COMMAND.hint });
+    expect(said).toMatchObject({ row: "In background", header: "In background", note: "1 command still running", hint: COMMAND.hint, tip: COMMAND.hint });
     // The row's name says the state whole.
-    expect(said.name).toContain("Working in background, Talk");
+    expect(said.name).toContain("In background, Talk");
   });
 
-  it("say Done, review it first, with what still runs beside it; looked at, Working in background", () => {
+  it("say Done, review it first, with what still runs beside it; looked at, In background", () => {
     const c = talk("done_review", COMMAND);
     expect(both(c)).toMatchObject({ row: "Done, review it", beside: "1", header: "✓Done, review it · 1 min", note: "1 command still running" });
     cleanup();
     markSeen("a1", "c", NOW);
-    expect(both(c)).toMatchObject({ row: "In background", beside: null, header: "Working in background", note: "1 command still running" });
+    expect(both(c)).toMatchObject({ row: "In background", beside: null, header: "In background", note: "1 command still running" });
   });
 
   // The reported case: "Idle" with "3" beside it.
-  it("say Working in background with only its subagents running; beside Done, its agents' own mark counts them", () => {
+  it("say In background with only its subagents running; beside Done, its agents' own mark counts them", () => {
     const c = { ...talk("working_background", AGENTS), subtask_count: 3 };
-    expect(both(c)).toMatchObject({ row: "In background", beside: null, header: "Working in background", note: "3 subagents still running", hint: AGENTS.hint });
+    expect(both(c)).toMatchObject({ row: "In background", beside: null, header: "In background", note: "3 subagents still running", hint: AGENTS.hint });
     cleanup();
     const done = both({ ...c, state: "done_review" });
     expect(done).toMatchObject({ row: "Done, review it", beside: null, note: "3 subagents still running" });

@@ -197,9 +197,14 @@ fn a_started_sessions_own_subagents_nest_under_it_and_its_tokens_stay_its_own() 
     );
     assert_eq!((summary.sessions, summary.sessions_further), (1, 1));
     assert_eq!(
-        (summary.total, summary.tokens, summary.share_pct),
-        (before.total, before.tokens, before.share_pct),
-        "its subagents and tokens are never this session's"
+        summary.total,
+        before.total + 2,
+        "the subagents listed are counted: its working a1 and n1 too"
+    );
+    assert_eq!(
+        (summary.tokens, summary.share_pct),
+        (before.tokens, before.share_pct),
+        "its tokens are never this session's"
     );
     let side = row(&info, "s:side");
     assert_eq!(side.open, Some(false), "its finished ones: on asking");
@@ -214,6 +219,48 @@ fn a_started_sessions_own_subagents_nest_under_it_and_its_tokens_stay_its_own() 
     assert!(rows.contains(&"a:side/a2".to_owned()) && rows.contains(&"a:side/a3".to_owned()));
     assert_eq!(info.summary.working, 5);
     assert_eq!(row(&info, "g:working").section.as_ref().unwrap().count, 5);
+}
+
+/// The headings' counts added up: what the header's numbers say together.
+fn headings_sum(info: &SubagentsInfo) -> u32 {
+    info.page
+        .items
+        .iter()
+        .filter_map(|row| row.section.as_ref())
+        .filter(|section| section.what != "day")
+        .map(|section| section.count)
+        .sum()
+}
+
+#[test]
+fn the_headers_numbers_add_up_to_its_headings_three_levels_deep() {
+    let (dir, other, third) = (
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir().unwrap(),
+    );
+    // The page's session, one it started with subagents of its own, and one
+    // that one started, with its own too.
+    let mut parts = alone(found_for(&session(dir.path(), 1), true));
+    let mut side = started("side", Some("working"), 0);
+    side.found = Some(found_turns(other.path()));
+    parts.push(side);
+    let mut deeper = started("deeper", Some("working"), 1);
+    deeper.found = Some(found_turns(third.path()));
+    parts.push(deeper);
+    let (_, info) = ask(&parts, SubagentsQuery::default());
+    let summary = &info.summary;
+    assert_eq!(
+        summary.total + summary.sessions + summary.sessions_further,
+        headings_sum(&info),
+        "one count, one meaning: subagents and sessions are what the headings list"
+    );
+    assert_eq!((summary.sessions, summary.sessions_further), (1, 1));
+    assert_eq!(
+        summary.working,
+        row(&info, "g:working").section.as_ref().unwrap().count,
+        "working now is the Working now heading"
+    );
 }
 
 #[test]

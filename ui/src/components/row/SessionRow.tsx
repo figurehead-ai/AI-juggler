@@ -35,7 +35,7 @@ import { PinMark } from "../RailProjectRows";
 import type { Arrangeable } from "../RowTools";
 import { shortHeavy, useHeavyNote } from "../../lib/machine";
 import { STATE_TONE, needWord, type RailItem } from "../../lib/rail-items";
-import { shortStateWord, stillBeside } from "../../lib/rail-state-words";
+import { stillBeside } from "../../lib/rail-state-words";
 import { hasStateMark, itemLevel, levelTone, type AttentionLevel } from "../../lib/attention";
 import { agoWords } from "../../lib/time-words";
 import { parkedWords } from "../../lib/parked";
@@ -252,7 +252,7 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
   ) : null;
   const word = (
     <span aria-hidden="true" className={"shrink-0 whitespace-nowrap text-label font-medium " + railWord} data-testid="state-word" title={stillHint ?? undefined}>
-      {shortStateWord(state.word)}
+      {state.word}
       {still?.short && !still.at_work && <span data-testid="row-still"> · {still.short}</span>}
     </span>
   );

@@ -1,6 +1,6 @@
 /**
  * AJ-E1520 (0.3) — who works for a session: one line of counts ("3 working
- * now · 374 subagents · 1 session it started"), a search over task,
+ * now · 374 subagents · 2 sessions"), a search over task,
  * prompt, result and files (`type:` and `file:` narrow), a type, an
  * order and what needs attention, then one tree: what is working now
  * first, what finished by day under it. A session's tab and a project's
@@ -115,8 +115,7 @@ export function SubagentsView({
       open: open ? [...now.open.filter((k) => k !== key), key] : now.open.filter((k) => k !== key),
       closed: open ? now.closed.filter((k) => k !== key) : [...now.closed.filter((k) => k !== key), key],
     }));
-  const they = source?.kind === "project";
-  const parts = meta && meta.state === "listed" ? countParts(meta.summary, they) : [];
+  const parts = meta && meta.state === "listed" ? countParts(meta.summary) : [];
   const listed = meta ? meta.summary.total + meta.summary.sessions + meta.summary.sessions_further : 0;
   const attention = meta?.summary.attention ?? 0;
   const types: PickerOption<string>[] = useMemo(

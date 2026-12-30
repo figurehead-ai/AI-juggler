@@ -14,6 +14,7 @@ import { stillBeside } from "../../lib/rail-state-words";
 import { seenAt } from "../../lib/seen";
 import type { StillRunningInfo } from "../../types/generated/StillRunningInfo";
 import { toolSpec } from "../../lib/tools";
+import { resumeOffered } from "../../lib/resume-refusal";
 import { waitingSince } from "../../lib/waiting";
 import { endedWord } from "../../lib/ended-how";
 import { statusLive } from "../../lib/session-process";
@@ -69,6 +70,9 @@ export type SessionModel = {
   /** rc30: why it ended, when its ending says ("AI Juggler quit while it
    * ran", "exit code 1"): beside its state chip. */
   endedWhy?: string | null;
+  /** Ended, and its page's Resume carries on its conversation
+   * (`resumeOffered`). */
+  resume?: boolean;
   /** Parked until its limit resets: its chip says so as its rail row
    * does ("Parked 3m", "Parked · ready"; AJ-E2312 1). */
   parked?: Pick<InstanceInfo, "parked" | "parked_resets_at_ms"> | null;
@@ -170,6 +174,7 @@ export function fromInstance(s: InstanceInfo, seen?: ConversationInfo, reported?
     // ended, the desktop App whose records name its conversation).
     owner: s.app,
     endedWhy: live ? null : (s.ending?.detail ?? null),
+    resume: resumeOffered(s),
     parked: s.parked ? { parked: s.parked, parked_resets_at_ms: s.parked_resets_at_ms } : null,
   };
 }

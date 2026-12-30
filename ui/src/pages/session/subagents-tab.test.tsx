@@ -77,10 +77,21 @@ describe("AJ-E1520 the Subagents tab", () => {
     expect(within(rows[0]!).getByTestId("subagent-status").textContent).toBe("Working");
     expect(rows[0]!.textContent).toContain("412k");
     expect(rows[0]!.textContent).toContain("Haiku 4.5");
-    expect(within(rows[0]!).getByTestId("row-kind").textContent).toBe("Subagent");
+    // The tag is the type its tool names, else "Subagent".
+    expect(within(rows[0]!).getByTestId("row-kind").textContent).toBe("General purpose");
+    expect(within(rows[1]!).getByTestId("row-kind").textContent).toBe("Explore");
     expect(screen.getByRole("treegrid", { name: "Subagents and sessions" })).toBeTruthy();
     // The user asked none of them.
     expect(screen.getByTestId("subagents-view").textContent).not.toContain("You asked");
+  });
+
+  it("tags a row with the type its tool names, and one with no type as Subagent", async () => {
+    const typed = row(agent("t1", { kind: "frontend-worker", status: "running", ended_ms: null }));
+    const plain = row(agent("t2", { kind: null, status: "running", ended_ms: null }));
+    vi.spyOn(ipc, "subagentsList").mockResolvedValue(listed([section("working", 2), typed, plain]));
+    render(<SubagentsTab model={model} title="Fix the cart totals" visible now={NOW} />);
+    const rows = await screen.findAllByTestId("subagent-row");
+    expect(rows.map((r) => within(r).getByTestId("row-kind").textContent)).toEqual(["Frontend worker", "Subagent"]);
   });
 
   it("a started session shows with its own subagents under it, and opens its own page; its subagent opens in its session", async () => {
@@ -100,7 +111,7 @@ describe("AJ-E1520 the Subagents tab", () => {
     expect(within(session).getByTestId("session-state").textContent).toBe("Working");
     const under = screen.getByTestId("subagent-row");
     expect(Number(under.getAttribute("data-depth"))).toBe(Number(session.getAttribute("data-depth")) + 1);
-    expect(screen.getByTestId("subagents-summary").textContent).toBe("2 working now·1 session it started");
+    expect(screen.getByTestId("subagents-summary").textContent).toBe("2 working now·1 session");
     fireEvent.click(within(session).getByTestId("session-open"));
     expect(openConversationById).toHaveBeenCalledWith("work", "kid", null);
     fireEvent.click(under);

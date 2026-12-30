@@ -25,9 +25,9 @@ const LEFT = { at_work: false, subagents: 0, commands: 0, servers: 1, short: nul
 const STATES = [
   { id: "asks", title: "Pick the release name", state: "asks_you", still: COMMAND, row: "Asks you", header: /Asks you/ },
   { id: "working", title: "Fix the checkout total", state: "working", still: COMMAND, row: "Working", header: /^Working$/ },
-  { id: "done", title: "Watch the nightly build", state: "done_review", still: COMMAND, row: "Done, review it", header: /Done, review it/, after: { row: "In background", header: /^Working in background$/ } },
-  { id: "background", title: "Run the long checks", state: "working_background", still: COMMAND, row: "In background", header: /^Working in background$/ },
-  { id: "agents", title: "Map the parsers", state: "working_background", still: AGENTS, row: "In background", header: /^Working in background$/ },
+  { id: "done", title: "Watch the nightly build", state: "done_review", still: COMMAND, row: "Done, review it", header: /Done, review it/, after: { row: "In background", header: /^In background$/ } },
+  { id: "background", title: "Run the long checks", state: "working_background", still: COMMAND, row: "In background", header: /^In background$/ },
+  { id: "agents", title: "Map the parsers", state: "working_background", still: AGENTS, row: "In background", header: /^In background$/ },
   { id: "server", title: "Try the new settings page", state: "idle", still: SERVER, row: "Idle · server on", header: /^Idle$/ },
   { id: "left", title: "Sort the old reports", state: "idle", still: LEFT, row: "Idle", header: /^Idle$/, note: "1 subagent left running" },
   { id: "idle", title: "Tidy the changelog", state: "idle", still: undefined, row: "Idle", header: /^Idle$/ },

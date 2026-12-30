@@ -29,6 +29,7 @@ import type { StartedSessionInfo } from "../../types/generated/StartedSessionInf
 import { subagentsFollow, type SubagentInfo, type SubagentRowInfo } from "../../lib/ipc/subagents";
 import { showTab } from "../PageShell";
 import { Elbows, factsOf, KindMark, KindTag, StateWords } from "../subagents/TreeParts";
+import { sessionName } from "../subagents/words";
 import { HEADINGS, titleOf } from "../subagents/words";
 import { LastMessages } from "./LastMessages";
 import { fromConversation, type SessionModel } from "./model";
@@ -289,7 +290,7 @@ function StartedPane({ session, onBack }: { session: StartedSessionInfo; onBack:
       key={found.id}
       model={model}
       visible
-      title={session.title || "A session it started"}
+      title={sessionName(session)}
       head={
         <span className="flex items-center gap-1">
           <BackButton onBack={onBack} label="Back to this session's conversation" />

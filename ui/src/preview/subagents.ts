@@ -14,6 +14,10 @@ import type { SubagentRowInfo } from "../types/generated/SubagentRowInfo";
 import type { SubagentsQuery } from "../types/generated/SubagentsQuery";
 import type { SubagentDetailInfo } from "../types/generated/SubagentDetailInfo";
 import type { SeededTurn } from "./conversation-feed";
+import type { ConversationInfo } from "../types/generated/ConversationInfo";
+import { MOCK_SESSIONS } from "./fixtures";
+import { shortName } from "../lib/session-titles";
+import { conversationTitle } from "../lib/conversations";
 
 /** A seeded subagent: the row's fields, and what its page shows. */
 export type SeedAgent = Partial<SubagentInfo> & {
@@ -51,7 +55,7 @@ export type Seeded = {
   turns?: Record<string, SeededTurn[]>;
 };
 
-type Fixture = { subagents?: Record<string, Seeded>; projectSubagents?: Record<string, string[]> };
+type Fixture = { subagents?: Record<string, Seeded>; projectSubagents?: Record<string, string[]>; conversations?: ConversationInfo[] };
 
 function fixture(): Fixture {
   return (window as unknown as { __AIJ_FIXTURE__?: Fixture }).__AIJ_FIXTURE__ ?? {};
@@ -280,7 +284,9 @@ function summaryOf(roots: Parameters<typeof partsOf>[0], parts: Part[], items: I
   const whole = roots.reduce((sum, root) => sum + (root.seeded?.session_tokens ?? 0), 0);
   const direct = started.filter((item) => parts[parts[item.part]!.parent!]!.parent === null).length;
   return {
-    total: own.length,
+    // Every subagent the headings list (a started session's finished ones
+    // only under it, when opened), as `tree.rs`.
+    total: items.filter((item) => item.agent && !item.tucked).length,
     running: count("running"),
     failed: count("failed"),
     stopped: count("stopped"),
@@ -345,7 +351,14 @@ export function previewProject(projectId: string, query: SubagentsQuery, page: P
     const seeded = fixture().subagents?.[id];
     if (!seeded) return [];
     const said = seeded.items.find((item) => item.session)?.session;
-    return [{ session: sessionOf({ conversation_id: id, title: seeded.title ?? said?.title ?? null, account_id: said?.account_id ?? "work", live: seeded.live ?? false }, false), seeded, own: false }];
+    // The row its rail row is made from, as the backend puts it on: the
+    // session table's run of it, else the conversation index's.
+    const instance = MOCK_SESSIONS.find((row) => row.conversation_id === id);
+    const conversation = instance ? undefined : fixture().conversations?.find((row) => row.id === id);
+    const title = seeded.title ?? said?.title ?? (instance ? shortName(instance) : conversation ? conversationTitle(conversation) : null);
+    const account = said?.account_id ?? instance?.account_id ?? conversation?.account_id ?? "work";
+    const live = seeded.live ?? (instance ? instance.open : (conversation?.live ?? false));
+    return [{ session: sessionOf({ conversation_id: id, title, account_id: account, live, instance, conversation }, false), seeded, own: false }];
   });
   return listed(roots, query, page);
 }

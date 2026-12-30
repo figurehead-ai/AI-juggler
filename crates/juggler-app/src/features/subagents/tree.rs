@@ -646,8 +646,16 @@ fn summary(forest: &Forest<'_>) -> SubagentsSummaryInfo {
     let waiting = count(started().filter(|item| {
         item.section == Some(Standing::Waiting) && !forest.parts[item.part].session.snoozed
     }));
+    // Every subagent the headings list: a started session's at work too,
+    // never its finished ones (listed under it only when it is opened).
+    let listed = count(
+        forest
+            .items
+            .iter()
+            .filter(|item| item.node.is_some() && !item.tucked),
+    );
     SubagentsSummaryInfo {
-        total: count(own()),
+        total: listed,
         running: with("running"),
         failed,
         stopped,

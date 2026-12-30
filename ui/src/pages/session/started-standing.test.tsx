@@ -18,7 +18,10 @@ import type { ConversationInfo } from "../../types/generated/ConversationInfo";
 import type { StartedSessionInfo } from "../../types/generated/StartedSessionInfo";
 import { ConversationSwitcher } from "./ConversationSwitcher";
 import { SubagentsTab } from "./SubagentsTab";
-import type { SessionModel } from "./model";
+import { fromConversation, fromInstance, type SessionModel } from "./model";
+import { MOCK_SESSIONS } from "../../preview/fixtures";
+import { shortName } from "../../lib/session-titles";
+import { conversationTitle } from "../../lib/conversations";
 import { model as aModel } from "./subagents.test-kit";
 import { clearSeams, instance, setSeam } from "../../test/fixtures";
 
@@ -123,5 +126,32 @@ describe("a started session stands and reads as its rail row", () => {
     of = new Map([...asRead, ["s:s-snoozed", "limit" as Need]]);
     view.rerender(tab());
     await waitFor(() => expect(read.mock.calls.length).toBe(before + 1));
+  });
+});
+
+describe("a project's own session reads as its own page", () => {
+  /** One subagent at work, so the project lists the session. */
+  const WORKS = [{ id: "a1", status: "running", task: "Read the logs", started_ms: NOW - 60_000 }];
+  /** The project page's row for it: its name and its state. */
+  const rowOf = async (name: string) => {
+    render(<ProjectSubagents projectId="p1" now={NOW} />);
+    const row = (await screen.findAllByTestId("session-row")).find((node) => within(node).getByTestId("subagent-task").textContent === name);
+    expect(row, `a row named ${name}`).toBeTruthy();
+    return within(row!).getByTestId("session-state").textContent;
+  };
+
+  it("one the session table runs: its page's name and state", async () => {
+    const run = MOCK_SESSIONS.find((row) => row.conversation_id !== null && !row.went_on_in)!;
+    setSeam("__AIJ_FIXTURE__", { subagents: { [run.conversation_id!]: { live: true, items: WORKS } }, projectSubagents: { p1: [run.conversation_id!] } });
+    const page = fromInstance(run);
+    expect(await rowOf(shortName(run))).toBe(page.state.words);
+  });
+
+  it("one whose run the session table no longer lists: its conversation's page's name and state", async () => {
+    const conversation = theirs("root", { title: "Fix the flaky login test", state: "working", session_id: "a-run-gone" });
+    setSeam("__AIJ_FIXTURE__", { conversations: [conversation], subagents: { root: { live: true, items: WORKS } }, projectSubagents: { p1: ["root"] } });
+    const page = fromConversation(conversation);
+    expect(page.state.words).toBe("Working");
+    expect(await rowOf(conversationTitle(conversation))).toBe(page.state.words);
   });
 });

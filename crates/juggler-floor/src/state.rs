@@ -56,7 +56,7 @@ impl RailState {
         match self {
             Self::AsksYou => "Asks you",
             Self::Working => "Working",
-            Self::WorkingBackground => "Working in background",
+            Self::WorkingBackground => "In background",
             Self::Idle => "Idle",
             Self::DoneReview => "Done, review it",
             Self::Ended => "Ended",

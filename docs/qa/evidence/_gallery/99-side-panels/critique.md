@@ -33,8 +33,8 @@ Design critique (D-57) of the shared side-panel behaviour (maintainer's "side pa
 
 **Opus check (2026-12-10).** the Bot panel shows its setup state (“Checking what this Mac can do…”) because the gallery has no engine; Bot's answers are covered by 99-bot-breakdown. The 200 % zoom edge label ends in an ellipsis by design.
 
-## The reply area without "Continue here…" (2026-12-24)
+## The reply area without "Continue here…"
 
-The maintainer on Nightly 0.5.15: beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence, nothing moved over anything else, and no picture says "Continue here…" any more.
+Beside Go to it, "Continue here…" read as a way to answer, and it switched accounts, which the page's own Switch account… already does. It is gone from under the conversation. What is left is one sentence and, where the session is open, Go to it. Every re-captured picture was compared with its last one, the change outlined, and opened by eye in every theme it has: Go to it stands alone at the right of its sentence, nothing moved over anything else, and no picture says "Continue here…" any more.
 
 Scores stand.

@@ -236,7 +236,7 @@ const CASES: Case[] = [
     started: [{ conversation_id: KID, title: "Finish the batch of checkout fixes", state: "working", live: true, duration_ms: 95 * MIN, last_activity_ms: T0 - MIN, tokens: 18_400_000 }],
     subtasks: 0,
     work: { sessions: 1, subagents: 2 },
-    counts: "3 working now · 14 subagents · 1 session it started",
+    counts: "3 working now · 16 subagents · 1 session",
     working: 3,
   },
   {
@@ -252,7 +252,7 @@ const CASES: Case[] = [
     ],
     subtasks: 0,
     work: { sessions: 1, subagents: 0 },
-    counts: "1 working now · 14 subagents · 6 sessions it started",
+    counts: "1 working now · 14 subagents · 6 sessions",
     working: 1,
   },
   {
@@ -310,11 +310,11 @@ for (const theme of ["dark", "light"] as const) {
       if (one.working > 0) await expect(list.getByTestId("switcher-working").getByRole("heading")).toHaveText(`Working now · ${one.working}`);
       else await expect(list.getByTestId("switcher-working")).toHaveCount(0);
       if (one.left) await expect(list.getByTestId("switcher-left").getByRole("heading")).toHaveText(`Left running · ${one.left}`);
-      // The narrow list has the rail's short word, its hint the whole one.
+      // The rail's word, its hint what still runs.
       if (one.name === "started-states") {
         const state = list.getByTestId("switcher-working").getByTestId("row-state");
         await expect(state).toHaveText("In background");
-        await expect(state).toHaveAttribute("title", /^Working in background\. .*2 subagents and 1 command/);
+        await expect(state).toHaveAttribute("title", /^In background\. .*2 subagents and 1 command/);
       }
       await shoot(page, `overview-${one.name}`, theme);
       await page.getByRole("tab", { name: "Subagents" }).click();

@@ -5,7 +5,10 @@
  */
 export type SubagentsSummaryInfo = { 
 /**
- * Every subagent.
+ * Every subagent the tree lists under its headings: its own, and the
+ * ones still at work under a session it started (that session's
+ * finished ones are listed only when it is opened, and counted there).
+ * With `sessions` and `sessions_further`, the headings' counts added up.
  */
 total: number, 
 /**

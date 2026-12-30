@@ -60,7 +60,7 @@ nothing left says which session started it. A tool's own background tasks
 | State | What it means |
 |---|---|
 | Working | It is running and busy. |
-| Working in background | A session's: it finished its reply, and a command it started is still running. |
+| In background | A session's: it finished its reply, and a command it started is still running. |
 | Idle | It is running and doing nothing right now. |
 | Left behind | Its session ended, and it is still running. |
 | Left behind while closed | Its session ended while AI Juggler was closed. |

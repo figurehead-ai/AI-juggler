@@ -75,7 +75,10 @@ pub struct SubagentsInfo {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct SubagentsSummaryInfo {
-    /// Every subagent.
+    /// Every subagent the tree lists under its headings: its own, and the
+    /// ones still at work under a session it started (that session's
+    /// finished ones are listed only when it is opened, and counted there).
+    /// With `sessions` and `sessions_further`, the headings' counts added up.
     pub total: u32,
     /// At work now (only while the session is open).
     pub running: u32,
