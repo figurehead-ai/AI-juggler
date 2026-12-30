@@ -273,7 +273,7 @@ pub fn session_row<S: BuildHasher>(
         _ => match exact {
             Some("idle" | "done_review") => Some(BotState::Idle),
             Some("asks_you") => Some(BotState::AsksYou),
-            // 0.5.16: at work in the background is at work.
+            // At work in the background is at work.
             Some("working" | "working_background") => Some(BotState::Working),
             Some("ended") => Some(BotState::Ended),
             _ => status,
@@ -464,7 +464,7 @@ pub fn outside_row<S: BuildHasher>(
     // open, and never ended while its process runs.
     let state = if shown::conversation_open(row) {
         match row.state.as_deref() {
-            // 0.5.16: with what it started still at work, too.
+            // With what it started still at work, too.
             _ if row.at_work() => BotState::Working,
             Some("asks_you") => BotState::AsksYou,
             _ => BotState::Idle,

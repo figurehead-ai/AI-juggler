@@ -561,7 +561,7 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
     sessions.dedup();
     let ledger_pids: HashSet<u32> = rows.iter().filter_map(|row| row.pid).collect();
     let model_now = state.conversations.live_model();
-    // 0.5.16: the sessions at work in the background, as decided.
+    // The sessions at work in the background, as decided.
     let behind: HashSet<(String, String)> = state
         .conversations
         .live_entries()

@@ -104,7 +104,7 @@ mod tests {
 
     use super::*;
 
-    /// The real walk of 2026-12-24: 24 long sessions took one ask 80 s, the
+    /// On a real Mac, 24 long sessions took one ask 80 s, the
     /// window gave up at 12 s, and "Try again" started the same over.
     #[test]
     fn an_ask_out_of_time_shows_what_it_read_and_the_next_ones_go_on() {

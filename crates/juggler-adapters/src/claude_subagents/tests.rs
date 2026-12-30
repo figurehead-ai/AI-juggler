@@ -199,7 +199,7 @@ fn a_later_notification_is_read_on_the_next_refresh_and_stopped_counts_as_stoppe
 /// One that finished and was sent another message works again, on in its
 /// own transcript, and is told ended a second time. Its first end counted
 /// for ever: the session that waited for it read Idle, with nothing
-/// running (the 0.5.16 walk on a real session).
+/// running (seen on a real session).
 #[test]
 fn one_sent_a_message_after_it_finished_runs_again_until_its_next_end() {
     let at = |clock: &str| format!("2026-10-27T{clock}Z");
@@ -282,8 +282,8 @@ fn one_at_work_is_seen_at_its_last_line_not_its_start() {
     assert_eq!(reader.running_seen(), [ms("2026-10-28T09:45:00Z")]);
 }
 
-/// What 0.5.15 saved kept only the first end: the session is read again
-/// from its start, the agents' own transcripts aren't.
+/// What the first checkpoint version saved kept only the first end: the
+/// session is read again from its start, the agents' own transcripts aren't.
 #[test]
 fn a_checkpoint_that_kept_only_first_ends_is_read_again_for_them() {
     let (_dir, session, folder) = session_with(&[

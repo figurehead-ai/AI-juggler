@@ -190,7 +190,7 @@ pub struct OursInput {
     pub marked_ended: bool,
     /// Busy now (a turn running), when the session says.
     pub busy: Option<bool>,
-    /// 0.5.16: at work in the background, by the one decision
+    /// At work in the background, by the one decision
     /// (`conversations::still_running`).
     pub behind: bool,
     /// The tree's CPU samples, oldest first (the session's ring).
@@ -237,7 +237,7 @@ pub struct TheirsInput {
     pub root_start: i64,
     /// Busy now, when its files say.
     pub busy: Option<bool>,
-    /// 0.5.16: at work in the background, by the one decision
+    /// At work in the background, by the one decision
     /// (`conversations::still_running`).
     pub behind: bool,
     /// The tree's CPU samples, oldest first.
@@ -537,7 +537,7 @@ pub struct SessionNode {
     pub root_pid: Option<u32>,
     /// Busy now (a turn running), when the session's files say.
     pub busy: Option<bool>,
-    /// 0.5.16: at work in the background.
+    /// At work in the background.
     pub behind: bool,
     /// Not a session: the processes this many of the app's sessions share
     /// (a desktop app's own tree, which each of its sessions sits in),

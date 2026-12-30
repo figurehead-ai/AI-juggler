@@ -79,7 +79,7 @@ describe("AJ-E1520 the Subagents tab", () => {
     expect(rows[0]!.textContent).toContain("Haiku 4.5");
     expect(within(rows[0]!).getByTestId("row-kind").textContent).toBe("Subagent");
     expect(screen.getByRole("treegrid", { name: "Subagents and sessions" })).toBeTruthy();
-    // The user asked none of them (the maintainer, 2026-12-24).
+    // The user asked none of them.
     expect(screen.getByTestId("subagents-view").textContent).not.toContain("You asked");
   });
 

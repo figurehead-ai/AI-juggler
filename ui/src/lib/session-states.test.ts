@@ -41,14 +41,14 @@ function other(c: (typeof cases.other)[number]): ConversationInfo {
   }) as unknown as ConversationInfo;
 }
 
-describe("the header says the rail's word (0.5.16)", () => {
+describe("the header says the rail's word", () => {
   it.each(cases.other)("another app's: live $live, $state, looked $looked → $word", (c) => {
     const row = other(c);
     const item = conversationItem(row, () => null, null);
     expect(fromConversation(row, item).state.words).toBe(needWord(item));
   });
 
-  // The complaint: the user looked at it in AI Juggler (its own seen
+  // The reported case: the user looked at it in AI Juggler (its own seen
   // mark), the rail said Idle and the header "Done, review it".
   it.each([[true, "Working in background"], [false, "Idle"]])("looked at in AI Juggler, at work %s → %s in both", (at_work, word) => {
     const row = { ...other({ ...cases.other[0]!, state: "done_review", at_work }), viewed_ms: null };

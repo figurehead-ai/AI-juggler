@@ -1104,7 +1104,7 @@ fn update_live(state: &Arc<AppState>) -> AppResult<bool> {
         };
         asks::apply(&mut now, &all, &mut tails, &say, SystemTime::now());
     }
-    // 0.5.16: the one decision of each session's state, now that both the
+    // The one decision of each session's state, now that both the
     // tools' words and the tails' are in: every reader takes it from here.
     still_running::settle(state, &mut now);
     let idle = live::inactive_ids(&all, &model);

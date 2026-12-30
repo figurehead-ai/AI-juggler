@@ -67,7 +67,7 @@ export function TaskBox({ detail }: { detail: SubagentDetailInfo }): JSX.Element
         <Missing>{detail.messages_off ? "Last messages are off in Settings, so its prompt isn't read." : `Its prompt isn't recorded by ${detail.tool}.`}</Missing>
       )}
       {/* The turn it was started in: the main agent's work, never the user
-          asking a subagent (they rarely do; the 2026-12-24 complaint). */}
+          asking a subagent (they rarely do). */}
       {detail.asked && <p className="border-t border-hairline pt-2 text-meta text-muted" data-testid="subagent-main-task">What the main agent was working on: {detail.asked}</p>}
     </Box>
   );

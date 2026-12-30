@@ -117,7 +117,7 @@ export interface RailItem {
   viewedMs: number | null;
   live: boolean;
   background: boolean;
-  still?: ConversationInfo["still_running"] | null; // 0.5.16: what it started that still runs (`stillBeside`)
+  still?: ConversationInfo["still_running"] | null; // What it started that still runs (`stillBeside`)
   inactive: boolean;
   archived: boolean;
   /** Sub-agents it runs now, when read (AJ-E1520: its tool's subagent

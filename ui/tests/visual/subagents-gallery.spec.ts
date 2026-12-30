@@ -6,8 +6,8 @@
  * processes, done with its result and files, failed with its reason) and
  * its conversation; the Usage tab's line to them; a session of 437.
  *
- * Then the Overview's list beside the same tab, in the five states the
- * 2026-12-24 complaint asked for (a started session at work, nothing
+ * Then the Overview's list beside the same tab, in the five states it
+ * must show (a started session at work, nothing
  * working, 374 finished, one failed, none at all) and with started
  * sessions in every state a rail row has, each checked to say one
  * number on the tab, the Overview, the header's line and the rail's row.

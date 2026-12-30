@@ -66,7 +66,7 @@ pub fn is_session_server(exe: Option<&Path>, args: &[String]) -> bool {
     codex && args.iter().skip(1).any(|arg| arg == "app-server")
 }
 
-/// 0.5.16: whether a process a session started runs a command its agent
+/// Whether a process a session started runs a command its agent
 /// asked for: Codex runs each as `<shell> -lc <script>`, alone or under its
 /// sandbox. An MCP server can be set up the same way in `config.toml`; one
 /// that says so is none. Another shape (its helpers, a plain `-c`) is no
@@ -101,7 +101,7 @@ mod tests {
     const ID: &str = "019a1b2c-3d4e-7f80-9a1b-2c3d4e5f6a7b";
     const OTHER: &str = "019a1b2c-3d4e-7f80-9a1b-2c3d4e5f6a7c";
 
-    /// 0.5.16: a command its agent ran, alone or in the sandbox, never a
+    /// A command its agent ran, alone or in the sandbox, never a
     /// helper, a status call or an MCP server.
     #[test]
     fn a_command_is_a_login_shell_running_a_script() {

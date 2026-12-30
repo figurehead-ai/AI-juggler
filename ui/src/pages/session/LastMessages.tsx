@@ -128,9 +128,9 @@ export function LastMessages({
         {head}
         <h3 className="min-w-0 max-w-full truncate text-section font-semibold text-ink">{title}</h3>
         {following && (
-          // Not a state: the session's own is in the header alone (0.5.16:
-          // "Live" here, with a dot, read as a third answer beside "Idle"
-          // on the rail and "Done, review it" above it).
+          // Not a state: the session's own is in the header alone ("Live"
+          // here, with a dot, read as a third answer beside "Idle" on the
+          // rail and "Done, review it" above it).
           <span className="inline-flex items-center gap-1.5 text-label font-medium text-muted" data-testid="last-messages-live" title="New messages appear here on their own">
             Updates as it's written
           </span>

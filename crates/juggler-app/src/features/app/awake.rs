@@ -91,7 +91,7 @@ pub(crate) fn counts(state: &Arc<AppState>) -> (u32, u32) {
 /// and each open conversation's state. Supervised = open (followed, so no
 /// App Nap); working = running or starting, or a conversation its tool
 /// says is `working`, or one with something of its own at work in the
-/// background (0.5.16: the Mac asleep would stop it), never one waiting for
+/// background (the Mac asleep would stop it), never one waiting for
 /// the user, idle or at a limit.
 fn tally<'a>(
     statuses: impl Iterator<Item = SessionStatus>,

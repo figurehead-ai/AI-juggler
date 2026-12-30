@@ -678,7 +678,7 @@ impl<'a> Rows<'a> {
             .then(|| self.state.runtime.info(record.id.as_str()))
             .flatten()
             .and_then(|info| info.state);
-        // 0.5.16: with what it left at work in the background, as its row
+        // With what it left at work in the background, as its row
         // says it.
         let still = record
             .conversation

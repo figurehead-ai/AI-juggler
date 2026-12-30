@@ -1,6 +1,6 @@
-//! 0.5.16: what a session started that still runs in the background, and
-//! the one decision of its state from that (the maintainer: a session read
-//! Idle on the rail while its own watcher was still running).
+//! What a session started that still runs in the background, and
+//! the one decision of its state from that (a session read Idle on the
+//! rail while its own watcher was still running).
 //!
 //! **The evidence** is the live processes under the session's own process
 //! ([`read`]), over the process table the app already reads (no loop of its
@@ -521,7 +521,7 @@ mod tests {
         );
     }
 
-    /// The maintainer's case: the reply ended, 3 of its subagents still ran
+    /// The reported case: the reply ended, 3 of its subagents still ran
     /// (inside the tool's own process, so no process says them) and the
     /// rail read Idle with "3" beside it.
     #[test]

@@ -139,7 +139,7 @@ export function RailRow({
  * never "· 7 …"). */
 function StateLine({ session, parked, state, level, low, heavy, heavyNote, stale, note, when, still, beside }: {
   session: InstanceInfo;
-  /** 0.5.16: what it started that still runs, and when it is said beside its state. */
+  /** What it started that still runs, and when it is said beside its state. */
   still: StillRunningInfo | null | undefined;
   beside: StillRunningInfo | null;
   parked: ReturnType<typeof parkedWords>;

@@ -44,7 +44,7 @@ struct PidFile {
     name: Option<String>,
 }
 
-/// 0.5.16: whether a process a session started runs a command its agent
+/// Whether a process a session started runs a command its agent
 /// asked for (the Bash tool, in front or in the background, and what it
 /// watches with a script).
 ///
@@ -271,7 +271,7 @@ mod tests {
 
     const SECRET: &str = "SUMMARY-TEXT-NEVER-KEPT";
 
-    /// 0.5.16: a command its agent ran reads the shell snapshot first; its
+    /// A command its agent ran reads the shell snapshot first; its
     /// own calls, its MCP servers and the snapshot's making don't.
     #[test]
     fn a_command_is_a_shell_that_reads_the_snapshot() {

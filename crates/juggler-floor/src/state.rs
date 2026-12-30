@@ -17,7 +17,7 @@ pub enum RailState {
     AsksYou,
     /// Working.
     Working,
-    /// Its turn ended, and something it started still runs (0.5.16).
+    /// Its turn ended, and something it started still runs.
     WorkingBackground,
     /// Idle.
     Idle,

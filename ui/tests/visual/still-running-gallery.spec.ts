@@ -1,5 +1,5 @@
 /**
- * 0.5.16 gallery: a session whose turn ended while something it started
+ * The gallery of a session whose turn ended while something it started
  * still runs. One Claude app with a session in each state, each opened: its
  * rail row and its page's header say the same word, the reply area under
  * its messages offers Go to it alone (no "Continue here…"). Both themes,

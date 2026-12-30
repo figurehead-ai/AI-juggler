@@ -96,7 +96,7 @@ pub fn table() -> Table {
     table
 }
 
-/// 0.5.16: `pids` and everything under them, from the table as last read
+/// `pids` and everything under them, from the table as last read
 /// when that is at most `recent` old (presence reads it as often), else
 /// read now. What reads this adds no listing of its own beside presence.
 #[must_use]

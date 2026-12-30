@@ -521,7 +521,7 @@ pub fn described(
 ) -> Vec<crate::features::sessions::dto::InstanceInfo> {
     for row in &mut rows {
         row.runtime = state.runtime.info(&row.id);
-        // 0.5.16: the one decision with what it started that still runs
+        // The one decision with what it started that still runs
         // (`still_running`), so a row never reads idle beside it.
         let still = row
             .account_id

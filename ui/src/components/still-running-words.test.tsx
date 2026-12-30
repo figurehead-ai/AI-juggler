@@ -1,5 +1,5 @@
 /**
- * 0.5.16: a session whose turn ended while something it started still
+ * A session whose turn ended while something it started still
  * runs. Its rail row and its page's header, drawn from one conversation,
  * say the same word, before and after it is looked at, and what still runs
  * is beside "Done, review it" and "Idle", never hidden.
@@ -57,7 +57,7 @@ describe("the rail and the header, together", () => {
     expect(both(c)).toMatchObject({ row: "In background", beside: null, header: "Working in background", note: "1 command still running" });
   });
 
-  // The maintainer's case: "Idle" with "3" beside it.
+  // The reported case: "Idle" with "3" beside it.
   it("say Working in background with only its subagents running; beside Done, its agents' own mark counts them", () => {
     const c = { ...talk("working_background", AGENTS), subtask_count: 3 };
     expect(both(c)).toMatchObject({ row: "In background", beside: null, header: "Working in background", note: "3 subagents still running", hint: AGENTS.hint });

@@ -1,5 +1,5 @@
 //! `idle_for`: no activity for `min` minutes while it's open (ADR-0036 §2.2).
-//! 0.5.16: none while something it started works in the background; the
+//! None while something it started works in the background; the
 //! count starts when that is done.
 
 use super::{
@@ -47,7 +47,7 @@ mod tests {
     use super::*;
     use crate::features::observe::{SessionState, Subject};
 
-    /// 0.5.16: an idle timer never runs while something the session started
+    /// An idle timer never runs while something the session started
     /// works in the background, and starts when that is done.
     #[test]
     fn background_work_holds_the_count_until_it_is_done() {

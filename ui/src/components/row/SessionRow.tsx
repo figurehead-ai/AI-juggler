@@ -140,7 +140,7 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
   const heavyNote = useHeavyNote(item.session?.id ?? "");
   const heavy = heavyNote ? shortHeavy(heavyNote) : null;
   const when = props.when ?? rowWhen(item, now);
-  // 0.5.16: what it started that still runs: beside Done, review it and
+  // What it started that still runs: beside Done, review it and
   // Idle, in a few words; its state's hint in the tooltip.
   const still = stillBeside(item);
   const stillHint = item.still && (still || item.state === "working_background") ? item.still.hint : null;
@@ -240,7 +240,7 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
   // AJ-E1554 R1: the rail's fixed slots (RowShell): the dot in the gutter,
   // the title (cut at its end), its facts, and the state's word at the end,
   // which hover and focus swap for the row's tools in the same box.
-  // 0.5.16: at work beside Done, review it, as the App's header counts
+  // At work beside Done, review it, as the App's header counts
   // what works (a live dot and how many), so the title keeps its room; a
   // server left on after Idle, in words.
   // Its subagents have their own mark beside it (`agents`).

@@ -3,8 +3,8 @@
  * send to (its reply caps have no route): one line on why, then the one
  * click to answer it: Go to it (the page's own Go to, by the session's
  * id, anything typed copied first). Going on in another App is Switch
- * account…, on the same page: never a second button for it here (0.5.15:
- * "Continue here…" read as a way to answer, and switched accounts).
+ * account…, on the same page: never a second button for it here
+ * ("Continue here…" read as a way to answer, and switched accounts).
  *
  * D-127: Go to only when the page has one (it runs there, or the App it's
  * in is known). Calm (D-117): the page's one filled button stays the

@@ -66,7 +66,7 @@ pub struct InstanceInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub started_work: Option<crate::features::subagents::dto::StartedWorkInfo>,
-    /// 0.5.16: what still runs of what it started, as its conversation's
+    /// What still runs of what it started, as its conversation's
     /// row has it (`ConversationInfo::still_running`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

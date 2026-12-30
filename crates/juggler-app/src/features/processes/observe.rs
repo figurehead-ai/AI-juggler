@@ -52,7 +52,7 @@ pub struct CollectorView {
 /// it.
 const HANDED_OUT_FROM: u16 = 32_768;
 
-/// 0.5.16: the processes answering on a port picked for them, by the
+/// The processes answering on a port picked for them, by the
 /// collector's last look (no look of its own). One the system handed out (a
 /// test run's) says nothing of a server.
 #[must_use]

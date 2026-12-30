@@ -53,7 +53,7 @@ fn works_behind(entry: &LiveEntry) -> bool {
     entry.state != Some(State::Working) && entry.still.at_work()
 }
 
-/// 0.5.16: what already runs in the background, at the first look over the
+/// What already runs in the background, at the first look over the
 /// whole index: told alone (nothing opened or moved), in key order.
 #[must_use]
 pub fn at_work<S: std::hash::BuildHasher>(now: &HashMap<Live, LiveEntry, S>) -> Vec<Moved> {
@@ -271,7 +271,7 @@ pub fn tell(state: &Arc<AppState>, mut changes: Vec<Moved>, at_ms: i64) {
         let run = links.get(&(account.clone(), id.clone()));
         if let Some(session) = super::commands::stands_for(run, live.as_ref()) {
             // Its own record tells its states; what it left running in the
-            // background only this look sees (0.5.16).
+            // background only this look sees.
             let behind: Vec<Observed> = events
                 .into_iter()
                 .filter(|event| matches!(event, Observed::BackgroundWork { .. }))
@@ -392,7 +392,7 @@ mod tests {
         look
     }
 
-    /// 0.5.16: background work is told on its own: when it starts, after
+    /// Background work is told on its own: when it starts, after
     /// each move meanwhile, and when it stops; a turn's end is told all the
     /// same, and a turn starting says the rest.
     #[test]

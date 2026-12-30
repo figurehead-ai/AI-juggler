@@ -1,5 +1,5 @@
 /**
- * One view of who is working (the maintainer, 2026-12-24): the Overview's
+ * One view of who is working: the Overview's
  * list, the Subagents tab, the page's header line and the rail's row show
  * the same tree and the same counts, whoever started what. A session with
  * no subagents running and one started session at work said "Nothing is

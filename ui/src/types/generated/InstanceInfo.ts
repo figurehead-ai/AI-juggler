@@ -100,7 +100,7 @@ subtask_count: number | null,
  */
 started_work?: StartedWorkInfo, 
 /**
- * 0.5.16: what still runs of what it started, as its conversation's
+ * What still runs of what it started, as its conversation's
  * row has it (`ConversationInfo::still_running`).
  */
 still_running?: StillRunningInfo, 

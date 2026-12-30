@@ -101,7 +101,7 @@ pub struct ConversationInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub started_work: Option<crate::features::subagents::dto::StartedWorkInfo>,
-    /// 0.5.16: what the session started that still runs in the background
+    /// What the session started that still runs in the background
     /// (its commands), or a server it left on; left out when
     /// nothing does, or it can't be known. The state words read it, and
     /// nothing else works it out.
@@ -134,7 +134,7 @@ pub struct ConversationInfo {
 }
 
 impl ConversationInfo {
-    /// 0.5.16: whether something of it runs now: a turn, or what it started
+    /// Whether something of it runs now: a turn, or what it started
     /// in the background (once its reply is done, looked at or not). One
     /// that asks you waits, whatever else runs.
     #[must_use]
@@ -150,7 +150,7 @@ impl ConversationInfo {
             }
     }
 
-    /// 0.5.16: its pause as every list reads it (the window's `pausedOf`):
+    /// Its pause as every list reads it (the window's `pausedOf`):
     /// none while it works or asks (a newer turn went on), else its stop at
     /// a usage limit. A turn that stopped there isn't done to review.
     #[must_use]

@@ -676,7 +676,7 @@ fn a_closed_profiles_records_still_say_who_started_whom() {
     );
 }
 
-// ---- 0.5.16: what a session started that still runs in the background ----
+// ---- What a session started that still runs in the background ----
 
 /// Now, epoch seconds: a command started just now.
 fn just_now() -> i64 {
@@ -755,7 +755,7 @@ fn seen(lab: &Lab, os: &FakeOs) -> (Option<&'static str>, Option<String>) {
     said(&lab.tick(&mut Scanner::default(), os, Instant::now()))
 }
 
-/// The maintainer's report (0.5.15): idle by its tool's file, its own
+/// The reported case: idle by its tool's file, its own
 /// watcher still running.
 #[test]
 fn an_idle_session_whose_watcher_still_runs_works_in_the_background() {

@@ -4,8 +4,8 @@
 //! (its title, its account, its state, its tokens).
 //!
 //! One session starting another is the app's own record, for the sessions
-//! of any app, however any of them was opened (the project's rule of
-//! 2026-12-06). A link is never guessed: no record, no row.
+//! of any app, however any of them was opened (the project's rule). A
+//! link is never guessed: no record, no row.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

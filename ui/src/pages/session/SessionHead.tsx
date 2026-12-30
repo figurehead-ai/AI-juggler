@@ -162,7 +162,7 @@ export function SessionChips({ model, account, now, head }: { model: SessionMode
           )}
         </span>
       </span>
-      {/* 0.5.16: what it started that still runs, beside its state, never
+      {/* What it started that still runs, beside its state, never
           hidden behind "Done, review it" or "Idle". */}
       {model.still && (
         <span data-testid="session-still" data-give-at="4" className="min-w-0 truncate text-meta text-ink-2 data-gone:sr-only" title={model.still.hint}>

@@ -148,7 +148,7 @@ subtask_count: number | null,
  */
 started_work?: StartedWorkInfo, 
 /**
- * 0.5.16: what the session started that still runs in the background
+ * What the session started that still runs in the background
  * (its commands), or a server it left on; left out when
  * nothing does, or it can't be known. The state words read it, and
  * nothing else works it out.

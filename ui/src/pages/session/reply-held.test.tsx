@@ -110,7 +110,7 @@ describe("AJ-E3404 why it can't be answered here", () => {
 });
 
 describe("AJ-E3404 the reply area's choice", () => {
-  it("shows why and Go to it in the composer's spot for a Claude app session, and no way to switch account", async () => {
+  it("shows why and Go to it in the composer's spot for a session in the Claude app, and no way to switch account", async () => {
     seed();
     const goTo = vi.fn();
     render(<ReplyArea sessionId={null} model={model()} onGoTo={goTo} speaker="Claude" stateKey="a" />);
@@ -120,7 +120,7 @@ describe("AJ-E3404 the reply area's choice", () => {
     fireEvent.click(screen.getByTestId("reply-held-go-to"));
     expect(goTo).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("reply-held-explain")).toBeTruthy();
-    // 0.5.15: "Continue here…" read as a way to answer and switched accounts.
+    // "Continue here…" read as a way to answer and switched accounts.
     expect(screen.queryByRole("button", { name: /Continue here|Switch account/ })).toBeNull();
     // No box: nothing here sends.
     expect(screen.queryByTestId("composer-input")).toBeNull();

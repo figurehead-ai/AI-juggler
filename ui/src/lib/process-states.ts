@@ -45,7 +45,7 @@ export const ZOMBIE_WORDS =
 
 const STATES: Record<string, ProcessStateWords> = {
   working: { label: "Working", hint: "Running and busy now.", Icon: IconStateRunning, tone: "live", level: 0 },
-  // A session's: the rail's word and hue (`rail-state-words`), 0.5.16.
+  // A session's: the rail's word and hue (`rail-state-words`).
   working_background: {
     label: stateWord("working_background"),
     hint: "It finished its reply, and something it started is still running.",

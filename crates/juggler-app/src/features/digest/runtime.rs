@@ -174,7 +174,7 @@ pub fn heard(state: &Arc<AppState>, observations: &[Observation]) {
             let Some(session) = obs.subject.session.as_deref() else {
                 continue;
             };
-            // 0.5.16: background work starting or stopping is a watch's to
+            // Background work starting or stopping is a watch's to
             // hear (`idle_for`); a report tells the turns around it.
             if matches!(obs.event, Observed::BackgroundWork { .. }) {
                 continue;

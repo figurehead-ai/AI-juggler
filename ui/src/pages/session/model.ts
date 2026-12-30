@@ -37,7 +37,7 @@ export type SessionModel = {
   /** The state in E21's words, its chip's tone and since when; whether
    * it waits on you, and whether it is running a turn now. */
   state: { words: string; tone: ChipTone; asks: boolean; working: boolean; since: number | null };
-  /** 0.5.16: what it started that still runs, the backend's word: its
+  /** What it started that still runs, the backend's word: its
    * state's hint, and said beside the state. */
   still?: StillRunningInfo | null;
   /** Where it's open, one place per process. */
@@ -83,7 +83,7 @@ const NO_PROJECT = () => null;
 
 /** A session another app runs (or AI Juggler's, seen in the tools' files).
  * Its state is its rail row's (`item`, its mark of when it was looked at
- * included), so the header and the rail never say two things (0.5.16: the
+ * included), so the header and the rail never say two things (the
  * header read "Done, review it" of one the rail knew was looked at). */
 export function fromConversation(c: ConversationInfo, item: RailItem = conversationItem(c, NO_PROJECT, seenAt(c))): SessionModel {
   const model = asReported(c, item);

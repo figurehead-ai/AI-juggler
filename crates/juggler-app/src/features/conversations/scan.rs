@@ -62,7 +62,7 @@ pub trait Os {
     fn table(&self) -> Table;
     /// Only these processes (a gone pid is absent).
     fn some(&self, pids: &[u32]) -> Table;
-    /// 0.5.16: a table holding at least everything under `pids` (and them).
+    /// A table holding at least everything under `pids` (and them).
     /// The app's own is the one it read up to `recent` ago, never a read
     /// of its own while there is one.
     fn under(&self, pids: &[u32], recent: Duration) -> Table {
@@ -153,7 +153,7 @@ pub enum State {
     AsksYou,
     /// A turn is running.
     Working,
-    /// 0.5.16: its turn ended, and something it started still runs
+    /// Its turn ended, and something it started still runs
     /// ([`super::still_running::decide`], which alone says this).
     Background,
     /// Waiting for the next thing.
@@ -214,7 +214,7 @@ pub struct LiveEntry {
     pub app_title: Option<String>,
     /// A headless run, not an interactive session.
     pub background: bool,
-    /// 0.5.16: what it started that still runs.
+    /// What it started that still runs.
     pub still: super::still_running::StillRunning,
 }
 
@@ -229,7 +229,7 @@ impl LiveEntry {
             .map(State::word)
     }
 
-    /// 0.5.16: whether something of it runs now: a turn, or what it started
+    /// Whether something of it runs now: a turn, or what it started
     /// in the background, whatever its state says first (a restart of its
     /// app ends either).
     #[must_use]
@@ -397,7 +397,7 @@ pub struct Scanner {
     /// profile ran).
     remembered: Vec<(String, PathBuf)>,
     remembered_files: HashMap<PathBuf, Cached<AppSession>>,
-    /// 0.5.16: what each session between turns left running, by its
+    /// What each session between turns left running, by its
     /// process, until the next read ([`ALIVE_EVERY`]).
     still: HashMap<(u32, Option<i64>), StillRunning>,
     still_at: Option<Instant>,
@@ -644,13 +644,13 @@ impl Scanner {
         model
     }
 
-    /// 0.5.16: the processes answering on a port picked for them, by the
+    /// The processes answering on a port picked for them, by the
     /// resource collector's last look (a server is told by one).
     pub fn listening(&mut self, pids: HashSet<u32>) {
         self.listening = pids;
     }
 
-    /// 0.5.16: what each open session between turns left running, read
+    /// What each open session between turns left running, read
     /// every [`ALIVE_EVERY`], and at once for one whose turn just ended (it
     /// never reads idle first). A process several sessions share (an app's
     /// server) says nothing of any one of them. Nothing is read while every

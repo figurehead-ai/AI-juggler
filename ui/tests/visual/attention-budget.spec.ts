@@ -723,7 +723,7 @@ for (const theme of ["dark", "light"] as const) {
         // (i)–(iii) per area: the head, the shown tab.
         await budgetHolds(page, "head", HEAD);
         // The Subagents tree says a failure in red, and nothing else loud
-        // (the approved drawing, 2026-12-24): apart from the needs.
+        // (the approved drawing): apart from the needs.
         const failures = `${body} [data-testid='tree-day-counts'], ${body} [data-testid='subagent-status']`;
         await budgetHolds(page, "tab", body, false, scene.tab === "Subagents" ? failures : null);
         if (scene.tab === "Subagents") for (const words of await loudWords(page, body)) expect(words, "a loud word in the tree that is no failure").toMatch(/failed/i);

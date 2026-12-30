@@ -147,7 +147,7 @@ pub enum Observed {
         /// How.
         outcome: TurnOutcome,
     },
-    /// 0.5.16: between turns, something the session started works in the
+    /// Between turns, something the session started works in the
     /// background now (`true`: also said after each move it makes
     /// meanwhile), or the last of it is done (`false`).
     BackgroundWork {

@@ -52,7 +52,7 @@ export function shortStateWord(word: string): string {
 
 /** Something of it runs: a turn, or what it left at work in the
  * background. What a count of "working" sessions counts, and what leads a
- * list; a turn alone is `working` (0.5.16). */
+ * list; a turn alone is `working`. */
 export function atWork(state: RailState): boolean {
   return state === "working" || state === "working_background";
 }

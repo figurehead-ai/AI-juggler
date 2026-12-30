@@ -163,7 +163,7 @@ const SERVERS: [&str; 25] = [
     "wrangler",
 ];
 
-/// 0.5.16: whether a process runs until it's stopped: a dev server, a
+/// Whether a process runs until it's stopped: a dev server, a
 /// database, a file watcher's daemon. By its program, or the script an
 /// interpreter runs, and that one's own first word, never by a word
 /// anywhere in its command line as the guess in [`role_of`] is: `vitest`
@@ -243,7 +243,7 @@ pub fn short_name(name: &str, cmdline: Option<&str>) -> String {
 mod tests {
     use super::*;
 
-    /// 0.5.16: what runs until it's stopped, by the program or script it
+    /// What runs until it's stopped, by the program or script it
     /// is, never by a word somewhere in its command line.
     #[test]
     fn a_server_is_told_by_what_runs_not_by_a_word_in_its_line() {
