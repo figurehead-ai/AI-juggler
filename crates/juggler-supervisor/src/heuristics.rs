@@ -410,6 +410,28 @@ impl HeuristicEngine {
             .map(|(transition, _)| transition.status)
     }
 
+    /// Every session whose confirmed state ([`Self::confirmed`]) is
+    /// `status` now; `None` when the state can't be read (a poisoned
+    /// lock): not known, which a list of what needs the user must never
+    /// read as "none".
+    #[must_use]
+    pub fn confirmed_as(&self, status: SessionStatus) -> Option<Vec<SessionId>> {
+        let states = self.states.lock().ok()?;
+        Some(
+            states
+                .iter()
+                .filter(|(_, state)| {
+                    state.confirmed_at.is_some()
+                        && state
+                            .candidate
+                            .as_ref()
+                            .is_some_and(|(transition, _)| transition.status == status)
+                })
+                .map(|(session, _)| session.clone())
+                .collect(),
+        )
+    }
+
     /// The sessions it holds debounce state for.
     #[must_use]
     pub fn tracked(&self) -> Vec<SessionId> {
@@ -448,6 +470,38 @@ mod tests {
             turn_ended: false,
             now_ms: T0,
         }
+    }
+
+    /// The confirmed states read as a whole: a stuck one listed, and an
+    /// unreadable state (a lock a panic poisoned) is not known, never none.
+    #[test]
+    fn the_confirmed_states_read_whole_or_not_known() {
+        let engine = std::sync::Arc::new(engine());
+        let session = SessionId::new("c-stuck");
+        let inputs = stuck_inputs(400, None, 400);
+        assert!(engine.evaluate(&session, &inputs).is_none());
+        assert_eq!(engine.confirmed_as(SessionStatus::Stuck), Some(vec![]));
+        let later = HeuristicInputs {
+            now_ms: T0 + 31_000,
+            ..inputs
+        };
+        assert!(engine.evaluate(&session, &later).is_some());
+        assert_eq!(
+            engine.confirmed_as(SessionStatus::Stuck),
+            Some(vec![session])
+        );
+        assert_eq!(
+            engine.confirmed_as(SessionStatus::WaitingUser),
+            Some(vec![])
+        );
+        let held = std::sync::Arc::clone(&engine);
+        let poisoned = std::thread::spawn(move || {
+            let _guard = held.states.lock();
+            std::panic::panic_any("the lock is held as this thread fails");
+        })
+        .join();
+        assert!(poisoned.is_err());
+        assert_eq!(engine.confirmed_as(SessionStatus::Stuck), None);
     }
 
     /// 0.5.7: a session whose state is kept nowhere else (a conversation

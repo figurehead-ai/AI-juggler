@@ -256,7 +256,11 @@ fn reconcile_after_restart(
         // off) once the app is up: `features::runtime::pickup`.
         if crate::features::runtime::pickup::is_marked(storage, &reconciled.id) {
             reconciled.status = SessionStatus::Starting;
-            reconciled.attention = None;
+            // Room again holds while it comes back: open, it still waits.
+            reconciled.attention = reconciled
+                .attention
+                .take()
+                .filter(|reason| reason.rule == crate::features::sessions::limits::ROOM_RULE);
             let _ = storage.sessions().update(&reconciled);
             continue;
         }

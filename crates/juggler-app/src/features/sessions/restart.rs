@@ -117,6 +117,11 @@ pub fn decide(ending: Ending, enabled: bool, earlier: &[i64], now_ms: i64) -> Ve
 pub struct Restarts {
     tries: HashMap<String, Vec<i64>>,
     root_of: HashMap<String, String>,
+    /// The sessions being started again now (from the crash to its try's
+    /// outcome), and those started again since: their failure isn't news
+    /// (it is once the restarter gives up). Kept while the app runs, as
+    /// the tries are.
+    trying: std::collections::HashSet<String>,
 }
 
 impl Restarts {
@@ -247,6 +252,7 @@ pub fn after_exit(state: &Arc<AppState>, session: &SessionId, ending: Ending) {
     match decide(ending, enabled, &earlier, crate::commands::now_millis()) {
         Verdict::Restart(attempt) => {
             // AJ-E3615: the restart is the news, not the failure.
+            trying(state, session, true);
             crate::features::notifications::failure_restarting(state, session.as_str());
             let state = Arc::clone(state);
             let session = session.clone();
@@ -264,9 +270,36 @@ fn tries_words(attempt: usize) -> String {
     format!("try {attempt} of {TRIES}")
 }
 
+/// The sessions the crash restarter is starting again now or has started
+/// again (Needs you leaves their failure out: the restart is the news);
+/// none when that can't be read, so a failure then shows.
+#[must_use]
+pub fn restarting(state: &AppState) -> std::collections::HashSet<String> {
+    state
+        .restarts
+        .lock()
+        .map(|restarts| restarts.trying.clone())
+        .unwrap_or_default()
+}
+
+/// Marks `session` as being started again (`true`), or its try as failed
+/// (`false`: the restarter gave up on it).
+fn trying(state: &AppState, session: &SessionId, now: bool) {
+    if let Ok(mut restarts) = state.restarts.lock() {
+        if now {
+            restarts.trying.insert(session.as_str().to_owned());
+        } else {
+            restarts.trying.remove(session.as_str());
+        }
+    }
+}
+
 /// Starts `crashed` again and records the try on both sessions.
 fn restart(state: &Arc<AppState>, crashed: &SessionId, attempt: usize) {
     let outcome = start_again(state, crashed);
+    if outcome.is_err() {
+        trying(state, crashed, false);
+    }
     // The try is counted before it's noted: whoever reads the note (the
     // next crash's verdict, a test) finds it counted.
     if let Ok((replacement, _)) = &outcome
@@ -400,6 +433,21 @@ mod tests {
     use juggler_supervisor::ExitKind;
 
     const CRASH: Ending = Ending::Crashed;
+
+    /// A session the restarter is starting again, or started again, is
+    /// read as such until a try fails: its failure isn't news until then
+    /// (`sessions::need`).
+    #[test]
+    fn a_session_is_restarting_from_its_crash_until_a_try_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::claude_state(dir.path(), true);
+        let session = SessionId::new("s-crashed");
+        assert!(restarting(&state).is_empty());
+        trying(&state, &session, true);
+        assert!(restarting(&state).contains("s-crashed"));
+        trying(&state, &session, false);
+        assert!(restarting(&state).is_empty());
+    }
 
     #[test]
     fn never_after_a_finish_a_stop_a_limit_or_a_failed_sign_in() {

@@ -177,13 +177,21 @@ pub enum Rank {
 }
 
 impl Rank {
-    /// One of AI Juggler's sessions, by its status, or the exact state its
-    /// tool reported (`runtime`: `asks_you`, `working`, `idle`), as its
-    /// rail row reads it (`ui/src/lib/rail-items.ts`, `sessionItem`).
+    /// One of AI Juggler's sessions, by its status and attention `rule`,
+    /// or the exact state its tool reported (`runtime`: `asks_you`,
+    /// `working`, `idle`), as its rail row reads it
+    /// (`ui/src/lib/rail-items.ts`, `sessionItem`). One that ended at its
+    /// limit is ended: closed, it waits on no one (`sessions::need`).
     #[must_use]
-    pub fn of_session(status: juggler_core::model::SessionStatus, runtime: Option<&str>) -> Self {
+    pub fn of_session(
+        status: juggler_core::model::SessionStatus,
+        rule: Option<&str>,
+        runtime: Option<&str>,
+    ) -> Self {
         use juggler_core::model::SessionStatus as S;
-        if !crate::features::sessions::read_model::is_active(status) {
+        if !crate::features::sessions::read_model::is_active(status)
+            || super::limits::closed_at_limit(status, rule)
+        {
             return Self::Ended;
         }
         // The tool's own word wins over the guess from the status.
@@ -670,7 +678,10 @@ impl<'a> Rows<'a> {
         if snippet.is_none() && !self.lookup.session_matches(record, &join) {
             return None;
         }
-        let live = crate::features::sessions::read_model::is_active(record.status);
+        let rule = record.attention.as_ref().map(|reason| reason.rule.as_str());
+        // Ended at its limit: closed, so History lists it with the ended.
+        let live = crate::features::sessions::read_model::is_active(record.status)
+            && !super::limits::closed_at_limit(record.status, rule);
         // The tool's own word only for an open one (the runtime knows no
         // other).
         let runtime = live
@@ -691,7 +702,7 @@ impl<'a> Rows<'a> {
                 juggler_core::model::SessionStatus::Finished
                     | juggler_core::model::SessionStatus::Stopped
             ) && !matches!(state_event, Some("reviewed" | "archived")),
-            rank: Rank::of_session(record.status, runtime.as_deref()),
+            rank: Rank::of_session(record.status, rule, runtime.as_deref()),
             last_ms: last_ms(record),
             source: Source::Session(index),
             snippet,
@@ -1262,23 +1273,45 @@ mod tests {
     #[test]
     fn a_rows_rank_reads_its_state_as_the_rail_does() {
         use juggler_core::model::SessionStatus as S;
-        assert_eq!(Rank::of_session(S::WaitingUser, None), Rank::NeedsYou);
-        assert_eq!(Rank::of_session(S::QuotaBlocked, None), Rank::NeedsYou);
-        assert_eq!(Rank::of_session(S::Running, None), Rank::Working);
-        assert_eq!(Rank::of_session(S::Running, Some("idle")), Rank::Open);
+        assert_eq!(Rank::of_session(S::WaitingUser, None, None), Rank::NeedsYou);
         assert_eq!(
-            Rank::of_session(S::WaitingUser, Some("working")),
+            Rank::of_session(S::QuotaBlocked, None, None),
+            Rank::NeedsYou
+        );
+        // Ended at its limit, before its reset or after: closed.
+        for rule in [
+            super::super::limits::EXIT_RULE,
+            super::super::limits::RESET_RULE,
+        ] {
+            assert_eq!(
+                Rank::of_session(S::QuotaBlocked, Some(rule), None),
+                Rank::Ended,
+                "{rule}"
+            );
+        }
+        assert_eq!(
+            Rank::of_session(S::QuotaBlocked, Some(super::super::limits::RULE), None),
+            Rank::NeedsYou,
+            "open at its limit"
+        );
+        assert_eq!(Rank::of_session(S::Running, None, None), Rank::Working);
+        assert_eq!(Rank::of_session(S::Running, None, Some("idle")), Rank::Open);
+        assert_eq!(
+            Rank::of_session(S::WaitingUser, None, Some("working")),
             Rank::Working
         );
         assert_eq!(
-            Rank::of_session(S::Running, Some("asks_you")),
+            Rank::of_session(S::Running, None, Some("asks_you")),
             Rank::NeedsYou
         );
         assert_eq!(
-            Rank::of_session(S::Running, Some("something new")),
+            Rank::of_session(S::Running, None, Some("something new")),
             Rank::Working
         );
-        assert_eq!(Rank::of_session(S::Failed, Some("asks_you")), Rank::Ended);
+        assert_eq!(
+            Rank::of_session(S::Failed, None, Some("asks_you")),
+            Rank::Ended
+        );
         assert_eq!(
             Rank::of_conversation(true, Some("asks_you")),
             Rank::NeedsYou

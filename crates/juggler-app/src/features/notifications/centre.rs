@@ -215,6 +215,13 @@ pub struct NoticeTarget {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub place_id: Option<String>,
+    /// The sessions one line stands for, by their keys (`s:<id>`,
+    /// `c:<account>/<id>`): an Account's limit on several sessions is one
+    /// line. Left out when empty, so the other lines' stored data doesn't
+    /// change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional)]
+    pub sessions: Vec<String>,
 }
 
 /// The facts a line is drawn from, so the window can say them in the

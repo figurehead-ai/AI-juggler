@@ -95,7 +95,7 @@
 1 crates/juggler-app/src/features/messages/needs.rs
 1 crates/juggler-app/src/features/messages/send.rs
 1 crates/juggler-app/src/features/notifications/centre.rs
-3 crates/juggler-app/src/features/notifications/needs.rs
+2 crates/juggler-app/src/features/notifications/needs.rs
 1 crates/juggler-app/src/features/notifications/needs/tests.rs
 1 crates/juggler-app/src/features/notifications/prefs.rs
 1 crates/juggler-app/src/features/notifications/sources.rs

@@ -25,7 +25,7 @@ use crate::features::conversations::dto::ConversationInfo;
 use crate::features::conversations::places::Host;
 use crate::features::conversations::scan::{LiveEntry, LiveModel, Place, State};
 use crate::features::notifications::centre::NeedInput;
-use crate::features::notifications::needs::{NeedSources, read_sources, work_out};
+use crate::features::notifications::needs::{read_sources, work_out};
 use crate::state::AppState;
 
 const ACCOUNT: &str = "acct-work";
@@ -195,6 +195,11 @@ impl Lab {
 
     /// The user looked at `id`'s row at `at` (the rail's seen mark).
     fn looked(&self, id: &str, at: i64) {
+        self.seen(&format!("c:{ACCOUNT}/{id}"), at);
+    }
+
+    /// The seen mark `key` set at `at`, as the window sets it.
+    fn seen(&self, key: &str, at: i64) {
         let storage = self.state.storage.lock().unwrap();
         let settings = storage.app_settings();
         let mut marks: HashMap<String, i64> = settings
@@ -202,7 +207,7 @@ impl Lab {
             .unwrap()
             .and_then(|raw| serde_json::from_str(&raw).ok())
             .unwrap_or_default();
-        marks.insert(format!("c:{ACCOUNT}/{id}"), at);
+        marks.insert(key.to_owned(), at);
         settings
             .set("conversation_seen", &serde_json::to_string(&marks).unwrap())
             .unwrap();
@@ -218,6 +223,36 @@ impl Lab {
     fn need_of(&self, id: &str) -> Option<NeedInput> {
         let key = format!("c:{ACCOUNT}/{id}");
         self.needs().into_iter().find(|need| need.key == key)
+    }
+
+    /// What the bell and the one count show after a tick now: Needs
+    /// you's keys as kept, and the count.
+    fn ticked(&self) -> (Vec<String>, u32) {
+        let sources = read_sources(&self.state, self.now);
+        crate::features::notifications::needs::refresh_from(&self.state, &sources, self.now);
+        let keys = self
+            .state
+            .storage
+            .lock()
+            .unwrap()
+            .notices()
+            .open_needs()
+            .unwrap()
+            .into_iter()
+            .map(|need| need.key)
+            .collect();
+        let count = crate::features::notifications::views::summary_now(&self.state).count;
+        (keys, count)
+    }
+
+    /// `id`'s transcript, as [`Self::session`] wrote it.
+    fn transcript(&self, id: &str) -> std::path::PathBuf {
+        self.dir
+            .path()
+            .join("projects")
+            .join(id)
+            .join(".lab-transcripts")
+            .join(format!("{id}.jsonl"))
     }
 
     /// `id`'s row as the rail and History are served it.
@@ -279,6 +314,63 @@ impl Lab {
 }
 
 impl Lab {
+    /// A turn that stopped at the usage limit 20 minutes ago, its reset at
+    /// `resets`: a transcript's lines.
+    fn stopped(&self, resets: i64) -> [String; 2] {
+        [
+            prompt_line(self.now - 25 * MIN),
+            hit_line(self.now - 20 * MIN, resets),
+        ]
+    }
+
+    /// Each of `ids` open in `app`, idle (seen closed first, then open).
+    fn open_in(&mut self, ids: &[String], app: App) {
+        self.look(&[]);
+        let open: Vec<(&str, App, State)> = ids
+            .iter()
+            .map(|id| (id.as_str(), app, State::Idle))
+            .collect();
+        self.look(&open);
+    }
+
+    /// A session named `name` that stopped at its limit (its reset two
+    /// hours ahead) after a reply, open in `app`: its id and its reset.
+    fn at_limit(&mut self, name: &str, app: App) -> (String, i64) {
+        let resets = self.now + 2 * HOUR;
+        let id = self.session(
+            name,
+            20 * MIN,
+            &[
+                prompt_line(self.now - 25 * MIN),
+                reply_line(self.now - 22 * MIN),
+                hit_line(self.now - 20 * MIN, resets),
+            ],
+        );
+        self.open_in(std::slice::from_ref(&id), app);
+        (id, resets)
+    }
+
+    /// Three sessions at the limit reset at `resets`, named `prefix` and
+    /// Desk, Shell, Term: one in a desktop app and one in a terminal, both
+    /// seen open, and one in AI Juggler's terminal marked `rule`.
+    fn three_kinds(&mut self, prefix: &str, resets: i64, rule: &str) -> (String, String, String) {
+        let lines = self.stopped(resets);
+        let desk = self.session(&format!("{prefix} Desk"), 20 * MIN, &lines);
+        let cli = self.session(&format!("{prefix} Shell"), 20 * MIN, &lines);
+        let term = self.in_terminal(
+            &format!("{prefix} Term"),
+            juggler_core::model::SessionStatus::QuotaBlocked,
+            Some(rule),
+            20 * MIN,
+        );
+        self.look(&[]);
+        self.look(&[
+            (&desk, App::Desktop, State::Idle),
+            (&cli, App::Cli, State::Idle),
+        ]);
+        (desk, cli, term)
+    }
+
     /// A session in AI Juggler's terminal on the same Account, in
     /// `status`, its attention `rule` (since `since_ago` before now) when
     /// it has one; its id.
@@ -428,18 +520,7 @@ fn a_stuck_session_in_another_app_needs_you_everywhere() {
 fn a_session_at_its_limit_needs_you_with_its_reset() {
     for app in BOTH {
         let mut lab = lab();
-        let resets = lab.now + 2 * HOUR;
-        let id = lab.session(
-            "Berth Sizes",
-            20 * MIN,
-            &[
-                prompt_line(lab.now - 25 * MIN),
-                reply_line(lab.now - 22 * MIN),
-                hit_line(lab.now - 20 * MIN, resets),
-            ],
-        );
-        lab.look(&[]);
-        lab.look(&[(&id, app, State::Idle)]);
+        let (id, _) = lab.at_limit("Berth Sizes", app);
         lab.reads_everywhere(&id, app, "limit", BotState::Limit);
         let need = lab.need_of(&id).unwrap();
         assert!(
@@ -568,20 +649,12 @@ fn one_accounts_limit_on_two_or_more_sessions_is_one_line() {
         (App::Cli, &["Slip One"][..]),
     ] {
         let mut lab = lab();
-        let lines = [
-            prompt_line(lab.now - 25 * MIN),
-            hit_line(lab.now - 20 * MIN, lab.now + 2 * HOUR),
-        ];
+        let lines = lab.stopped(lab.now + 2 * HOUR);
         let ids: Vec<String> = names
             .iter()
             .map(|name| lab.session(name, 20 * MIN, &lines))
             .collect();
-        lab.look(&[]);
-        let open: Vec<(&str, App, State)> = ids
-            .iter()
-            .map(|id| (id.as_str(), app, State::Idle))
-            .collect();
-        lab.look(&open);
+        lab.open_in(&ids, app);
         let limits = lab.limit_lines();
         assert_eq!(limits.len(), 1, "{app:?}, {}: {limits:?}", ids.len());
         let line = &limits[0];
@@ -630,25 +703,12 @@ fn one_accounts_limit_on_two_or_more_sessions_is_one_line() {
 /// at its limit, are one line naming all three, and each row is marked.
 #[test]
 fn a_limit_line_holds_every_kind_of_session() {
-    use juggler_core::model::SessionStatus;
     let mut lab = lab();
-    let lines = [
-        prompt_line(lab.now - 25 * MIN),
-        hit_line(lab.now - 20 * MIN, lab.now + 2 * HOUR),
-    ];
-    let desk = lab.session("Pier Desk", 20 * MIN, &lines);
-    let cli = lab.session("Pier Shell", 20 * MIN, &lines);
-    let term = lab.in_terminal(
-        "Pier Term",
-        SessionStatus::QuotaBlocked,
-        Some(crate::features::sessions::limits::RULE),
-        20 * MIN,
+    let (desk, cli, term) = lab.three_kinds(
+        "Pier",
+        lab.now + 2 * HOUR,
+        crate::features::sessions::limits::RULE,
     );
-    lab.look(&[]);
-    lab.look(&[
-        (&desk, App::Desktop, State::Idle),
-        (&cli, App::Cli, State::Idle),
-    ]);
     let limits = lab.limit_lines();
     assert_eq!(limits.len(), 1, "one line: {limits:?}");
     assert!(limits[0].title.contains('3'), "{}", limits[0].title);
@@ -670,20 +730,12 @@ fn a_limit_line_shrinks_turns_to_room_again_and_leaves() {
     for app in BOTH {
         let mut lab = lab();
         let resets = lab.now + 2 * HOUR;
-        let lines = [
-            prompt_line(lab.now - 25 * MIN),
-            hit_line(lab.now - 20 * MIN, resets),
-        ];
+        let lines = lab.stopped(resets);
         let ids: Vec<String> = ["Pier One", "Pier Two", "Pier Three"]
             .iter()
             .map(|name| lab.session(name, 20 * MIN, &lines))
             .collect();
-        lab.look(&[]);
-        let open: Vec<(&str, App, State)> = ids
-            .iter()
-            .map(|id| (id.as_str(), app, State::Idle))
-            .collect();
-        lab.look(&open);
+        lab.open_in(&ids, app);
         // One goes on (its model answered after the stop).
         let path = lab
             .dir
@@ -723,25 +775,8 @@ fn a_limit_line_shrinks_turns_to_room_again_and_leaves() {
 /// stopped.
 #[test]
 fn a_session_closed_at_its_limit_is_no_need() {
-    use juggler_core::model::SessionStatus;
     let mut lab = lab();
-    let lines = [
-        prompt_line(lab.now - 25 * MIN),
-        hit_line(lab.now - 20 * MIN, lab.now + 2 * HOUR),
-    ];
-    let desk = lab.session("Quay Desk", 20 * MIN, &lines);
-    let cli = lab.session("Quay Shell", 20 * MIN, &lines);
-    let term = lab.in_terminal(
-        "Quay Term",
-        SessionStatus::QuotaBlocked,
-        Some("quota_exit"),
-        20 * MIN,
-    );
-    lab.look(&[]);
-    lab.look(&[
-        (&desk, App::Desktop, State::Idle),
-        (&cli, App::Cli, State::Idle),
-    ]);
+    let (desk, cli, term) = lab.three_kinds("Quay", lab.now + 2 * HOUR, "quota_exit");
     lab.look(&[]);
     for (id, app) in [(&desk, App::Desktop), (&cli, App::Cli)] {
         lab.needs_nothing(id, app);
@@ -837,47 +872,109 @@ fn bots_needs_list_is_needs_you() {
     assert_eq!(in_bot, in_needs_you, "Bot's needs list is Needs you");
 }
 
-/// Room again in AI Juggler's terminal leaves Needs you once the user
-/// has looked at its row since the reset, as in another app.
+/// Room again in AI Juggler's terminal: an open session whose limit
+/// reset (it runs, marked from its reset, as `sessions::limits` leaves it)
+/// needs you until the user has looked at it since the reset, as in
+/// another app; its row keeps saying it has room again.
 #[test]
 fn room_again_in_ai_jugglers_terminal_leaves_once_looked_at() {
-    use juggler_core::model::{AttentionReason, SessionStatus};
-    let now = crate::commands::now_millis();
-    let reset = now - 30 * MIN;
-    let dir = tempfile::tempdir().unwrap();
-    let storage = juggler_core::storage::Storage::open_in_memory().unwrap();
-    crate::test_support::main_on_work(&storage, dir.path());
-    let mut record = crate::test_support::instance(
-        "s-room",
-        "rec",
-        SessionStatus::QuotaBlocked,
-        dir.path().join("work"),
+    use juggler_core::model::SessionStatus;
+    let lab = lab();
+    let since = 30 * MIN;
+    let reset = lab.now - since;
+    let term = lab.in_terminal(
+        "Room Term",
+        SessionStatus::Running,
+        Some(crate::features::sessions::limits::ROOM_RULE),
+        since,
     );
-    record.attention = Some(AttentionReason {
-        rule: crate::features::sessions::limits::RESET_RULE.to_owned(),
-        inputs: vec!["its limit has reset".to_owned()],
-        since_ms: reset,
-    });
-    record.last_activity = Some(juggler_core::model::Timestamp::from_millis(now - 3 * HOUR));
-    storage.sessions().insert(&record).unwrap();
-    let rows = crate::features::sessions::read_model::session_infos_snapshot(&storage).unwrap();
-    let mut sources = NeedSources {
-        sessions: rows,
-        now_ms: now,
-        ..NeedSources::default()
-    };
-    let key = "s:s-room".to_owned();
-    let kinds = |sources: &NeedSources| -> Vec<String> {
-        work_out(sources)
-            .0
+    let key = format!("s:{term}");
+    let kinds = |lab: &Lab| -> Vec<String> {
+        lab.needs()
             .into_iter()
             .filter(|need| need.key == key)
             .map(|need| need.kind)
             .collect()
     };
-    assert_eq!(kinds(&sources), ["resume"], "room again needs you");
-    sources.seen.insert(key.clone(), reset - MIN);
-    assert_eq!(kinds(&sources), ["resume"], "looked at before the reset");
-    sources.seen.insert(key.clone(), now - MIN);
-    assert!(kinds(&sources).is_empty(), "looked at since the reset");
+    assert_eq!(kinds(&lab), ["resume"], "room again needs you");
+    assert_eq!(lab.terminal_row(&term)["need"], serde_json::json!("resume"));
+    lab.seen(&key, reset - MIN);
+    assert_eq!(kinds(&lab), ["resume"], "looked at before the reset");
+    lab.seen(&key, reset + MIN);
+    assert!(kinds(&lab).is_empty(), "looked at since the reset");
+    let row = lab.terminal_row(&term);
+    assert!(row["need"].is_null(), "its need: {}", row["need"]);
+    assert_eq!(
+        row["needs_attention"],
+        serde_json::json!("limit_reset"),
+        "its row still says room again"
+    );
+}
+
+/// A session that closed at its limit is never a need, before its reset
+/// or after it, in a desktop app, a terminal or AI Juggler's terminal
+/// alike: its row says it stopped at its limit, and when it resets.
+#[test]
+fn a_session_closed_at_its_limit_is_no_need_before_or_after_its_reset() {
+    use crate::features::sessions::limits::{EXIT_RULE, RESET_RULE};
+    for after in [false, true] {
+        let mut lab = lab();
+        let resets = if after {
+            lab.now - 10 * MIN
+        } else {
+            lab.now + 2 * HOUR
+        };
+        let (desk, cli, term) =
+            lab.three_kinds("Wharf", resets, if after { RESET_RULE } else { EXIT_RULE });
+        lab.look(&[]);
+        for (id, app) in [(&desk, App::Desktop), (&cli, App::Cli)] {
+            lab.needs_nothing(id, app);
+            let paused = lab.row(id).paused;
+            assert_eq!(
+                paused.and_then(|paused| paused.resets_at_ms),
+                Some(resets),
+                "{app:?}, after the reset {after}: its row says it stopped at its limit"
+            );
+        }
+        let needs = lab.needs();
+        assert!(
+            !needs.iter().any(|need| need.key == format!("s:{term}")),
+            "AI Juggler's terminal, after the reset {after}: {needs:?}"
+        );
+        assert!(lab.limit_lines().is_empty(), "after the reset {after}");
+        let row = lab.terminal_row(&term);
+        assert!(row["need"].is_null(), "its need: {}", row["need"]);
+        assert_eq!(
+            row["needs_attention"],
+            serde_json::json!(if after {
+                "limit_reset"
+            } else {
+                "quota_blocked"
+            }),
+            "its row says why it stopped"
+        );
+    }
+}
+
+/// A read that fails is never "nothing needs you": a session at its limit
+/// whose transcript can't be read any more (its pause not known) leaves
+/// Needs you, the bell and the one count as they were, until a read
+/// succeeds; then what's read stands (closed, it needs nothing).
+#[test]
+fn a_pause_that_cant_be_read_keeps_what_needs_you() {
+    for app in BOTH {
+        let mut lab = lab();
+        let (id, _) = lab.at_limit("Berth Sizes", app);
+        let key = format!("c:{ACCOUNT}/{id}");
+        let before = lab.ticked();
+        assert_eq!(before, (vec![key.clone()], 1), "{app:?}: at its limit");
+        std::fs::remove_file(lab.transcript(&id)).unwrap();
+        assert!(
+            read_sources(&lab.state, lab.now).unread,
+            "{app:?}: its pause can't be read"
+        );
+        assert_eq!(lab.ticked(), before, "{app:?}: kept, never nothing");
+        lab.look(&[]);
+        assert_eq!(lab.ticked(), (vec![], 0), "{app:?}: read again, closed");
+    }
 }

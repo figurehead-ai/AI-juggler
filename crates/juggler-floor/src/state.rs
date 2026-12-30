@@ -67,6 +67,23 @@ pub enum Need {
     Review,
 }
 
+impl Need {
+    /// The need the backend serves on a row (`asks`, `limit`, `resume`,
+    /// `stuck`, `failed`, `review`); none for any other word.
+    #[must_use]
+    pub fn parse(word: &str) -> Option<Self> {
+        Some(match word {
+            "asks" => Self::Asks,
+            "limit" => Self::Limit,
+            "resume" => Self::Resume,
+            "stuck" => Self::Stuck,
+            "failed" => Self::Failed,
+            "review" => Self::Review,
+            _ => return None,
+        })
+    }
+}
+
 /// How the Floor draws a person at a desk (SPEC §9.7's table).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
@@ -142,42 +159,46 @@ impl Seen {
 }
 
 const ENDED: [&str; 4] = ["finished", "stopped", "failed", "handed_over"];
-const NEED_STATUSES: [&str; 4] = ["waiting_user", "stuck", "quota_blocked", "failed"];
 const ACTIVE: [&str; 2] = ["running", "starting"];
+/// The attention rules of a session that ended at its limit (before its
+/// reset, and after): closed, waiting on no one.
+const CLOSED_AT_LIMIT: [&str; 2] = ["quota_exit", "limit_reset"];
+/// The attention rule of a session still open whose limit has reset.
+const ROOM: &str = "limit_room";
 
-/// One of AI Juggler's own sessions: its status, its attention record,
-/// the tool's own word for its state (its protocol or its hooks) and
-/// whether the user snoozed it.
+/// One of AI Juggler's own sessions: its status, the need the backend
+/// serves for it (`sessions::need`, never worked out here), its attention
+/// rule, the tool's own word for its state (its protocol or its hooks)
+/// and whether the user snoozed it.
 #[must_use]
 pub fn own_session(
     status: &str,
-    needs_attention: Option<&str>,
+    need: Option<&str>,
+    rule: Option<&str>,
     runtime: Option<&str>,
     snoozed: bool,
 ) -> Seen {
-    let raw = needs_attention.or_else(|| NEED_STATUSES.contains(&status).then_some(status));
-    let attention = if snoozed { None } else { raw };
-    let need = match attention {
-        Some("waiting_user") => Some(Need::Asks),
-        Some("quota_blocked") => Some(Need::Limit),
-        Some("limit_reset") => Some(Need::Resume),
-        Some("stuck") => Some(Need::Stuck),
-        Some("failed") => Some(Need::Failed),
-        _ => None,
+    let closed = status == "quota_blocked" && rule.is_some_and(|r| CLOSED_AT_LIMIT.contains(&r));
+    let ended = ENDED.contains(&status) || closed;
+    let need = if snoozed {
+        None
+    } else {
+        need.and_then(Need::parse)
     };
     let guessed = if matches!(
         need,
         Some(Need::Asks | Need::Stuck | Need::Limit | Need::Resume)
     ) {
         RailState::AsksYou
-    } else if ENDED.contains(&status) {
+    } else if ended {
         RailState::Ended
-    } else if ACTIVE.contains(&status) {
+    } else if ACTIVE.contains(&status) && rule != Some(ROOM) {
         RailState::Working
     } else {
         RailState::Idle
     };
-    let exact = if snoozed {
+    // Only while it runs: an ended one never keeps what its tool said.
+    let exact = if snoozed || ended {
         None
     } else {
         runtime.and_then(RailState::parse)
@@ -190,26 +211,27 @@ pub fn own_session(
 }
 
 /// A session another app runs: whether it's live, the state read from
-/// the app, whether that state is worked out, and whether the user has
-/// looked since its last activity.
+/// the app, the need the backend serves for it (`sessions::need`: a
+/// review the user has looked at is none) and whether its state is
+/// worked out.
 #[must_use]
-pub fn other_session(live: bool, state: Option<&str>, probably: bool, looked: bool) -> Seen {
-    let rail = match state {
-        _ if !live => RailState::Ended,
-        Some("asks_you") => RailState::AsksYou,
-        Some("working") => RailState::Working,
-        Some("done_review") if !looked => RailState::DoneReview,
-        _ => RailState::Idle,
+pub fn other_session(live: bool, state: Option<&str>, need: Option<&str>, probably: bool) -> Seen {
+    let need = if live {
+        need.and_then(Need::parse)
+    } else {
+        None
     };
-    let need = match rail {
-        RailState::AsksYou => Some(Need::Asks),
-        RailState::DoneReview => Some(Need::Review),
-        _ => None,
+    let rail = match need {
+        _ if !live => RailState::Ended,
+        Some(Need::Review) => RailState::DoneReview,
+        Some(_) => RailState::AsksYou,
+        None if state == Some("working") => RailState::Working,
+        None => RailState::Idle,
     };
     Seen {
         rail,
         need,
-        probably: rail == RailState::AsksYou && probably,
+        probably: (need == Some(Need::Asks) && probably) || need == Some(Need::Stuck),
     }
 }
 
@@ -225,6 +247,7 @@ mod tests {
     struct Own {
         status: String,
         needs_attention: Option<String>,
+        need: Option<String>,
         runtime: Option<String>,
         snoozed: bool,
         rail: RailState,
@@ -236,8 +259,8 @@ mod tests {
     struct Other {
         live: bool,
         state: Option<String>,
+        need: Option<String>,
         probably: bool,
-        looked: bool,
         rail: RailState,
         word: String,
         floor: FloorState,
@@ -259,7 +282,8 @@ mod tests {
         for case in &cases.own {
             let seen = own_session(
                 &case.status,
-                case.needs_attention.as_deref(),
+                case.need.as_deref(),
+                None,
                 case.runtime.as_deref(),
                 case.snoozed,
             );
@@ -274,7 +298,12 @@ mod tests {
             );
         }
         for case in &cases.other {
-            let seen = other_session(case.live, case.state.as_deref(), case.probably, case.looked);
+            let seen = other_session(
+                case.live,
+                case.state.as_deref(),
+                case.need.as_deref(),
+                case.probably,
+            );
             let got = (seen.rail, seen.word(), seen.floor());
             assert_eq!(
                 got,

@@ -446,11 +446,41 @@ fn a_change_shows_in_the_next_count() {
     assert_eq!(after.sessions.archived, before.sessions.archived + 1);
     assert_agrees(state, &project, &after);
 
+    // It ends at its limit: its status kept, its mark says it closed. It
+    // counts and lists as ended, never as open (or as needing the user).
+    let at_limit = |rule: &str| {
+        let storage = state.storage.lock().unwrap();
+        let mut record = record(9_001, &fx.projects[3], SessionStatus::QuotaBlocked);
+        record.attention = Some(juggler_core::model::AttentionReason {
+            rule: rule.to_owned(),
+            inputs: vec![],
+            since_ms: 1_000,
+        });
+        storage.sessions().update(&record).unwrap();
+    };
+    at_limit("limit_hit");
+    assert_eq!(
+        relations::counts(state, &project).unwrap(),
+        after,
+        "open at its limit"
+    );
+    at_limit("quota_exit");
+    let closed = relations::counts(state, &project).unwrap();
+    assert_eq!(closed.sessions.open, after.sessions.open - 1);
+    assert_eq!(closed.sessions.ended, after.sessions.ended + 1);
+    assert_agrees(state, &project, &closed);
+    let row = rows_of(state, &query_of(&project), 200)
+        .into_iter()
+        .find(|row| row.session.as_ref().is_some_and(|s| s.id == "s-09001"))
+        .unwrap();
+    let session = row.session.unwrap();
+    assert_eq!((session.need, session.open), (None, false));
+
     // A conversation written in the project's folder, read by the pass.
     transcript(&fx.config, &fx.repos[3], "c-new");
     conversations::refresh_impl(state).unwrap();
     let read = relations::counts(state, &project).unwrap();
-    assert_eq!(read.sessions.all, after.sessions.all + 1);
+    assert_eq!(read.sessions.all, closed.sessions.all + 1);
     assert_agrees(state, &project, &read);
 }
 

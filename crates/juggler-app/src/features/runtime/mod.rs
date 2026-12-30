@@ -540,6 +540,7 @@ mod first_report_tests {
         let info = runtimes.info(session.as_str());
         Rank::of_session(
             SessionStatus::Running,
+            None,
             info.as_ref().and_then(|info| info.state.as_deref()),
         )
     }

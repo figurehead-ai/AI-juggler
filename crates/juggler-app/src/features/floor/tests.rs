@@ -47,8 +47,9 @@ fn own(id: &str, status: &str, started: i64) -> OwnRow {
     }
 }
 
+/// A session another app runs, with the need the backend serves for it.
 fn talk(id: &str, state: &str, last: i64) -> ConversationInfo {
-    ConversationInfo {
+    let mut c = ConversationInfo {
         tool: "tool-a".into(),
         account_id: "f-work".into(),
         account_label: "Work".into(),
@@ -60,7 +61,10 @@ fn talk(id: &str, state: &str, last: i64) -> ConversationInfo {
         state: Some(state.into()),
         subtask_count: Some(2),
         ..crate::test_support::conversation(id)
-    }
+    };
+    c.need =
+        crate::features::sessions::need::of_conversation(&c, false, None, NOW).map(str::to_owned);
+    c
 }
 
 fn inputs() -> Inputs {
@@ -104,7 +108,7 @@ fn sessions_sit_in_their_apps_live_first_then_by_start() {
         (own("gone", "finished", NOW - 900), "cli:f-work".into()),
         (
             OwnRow {
-                needs_attention: Some("waiting_user"),
+                need: Some("asks".into()),
                 ..own("early", "running", NOW - 500)
             },
             "cli:f-work".into(),
@@ -157,25 +161,34 @@ fn sessions_sit_in_their_apps_live_first_then_by_start() {
     assert_eq!(snap.waiting().len(), 1);
 }
 
-/// AJ-E2312 item 7: a session that stopped at its limit, its limit reset
-/// since (`limit_reset`), read "Room again" in its header, the rail, Home
-/// and the bell, and sat idle on the Floor. It reads the same there: up
-/// and ready to go on, waiting on you (N finds it), never asleep or idle.
+/// AJ-E2312 item 7: a session open at its limit, its limit reset since
+/// (`limit_room`), reads "Room again" in its header, the rail, Home and
+/// the bell. It reads the same on the Floor: up and ready to go on,
+/// waiting on you (N finds it), never asleep or idle. One that ended at
+/// its limit waits on no one: its desk is an ended one.
 #[test]
 fn a_session_whose_limit_reset_is_ready_to_go_on_not_idle() {
     let mut i = inputs();
     i.own = vec![
         (
             OwnRow {
-                needs_attention: Some("limit_reset"),
-                ..own("reset", "quota_blocked", NOW - 600)
+                need: Some("resume".into()),
+                rule: Some("limit_room".into()),
+                ..own("reset", "running", NOW - 600)
             },
             "cli:f-work".into(),
         ),
         (
             OwnRow {
-                needs_attention: Some("quota_blocked"),
+                need: Some("limit".into()),
                 ..own("out", "quota_blocked", NOW - 900)
+            },
+            "cli:f-work".into(),
+        ),
+        (
+            OwnRow {
+                rule: Some("quota_exit".into()),
+                ..own("closed", "quota_blocked", NOW - 950)
             },
             "cli:f-work".into(),
         ),
@@ -191,8 +204,16 @@ fn a_session_whose_limit_reset_is_ready_to_go_on_not_idle() {
         (seat("s:out").state, seat("s:out").word.as_str()),
         (FloorState::Limit, "Limit reached")
     );
+    assert_eq!(
+        (seat("s:closed").state, seat("s:closed").word.as_str()),
+        (FloorState::Ended, "Ended")
+    );
     let waiting: Vec<&str> = snap.waiting().iter().map(|s| s.key.as_str()).collect();
     assert!(waiting.contains(&"s:reset"), "it waits on you: {waiting:?}");
+    assert!(
+        !waiting.contains(&"s:closed"),
+        "it waits on no one: {waiting:?}"
+    );
 }
 
 /// 0.4.3: an ended session its desktop App's own records don't list
@@ -604,24 +625,24 @@ fn another_apps_session_brings_its_running_subagents_to_the_floor() {
 #[test]
 fn every_seat_carries_the_one_rules_level() {
     let mut i = inputs();
-    let need = |id: &str, status: &str, word: &'static str| {
+    let need = |id: &str, status: &str, word: &str| {
         (
             OwnRow {
-                needs_attention: Some(word),
+                need: Some(word.to_owned()),
                 ..own(id, status, NOW - 100)
             },
             "cli:f-work".to_owned(),
         )
     };
     i.own = vec![
-        need("asks", "waiting_user", "waiting_user"),
+        need("asks", "waiting_user", "asks"),
         need("stuck", "running", "stuck"),
-        need("limit", "quota_blocked", "quota_blocked"),
-        need("ready", "quota_blocked", "limit_reset"),
+        need("limit", "quota_blocked", "limit"),
+        need("ready", "running", "resume"),
         need("failed", "failed", "failed"),
         (
             OwnRow {
-                needs_attention: Some("quota_blocked"),
+                // Parked: the backend serves it no need (calm, level 0).
                 parked: true,
                 ..own("parked", "quota_blocked", NOW - 100)
             },

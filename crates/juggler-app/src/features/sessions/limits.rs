@@ -35,6 +35,14 @@
 //! its limit keeps its status but is marked [`RESET_RULE`]: its limit has
 //! reset and it waits to be resumed, read the same in the header, the
 //! rail, Home and the bell (`read_model`), never "Limit reached" again.
+//!
+//! An open session whose limit resets is open and waits on the user, the
+//! same as one in another app: it runs again (its status back to running,
+//! as it always went) and is marked [`ROOM_RULE`] from its reset, so every
+//! view says "Room again" until it carries on (its tail no longer ends on
+//! the hit, or a driven session's next turn). Only the mark is new: what
+//! follows the status (notices, the observation bus, restarts) sees the
+//! same running session at the same moment as before.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -56,6 +64,9 @@ pub const EXIT_RULE: &str = "quota_exit";
 /// A session that ended at its limit whose limit has reset since: it
 /// waits to be resumed (AJ-E2312 1).
 pub const RESET_RULE: &str = "limit_reset";
+/// An open session whose limit has reset: it runs, and has room again
+/// until it carries on.
+pub const ROOM_RULE: &str = "limit_room";
 /// How often a session whose output moves is looked at, at most.
 pub const OUTPUT_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 
@@ -229,10 +240,23 @@ fn facts(state: &Arc<AppState>, session: &SessionId) -> Option<Facts> {
     })
 }
 
+/// What a session's limit mark becomes.
+#[derive(Clone, Copy, Debug)]
+enum To<'a> {
+    /// At its limit: the hit.
+    Limit(&'a LimitHit),
+    /// Its limit reset at this time while it stayed open: it runs, with
+    /// room again.
+    Room(i64),
+    /// It carried on: it runs, unmarked.
+    Running,
+}
+
 /// Marks `session` at its limit, or clears its mark; `true` when its
 /// stored state changed. The stored status moves only from (or to) the
 /// states [`wanted`] names.
-fn settle(state: &Arc<AppState>, session: &SessionId, hit: Option<&LimitHit>, mark: bool) -> bool {
+fn settle(state: &Arc<AppState>, session: &SessionId, to: To<'_>) -> bool {
+    let mark = matches!(to, To::Limit(_));
     let status = {
         let Ok(storage) = state.storage.lock() else {
             return false;
@@ -241,20 +265,26 @@ fn settle(state: &Arc<AppState>, session: &SessionId, hit: Option<&LimitHit>, ma
             return false;
         };
         let rule = record.attention.as_ref().map(|reason| reason.rule.as_str());
-        let holds = mark && hit.is_some();
-        if wanted(record.status, rule, holds) != Some(mark) {
+        if wanted(record.status, rule, mark) != Some(mark) {
             return false;
         }
-        if let (true, Some(hit)) = (mark, hit) {
-            record.status = SessionStatus::QuotaBlocked;
-            record.attention = Some(AttentionReason {
-                rule: RULE.to_owned(),
-                inputs: vec![window_words(hit.window).to_owned()],
-                since_ms: hit.at_ms,
-            });
-        } else {
-            record.status = SessionStatus::Running;
-            record.attention = None;
+        match to {
+            To::Limit(hit) => {
+                record.status = SessionStatus::QuotaBlocked;
+                record.attention = Some(AttentionReason {
+                    rule: RULE.to_owned(),
+                    inputs: vec![window_words(hit.window).to_owned()],
+                    since_ms: hit.at_ms,
+                });
+            }
+            To::Room(at) => {
+                record.status = SessionStatus::Running;
+                record.attention = Some(room_reason(at));
+            }
+            To::Running => {
+                record.status = SessionStatus::Running;
+                record.attention = None;
+            }
         }
         record.last_activity = Some(Timestamp::now());
         if storage.sessions().update(&record).is_err() {
@@ -266,6 +296,47 @@ fn settle(state: &Arc<AppState>, session: &SessionId, hit: Option<&LimitHit>, ma
     // Needs you, Home's limit row and the notification follow the status.
     crate::features::notifications::session_status(state, session.as_str(), status.as_str());
     true
+}
+
+/// The mark of an open session whose limit reset at `at`.
+fn room_reason(at: i64) -> AttentionReason {
+    AttentionReason {
+        rule: ROOM_RULE.to_owned(),
+        inputs: vec!["its limit has reset".to_owned()],
+        since_ms: at,
+    }
+}
+
+/// Whether a session in `status` marked `rule` ended at its limit, before
+/// its reset ([`EXIT_RULE`]) or after it ([`RESET_RULE`]): closed, it
+/// waits on no one.
+#[must_use]
+pub fn closed_at_limit(status: SessionStatus, rule: Option<&str>) -> bool {
+    status == SessionStatus::QuotaBlocked && matches!(rule, Some(EXIT_RULE | RESET_RULE))
+}
+
+/// Whether a session in `status` marked `rule` has room again: open, its
+/// limit reset since it stopped there, not carried on yet.
+#[must_use]
+pub fn has_room(status: SessionStatus, rule: Option<&str>) -> bool {
+    rule == Some(ROOM_RULE) && matches!(status, SessionStatus::Starting | SessionStatus::Running)
+}
+
+/// Clears the room-again mark of `session`, which carried on; `true` when
+/// its stored state changed. Its status stays (it runs), so nothing is
+/// told: the views read the changed row.
+fn carried_on(state: &Arc<AppState>, session: &SessionId) -> bool {
+    let Ok(storage) = state.storage.lock() else {
+        return false;
+    };
+    let Ok(mut record) = storage.sessions().get(session) else {
+        return false;
+    };
+    if record.attention.as_ref().map(|reason| reason.rule.as_str()) != Some(ROOM_RULE) {
+        return false;
+    }
+    record.attention = None;
+    storage.sessions().update(&record).is_ok()
 }
 
 /// When the limit folder `account`'s session reached at `since_ms` reset,
@@ -362,10 +433,10 @@ pub fn check(state: &Arc<AppState>, session: &SessionId) -> bool {
             .lock()
             .ok()
             .and_then(|driven| driven.get(session.as_str()).copied());
-        let expired = reset.flatten().is_some_and(|reset| reset <= now);
-        if expired && facts.rule.as_deref() == Some(RULE) {
+        let expired = reset.flatten().filter(|reset| *reset <= now);
+        if let (Some(at), Some(RULE)) = (expired, facts.rule.as_deref()) {
             state.limits.forget(session.as_str());
-            return settle(state, session, None, false);
+            return settle(state, session, To::Room(at));
         }
         return false;
     }
@@ -382,19 +453,40 @@ pub fn check(state: &Arc<AppState>, session: &SessionId) -> bool {
             .tail_hit(session.as_str(), &path, |tail| adapter.limit_hit(tail))
     });
     // A hit with no reset of its own holds until its Account's readings
-    // say its window ended (AJ-E2312 1).
-    let hit_holds = hit.as_ref().is_some_and(|hit| {
-        holds(hit, facts.started_ms, now)
-            && (hit.resets_at_ms.is_some()
-                || facts.account.as_deref().is_none_or(|account| {
-                    state.storage.lock().ok().is_none_or(|storage| {
-                        account_reset_at(&storage, account, hit.at_ms, now).is_none()
-                    })
-                }))
+    // say its window ended (AJ-E2312 1): then, its reset.
+    let account_reset = |hit: &LimitHit| {
+        facts.account.as_deref().and_then(|account| {
+            state
+                .storage
+                .lock()
+                .ok()
+                .and_then(|storage| account_reset_at(&storage, account, hit.at_ms, now))
+        })
+    };
+    // Its tail still ends on a hit it made (an older line in a resumed
+    // conversation is history); none of its own any more: it carried on.
+    let ours = hit.filter(|hit| hit.at_ms >= facts.started_ms);
+    let reset_at = ours.as_ref().and_then(|hit| match hit.resets_at_ms {
+        Some(reset) => (reset <= now).then_some(reset),
+        None => account_reset(hit),
     });
+    let hit_holds = reset_at.is_none()
+        && ours
+            .as_ref()
+            .is_some_and(|hit| holds(hit, facts.started_ms, now));
+    let ours = ours.is_some();
     match wanted(facts.status, facts.rule.as_deref(), hit_holds) {
-        Some(true) => settle(state, session, hit.as_ref(), true),
-        Some(false) => settle(state, session, None, false),
+        Some(true) => hit
+            .as_ref()
+            .is_some_and(|hit| settle(state, session, To::Limit(hit))),
+        // Its limit reset while it stayed open: room again.
+        Some(false) => match reset_at {
+            Some(at) => settle(state, session, To::Room(at)),
+            None => settle(state, session, To::Running),
+        },
+        None if has_room(facts.status, facts.rule.as_deref()) && !ours => {
+            carried_on(state, session)
+        }
         None => false,
     }
 }
@@ -458,8 +550,9 @@ pub fn driven(
             if let Ok(mut driven) = state.limits.driven.lock() {
                 driven.insert(session.to_string(), hit.resets_at_ms);
             }
-            settle(state, session, Some(&hit), true)
+            settle(state, session, To::Limit(&hit))
         }
+        // A new turn: it carried on, at its limit or with room again.
         RuntimeEvent::TurnStarted { .. } => {
             let marked = state
                 .limits
@@ -468,7 +561,11 @@ pub fn driven(
                 .ok()
                 .and_then(|mut driven| driven.remove(session.as_str()))
                 .is_some();
-            marked && settle(state, session, None, false)
+            if marked {
+                settle(state, session, To::Running)
+            } else {
+                carried_on(state, session)
+            }
         }
         _ => false,
     }

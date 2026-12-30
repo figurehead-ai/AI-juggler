@@ -72,33 +72,6 @@ fn saving_a_seen_mark_or_a_shown_app_refreshes_needs_you_at_once() {
     assert!(!reads_setting("conversation_seen_extra"));
 }
 
-/// The rc29 walk: an answered ask's "Asks you" stayed in Needs you about
-/// 1.5 min while the session's row read Idle (its tool's own word). What
-/// the tool says now wins: it asks only while it says it asks.
-#[test]
-fn a_session_its_tool_calls_idle_asks_nothing() {
-    use crate::features::sessions::dto::NeedsAttention;
-    let asks = Some(NeedsAttention::WaitingUser);
-    assert_eq!(kind_of(asks, "waiting_user", Some("idle")), None);
-    assert_eq!(kind_of(asks, "waiting_user", Some("working")), None);
-    assert_eq!(
-        kind_of(asks, "waiting_user", Some("asks_you")),
-        Some("asks")
-    );
-    // No word of its own (a terminal without hooks): its stored state.
-    assert_eq!(kind_of(asks, "waiting_user", None), Some("asks"));
-    assert_eq!(kind_of(None, "waiting_user", None), Some("asks"));
-    // Other needs stand whatever it says.
-    assert_eq!(
-        kind_of(
-            Some(NeedsAttention::QuotaBlocked),
-            "quota_blocked",
-            Some("idle")
-        ),
-        Some("limit")
-    );
-}
-
 /// The 0.4.6 RC walk P8: two tools' folders both labelled "default", both
 /// not signed in, read "default needs its sign-in" twice on Home, the rail
 /// and the bell. Each is named by its whole App then; one alone stays short.
@@ -154,4 +127,20 @@ fn sign_ins_sharing_a_label_are_named_by_their_app() {
         ],
         "{titles:?}"
     );
+}
+
+/// A read that fails is never "nothing needs you": the sessions in AI
+/// Juggler's terminal unreadable, the look at the other apps' sessions
+/// failing, an open one's pause (its transcript) unreadable, or the stuck
+/// verdicts unreadable, each leaves the sources unread, and the tick then
+/// keeps the list it last knew ([`refresh_from`]).
+#[test]
+fn every_failed_read_leaves_the_sources_unread() {
+    let rows = || Some((vec![crate::test_support::conversation("c")], true));
+    assert!(!unread_or(false, rows(), false).1, "all read");
+    assert_eq!(unread_or(false, rows(), false).0.len(), 1);
+    assert!(unread_or(true, rows(), false).1, "AI Juggler's sessions");
+    assert!(unread_or(false, None, false).1, "the other apps' look");
+    assert!(unread_or(false, Some((vec![], false)), false).1, "a pause");
+    assert!(unread_or(false, rows(), true).1, "the stuck verdicts");
 }

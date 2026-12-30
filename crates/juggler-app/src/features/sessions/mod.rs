@@ -13,6 +13,7 @@ pub mod limits;
 pub mod linking;
 pub mod list;
 pub mod names;
+pub mod need;
 pub mod open_now;
 pub mod paused;
 pub mod read_model;

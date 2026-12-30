@@ -215,25 +215,53 @@ pub fn conversation_pause(
     account: &str,
     path: &Path,
 ) -> Option<PausedInfo> {
-    let hit = transcript_stop(state, tool, path)?;
+    pause_read(state, tool, account, path).ok().flatten()
+}
+
+/// [`conversation_pause`], or `Err` when its transcript couldn't be read
+/// at all (gone, or no access): not known, which is not "not paused".
+fn pause_read(
+    state: &AppState,
+    tool: &str,
+    account: &str,
+    path: &Path,
+) -> Result<Option<PausedInfo>, std::io::Error> {
+    std::fs::metadata(path)?;
+    let Some(hit) = transcript_stop(state, tool, path) else {
+        return Ok(None);
+    };
     let mut pause = PausedInfo::of_hit(&hit);
     if pause.resets_at_ms.is_none()
         && let Ok(storage) = state.storage.lock()
     {
         with_runway(&storage, account, &mut pause);
     }
-    Some(pause)
+    Ok(Some(pause))
 }
 
 /// The working set's rows that stopped at a limit, each said as paused
 /// (the rail, a conversation's page): not one at work or asking, not AI
 /// Juggler's own (its session's row says its limit), and only of a tool
 /// whose adapter reads limit stops. One pass over the index finds their
-/// files; a file is read again only when it changed.
+/// files; a file is read again only when it changed. Each row's need is
+/// stamped again with its pause in (`sessions::need`), as of `now_ms`.
+/// `false` when an open one's transcript couldn't be read: its pause, and
+/// so its need, isn't known (Needs you then keeps what it last knew).
 pub fn attach(
     state: &AppState,
     rows: &mut [crate::features::conversations::dto::ConversationInfo],
-) {
+    now_ms: i64,
+) -> bool {
+    let read = attach_pauses(state, rows);
+    super::need::stamp_conversations(state, rows, now_ms);
+    read
+}
+
+/// [`attach`]'s pauses; `false` when an open one's couldn't be read.
+fn attach_pauses(
+    state: &AppState,
+    rows: &mut [crate::features::conversations::dto::ConversationInfo],
+) -> bool {
     let mut reads: HashMap<String, bool> = HashMap::new();
     let mut reads_stops = |tool: &str| {
         *reads.entry(tool.to_owned()).or_insert_with(|| {
@@ -253,14 +281,20 @@ pub fn attach(
         .map(|row| (row.account_id.clone(), row.id.clone()))
         .collect();
     if wanted.is_empty() {
-        return;
+        return true;
     }
     let paths = state.conversations.paths_of(&wanted);
+    let mut read = true;
     for row in rows.iter_mut() {
         if let Some(path) = paths.get(&(row.account_id.clone(), row.id.clone())) {
-            row.paused = conversation_pause(state, &row.tool, &row.account_id, path);
+            match pause_read(state, &row.tool, &row.account_id, path) {
+                Ok(pause) => row.paused = pause,
+                // An ended one needs nothing either way.
+                Err(_) => read &= !row.live,
+            }
         }
     }
+    read
 }
 
 #[cfg(test)]

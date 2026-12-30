@@ -21,7 +21,7 @@ use juggler_floor::snapshot::{
 };
 use juggler_floor::state::{FloorState, Need, RailState, Seen, other_session, own_session};
 
-use crate::commands::{InstanceInfo, NeedsAttention, lock_storage_arc};
+use crate::commands::{InstanceInfo, lock_storage_arc};
 use crate::error::AppResult;
 use crate::features::conversations::dto::ConversationInfo;
 use crate::features::notifications::centre::{LevelFacts, attention_level};
@@ -52,8 +52,10 @@ pub struct OwnRow {
     pub id: String,
     /// Its status.
     pub status: String,
-    /// Its attention record, by word (`waiting_user`).
-    pub needs_attention: Option<&'static str>,
+    /// Its need, as the backend serves it on its row (`sessions::need`).
+    pub need: Option<String>,
+    /// Its attention rule (`limit_room`: open, its limit reset since).
+    pub rule: Option<String>,
     /// The tool's own word for its state.
     pub runtime: Option<String>,
     /// Its title, as the rail says it.
@@ -88,7 +90,8 @@ impl OwnRow {
         Self {
             id: row.id.clone(),
             status: row.status.clone(),
-            needs_attention: row.needs_attention.map(needs_word),
+            need: row.need.clone(),
+            rule: row.attention.as_ref().map(|reason| reason.rule.clone()),
             runtime: row.runtime.as_ref().and_then(|r| r.state.clone()),
             title,
             folder: row.account_id.clone(),
@@ -153,17 +156,6 @@ pub struct Inputs {
     pub needs: u32,
     /// The print of each App's kept floor logo.
     pub logos: BTreeMap<String, String>,
-}
-
-fn needs_word(attention: NeedsAttention) -> &'static str {
-    match attention {
-        NeedsAttention::WaitingUser => "waiting_user",
-        NeedsAttention::Stuck => "stuck",
-        NeedsAttention::QuotaBlocked => "quota_blocked",
-        // AJ-E2312 1: no limit any more (the Floor draws it as idle).
-        NeedsAttention::LimitReset => "limit_reset",
-        NeedsAttention::Failed => "failed",
-    }
 }
 
 /// A seat's name: the rail's one rule (`naming::short_name`); untitled,
@@ -278,14 +270,20 @@ const fn runs(state: FloorState) -> bool {
 fn own_seat(row: &OwnRow, inputs: &Inputs) -> FloorSession {
     let seen = own_session(
         &row.status,
-        row.needs_attention,
+        row.need.as_deref(),
+        row.rule.as_deref(),
         row.runtime.as_deref(),
         false,
     );
     FloorSession {
         key: format!("s:{}", row.id),
         title: row.title.clone(),
-        state: seen.floor(),
+        // parked till its reset: asleep at its desk, needing nothing
+        state: if row.parked {
+            FloorState::Limit
+        } else {
+            seen.floor()
+        },
         // parked till its reset: the rail's word (SK-20)
         word: if row.parked {
             "Parked".to_owned()
@@ -310,8 +308,7 @@ fn own_seat(row: &OwnRow, inputs: &Inputs) -> FloorSession {
 
 fn other_seat(c: &ConversationInfo, inputs: &Inputs, now: i64) -> FloorSession {
     let last = c.last_activity_ms.unwrap_or(0);
-    let looked = c.viewed_ms.unwrap_or(0) >= last;
-    let seen = other_session(c.live, c.state.as_deref(), c.probably, looked);
+    let seen = other_session(c.live, c.state.as_deref(), c.need.as_deref(), c.probably);
     let folder = folder_of(c.cwd.as_deref().unwrap_or_default());
     // Its own title whole, as the rail shows one (never cut to its first words).
     let title = c.title.clone().unwrap_or_else(|| {
@@ -594,10 +591,16 @@ pub(crate) fn others(state: &Arc<AppState>, rows: Vec<ConversationInfo>) -> Vec<
 /// Storage errors; a poisoned lock.
 pub fn gather(state: &Arc<AppState>, now: i64) -> AppResult<Inputs> {
     let own_rows = crate::commands::instances_shared_snapshot(state)?;
-    let other_rows = others(
+    // An open one's need with its pause in, as the rail reads it (an ended
+    // one needs nothing, so its file isn't looked at).
+    let (mut other_rows, ended): (Vec<_>, Vec<_>) = others(
         state,
         crate::features::conversations::commands::list_indexed(state)?,
-    );
+    )
+    .into_iter()
+    .partition(|c| c.live);
+    crate::features::sessions::paused::attach(state, &mut other_rows, now);
+    other_rows.extend(ended);
     let desktop = crate::features::places::desktop_apps(state);
     let mut inputs = Inputs {
         cores: 1,

@@ -75,7 +75,9 @@ pub fn conversation_unlisted<S: std::hash::BuildHasher>(
 /// Whether a stored session is open now, as Home's and the rail's open
 /// counts, the menu bar's Open now and Bot read it: its status is a live
 /// one (starting, running, waiting on the user, stuck, at its limit), its
-/// tool doesn't say it ended, and it isn't parked. A parked session waits
+/// tool doesn't say it ended, it didn't end at its limit
+/// (`limits::closed_at_limit`: closed, it waits on no one), and it isn't
+/// parked. A parked session waits
 /// for its limit's reset: it isn't open, whatever its tool still holds.
 /// A snooze quiets a need; it never closes a session, and a pin never
 /// opens one (ADR-0032).
@@ -91,6 +93,11 @@ pub fn session_open(row: &InstanceInfo) -> bool {
             .as_ref()
             .and_then(|runtime| runtime.state.as_deref())
             != Some("ended")
+        && !(row.status == "quota_blocked"
+            && matches!(
+                row.attention.as_ref().map(|reason| reason.rule.as_str()),
+                Some(super::limits::EXIT_RULE | super::limits::RESET_RULE)
+            ))
 }
 
 /// Whether a conversation-index session is open now: a process runs it,
@@ -157,25 +164,32 @@ pub const fn conversation_standing(row: &ConversationInfo) -> Standing {
     }
 }
 
-/// `rows` with each one's [`session_unlisted`] and [`session_open`] on it,
-/// as the window gets them. Takes the storage lock for a moment; the
-/// caller holds none.
+/// `rows` with each one's [`session_unlisted`], [`session_open`] and need
+/// (`sessions::need`) on it, as the window gets them. Takes the storage
+/// lock for a moment; the caller holds none.
 #[must_use]
 pub fn stamp_sessions(state: &Arc<AppState>, mut rows: Vec<InstanceInfo>) -> Vec<InstanceInfo> {
-    let forgotten = state
+    let (forgotten, seen) = state
         .storage
         .lock()
-        .map(|storage| forgotten_projects(&storage))
+        .map(|storage| {
+            (
+                forgotten_projects(&storage),
+                super::need::seen_marks(&storage),
+            )
+        })
         .unwrap_or_default();
     for row in &mut rows {
         row.unlisted = session_unlisted(row, &forgotten).map(str::to_owned);
         row.open = session_open(row);
     }
+    super::need::stamp_sessions(&mut rows, &seen, &super::restart::restarting(state));
     rows
 }
 
 /// `rows` with each one's [`conversation_unlisted`] and
-/// [`conversation_open`] on it, as the window gets them.
+/// [`conversation_open`] on it, as the window gets them (its need is
+/// stamped once its pause is in: `sessions::need::stamp_conversations`).
 pub fn stamp_conversations<S: std::hash::BuildHasher>(
     rows: &mut [ConversationInfo],
     hidden_apps: &HashSet<String, S>,

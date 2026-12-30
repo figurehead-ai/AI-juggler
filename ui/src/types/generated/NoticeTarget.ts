@@ -41,4 +41,11 @@ thread_id?: string | null,
 /**
  * 0.5.1 F92: an App or profile, by its place id (Start starts it).
  */
-place_id?: string | null, };
+place_id?: string | null, 
+/**
+ * The sessions one line stands for, by their keys (`s:<id>`,
+ * `c:<account>/<id>`): an Account's limit on several sessions is one
+ * line. Left out when empty, so the other lines' stored data doesn't
+ * change.
+ */
+sessions?: Array<string>, };

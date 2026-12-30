@@ -652,7 +652,12 @@ pub(super) fn store_ask(
             });
         } else {
             record.status = SessionStatus::Running;
-            record.attention = None;
+            // Room again holds until its next turn starts
+            // (`sessions::limits::driven`).
+            record.attention = record
+                .attention
+                .take()
+                .filter(|reason| reason.rule == crate::features::sessions::limits::ROOM_RULE);
         }
         // D-196: a progress note's turn isn't the session's activity.
         if !state.notes.quiet_now(session.as_str()) {
