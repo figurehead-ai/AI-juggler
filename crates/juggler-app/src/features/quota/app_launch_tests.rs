@@ -550,19 +550,24 @@ fn a_slow_find_still_ends_by_thirty_seconds_from_the_launch() {
     assert!(at <= T0 + 30_500, "quit {} ms after the launch", at - T0);
 }
 
-/// The user coming back before the app shows up: it's quit as soon as it
-/// does (it's ours: it started before they came back).
+/// The user coming back before the app shows up: it's still looked for,
+/// and quit as soon as it shows (it's ours: it started before they came
+/// back), here 40 seconds after the launch.
 #[test]
 fn coming_back_during_the_find_quits_it_as_soon_as_it_shows() {
     let lab = lab("back-in-find");
     let mut mac = Script::new();
     mac.back_at = Some(T0 + 5_000);
-    mac.found_at = Some(T0 + 12_000);
+    mac.found_at = Some(T0 + 40_000);
     mac.found = started(0);
     assert_eq!(lab.launch(&mac), "user_returned");
     assert_eq!(mac.quit_pids(), [42]);
     let at = mac.quit_at().unwrap();
-    assert!(at <= T0 + 12_500, "quit {} ms after the launch", at - T0);
+    assert!(
+        (T0 + 40_000..=T0 + 40_500).contains(&at),
+        "quit {} ms after the launch",
+        at - T0
+    );
 }
 
 /// Not shown by 30 seconds: still looked for, and quit when it shows up.
