@@ -15,7 +15,7 @@ import { STATUS } from "../subagents/words";
 import type { SessionModel } from "./model";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 import type { ConversationInfo } from "../../lib/ipc/conversations";
-import { instance } from "../../test/fixtures";
+import { instance, served } from "../../test/fixtures";
 import { seedTurn } from "../../preview/conversation-feed";
 
 afterEach(cleanup);
@@ -48,12 +48,13 @@ function chip(m: SessionModel, head?: HeadLevel): HTMLElement {
 const row = (status: InstanceInfo["status"], needs: InstanceInfo["needs_attention"] = null): InstanceInfo =>
   instance({ id: `s-${status}`, status, needs_attention: needs, conversation_id: "c-1", last_activity_ms: T0 - 60_000 });
 
-const asking: ConversationInfo = {
+// As the backend serves it: its `need` from its facts.
+const asking: ConversationInfo = served({
   open: true,
   id: "c-1", tool: "claude-code", account_id: "claude-work", account_label: "Work", project_id: null, cwd: null, title: "Fix it", git_branch: null,
   started_ms: T0 - 60_000, last_activity_ms: T0 - 30_000, tokens: null, live: true, session_id: null, places: [], pid: 1, state: "asks_you", probably: false,
   viewed_ms: null, background: false, inactive: false, subtask_count: null,
-};
+});
 
 describe("the head says its state once, at its level", () => {
   it("each session's level is its rail row's (attentionLevel)", () => {
@@ -63,7 +64,7 @@ describe("the head says its state once, at its level", () => {
     expect(instanceLevel(row("failed", "failed")).level).toBe(3);
     expect(instanceLevel(row("finished")).level).toBe(0);
     expect(conversationLevel(asking).level).toBe(2);
-    expect(conversationLevel({ ...asking, state: "working" }).level).toBe(0);
+    expect(conversationLevel(served({ ...asking, state: "working", need: undefined })).level).toBe(0);
   });
 
   it("L2: amber words and the amber dot, on a neutral tag", () => {

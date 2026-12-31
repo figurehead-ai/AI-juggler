@@ -76,7 +76,11 @@ pub fn apply_lifecycle_event_as(
         LifecycleEvent::Started { .. } if record.status != SessionStatus::Starting => return None,
         LifecycleEvent::Started { .. } => {
             record.status = SessionStatus::Running;
-            record.attention = None;
+            // A session brought back with room again keeps it.
+            record.attention = record
+                .attention
+                .take()
+                .filter(|reason| reason.rule == super::limits::ROOM_RULE);
         }
         // AJ-E504: helper-level delta — the SESSION record does not
         // change (the root still owns the row state); the Cleanup
@@ -242,9 +246,15 @@ fn heuristic_inputs(
     adopted: &[SessionId],
     now: i64,
 ) -> Option<juggler_supervisor::HeuristicInputs> {
-    // AJ-E2302, 0.3: a driven session's or a limit's state is the tool's.
+    // AJ-E2302, 0.3: a driven session's or a limit's state is the tool's
+    // (room again included: it waits at its limit's words until it
+    // carries on).
     if !is_active(record.status)
         || record.status == SessionStatus::QuotaBlocked
+        || super::limits::has_room(
+            record.status,
+            record.attention.as_ref().map(|reason| reason.rule.as_str()),
+        )
         || state.runtime.is_exact(&record.id)
     {
         return None;
@@ -563,6 +573,22 @@ fn conversations_tick(state: &Arc<AppState>, now_ms: i64) -> Vec<(String, &'stat
 #[must_use]
 pub fn conversation_stuck(state: &AppState, key: &str) -> bool {
     state.heuristics.confirmed(&SessionId::new(key)) == Some(SessionStatus::Stuck)
+}
+
+/// Every conversation-index session "probably stuck" now, by its key
+/// ([`conversation_stuck`] for all at once); `None` when the verdicts
+/// can't be read: not known, which Needs you never reads as "none".
+#[must_use]
+pub fn stuck_verdicts(state: &AppState) -> Option<std::collections::HashSet<String>> {
+    state
+        .heuristics
+        .confirmed_as(SessionStatus::Stuck)
+        .map(|sessions| {
+            sessions
+                .into_iter()
+                .map(|session| session.to_string())
+                .collect()
+        })
 }
 
 /// Whether a session with no state reports waits for the person rather

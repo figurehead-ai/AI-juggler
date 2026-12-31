@@ -29,23 +29,23 @@ use crate::features::account::dto::AccountInfo;
 use crate::features::conversations::dto::ConversationInfo;
 use crate::features::messages::dto::MessageNeedInfo;
 use crate::features::sessions::dto::InstanceInfo;
-use crate::features::sessions::dto::NeedsAttention;
-use crate::features::sessions::shown;
+use crate::features::sessions::{need, shown};
 use crate::features::tasks::dto::TaskNeedInfo;
 use crate::machine_health::ThisMacInfo;
 use crate::state::AppState;
 
+mod kept;
+pub use kept::LastReads;
+
 /// AI Juggler's own place, as the rail names it.
 pub const OWN_APP: &str = "AI Juggler";
-/// The seen marks (AJ-E2107), as the window keeps them.
-const SEEN_KEY: &str = "conversation_seen";
 
 /// Whether saving the app setting `key` changes what Needs you holds
 /// (the seen marks, an app's sessions shown or not): its save refreshes
 /// the list at once rather than on the next tick.
 #[must_use]
 pub fn reads_setting(key: &str) -> bool {
-    key == SEEN_KEY || key.starts_with("show_sessions_from.")
+    key == need::SEEN_KEY || key.starts_with("show_sessions_from.")
 }
 /// How long an account's sign-in check is reused (a Keychain lookup each).
 pub(crate) const SIGN_INS_FRESH_MS: i64 = 30_000;
@@ -65,8 +65,25 @@ pub struct NeedSources {
     pub forgotten: HashSet<String>,
     /// Apps turned off in Settings › Desktop apps (their ids).
     pub hidden_apps: HashSet<String>,
-    /// When each other app's session was last looked at here.
+    /// When each session was last looked at here, by its key
+    /// (`sessions::need::SEEN_KEY`).
     pub seen: HashMap<String, i64>,
+    /// The sessions in other apps the no-output rule calls stuck, by their
+    /// key (`sessions::seen::key_of`).
+    pub stuck: HashSet<String>,
+    /// Storage or AI Juggler's sessions couldn't be read: the list stands
+    /// as it was rather than say nothing needs the user. A source read
+    /// before that fails stands as last read instead ([`LastReads`]).
+    pub unread: bool,
+    /// The look at other apps' sessions hasn't been read once yet: their
+    /// lines stand as stored, and the rest updates.
+    pub others_unread: bool,
+    /// The stuck verdicts haven't been read once yet: the "probably stuck"
+    /// lines stand as stored, and the rest updates.
+    pub stuck_unread: bool,
+    /// The sessions the crash restarter is trying again now
+    /// (`sessions::restart::restarting`): a failure is no need meanwhile.
+    pub restarting: HashSet<String>,
     /// This computer, as last sampled.
     pub this_mac: Option<ThisMacInfo>,
     /// Monthly caps that need a look.
@@ -220,77 +237,88 @@ fn join(parts: impl IntoIterator<Item = Option<String>>) -> String {
         .join(" · ")
 }
 
-/// An own session's need: its attention, else a status that is one;
-/// none at level 0 (D-117, the shared table: a session parked until its
-/// reset is calm whatever its need), as the window reads it, so the count
-/// and the window's lit marks never part. Bot reads it too (0.5.2 G18), so
-/// its "what needs me" is Home's Needs you.
+/// A session's need (`sessions::need`), as Bot reads it until it reads
+/// the row's own `need`: the one rule, with no seen mark.
 pub(crate) fn session_kind(row: &InstanceInfo) -> Option<&'static str> {
-    let facts = centre::LevelFacts {
-        parked: row.parked.is_some(),
-        ..centre::LevelFacts::default()
+    need::of_session(row, None, false)
+}
+
+/// A session's need, with what groups it.
+struct SessionNeed {
+    /// Its Account's id (none: an AI Juggler session with no Account).
+    account: Option<String>,
+    /// That Account's name.
+    account_label: String,
+    /// The session's short name.
+    name: String,
+    need: NeedInput,
+}
+
+/// The sessions' needs, a limit's grouped: an Account's limit (or its
+/// room again) on two or more sessions, of any kind, is one cause and so
+/// one line, where the first of them stood. It names the Account, how many
+/// and which; its target holds the Account and every session's key.
+/// One session keeps its own line.
+fn by_account(sessions: &[SessionNeed]) -> Vec<NeedInput> {
+    let group_of = |one: &SessionNeed| {
+        matches!(one.need.kind.as_str(), need::LIMIT | need::RESUME)
+            .then(|| one.account.clone())
+            .flatten()
+            .map(|account| (one.need.kind.clone(), account))
     };
-    kind_of(
-        row.needs_attention,
-        &row.status,
-        row.runtime
-            .as_ref()
-            .and_then(|runtime| runtime.state.as_deref()),
-    )
-    .filter(|kind| centre::attention_level(kind, facts) > 0)
-}
-
-/// [`session_kind`] from its parts: `exact`, the state its tool itself
-/// reports (driven, or its hooks), when it does. The rc29 walk: an ask
-/// answered left its "Asks you" in Needs you about 1.5 min while its row
-/// read Idle, the tool's own word; a tool that says it isn't asking asks
-/// nothing here either, as the rail reads it.
-fn kind_of(
-    needs: Option<NeedsAttention>,
-    status: &str,
-    exact: Option<&str>,
-) -> Option<&'static str> {
-    let calm = exact.is_some_and(|state| state != "asks_you" && state != "ended");
-    let attention = needs.or(match status {
-        "waiting_user" => Some(NeedsAttention::WaitingUser),
-        "stuck" => Some(NeedsAttention::Stuck),
-        "quota_blocked" => Some(NeedsAttention::QuotaBlocked),
-        "failed" => Some(NeedsAttention::Failed),
-        _ => None,
-    })?;
-    Some(match attention {
-        NeedsAttention::WaitingUser if calm => return None,
-        NeedsAttention::WaitingUser => "asks",
-        NeedsAttention::Stuck => "stuck",
-        NeedsAttention::QuotaBlocked => "limit",
-        // AJ-E2312 1: its limit has reset; it waits to be resumed.
-        NeedsAttention::LimitReset => "resume",
-        NeedsAttention::Failed => "failed",
-    })
-}
-
-/// H36: an own session's need kind whose state AI Juggler worked out
-/// rather than its tool or its process reporting it: `stuck` is the
-/// AJ-E405 no-output rule's guess (no tool says it is stuck); an ask, a
-/// limit, a failure or a reset are reported. (H37: another app's
-/// session's ask is worked out when its `probably` says so.)
-fn worked_out(kind: &str) -> bool {
-    kind == "stuck"
-}
-
-/// Another app's session's need: it asks, or it finished something not
-/// looked at since.
-fn conversation_kind(c: &ConversationInfo, seen: Option<i64>) -> Option<&'static str> {
-    if !c.live || c.session_id.is_some() {
-        return None;
-    }
-    match c.state.as_deref() {
-        Some("asks_you") => Some("asks"),
-        Some("done_review") => {
-            let looked = seen.unwrap_or(0).max(c.viewed_ms.unwrap_or(0));
-            (looked < c.last_activity_ms.unwrap_or(0)).then_some("review")
+    let mut members: HashMap<(String, String), Vec<usize>> = HashMap::new();
+    for (at, one) in sessions.iter().enumerate() {
+        if let Some(group) = group_of(one) {
+            members.entry(group).or_default().push(at);
         }
-        _ => None,
+    }
+    let mut out = Vec::new();
+    for (at, one) in sessions.iter().enumerate() {
+        let Some(group) = group_of(one).filter(|group| members[group].len() >= 2) else {
+            out.push(one.need.clone());
+            continue;
+        };
+        let held = &members[&group];
+        if held[0] != at {
+            continue;
+        }
+        let all: Vec<&SessionNeed> = held.iter().map(|at| &sessions[*at]).collect();
+        let (kind, account) = group;
+        let project_id = all[0].need.project_id.clone().filter(|id| {
+            all.iter()
+                .all(|one| one.need.project_id.as_ref() == Some(id))
+        });
+        let project = project_id.as_ref().and(all[0].need.project.clone());
+        out.push(NeedInput {
+            key: format!("{kind}:{account}"),
+            title: group_title(&kind, &one.account_label, all.len()),
+            detail: all
+                .iter()
+                .map(|one| format!("“{}”", one.name))
+                .collect::<Vec<_>>()
+                .join(", "),
+            target: NoticeTarget {
+                account_id: Some(account),
+                project_id: project_id.clone(),
+                sessions: all.iter().map(|one| one.need.key.clone()).collect(),
+                ..NoticeTarget::default()
+            },
+            action: Some(if kind == need::LIMIT { "limit" } else { "open" }.to_owned()),
+            kind,
+            project_id,
+            project,
+            facts: NoticeFacts::default(),
+        });
+    }
+    out
+}
+
+/// A grouped line's words: `count` sessions on the Account `label`.
+fn group_title(kind: &str, label: &str, count: usize) -> String {
+    if kind == need::RESUME {
+        format!("{label} has room again: {count} sessions can carry on")
+    } else {
+        format!("{label} hit its usage limit: {count} sessions wait")
     }
 }
 
@@ -421,15 +449,22 @@ pub fn work_out(sources: &NeedSources) -> (Vec<NeedInput>, OpenNowInput) {
     let mut listed_sessions = HashSet::new();
     let mut open = OpenNowInput::default();
     let mut by_app: HashMap<String, u32> = HashMap::new();
+    // Each session's need, by the one rule (`sessions::need`), with what
+    // groups it: its Account and that Account's name.
+    let mut sessions: Vec<SessionNeed> = Vec::new();
     for row in &sources.sessions {
         // 0.5.11: what the rail and Home leave out, by their one rule.
         if shown::session_unlisted(row, &sources.forgotten).is_some() {
             continue;
         }
-        let key = format!("s:{}", row.id);
+        let key = need::session_key(&row.id);
         // D-117: a parked one has no need (its level is 0, the shared
         // table).
-        let kind = session_kind(row);
+        let kind = need::of_session(
+            row,
+            sources.seen.get(&key).copied(),
+            sources.restarting.contains(&row.id),
+        );
         // 0.5.11: open now by the one rule Home, the rail and Bot read
         // (`shown::session_open`): a session that needs you is open too
         // (D-47), a parked one isn't, a pin never opens one (ADR-0032).
@@ -440,27 +475,33 @@ pub fn work_out(sources: &NeedSources) -> (Vec<NeedInput>, OpenNowInput) {
         }
         if let Some(kind) = kind {
             listed_sessions.insert(row.id.clone());
-            needs.push(NeedInput {
-                kind: kind.to_owned(),
-                title: quoted(kind, &session_name(row, sources.now_ms)),
-                detail: join([
-                    project(row.project_id.as_ref()),
-                    Some(own_app_words(row, &sources.tool_names)),
-                ]),
-                project_id: row.project_id.clone(),
-                project: project(row.project_id.as_ref()),
-                target: NoticeTarget {
-                    session_id: Some(row.id.clone()),
+            let name = session_name(row, sources.now_ms);
+            sessions.push(SessionNeed {
+                account: row.account_id.clone(),
+                account_label: row.account_label.clone(),
+                name: name.clone(),
+                need: NeedInput {
+                    kind: kind.to_owned(),
+                    title: quoted(kind, &name),
+                    detail: join([
+                        project(row.project_id.as_ref()),
+                        Some(own_app_words(row, &sources.tool_names)),
+                    ]),
                     project_id: row.project_id.clone(),
-                    ..NoticeTarget::default()
-                },
-                action: Some(if kind == "limit" { "limit" } else { "open" }.to_owned()),
-                key,
-                // H36: a stuck state is worked out, never reported, so
-                // every view says "Probably stuck", as the rail does.
-                facts: NoticeFacts {
-                    probably: worked_out(kind).then_some(true),
-                    ..NoticeFacts::default()
+                    project: project(row.project_id.as_ref()),
+                    target: NoticeTarget {
+                        session_id: Some(row.id.clone()),
+                        project_id: row.project_id.clone(),
+                        ..NoticeTarget::default()
+                    },
+                    action: Some(if kind == need::LIMIT { "limit" } else { "open" }.to_owned()),
+                    key,
+                    // H36: a stuck state is worked out, never reported, so
+                    // every view says "Probably stuck", as the rail does.
+                    facts: NoticeFacts {
+                        probably: need::worked_out(kind).then_some(true),
+                        ..NoticeFacts::default()
+                    },
                 },
             });
         }
@@ -474,42 +515,54 @@ pub fn work_out(sources: &NeedSources) -> (Vec<NeedInput>, OpenNowInput) {
         {
             continue;
         }
-        let key = format!("c:{}/{}", c.account_id, c.id);
+        let key = need::conversation_key(&c.account_id, &c.id);
         let place = c.places.first();
-        if let Some(kind) = conversation_kind(c, sources.seen.get(&key).copied()) {
+        let stuck = sources
+            .stuck
+            .contains(&crate::features::sessions::seen::key_of(c));
+        if let Some(kind) =
+            need::of_conversation(c, stuck, sources.seen.get(&key).copied(), sources.now_ms)
+        {
             let profile =
                 place.and_then(|place| place.profile.clone().or_else(|| place.instance.clone()));
             // H37: an ask AI Juggler inferred (from the transcript's tail,
-            // AJ-E2107), not one its tool reported, says so everywhere.
-            let probably = kind == "asks" && c.probably;
+            // AJ-E2107), not one its tool reported, says so everywhere;
+            // H36: so does a stuck one.
+            let probably = (kind == need::ASKS && c.probably) || need::worked_out(kind);
             let name = conversation_name(c, sources.now_ms);
-            needs.push(NeedInput {
-                kind: kind.to_owned(),
-                title: if probably {
-                    format!("“{name}” probably needs your reply")
-                } else {
-                    quoted(kind, &name)
-                },
-                detail: join([
-                    project(c.project_id.as_ref()).or_else(|| folder(c.cwd.as_deref())),
-                    place.map(|place| place.app.clone()),
-                    profile.clone(),
-                    Some(c.account_label.clone()).filter(|label| Some(label) != profile.as_ref()),
-                ]),
-                project_id: c.project_id.clone(),
-                project: project(c.project_id.as_ref()),
-                target: NoticeTarget {
-                    conversation_id: Some(c.id.clone()),
-                    account_id: Some(c.account_id.clone()),
+            sessions.push(SessionNeed {
+                account: Some(c.account_id.clone()),
+                account_label: c.account_label.clone(),
+                name: name.clone(),
+                need: NeedInput {
+                    kind: kind.to_owned(),
+                    title: if probably && kind == need::ASKS {
+                        format!("“{name}” probably needs your reply")
+                    } else {
+                        quoted(kind, &name)
+                    },
+                    detail: join([
+                        project(c.project_id.as_ref()).or_else(|| folder(c.cwd.as_deref())),
+                        place.map(|place| place.app.clone()),
+                        profile.clone(),
+                        Some(c.account_label.clone())
+                            .filter(|label| Some(label) != profile.as_ref()),
+                    ]),
                     project_id: c.project_id.clone(),
-                    ..NoticeTarget::default()
-                },
-                action: Some("open".to_owned()),
-                key,
-                // H37: as the rail says it ("Probably asks you").
-                facts: NoticeFacts {
-                    probably: probably.then_some(true),
-                    ..NoticeFacts::default()
+                    project: project(c.project_id.as_ref()),
+                    target: NoticeTarget {
+                        conversation_id: Some(c.id.clone()),
+                        account_id: Some(c.account_id.clone()),
+                        project_id: c.project_id.clone(),
+                        ..NoticeTarget::default()
+                    },
+                    action: Some("open".to_owned()),
+                    key,
+                    // H37: as the rail says it ("Probably asks you").
+                    facts: NoticeFacts {
+                        probably: probably.then_some(true),
+                        ..NoticeFacts::default()
+                    },
                 },
             });
         }
@@ -522,6 +575,7 @@ pub fn work_out(sources: &NeedSources) -> (Vec<NeedInput>, OpenNowInput) {
                 .or_default() += 1;
         }
     }
+    needs.extend(by_account(&sessions));
     let signing_in: Vec<&AccountInfo> = sources
         .accounts
         .iter()
@@ -794,6 +848,11 @@ impl KeptRows {
 /// AJ-E805 (round 4): the whole read ran every 5 s, 3 ms with nothing
 /// changed, the largest part of Needs you's CPU.
 pub fn session_rows(state: &Arc<AppState>, now: i64) -> Vec<InstanceInfo> {
+    read_session_rows(state, now).unwrap_or_default()
+}
+
+/// [`session_rows`]; `None` when they couldn't be read.
+fn read_session_rows(state: &Arc<AppState>, now: i64) -> Option<Vec<InstanceInfo>> {
     let events = state.relations.snapshot();
     let stored = crate::features::relations::stored_now(state).ok();
     let read = || {
@@ -819,7 +878,6 @@ pub fn session_rows(state: &Arc<AppState>, now: i64) -> Vec<InstanceInfo> {
         .notifier
         .session_rows(|kept| kept.fresh(&events, stored.as_ref(), now), read)
         .and_then(|rows| crate::features::sessions::list::joined(state, rows).ok())
-        .unwrap_or_default()
 }
 
 /// 0.5.5 J25: what was left behind, counted: "37 processes left behind".
@@ -844,16 +902,58 @@ pub fn left_behind_detail(paused_sessions: u32) -> String {
     }
 }
 
+/// What the tick reads that can fail on its own; `None` where it couldn't.
+pub(crate) struct Reads {
+    /// AI Juggler's sessions.
+    pub sessions: Option<Vec<InstanceInfo>>,
+    /// The look at the other apps' sessions.
+    pub conversations: Option<Vec<ConversationInfo>>,
+    /// The no-output rule's verdicts.
+    pub stuck: Option<HashSet<String>>,
+}
+
 /// Reads the sources now (the storage lock is held only to read).
 pub(crate) fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
+    let reads = Reads {
+        sessions: read_session_rows(state, now),
+        conversations: crate::features::conversations::commands::working_impl(state, now).ok(),
+        stuck: crate::features::sessions::attention::stuck_verdicts(state),
+    };
+    sources_from(state, now, reads)
+}
+
+/// [`read_sources`] from what was read. A source that failed stands as it
+/// was last read ([`LastReads`]), and every other one updates, so a new
+/// need elsewhere still shows. A source never read yet keeps its own
+/// stored lines; only storage or AI Juggler's sessions unread keep the
+/// whole list. On a whole read the seen marks past their cap are trimmed
+/// here, never one that still holds a need back ([`need::trim_marks`]).
+pub(crate) fn sources_from(state: &Arc<AppState>, now: i64, reads: Reads) -> NeedSources {
     let clock = state.notifier.clock();
     // Read before storage is locked (the book loads from storage).
     let through_app = crate::features::places::handoff::folders_signed_in_through_apps(state);
+    let (conversations, stuck) = state.notifier.last_reads(|last| {
+        (
+            last.conversations(reads.conversations),
+            last.stuck(reads.stuck),
+        )
+    });
+    let unread = reads.sessions.is_none();
+    let (others_unread, stuck_unread) = (conversations.is_none(), stuck.is_none());
+    let (sessions, conversations, stuck) = (
+        reads.sessions,
+        conversations.unwrap_or_default(),
+        stuck.unwrap_or_default(),
+    );
     let mut sources = NeedSources {
         through_app,
-        sessions: session_rows(state, now),
-        conversations: crate::features::conversations::commands::working_impl(state, now)
-            .unwrap_or_default(),
+        sessions: sessions.unwrap_or_default(),
+        conversations,
+        stuck,
+        unread,
+        others_unread,
+        stuck_unread,
+        restarting: crate::features::sessions::restart::restarting(state),
         accounts: state.notifier.sign_ins(now, SIGN_INS_FRESH_MS, || {
             crate::features::account::accounts_info(state).unwrap_or_default()
         }),
@@ -898,21 +998,15 @@ pub(crate) fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
         // 0.5.11: forgotten by the Projects screen's rule (a project
         // worked in since shows again, its needs with it).
         sources.forgotten = shown::forgotten_projects(&storage);
-        let settings = storage.app_settings();
-        sources.seen = settings
-            .get(SEEN_KEY)
-            .ok()
-            .flatten()
-            .and_then(|raw| serde_json::from_str::<HashMap<String, f64>>(&raw).ok())
-            .map(|marks| {
-                #[allow(clippy::cast_possible_truncation)] // epoch ms
-                marks
-                    .into_iter()
-                    .map(|(key, at)| (key, at as i64))
-                    .collect()
-            })
-            .unwrap_or_default();
+        sources.seen = need::seen_marks(&storage);
+        // Only on a whole read: a look whose session wasn't read can't be
+        // seen to hold its need back.
+        if !(sources.unread || sources.others_unread || sources.stuck_unread) {
+            need::trim_marks(&storage, &sources.seen, &kept::held_marks(&sources));
+        }
         sources.hidden_apps = hidden_apps(&storage);
+    } else {
+        sources.unread = true;
     }
     sources
 }
@@ -958,6 +1052,7 @@ pub fn refresh_from(state: &Arc<AppState>, sources: &NeedSources, now: i64) -> b
         };
         let ended = storage.notices().end_snoozes(now).unwrap_or(0);
         let (needs, open) = work_out(sources);
+        let needs = kept::with_stored(&storage, needs, sources);
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         for need in &needs {
             // H33: a level change alone (tight to under pressure) syncs too.
@@ -978,13 +1073,17 @@ pub fn refresh_from(state: &Arc<AppState>, sources: &NeedSources, now: i64) -> b
             (&app.app, app.count).hash(&mut hasher);
         }
         let signature = hasher.finish();
-        let same = state.notifier.needs_signature(signature);
+        // A read that failed never says nothing needs the user: the list
+        // stands as it was until a read succeeds.
+        let same = sources.unread || state.notifier.needs_signature(signature);
         if !same {
             let _ = centre::sync_needs(&storage, &needs, now);
         }
         (!same || ended > 0, open)
     };
-    state.notifier.set_open_now(open);
+    if !sources.unread {
+        state.notifier.set_open_now(open);
+    }
     if changed {
         super::changed(state);
     }

@@ -62,12 +62,24 @@ function railWord(row: InstanceInfo, need: "limit" | "resume" | null): string {
 }
 
 describe("past its reset, nothing says it is at its limit", () => {
-  it("one that stopped at its limit reads Room again in its header, the rail and Needs you", () => {
-    expect(header(own())).toBe("Limit reached · 10 min");
-    expect(header(reset)).toBe("Room again · 4 min");
-    expect(sessionState(reset).word).toBe("Room again");
-    expect(railWord(reset, "resume")).toBe("Room again");
-    for (const said of [header(reset), sessionState(reset).word, railWord(reset, "resume")]) expect(said).not.toMatch(/limit reached/i);
+  it("one open at its limit reads Room again in its header, the rail and Needs you once its limit resets", () => {
+    const atLimit = own({ attention: { rule: "limit_hit", inputs: [], since_ms: NOW - 10 * MIN } });
+    expect(header(atLimit)).toBe("Limit reached · 10 min");
+    // Open, its limit reset since (`limits::ROOM_RULE`): it runs, room again.
+    const room = own({ status: "running", needs_attention: "limit_reset", attention: { rule: "limit_room", inputs: ["its limit has reset"], since_ms: NOW - 4 * MIN } });
+    expect(header(room)).toBe("Room again · 4 min");
+    expect(sessionState(room).word).toBe("Room again");
+    expect(railWord(room, "resume")).toBe("Room again");
+    for (const said of [header(room), sessionState(room).word, railWord(room, "resume")]) expect(said).not.toMatch(/limit reached/i);
+  });
+
+  it("one that ended at its limit is paused, before its reset and after, never Limit reached", () => {
+    expect(header(own())).toBe("Paused: out of usage");
+    // (Its words name the reset by the wall clock, which this file doesn't pin.)
+    for (const said of [header(reset), railWord(reset, null)]) {
+      expect(said).toMatch(/^Paused: out of usage, (reset since|resets )/);
+    }
+    expect(reset.need).toBeUndefined();
   });
 
   it("its page offers the way on a parked one has: Resume the same conversation", async () => {

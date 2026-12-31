@@ -33,9 +33,11 @@ const headless = (row: Pick<ConversationInfo, "background">): boolean => Object.
 /** The `open` the backend serves for a row. A stored session: its
  * status, whether it is parked, whether its tool says it ended. A
  * conversation-index session: live, and headless. */
-export function servedOpen(row: Pick<InstanceInfo, "status" | "parked" | "runtime"> | Pick<ConversationInfo, "live" | "background">): boolean {
+export function servedOpen(row: Pick<InstanceInfo, "status" | "parked" | "runtime"> & Partial<Pick<InstanceInfo, "attention">> | Pick<ConversationInfo, "live" | "background">): boolean {
   if ("live" in row) return only(table.open.conversations, { live: row.live, background: headless(row) }).open;
-  return only(table.open.sessions, { status: row.status, parked: row.parked != null, ended: row.runtime?.state === "ended" }).open;
+  // Ended at its limit (before its reset or after) is ended too: closed.
+  const closed = row.status === "quota_blocked" && (row.attention?.rule === "quota_exit" || row.attention?.rule === "limit_reset");
+  return only(table.open.sessions, { status: row.status, parked: row.parked != null, ended: row.runtime?.state === "ended" || closed }).open;
 }
 
 /** Why the backend doesn't list a stored session (undefined: it does):

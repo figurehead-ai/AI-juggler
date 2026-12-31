@@ -163,4 +163,17 @@ open: boolean,
  * (`sessions::shown::conversation_unlisted`: its app's sessions are
  * turned off in Settings); absent when they do.
  */
-unlisted?: string, };
+unlisted?: string, 
+/**
+ * What it needs of the user, by the one rule every session is read
+ * by (`sessions::need`): `asks` | `stuck` | `limit` | `resume` |
+ * `review`; absent when nothing, and always when it's closed. Every
+ * view reads it, never works it out.
+ */
+need?: string, 
+/**
+ * How it ended, when that's known: `closed_mid_turn`, it closed while
+ * a turn ran (its last look saw it working or asking); absent when
+ * it's open or closed between turns.
+ */
+ended_how?: string, };

@@ -5,6 +5,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { useNavigation } from "./use-navigation";
+import { resetSeen, useSeen } from "../lib/seen";
 
 // The hook reads the cleanup count and the paired Macs; unmounted here, a
 // late answer can't set state after the file's jsdom is gone (CI's
@@ -51,4 +52,13 @@ it("0.4.2: a link's view (Accounts' Out filter) is kept by its id while its scre
   expect(result.current.landing).toEqual({ id: "cleanup", filter: "attention" });
   act(() => result.current.setGlobal("usage"));
   expect(result.current.landing).toBeNull();
+});
+
+it("opening a session's page is looking at it: its seen mark, which ends its Room again or its failure in Needs you", () => {
+  resetSeen();
+  const { result } = renderHook(() => useNavigation());
+  const before = Date.now();
+  act(() => result.current.selectSession("s-broke"));
+  const { result: seen } = renderHook(() => useSeen());
+  expect(seen.current["s:s-broke"]).toBeGreaterThanOrEqual(before);
 });

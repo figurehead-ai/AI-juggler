@@ -73,12 +73,19 @@ export function useBackendNeeds(): BackendNeeds {
     const rows = withoutArchived(awake, archived);
     const byKey = new Map<string, Need>();
     const probably = new Set<string>();
+    const grouped = new Set<string>();
     for (const row of rows) {
       if (!SESSION_KINDS.has(row.kind)) continue;
-      byKey.set(row.subject, row.kind as Need);
-      if (row.facts.probably === true) probably.add(row.subject);
+      // One line for a few sessions with one cause (their account's limit):
+      // each session's row is marked by it, and the line stands for them.
+      const members = row.target.sessions ?? [];
+      for (const key of members.length > 0 ? members : [row.subject]) {
+        byKey.set(key, row.kind as Need);
+        if (row.facts.probably === true) probably.add(key);
+      }
+      for (const key of members) grouped.add(key);
     }
-    const needOf: NeedsOf = Object.assign(byKey, { probably });
+    const needOf: NeedsOf = Object.assign(byKey, { probably, grouped });
     // D-117: only what waits on you or broke (L2, L3) counts, never a note.
     // NY1 (rc3a): the count is the rows' (the bell said 1 over its own
     // "You're all caught up"); the summary's only before the list answers,
@@ -114,7 +121,9 @@ export function homeNeedsOf(rows: NoticeInfo[], items: RailItem[], accounts: Acc
       // still needs you, as the bell counts it: the notice's own words,
       // opened by its ids.
       const ids = row.target.account_id && row.target.conversation_id ? { accountId: row.target.account_id, id: row.target.conversation_id } : undefined;
-      out.push({ key: row.subject, kind, title: row.title, detail: row.detail, severe: kind !== "session", sessionId: row.target.session_id ?? undefined, conversationIds: row.target.session_id ? undefined : ids, since: row.created_ms, level, need: row.kind });
+      // A few sessions with one cause are one line, on their account.
+      const account = row.target.sessions?.length && row.target.account_id ? accounts.find((entry) => entry.id === row.target.account_id) : undefined;
+      out.push({ key: row.subject, kind, title: row.title, detail: row.detail, severe: kind !== "session", sessionId: row.target.session_id ?? undefined, conversationIds: row.target.session_id ? undefined : ids, since: row.created_ms, level, need: row.kind, ...(account ? { account } : {}) });
       continue;
     }
     const account = row.target.account_id ? accounts.find((entry) => entry.id === row.target.account_id) : undefined;

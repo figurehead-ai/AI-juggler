@@ -239,13 +239,21 @@ pub struct BotRowInfo {
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
     pub noticed: bool,
-    /// 0.5.2 G18: a session that needs the user now, by D-117's one rule
-    /// (Home's Needs you, `notifications::needs::session_kind`):
-    /// it asks, may be stuck, hit its limit or stopped with an error. Read
-    /// by the look-up and the answer's check; never sent or kept.
+    /// 0.5.2 G18: what a session needs of the user now, its row's own
+    /// need (`sessions::need`, the one rule Needs you, the bell and the
+    /// count read): it asks, may be stuck, hit its limit, has room again,
+    /// stopped with an error, or finished work to review; a task's by
+    /// Home's rule. Read by the look-up, the needs part and the answer's
+    /// check; never sent or kept.
     #[serde(skip)]
     #[ts(skip)]
     pub need: Option<&'static str>,
+    /// An ask worked out from the session's transcript rather than told
+    /// by its app (its row's `probably`): Needs you says it "probably
+    /// needs your reply", and so does Bot. Never sent or kept.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub probably: bool,
     /// AJ-E3829: an Account's every tracked window (five-hour, weekly),
     /// each with its use and reset, for the usage reading
     /// ([`super::usage`]); never sent or kept.

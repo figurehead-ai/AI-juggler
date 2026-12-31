@@ -7,14 +7,13 @@ import type { ReactNode } from "react";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import {
   ageSummary,
-  attentionBadge,
-  attentionSuffix,
   attentionTooltip,
   gitWords,
   isActiveStatus,
   providerMark,
   tokenSummary,
 } from "./indicator";
+import { attentionBadge, attentionSuffix } from "./attention-badge";
 import { quotaTierTag } from "./primitives";
 import { sessionState } from "../lib/rail-items";
 import { subagentsRunning } from "../lib/subagents";

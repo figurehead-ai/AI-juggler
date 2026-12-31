@@ -20,6 +20,7 @@ import { focusRailSearch } from "../lib/rail-view";
 import { showTasksHeldBy } from "../lib/tasks-holder";
 import { useWindowTitle } from "../lib/window-title";
 import { useBackendNeeds } from "../lib/needs-you";
+import { useLookingAt } from "../lib/seen";
 import { providerDisplayName } from "../lib/providers";
 import { holdStop, stopOf } from "../lib/stop";
 import { useWindowFolderDrop } from "../lib/use-folder-drop";
@@ -83,6 +84,8 @@ export function useShell() {
         : null,
     [selection, sessions],
   );
+  // A session's page open in front is looking at it (`useLookingAt`).
+  useLookingAt(global === null && selectedSession ? `s:${selectedSession.id}` : null, selectedSession?.need, selectedSession?.attention?.since_ms ?? selectedSession?.last_activity_ms);
   const selectedProject = useMemo(
     () =>
       selection.kind === "project"

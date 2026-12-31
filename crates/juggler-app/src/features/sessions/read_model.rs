@@ -184,6 +184,8 @@ fn needs_attention_of(status: SessionStatus, rule: Option<&str>) -> Option<Needs
         SessionStatus::QuotaBlocked if rule == Some(super::limits::RESET_RULE) => {
             Some(NeedsAttention::LimitReset)
         }
+        // Open, and its limit reset since it stopped there: room again.
+        status if super::limits::has_room(status, rule) => Some(NeedsAttention::LimitReset),
         SessionStatus::QuotaBlocked => Some(NeedsAttention::QuotaBlocked),
         SessionStatus::Failed => Some(NeedsAttention::Failed),
         SessionStatus::Starting
@@ -626,9 +628,10 @@ fn session_info_of(joins: &mut RowJoins<'_>, record: &SessionRecord) -> Instance
         ending: ending_of(&joins.endings, record),
         continues: joins.continues(&record.id),
         went_on_in: joins.went_on.remove(id),
-        // 0.5.11: `sessions::shown::stamp_sessions` says both, last.
+        // 0.5.11: `sessions::shown::stamp_sessions` says these, last.
         open: false,
         unlisted: None,
+        need: None,
     }
 }
 

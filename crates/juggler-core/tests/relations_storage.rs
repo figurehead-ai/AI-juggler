@@ -271,6 +271,46 @@ fn a_stamp_moves_only_when_what_decides_a_relation_changes() {
     assert_eq!(stamps().projects, before.projects + 1);
 }
 
+/// A session that ends at its limit keeps its status: its limit mark says
+/// it is closed, so the sessions' stamp moves with the mark's rule (and
+/// only with it), and its facet carries the rule.
+#[test]
+fn the_sessions_stamp_moves_with_a_limit_mark() {
+    let dir = tempfile::tempdir().unwrap();
+    let storage = Storage::open(&dir.path().join("juggler.sqlite")).unwrap();
+    seeded(&storage);
+    let stamps = || storage.relations().stamps().unwrap().sessions;
+    let mark = |rule: &str, since_ms: i64| juggler_core::model::AttentionReason {
+        rule: rule.to_owned(),
+        inputs: vec![],
+        since_ms,
+    };
+    let mut record = storage.sessions().get(&SessionId::new("s-0")).unwrap();
+    record.status = SessionStatus::QuotaBlocked;
+    record.attention = Some(mark("limit_hit", 1));
+    storage.sessions().update(&record).unwrap();
+    let at_limit = stamps();
+    // Ended there: the same status, another rule.
+    record.attention = Some(mark("quota_exit", 1));
+    storage.sessions().update(&record).unwrap();
+    assert_eq!(stamps(), at_limit + 1);
+    let facet = |id: &str| {
+        storage
+            .relations()
+            .session_facets()
+            .unwrap()
+            .into_iter()
+            .find(|facet| facet.id == id)
+            .unwrap()
+    };
+    assert_eq!(facet("s-0").rule.as_deref(), Some("quota_exit"));
+    assert_eq!(facet("s-1").rule, None);
+    // The same rule from a later moment: no relation changed.
+    record.attention = Some(mark("quota_exit", 2));
+    storage.sessions().update(&record).unwrap();
+    assert_eq!(stamps(), at_limit + 1);
+}
+
 #[test]
 fn the_pools_stamp_moves_when_a_session_changes_pool() {
     let dir = tempfile::tempdir().unwrap();

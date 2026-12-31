@@ -4,11 +4,10 @@
  */
 import { useId } from "react";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import { attentionBadge, attentionSuffix } from "./attention-badge";
 import {
   ChildBadges,
   GitBadge,
-  attentionBadge,
-  attentionSuffix,
   attentionTooltip,
   providerMark,
   rememberResourceSample,

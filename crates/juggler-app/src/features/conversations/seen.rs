@@ -203,8 +203,20 @@ pub fn tell(state: &Arc<AppState>, mut changes: Vec<Moved>, at_ms: i64) {
         let events = moved.events;
         // How it closed, for the processes it leaves (Tier 1 tidies only
         // what a session left that closed between turns).
+        // Kept too, so its ended row says it closed during a turn, after a
+        // restart as well; opened again, it's open.
         if let Some(between_turns) = moved.closed_between_turns {
             state.processes.closed(&tool, &id, between_turns, at_ms);
+            if let Ok(storage) = crate::commands::lock_storage_arc(state) {
+                let _ = storage
+                    .sightings()
+                    .closed(&account, &id, !between_turns, at_ms);
+            }
+        }
+        if events.contains(&Observed::Started)
+            && let Ok(storage) = crate::commands::lock_storage_arc(state)
+        {
+            let _ = storage.sightings().opened(&account, &id);
         }
         let live = state.conversations.live_entry(&account, &tool, &id);
         // 0.5.7: a switch's original handed over while open rests once it

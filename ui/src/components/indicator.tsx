@@ -2,7 +2,6 @@
 import { toolMarkIcon } from "./ToolMark";
 import { toolSpec } from "../lib/tools";
 import { compactCount } from "../lib/compact";
-import { resetsWords } from "../lib/time-words";
 import type { ReactNode } from "react";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
@@ -146,46 +145,6 @@ export function waitingFor(
 ): string | null {
   if (lastActivityMs === null) return null;
   return `wait ${formatDuration(Math.max(0, nowMs - lastActivityMs))}`;
-}
-
-/**
- * I-10 needs-attention badge. For the attention states the badge IS the
- * line-1 state indicator (icon + text + colour — the chip contract still
- * holds); `null` renders the plain I-04 chip instead. Exact copy:
- * the rail's words: `Asks you`, `Probably stuck`, `Limit reached`.
- */
-export function attentionBadge(
-  session: InstanceInfo,
-): { text: string; tone: StateChipTone } | null {
-  switch (session.needs_attention) {
-    case "waiting_user":
-      return { text: asksWord(false), tone: "warning" };
-    case "stuck":
-      return { text: stuckWord(true), tone: "warning" };
-    case "quota_blocked":
-      return { text: "Limit reached", tone: "danger" };
-    // AJ-E2312 1: its limit has reset; it waits to be resumed.
-    case "limit_reset":
-      return { text: "Room again", tone: "warning" };
-    case "failed":
-      return { text: "Stopped with an error", tone: "danger" };
-    default:
-      return null;
-  }
-}
-
-/** I-10 badge suffix: waiting duration or reset countdown, when known. */
-export function attentionSuffix(
-  session: InstanceInfo,
-  nowMs: number = Date.now(),
-): string | null {
-  if (session.needs_attention === "waiting_user") {
-    return waitingFor(session.last_activity_ms, nowMs);
-  }
-  if (session.needs_attention === "quota_blocked" && session.quota?.resets_at_ms != null) {
-    return resetsWords(session.quota.resets_at_ms, nowMs);
-  }
-  return null;
 }
 
 // --- I-07 sparkline history (honest: measured samples only) ------------------
@@ -422,7 +381,8 @@ export function AttentionAnnouncer({ sessions }: { sessions: InstanceInfo[] }) {
   const previous = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const current = new Set(sessions.filter((row) => row.attention !== null).map((row) => row.id));
+    // Needs you as the backend serves it (`sessions::need`), never worked out here.
+    const current = new Set(sessions.filter((row) => row.need != null).map((row) => row.id));
     const labelOf = (id: string) =>
       sessions.find((row) => row.id === id)?.account_label ?? "A session";
     const fresh = [...current].filter((id) => !previous.current.has(id));

@@ -188,6 +188,10 @@ pub fn row_line(handle: &str, row: &Row, now_ms: i64, offset_hours: i64) -> Stri
     if let Some(state) = row.state {
         let _ = write!(line, ", {}", state_words(state));
     }
+    // A session's need its state doesn't say, in Needs you's words.
+    if let Some(words) = crate::features::bot::written::need_unsaid(row) {
+        let _ = write!(line, ", {words}");
+    }
     // 0.5.6 (the coordinator's latency step): a record that needs the
     // user says so, so the model cites it without reading again. 0.5.7:
     // as a fact ("needs you"), not the section's name, which the bank's

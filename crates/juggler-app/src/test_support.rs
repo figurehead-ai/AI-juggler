@@ -158,6 +158,8 @@ pub(crate) fn conversation(id: &str) -> crate::features::conversations::dto::Con
         paused: None,
         open: false,
         unlisted: None,
+        need: None,
+        ended_how: None,
     }
 }
 

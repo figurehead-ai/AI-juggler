@@ -116,8 +116,10 @@ fn upgrading_from_messages_keeps_a_copy_and_everything_as_it_was() {
     // and v63 (the memory score's columns) and v64 (its one-off repair)
     // and v65 (the sessions' recent-first index, AJ-E822) and v66 (a
     // report's groups, briefings) and v67 (kept rows' attested session ids,
-    // AJ-E3015) came after E19's tables.
-    assert_eq!(Storage::schema_version(), 67);
+    // AJ-E3015) and v68 (the sessions in other apps that closed during a
+    // turn) and v69 (the relation stamp that moves with a limit mark) came
+    // after E19's tables.
+    assert_eq!(Storage::schema_version(), 69);
     let copies = pre_migration_copies(&db);
     assert_eq!(copies[0].0, 34);
     assert_eq!(tables(&copies[0].1), before);

@@ -106,9 +106,9 @@ export function rowWhen(item: RailItem, now: number): string {
  * say it ("Parked 3m", "Parked · ready"; AJ-E2312 1), given `now`. */
 export function rowState(item: RailItem, now?: number): { word: string; text: string; dot: string; level: AttentionLevel } {
   const level = itemLevel(item);
-  if (level >= 2) return { word: needWord(item), ...levelTone(level), level };
+  if (level >= 2) return { word: needWord(item, now), ...levelTone(level), level };
   const parked = item.session?.parked && now !== undefined ? parkedWords(item.session, now) : null;
-  return { word: parked?.chip ?? needWord(item), ...STATE_TONE[item.state], level };
+  return { word: parked?.chip ?? needWord(item, now), ...STATE_TONE[item.state], level };
 }
 
 export function StateMark({ item, level, dot }: { item: RailItem; level: AttentionLevel; dot: string }): JSX.Element | null {

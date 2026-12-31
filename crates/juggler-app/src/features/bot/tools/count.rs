@@ -696,7 +696,17 @@ pub fn needs_line(
 /// Account's window resetting then.
 fn need_words(row: &crate::features::bot::dto::BotRowInfo, now_ms: i64) -> (String, String) {
     use crate::features::bot::dto::{BotRowKind, BotState};
-    let (one, many) = match row.state {
+    use crate::features::bot::written;
+    // A session by its own need (Needs you's kinds), whatever its state.
+    let state = if row.kind == BotRowKind::Session {
+        if let Some((one, many)) = row.need.and_then(written::need_words_both) {
+            return (one.to_owned(), many.to_owned());
+        }
+        row.need.and_then(written::need_state).or(row.state)
+    } else {
+        row.state
+    };
+    let (one, many) = match state {
         Some(BotState::AsksYou) => ("is waiting on you", "are waiting on you"),
         Some(BotState::Stuck) => ("looks stuck", "look stuck"),
         Some(BotState::Limit) => match row.resets_at_ms.filter(|at| *at > now_ms) {
@@ -853,6 +863,63 @@ pub fn finished_counts(given: &str) -> Option<(u64, u64)> {
     Some((all, today))
 }
 
+/// Whether `row` asks the user: a session by its own need, any other
+/// record by its state.
+fn asks(row: &crate::features::bot::dto::BotRowInfo) -> bool {
+    use crate::features::bot::dto::{BotRowKind, BotState};
+    if row.kind == BotRowKind::Session {
+        row.need.and_then(crate::features::bot::written::need_state) == Some(BotState::AsksYou)
+    } else {
+        row.state == Some(BotState::AsksYou)
+    }
+}
+
+/// The needs line's sentences for the asking `row` (a `noun` named
+/// `title`, its handle in `cite`): what it asks, then how long it has
+/// waited.
+fn asking_said(
+    row: &crate::features::bot::dto::BotRowInfo,
+    noun: &str,
+    title: &str,
+    cite: &str,
+    now_ms: i64,
+) -> String {
+    // 0.5.11 (the 0.5.70 gate's dropped facts, devon 44 and maya 26: "how
+    // long has it waited" was in no request): how long it has waited, a
+    // sentence of its own after what it asks.
+    let waited = row
+        .at_ms
+        .filter(|at| *at <= now_ms)
+        .map_or(String::new(), |at| {
+            format!(
+                " It has waited since {} ({}).",
+                crate::features::bot::environment::time_words(at, now_ms),
+                crate::features::ai::world::resolve::age_words(now_ms, at)
+            )
+        });
+    row.quote.as_deref().map_or_else(
+        // Named as every other item is ("The session “e2e-flake” [r1] …"):
+        // the final bank, must 9 and 15, "The login-flow session [r4] asks"
+        // was the one item left out.
+        || {
+            let waits = if row.probably {
+                "probably needs your reply"
+            } else {
+                "is waiting on you"
+            };
+            format!("The {noun} \u{201c}{title}\u{201d}{cite} {waits}.")
+        },
+        |quote| {
+            let asks = if row.probably {
+                "probably asks"
+            } else {
+                "asks"
+            };
+            format!("The {noun} \u{201c}{title}\u{201d}{cite} {asks}: \u{201c}{quote}\u{201d}")
+        },
+    ) + &waited
+}
+
 /// The needs line of `needs`, each named record with its handle from
 /// `handles` (in the same order; a record past them is named without
 /// one) so an answer cites it without a read. 0.5.7: each state says its
@@ -866,7 +933,6 @@ pub fn needs_line_of(
     handles: &[String],
     now_ms: i64,
 ) -> String {
-    use crate::features::bot::dto::BotState;
     if needs.is_empty() {
         return "What needs you now (read by code, complete): nothing.".to_owned();
     }
@@ -885,39 +951,14 @@ pub fn needs_line_of(
         let name = row.title.split(" \u{b7} ").next().unwrap_or(&row.title);
         let title: String = name.chars().take(48).collect();
         let noun = kind_noun(row.kind);
-        if row.state == Some(BotState::AsksYou) {
+        if asks(row) {
             if told >= NEEDS_TOLD || asks_named >= NEEDS_NAMED {
                 asks_rest.push(noun);
                 continue;
             }
             told += 1;
             asks_named += 1;
-            // 0.5.11 (the 0.5.70 gate's dropped facts, devon 44 and maya
-            // 26: "how long has it waited" was in no request): how long it
-            // has waited, a sentence of its own after what it asks.
-            let waited = row
-                .at_ms
-                .filter(|at| *at <= now_ms)
-                .map_or(String::new(), |at| {
-                    format!(
-                        " It has waited since {} ({}).",
-                        crate::features::bot::environment::time_words(at, now_ms),
-                        crate::features::ai::world::resolve::age_words(now_ms, at)
-                    )
-                });
-            said.push(
-                row.quote.as_deref().map_or_else(
-                    // Named as every other item is ("The session “e2e-flake”
-                    // [r1] …"): the final bank, must 9 and 15, "The login-flow
-                    // session [r4] asks" was the one item left out.
-                    || format!("The {noun} \u{201c}{title}\u{201d}{cite} is waiting on you."),
-                    |quote| {
-                        format!(
-                            "The {noun} \u{201c}{title}\u{201d}{cite} asks: \u{201c}{quote}\u{201d}"
-                        )
-                    },
-                ) + &waited,
-            );
+            said.push(asking_said(row, noun, &title, &cite, now_ms));
             continue;
         }
         let (one, many) = need_words(row, now_ms);

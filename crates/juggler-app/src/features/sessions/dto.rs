@@ -193,6 +193,13 @@ pub struct InstanceInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub unlisted: Option<String>,
+    /// What it needs of the user, by the one rule every session is read
+    /// by (`sessions::need`): `asks` | `stuck` | `limit` | `resume` |
+    /// `failed`; absent when nothing. Every view reads it, never works it
+    /// out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub need: Option<String>,
 }
 
 /// SK-11: where a switch carried a session's conversation from.
@@ -330,8 +337,9 @@ pub enum NeedsAttention {
     Stuck,
     /// Rate-limit signature on exit.
     QuotaBlocked,
-    /// AJ-E2312 1: it ended at its limit, and that limit has reset since
-    /// (`limits::RESET_RULE`): it waits to be resumed, never "Limit
+    /// AJ-E2312 1: it stopped at its limit, and that limit has reset since:
+    /// it ended there (`limits::RESET_RULE`) and can be resumed, or it
+    /// stayed open (`limits::ROOM_RULE`) and has room again; never "Limit
     /// reached" again.
     LimitReset,
     /// Non-zero, non-user exit.

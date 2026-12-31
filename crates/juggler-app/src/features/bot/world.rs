@@ -206,6 +206,7 @@ pub(crate) fn empty_row(kind: BotRowKind, id: String, title: String) -> BotRowIn
         memory_key: None,
         noticed: false,
         need: None,
+        probably: false,
         windows: Vec::new(),
         used_note: None,
         sign_in: None,
@@ -251,9 +252,13 @@ pub fn session_row<S: BuildHasher>(
 ) -> BotRowInfo {
     let raw = crate::features::notifications::needs::session_name(row, now_ms);
     let (title, name_hidden) = guarded_into(&raw, removed);
-    // G18: D-117's one rule, Home's Needs you: what it needs names its
-    // state ("may be stuck" while its status still reads running).
-    let need = crate::features::notifications::needs::session_kind(row);
+    // G18: D-117's one rule, Home's Needs you: the row's own need (seen
+    // marks and the restarter's try counted) names its state ("may be
+    // stuck" while its status still reads running).
+    let need = row
+        .need
+        .as_deref()
+        .and_then(crate::features::sessions::need::kind);
     let status = session_state(&row.status);
     // 0.5.2 G45 (G34's rule): while it runs, the state its tool itself
     // reports (its hooks, its protocol), as the rail reads it: an idle
@@ -263,14 +268,12 @@ pub fn session_row<S: BuildHasher>(
         .as_ref()
         .and_then(|runtime| runtime.state.as_deref())
         .filter(|_| status == Some(BotState::Working));
-    let state = match need {
-        Some("asks") => Some(BotState::AsksYou),
-        Some("stuck") => Some(BotState::Stuck),
-        Some("limit") => Some(BotState::Limit),
-        Some("failed") => Some(BotState::Failed),
+    let said = need.and_then(super::written::need_state);
+    let state = match said {
+        Some(state) => Some(state),
         // 0.5.2 G73: the rail's rule (`sessionItem`): its tool's own word
         // while it runs, a turn that ended Idle, an ask Asks you.
-        _ => match exact {
+        None => match exact {
             Some("idle" | "done_review") => Some(BotState::Idle),
             Some("asks_you") => Some(BotState::AsksYou),
             Some("working") => Some(BotState::Working),
@@ -282,8 +285,11 @@ pub fn session_row<S: BuildHasher>(
     // (`sessions::shown::session_open`): a parked session is Parked, never
     // open (it waits for its limit's reset), and one that rule calls
     // closed is in no open state of Bot's.
+    // A state its need says stands: Needs you shows it so.
     let state = if row.parked.is_some() {
         Some(BotState::Parked)
+    } else if said.is_some() {
+        said
     } else {
         state.map(|s| {
             if super::check::OPEN.contains(&s) && !shown::session_open(row) {
@@ -446,9 +452,10 @@ pub fn session_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
 /// 0.5.2 G45 (RW1 W3): a conversation-index session (`sessions::seen`:
 /// one started in the user's own terminal, a Codex thread, a Claude app's
 /// session), by its key where a session id goes, named and in the state
-/// its rail row says: open, working, idle or asking (its need, Home's
-/// Needs you: an ask); a live headless run, running in the background;
-/// closed, ended (how isn't known).
+/// its rail row says: open, working, idle or asking; a live headless run,
+/// running in the background; closed, ended (how isn't known). Its need
+/// is its row's own (`sessions::need`, Needs you's one rule), and names
+/// its state where it says one: asks, stuck, at its limit, failed.
 #[must_use]
 pub fn outside_row<S: BuildHasher>(
     row: &crate::features::conversations::dto::ConversationInfo,
@@ -459,9 +466,15 @@ pub fn outside_row<S: BuildHasher>(
     use crate::features::sessions::seen;
     let raw = crate::features::notifications::needs::conversation_name(row, now_ms);
     let (title, name_hidden) = guarded_into(&raw, removed);
+    let need = row
+        .need
+        .as_deref()
+        .and_then(crate::features::sessions::need::kind);
     // 0.5.11: a live headless run is running in the background: not
     // open, and never ended while its process runs.
-    let state = if shown::conversation_open(row) {
+    let state = if let Some(state) = need.and_then(super::written::need_state) {
+        state
+    } else if shown::conversation_open(row) {
         match row.state.as_deref() {
             Some("working") => BotState::Working,
             Some("asks_you") => BotState::AsksYou,
@@ -475,7 +488,14 @@ pub fn outside_row<S: BuildHasher>(
     BotRowInfo {
         name_hidden,
         state: Some(state),
-        need: (state == BotState::AsksYou).then_some("asks"),
+        need,
+        probably: need == Some(crate::features::sessions::need::ASKS) && row.probably,
+        // At its limit, back when the stop it ended on says.
+        resets_at_ms: row
+            .paused
+            .as_ref()
+            .and_then(|paused| paused.resets_at_ms)
+            .filter(|_| need == Some(crate::features::sessions::need::LIMIT)),
         at_ms: row.last_activity_ms.or(row.started_ms),
         started_ms: row.started_ms,
         provider: Some(row.tool.clone()),
@@ -590,7 +610,10 @@ fn pool_rows<S: BuildHasher>(
 /// newest. The first read after a start reads the tools' files itself,
 /// unless the background pass already is. Takes the storage lock for a
 /// moment; the caller holds none.
-fn all_listed(state: &Arc<AppState>) -> Vec<crate::features::conversations::dto::ConversationInfo> {
+fn all_listed(
+    state: &Arc<AppState>,
+    now_ms: i64,
+) -> Vec<crate::features::conversations::dto::ConversationInfo> {
     use crate::features::sessions::seen;
     let _ = crate::features::conversations::read_if_cold(state);
     let mut rows: Vec<_> = crate::features::conversations::commands::list_indexed(state)
@@ -604,6 +627,11 @@ fn all_listed(state: &Arc<AppState>) -> Vec<crate::features::conversations::dto:
             std::cmp::Reverse(row.last_activity_ms.or(row.started_ms).unwrap_or(0)),
         )
     });
+    // The open ones (first) with the limit stop each ended on, and so
+    // their need, as the window's rows have it: a closed one needs
+    // nothing, so its transcript isn't read.
+    let open = rows.iter().take_while(|row| seen::open(row)).count();
+    crate::features::sessions::paused::attach(state, &mut rows[..open], now_ms);
     rows
 }
 
@@ -625,12 +653,15 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     // "working" by its stored status while the rail read it Idle.
     let rows = crate::features::runtime::described(state, rows);
     let rows = crate::features::conversations::titled(state, rows).unwrap_or_default();
+    // Each with its need by the one rule (seen marks, the restarter's
+    // try), as the window's rows have it.
+    let rows = crate::features::sessions::shown::stamp_sessions(state, rows);
     // 0.5.2 G45: and the sessions in the user's own apps (the window's
     // other list), read before the store's lock below. 0.5.7 (D-176): one
     // rule for every session: each one the Mac holds, as every stored one
     // is, never only this week's (the ones an AI Juggler session runs are
     // its row above).
-    let outside = all_listed(state);
+    let outside = all_listed(state, now_ms);
     // 0.5.2 G37: a task's need by Home's one rule (its Needs you:
     // a task in review, an agent's change or new session held for the
     // user), never Bot's own waiting states.
@@ -700,15 +731,21 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         .collect();
     mark_sign_ins(state, &mut accounts, &rows, now_ms);
     // 0.5.7 (P2, must 5 and 10: "billing-migration out until 3:10 PM"):
-    // a session out of usage is back when its Account's fullest window
-    // resets.
+    // a session out of usage is back when its record's window resets,
+    // else when its Account's fullest window does.
     for (session, row) in sessions.iter_mut().zip(&rows) {
         if session.state == Some(BotState::Limit) {
             session.resets_at_ms = row
-                .account_id
-                .as_deref()
-                .and_then(|id| accounts.iter().find(|a| a.folders.iter().any(|f| f == id)))
-                .and_then(|account| back_at(account, now_ms));
+                .quota
+                .as_ref()
+                .and_then(|quota| quota.resets_at_ms)
+                .filter(|at| *at > now_ms)
+                .or_else(|| {
+                    row.account_id
+                        .as_deref()
+                        .and_then(|id| accounts.iter().find(|a| a.folders.iter().any(|f| f == id)))
+                        .and_then(|account| back_at(account, now_ms))
+                });
         }
     }
     Ok(World {

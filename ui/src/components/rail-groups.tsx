@@ -8,7 +8,6 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { lastWorked } from "../lib/project-words";
 import { attentionLevel, brokenParts, brokenWord, type AttentionLevel } from "../lib/attention";
-import { needOfAttention } from "../lib/rail-items";
 import type { SectionId } from "../lib/rail-lines";
 
 const FOLDED_KEY = "aij.rail.folded";
@@ -110,7 +109,7 @@ export function FoldedNeeds({ rows, isNeed, onOpen }: { rows: InstanceInfo[]; is
   if (count === 0) return null;
   // D-117: one source of levels (a failure is broken, L3).
   const broken = rows.flatMap((row) => {
-    const need = isNeed(row) ? needOfAttention(row.needs_attention ?? row.status) : null;
+    const need = isNeed(row) ? (row.need ?? null) : null; // the backend's one need (`sessions::need`)
     return need && attentionLevel({ need }) === 3 ? [brokenWord(need)] : [];
   });
   const danger = broken.length > 0;

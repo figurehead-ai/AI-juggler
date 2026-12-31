@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePairedMacs } from "../lib/paired-macs";
 import { statsEvent } from "../lib/ipc/usage-stats";
 import { sessionTarget } from "../lib/ipc/conversations";
+import { markSessionSeen } from "../lib/seen";
 import { focusPageIfLost, globalId, useSettingsLinks, type GlobalId } from "../lib/nav";
 import { useCleanupCount } from "../lib/cleanup-count";
 import { emptyHistory, goBack, goForward, visit, type NavHistory } from "../lib/nav-history";
@@ -161,6 +162,8 @@ export function useNavigation() {
   }, []);
 
   const selectSession = useCallback((id: string) => {
+    // Opening its page is looking at it (the seen mark, AJ-E2107).
+    markSessionSeen(id);
     setGlobal(null);
     setSelection(sessionTarget(id));
   }, []);

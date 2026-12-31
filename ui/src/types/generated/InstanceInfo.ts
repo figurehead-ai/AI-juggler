@@ -266,4 +266,11 @@ open: boolean,
  * forgotten); absent when they do. The window reads it, never works
  * it out.
  */
-unlisted?: string, };
+unlisted?: string, 
+/**
+ * What it needs of the user, by the one rule every session is read
+ * by (`sessions::need`): `asks` | `stuck` | `limit` | `resume` |
+ * `failed`; absent when nothing. Every view reads it, never works it
+ * out.
+ */
+need?: string, };

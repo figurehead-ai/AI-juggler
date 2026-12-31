@@ -118,6 +118,19 @@ pub struct ConversationInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub unlisted: Option<String>,
+    /// What it needs of the user, by the one rule every session is read
+    /// by (`sessions::need`): `asks` | `stuck` | `limit` | `resume` |
+    /// `review`; absent when nothing, and always when it's closed. Every
+    /// view reads it, never works it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub need: Option<String>,
+    /// How it ended, when that's known: `closed_mid_turn`, it closed while
+    /// a turn ran (its last look saw it working or asking); absent when
+    /// it's open or closed between turns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ended_how: Option<String>,
 }
 
 impl ConversationInfo {

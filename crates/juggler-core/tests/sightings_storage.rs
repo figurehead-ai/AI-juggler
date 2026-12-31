@@ -133,3 +133,39 @@ fn a_reminder_lapses_and_keep_stays() {
     repo.clear_mark(1, 1, "boot-1").unwrap();
     assert_eq!(repo.marks("boot-1", 5_000).unwrap().len(), 1);
 }
+
+/// A session in another app that closed during a turn is kept so (its
+/// ended row says so after a restart); a close between turns or an open
+/// forgets it, and it's forgotten when sightings of its age are.
+#[test]
+fn a_close_during_a_turn_is_kept_until_it_opens_again() {
+    let storage = Storage::open_in_memory().unwrap();
+    let repo = storage.sightings();
+    let now = 100 * DAY;
+    repo.closed("acct-a", "conv-1", true, now).unwrap();
+    repo.closed("acct-a", "conv-2", true, now - 8 * DAY)
+        .unwrap();
+    repo.closed("acct-a", "conv-3", false, now).unwrap();
+    let mut kept = repo.closed_mid_turn().unwrap();
+    kept.sort();
+    assert_eq!(
+        kept,
+        [
+            ("acct-a".to_owned(), "conv-1".to_owned()),
+            ("acct-a".to_owned(), "conv-2".to_owned())
+        ]
+    );
+    repo.prune(now - SIGHTING_KEEP_MS, now).unwrap();
+    assert_eq!(
+        repo.closed_mid_turn().unwrap(),
+        [("acct-a".to_owned(), "conv-1".to_owned())]
+    );
+    repo.closed("acct-a", "conv-1", false, now + 1).unwrap();
+    assert!(
+        repo.closed_mid_turn().unwrap().is_empty(),
+        "closed between turns since"
+    );
+    repo.closed("acct-a", "conv-1", true, now + 2).unwrap();
+    repo.opened("acct-a", "conv-1").unwrap();
+    assert!(repo.closed_mid_turn().unwrap().is_empty(), "open again");
+}

@@ -66,7 +66,7 @@ pub fn working_impl(state: &Arc<AppState>, now_ms: i64) -> AppResult<Vec<Convers
         now_ms,
     );
     // 0.5.5 J25: a row stopped at a usage limit says it's paused.
-    crate::features::sessions::paused::attach(state, &mut rows);
+    crate::features::sessions::paused::attach(state, &mut rows, now_ms);
     Ok(rows)
 }
 
@@ -100,7 +100,7 @@ pub fn scoped_impl(
                     || live.contains(&(c.account_id.clone(), c.tool.clone(), c.summary.id.clone())))
         })?,
     )?;
-    crate::features::sessions::paused::attach(state, &mut rows);
+    crate::features::sessions::paused::attach(state, &mut rows, now_ms);
     Ok(rows)
 }
 
@@ -195,6 +195,7 @@ fn rows_of(
         sessions,
         names,
         homes,
+        closed_mid_turn,
     } = ListInputs::read(state)?;
     // One project lookup per folder: many conversations share one.
     let mut roots: HashMap<std::path::PathBuf, std::path::PathBuf> = HashMap::new();
@@ -271,6 +272,8 @@ fn rows_of(
                 paused: None, // 0.5.5 J25: the working set's rows only (`working_impl`)
                 open: false,
                 unlisted: None,
+                need: None,
+                ended_how: None,
             };
             let live = state.conversations.live_entry(
                 &conversation.account_id,
@@ -298,6 +301,10 @@ fn rows_of(
             info.app = Some(app);
             if let Some(entry) = &live {
                 with_live(&mut info, entry, &folders);
+            } else if closed_mid_turn
+                .contains(&(conversation.account_id.clone(), summary.id.clone()))
+            {
+                info.ended_how = Some("closed_mid_turn".to_owned());
             }
             named(&mut info, &names);
             info
@@ -306,6 +313,13 @@ fn rows_of(
     // 0.5.11: whether the rail lists it and whether it's open, by the one
     // rule (`sessions::shown`), once its live state is in.
     crate::features::sessions::shown::stamp_conversations(&mut rows, &hidden_apps);
+    // Its need, by the one rule (stamped again once a pause is in:
+    // `sessions::paused::attach`).
+    crate::features::sessions::need::stamp_conversations(
+        state,
+        &mut rows,
+        crate::commands::now_millis(),
+    );
     Ok(rows)
 }
 
@@ -337,6 +351,8 @@ struct ListInputs {
     /// name, as the cost table does, over its app's and its transcript's.
     names: HashMap<String, HashMap<String, String>>,
     homes: Vec<juggler_core::storage::WorktreeHome>,
+    /// The conversations that last closed during a turn, by (Account, id).
+    closed_mid_turn: std::collections::HashSet<(String, String)>,
 }
 
 /// The AI Juggler session a conversation's row is (`run`: the newest on
@@ -401,6 +417,7 @@ impl ListInputs {
             sessions,
             names,
             homes,
+            closed_mid_turn: storage.sightings().closed_mid_turn()?.into_iter().collect(),
         })
     }
 }

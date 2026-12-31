@@ -596,6 +596,8 @@ fn theirs(id: &str, app: &str, app_id: &str, state: Option<&str>) -> Conversatio
         paused: None,
         open: false,
         unlisted: None,
+        need: None,
+        ended_how: None,
     }
 }
 

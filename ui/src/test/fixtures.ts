@@ -10,6 +10,7 @@ import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import type { SubscriptionInfo } from "../types/generated/SubscriptionInfo";
 import { servedOpen } from "../preview/shown-table";
+import { servedNeed } from "../preview/need-table";
 
 /** 0.5.11: the `open` the backend serves for a test's row, from the one
  * table its rule is held to (`lib/fixtures/sessions-shown.json`, read by
@@ -17,10 +18,15 @@ import { servedOpen } from "../preview/shown-table";
  * reads `open` and never works it out. */
 export { servedOpen };
 
-/** `row` with the `open` the backend would serve for it (`servedOpen`),
- * unless the test named one. */
-export function served<T extends Parameters<typeof servedOpen>[0]>(row: T & { open?: boolean }): T & { open: boolean } {
-  return { ...row, open: row.open ?? servedOpen(row) };
+/** `row` with the `open` and `need` the backend would serve for it
+ * (`servedOpen`, `servedNeed`), unless the test named them. */
+export function served<T extends Parameters<typeof servedOpen>[0]>(row: T & { open?: boolean; need?: string | null }): T & { open: boolean } {
+  // A test's own `need` stands (null: none); else the backend's.
+  const need = row.need === undefined ? servedNeed(row) : (row.need ?? undefined);
+  const out = { ...row, open: row.open ?? servedOpen(row) };
+  if (need) out.need = need;
+  else delete out.need;
+  return out;
 }
 
 /** A session of AI Juggler's, running in a terminal. */

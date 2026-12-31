@@ -62,38 +62,11 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { useQuotaDisplays } from "../lib/kept-reads";
-import { accountNameOf, useSubscriptions, type SubscriptionInfo } from "../lib/subscriptions";
+import { accountNameOf, useSubscriptions } from "../lib/subscriptions";
 import { HomeCards, type HomeCardContext } from "./home-cards";
 import { placeOf } from "../lib/project-words";
 
-const NEEDS = ["waiting_user", "stuck", "quota_blocked", "failed"] as const;
-type Need = (typeof NEEDS)[number];
 export { toReview } from "../lib/home-review";
-
-/** A session's need, from the status or the attention flag; a limit that
- * has reset since is none (AJ-E2312 1). */
-export function needOf(session: InstanceInfo): Need | null {
-  const isNeed = (word: string | null): word is Need => NEEDS.some((need) => need === word);
-  if (session.needs_attention === "limit_reset") return null;
-  if (isNeed(session.status)) return session.status;
-  return isNeed(session.needs_attention) ? session.needs_attention : null;
-}
-
-/** What's wrong, in a sentence, and the one action. A limit is the
- * Account's (D-62), so it's named by the Account (`accounts`, as read);
- * a folder in none keeps its own name. */
-export function needWords(need: Need, session: InstanceInfo, accounts?: readonly SubscriptionInfo[] | null): { what: string; action: string } {
-  switch (need) {
-    case "waiting_user":
-      return { what: "Waiting for your reply", action: "Open" };
-    case "stuck":
-      return { what: "Looks stuck — no progress for a while", action: "Take a look" };
-    case "quota_blocked":
-      return { what: `${accountNameOf(accounts, session.account_id, session.account_label)} hit its limit`, action: "Switch account…" };
-    case "failed":
-      return { what: "Stopped with an error", action: "See what happened" };
-  }
-}
 
 export { placeOf };
 

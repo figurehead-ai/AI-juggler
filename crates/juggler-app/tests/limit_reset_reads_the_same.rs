@@ -173,12 +173,14 @@ fn past_its_reset_a_session_that_stopped_at_its_limit_reads_room_again_everywher
         now - MIN,
         "it waits since its reset"
     );
-    assert_eq!(bell(&all, "s-work", now).as_deref(), Some("resume"));
+    // Closed, it waits on no one: its row says it can go on, Needs you
+    // holds nothing for it.
+    assert_eq!(bell(&all, "s-work", now), None);
 
     // Before its reset: still at its limit, everywhere.
     let spare = row(&all, "s-spare");
     assert_eq!(spare.needs_attention, Some(NeedsAttention::QuotaBlocked));
-    assert_eq!(bell(&all, "s-spare", now).as_deref(), Some("limit"));
+    assert_eq!(bell(&all, "s-spare", now), None, "closed: no need");
 
     // Seen once: the next tick changes nothing.
     assert!(!limits::tick(&state));

@@ -1,0 +1,30 @@
+{
+  "about": "One rule in Rust (crates/juggler-app/src/features/sessions/need.rs), used by Needs you, the bell, the count, the rail, History, the Floor and Bot: what a session needs of the user, as the backend serves it on each row (`need`). need.rs is held to this whole table (the_windows_table_is_this_rule), over every combination of the facts below. The window never works a need out: the design preview's stand-in backend (src/preview/need-table.ts) looks each row's facts up here, and the tests fill their rows from it. Each list is read top down; the first case whose facts all hold is the row's need (a fact a case leaves out holds whatever it is). A stored session's facts: `attention`, its served attention word (else its status, when that is one); `closed`, it ended at its limit (its attention rule `quota_exit`, or `limit_reset` once that limit reset); `calm`, its tool's own word says it isn't asking; `parked`, parked until its reset; `looked`, the user looked at it since its need began (its attention's start: its reset, the restarter giving up; else its last activity); `restarting`, the crash restarter is trying it again now. A conversation-index session's facts: `live`; `run`, an AI Juggler session runs on it (that session is its row); `state`; `stuck`, the no-output rule's verdict; `paused`, stopped at its limit (`none`, `ahead`: its reset still ahead or unknown, `passed`); `looked`, the user (or its app) looked at it since its need began (its reset, else its last activity).",
+  "sessions": [
+    { "attention": null, "need": null },
+    { "attention": "waiting_user", "calm": true, "need": null },
+    { "parked": true, "need": null },
+    { "attention": "waiting_user", "need": "asks" },
+    { "attention": "stuck", "need": "stuck" },
+    { "attention": "quota_blocked", "closed": true, "need": null },
+    { "attention": "quota_blocked", "need": "limit" },
+    { "attention": "limit_reset", "closed": true, "need": null },
+    { "attention": "limit_reset", "looked": true, "need": null },
+    { "attention": "limit_reset", "need": "resume" },
+    { "attention": "failed", "restarting": true, "need": null },
+    { "attention": "failed", "looked": true, "need": null },
+    { "attention": "failed", "need": "failed" }
+  ],
+  "conversations": [
+    { "live": false, "need": null },
+    { "run": true, "need": null },
+    { "state": "asks_you", "need": "asks" },
+    { "stuck": true, "need": "stuck" },
+    { "state": "working", "need": null },
+    { "paused": "ahead", "need": "limit" },
+    { "paused": "passed", "looked": true, "need": null },
+    { "paused": "passed", "need": "resume" },
+    { "state": "done_review", "looked": false, "need": "review" },
+    { "need": null }
+  ]
+}

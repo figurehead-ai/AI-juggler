@@ -417,6 +417,28 @@ for (const theme of THEMES) {
   }
 }
 
+// A session that ended at its limit is no need, so Home has no row for it;
+// a notice's Continue elsewhere still opens its limit dialog, which says
+// it is paused and that Wait parks it (the open one's wording is above).
+const LIMIT_ENDED = {
+  ...allStatuses,
+  sessions: allStatuses.sessions.map((session) =>
+    session.status === "quota_blocked" && session.attention ? { ...session, attention: { ...session.attention, rule: "quota_exit" } } : session,
+  ),
+};
+test("limit dialog — ended at its limit — dark-comfortable-1280x800", async ({ page }) => {
+  await open(page, "dark", "comfortable", VIEWPORTS[0], LIMIT_ENDED);
+  const ended = LIMIT_ENDED.sessions.find((session) => session.status === "quota_blocked");
+  await page.evaluate((sessionId) => window.dispatchEvent(new CustomEvent("aij:limit", { detail: { sessionId } })), ended?.id);
+  const dialog = page.getByTestId("limit-dialog");
+  await expect(dialog).toContainText("The session is paused where it stopped");
+  await expect(dialog).toContainText("Parks the session");
+  await expect(dialog.getByRole("button", { name: /^Continue (on|in) / })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await settle(page);
+  await expect.soft(page).toHaveScreenshot("limit-dialog-ended-dark-comfortable-1280x800.png", SCREEN);
+});
+
 // AJ-E1501: the account card's menu and the remove sheet (a copy: keep
 // its folder or send it to the Trash), at the main size in each theme.
 const MANAGE = {

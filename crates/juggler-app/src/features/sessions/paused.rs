@@ -173,7 +173,8 @@ type Seen = (u64, Option<SystemTime>, Option<LimitHit>);
 /// The transcripts' stops as last read, by file (memory only).
 static SEEN: LazyLock<Mutex<HashMap<PathBuf, Seen>>> = LazyLock::new(Mutex::default);
 
-/// The most files kept.
+/// The most files kept. Past it the ones with no stop go first: a stop
+/// is what an unreadable transcript keeps ([`attach`]).
 const SEEN_MAX: usize = 512;
 
 /// The limit stop `tool`'s transcript at `path` ends on (the tool's own
@@ -199,6 +200,9 @@ pub fn transcript_stop(state: &AppState, tool: &str, path: &Path) -> Option<Limi
     });
     if let Ok(mut seen) = SEEN.lock() {
         if seen.len() >= SEEN_MAX {
+            seen.retain(|_, (_, _, hit)| hit.is_some());
+        }
+        if seen.len() >= SEEN_MAX {
             seen.clear();
         }
         seen.insert(path.to_path_buf(), (len, modified, hit));
@@ -216,21 +220,63 @@ pub fn conversation_pause(
     path: &Path,
 ) -> Option<PausedInfo> {
     let hit = transcript_stop(state, tool, path)?;
-    let mut pause = PausedInfo::of_hit(&hit);
+    Some(paused_at(state, account, &hit))
+}
+
+/// The pause a stop says, its reset from `account`'s runway when the
+/// record names none.
+fn paused_at(state: &AppState, account: &str, hit: &LimitHit) -> PausedInfo {
+    let mut pause = PausedInfo::of_hit(hit);
     if pause.resets_at_ms.is_none()
         && let Ok(storage) = state.storage.lock()
     {
         with_runway(&storage, account, &mut pause);
     }
-    Some(pause)
+    pause
+}
+
+/// The stop a transcript ended on when it was last read, if it was.
+fn last_stop(path: &Path) -> Option<LimitHit> {
+    SEEN.lock().ok()?.get(path).and_then(|(_, _, hit)| *hit)
+}
+
+/// A row's pause. An open session's transcript that can't be read (no
+/// access, or gone while it's open) keeps the stop it was last read
+/// with, so its need stands rather than reading as not paused; one not
+/// written yet was never read, so it has none. Closed, it needs nothing
+/// either way.
+fn pause_of(
+    state: &AppState,
+    row: &crate::features::conversations::dto::ConversationInfo,
+    path: &Path,
+) -> Option<PausedInfo> {
+    let hit = match std::fs::File::open(path) {
+        Ok(_) => transcript_stop(state, &row.tool, path),
+        Err(_) if row.live => last_stop(path),
+        Err(_) => None,
+    }?;
+    Some(paused_at(state, &row.account_id, &hit))
 }
 
 /// The working set's rows that stopped at a limit, each said as paused
 /// (the rail, a conversation's page): not one at work or asking, not AI
 /// Juggler's own (its session's row says its limit), and only of a tool
 /// whose adapter reads limit stops. One pass over the index finds their
-/// files; a file is read again only when it changed.
+/// files; a file is read again only when it changed. Each row's need is
+/// stamped again with its pause in (`sessions::need`), as of `now_ms`.
+/// An open one whose transcript can't be read keeps its last known pause,
+/// so only its own need stands as it was.
 pub fn attach(
+    state: &AppState,
+    rows: &mut [crate::features::conversations::dto::ConversationInfo],
+    now_ms: i64,
+) {
+    attach_pauses(state, rows);
+    super::need::stamp_conversations(state, rows, now_ms);
+}
+
+/// [`attach`]'s pauses.
+fn attach_pauses(
     state: &AppState,
     rows: &mut [crate::features::conversations::dto::ConversationInfo],
 ) {
@@ -258,7 +304,7 @@ pub fn attach(
     let paths = state.conversations.paths_of(&wanted);
     for row in rows.iter_mut() {
         if let Some(path) = paths.get(&(row.account_id.clone(), row.id.clone())) {
-            row.paused = conversation_pause(state, &row.tool, &row.account_id, path);
+            row.paused = pause_of(state, row, path);
         }
     }
 }

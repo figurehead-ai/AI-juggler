@@ -16,6 +16,12 @@
 //! Marks are the user's word on one process: Keep (not a leftover) or
 //! Remind me later (until a time). Keyed by the process's identity
 //! (pid, start time, boot), so a reused pid is never marked.
+//!
+//! V68: the sessions in other apps that closed during a turn (the look
+//! before the close saw it working or asking), by Account and
+//! conversation, so its ended row says so after a restart too; gone when
+//! it opens again or its Account is removed, and kept as long as a
+//! sighting.
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -25,6 +31,20 @@ use crate::error::CoreError;
 pub const SIGHTING_DAYS: i64 = 7;
 /// The same, in milliseconds.
 pub const SIGHTING_KEEP_MS: i64 = SIGHTING_DAYS * 24 * 3_600_000;
+
+/// V68: the sessions in other apps that closed during a turn.
+pub(super) const V68: &str = "
+CREATE TABLE IF NOT EXISTS closed_mid_turn (
+    account      TEXT NOT NULL,
+    conversation TEXT NOT NULL,
+    at_ms        INTEGER NOT NULL,
+    PRIMARY KEY (account, conversation)
+);
+CREATE TRIGGER IF NOT EXISTS closed_mid_turn_account_removed AFTER DELETE ON accounts
+BEGIN
+    DELETE FROM closed_mid_turn WHERE account = OLD.id;
+END;
+";
 
 /// v35: sightings of other apps' sessions' processes, and the user's marks
 /// on processes (Keep, Remind me later). Both keyed by a process's
@@ -361,7 +381,67 @@ impl<'a> SightingsRepo<'a> {
              WHERE created_at < ?1 OR (until_ms IS NOT NULL AND until_ms < ?2)",
             params![before_ms, now_ms],
         )?;
+        self.conn.execute(
+            "DELETE FROM closed_mid_turn WHERE at_ms < ?1",
+            params![before_ms],
+        )?;
         Ok(removed)
+    }
+
+    /// A session in another app closed at `at_ms`: during a turn
+    /// (`mid_turn`), kept; between turns, any earlier close is forgotten.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn closed(
+        &self,
+        account: &str,
+        conversation: &str,
+        mid_turn: bool,
+        at_ms: i64,
+    ) -> Result<(), CoreError> {
+        if mid_turn {
+            self.conn.execute(
+                "INSERT OR REPLACE INTO closed_mid_turn (account, conversation, at_ms)
+                 VALUES (?1, ?2, ?3)",
+                params![account, conversation, at_ms],
+            )?;
+        } else {
+            self.opened(account, conversation)?;
+        }
+        Ok(())
+    }
+
+    /// A session in another app opened again: no longer closed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn opened(&self, account: &str, conversation: &str) -> Result<(), CoreError> {
+        self.conn.execute(
+            "DELETE FROM closed_mid_turn WHERE account = ?1 AND conversation = ?2",
+            params![account, conversation],
+        )?;
+        Ok(())
+    }
+
+    /// The sessions in other apps that last closed during a turn, as
+    /// (Account, conversation).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn closed_mid_turn(&self) -> Result<Vec<(String, String)>, CoreError> {
+        let mut statement = self
+            .conn
+            .prepare_cached("SELECT account, conversation FROM closed_mid_turn")?;
+        let mut rows = statement.query([])?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next()? {
+            out.push((row.get(0)?, row.get(1)?));
+        }
+        Ok(out)
     }
 
     /// How many sightings are kept.

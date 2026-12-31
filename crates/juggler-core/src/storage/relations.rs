@@ -30,6 +30,20 @@ use rusqlite::{Connection, params};
 
 use crate::error::CoreError;
 
+/// v69: a session's stamp moves when its limit mark changes too (its
+/// attention's rule): one that ended at its limit keeps its status but is
+/// closed, so its open and ended counts change with the mark. A malformed
+/// mark reads as none, as the session row reads it.
+pub(super) const V69: &str = "
+DROP TRIGGER IF EXISTS relation_stamp_instance_changed;
+CREATE TRIGGER relation_stamp_instance_changed
+AFTER UPDATE OF status, project, launch_recipe_id, app_id, machine, conversation_id, attention_json ON instances
+WHEN OLD.status IS NOT NEW.status OR OLD.project IS NOT NEW.project OR OLD.launch_recipe_id IS NOT NEW.launch_recipe_id OR OLD.app_id IS NOT NEW.app_id OR OLD.machine IS NOT NEW.machine OR OLD.conversation_id IS NOT NEW.conversation_id
+    OR (CASE WHEN json_valid(OLD.attention_json) THEN json_extract(OLD.attention_json, '$.rule') END)
+       IS NOT (CASE WHEN json_valid(NEW.attention_json) THEN json_extract(NEW.attention_json, '$.rule') END)
+BEGIN UPDATE relation_stamps SET n = n + 1 WHERE source = 'sessions'; END;
+";
+
 /// v43: the indexes, the stamps and the triggers that move them.
 pub(super) const MIGRATION: &str = "
 CREATE INDEX IF NOT EXISTS idx_instances_project ON instances(project);
@@ -202,7 +216,7 @@ impl StampReader {
 }
 
 /// What a relation needs of one session AI Juggler ran, without its row
-/// (no JSON read): [`RelationsRepo::session_facets`].
+/// (only its attention's rule read from JSON): [`RelationsRepo::session_facets`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionFacet {
     /// The session.
@@ -215,6 +229,9 @@ pub struct SessionFacet {
     pub machine: String,
     /// Its status as stored (`SessionStatus`'s words).
     pub status: String,
+    /// Its attention's rule, when it has a readable one: a session that
+    /// ended at its limit keeps its status, and this says it is closed.
+    pub rule: Option<String>,
     /// When it was last active (else started), epoch ms.
     pub last_ms: i64,
     /// It runs in a desktop app (`kind = desktop`), not a terminal.
@@ -319,7 +336,8 @@ impl RelationsRepo<'_> {
     pub fn session_facets(&self) -> Result<Vec<SessionFacet>, CoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, project, launch_recipe_id, machine, status, \
-             COALESCE(last_activity, started_at), kind = 'desktop', app_id, conversation_id \
+             COALESCE(last_activity, started_at), kind = 'desktop', app_id, conversation_id, \
+             CASE WHEN json_valid(attention_json) THEN json_extract(attention_json, '$.rule') END \
              FROM instances",
         )?;
         let rows = stmt.query_map([], |row| {
@@ -333,6 +351,7 @@ impl RelationsRepo<'_> {
                 desktop: row.get(6)?,
                 app: row.get(7)?,
                 conversation: row.get(8)?,
+                rule: row.get(9)?,
             })
         })?;
         rows.map(|row| row.map_err(CoreError::Storage)).collect()

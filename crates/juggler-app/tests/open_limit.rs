@@ -5,7 +5,9 @@
 //! a limit (its own `limit` line, as a tool records one) and stays open:
 //! the session is at its limit while its process runs, Needs you and its
 //! row say so, it carries on when the model replies, a hit whose reset
-//! passed marks nothing, and quitting the tool at its limit keeps it there.
+//! passed marks nothing, one whose reset passes while it stays open leaves
+//! it running with room again until it carries on, and quitting the tool
+//! at its limit keeps it there.
 //! A driven session's runtime word marks it too, and its next turn clears
 //! it. Assertion messages print no data.
 
@@ -185,6 +187,39 @@ fn an_open_session_at_its_limit_says_so_until_it_carries_on() {
     );
     assert!(!limits::check(&state, &id));
     assert_eq!(record(&state, &id).status, SessionStatus::Running);
+
+    // Its limit resets while it stays open: it runs, with room again from
+    // its reset (never silently cleared), until it carries on.
+    let hit_at = Timestamp::now().millis();
+    let resets = hit_at + 1_500;
+    append(
+        &transcript,
+        &format!(r#"{{"type":"limit","at_ms":{hit_at},"resets_at_ms":{resets}}}"#),
+    );
+    assert!(limits::check(&state, &id));
+    assert_eq!(record(&state, &id).status, SessionStatus::QuotaBlocked);
+    std::thread::sleep(Duration::from_millis(1_700));
+    assert!(limits::check(&state, &id), "the reset is seen");
+    let room = record(&state, &id);
+    assert_eq!(room.status, SessionStatus::Running);
+    let reason = room.attention.as_ref().unwrap();
+    assert_eq!(reason.rule, limits::ROOM_RULE);
+    assert_eq!(reason.since_ms, resets, "room again since its reset");
+    let row = juggler_app::features::sessions::list::instances_shared_snapshot(&state)
+        .unwrap()
+        .into_iter()
+        .find(|row| row.id == id.as_str())
+        .unwrap();
+    assert_eq!(row.need.as_deref(), Some("resume"), "its row: room again");
+    assert!(!limits::check(&state, &id), "nothing new: nothing changes");
+    append(
+        &transcript,
+        r#"{"type":"assistant","turn":4,"usage":{"input_tokens":1,"output_tokens":1}}"#,
+    );
+    assert!(limits::check(&state, &id), "it carried on");
+    let carried = record(&state, &id);
+    assert_eq!(carried.status, SessionStatus::Running);
+    assert!(carried.attention.is_none());
 
     // A new hit marks it again; the tool quits there (not stopped from AI
     // Juggler): it ended at its limit, for the switch and the reset queue.

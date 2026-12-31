@@ -86,8 +86,14 @@ fn own(state: &Arc<AppState>) -> AppResult<Part> {
             &accounts,
             &facet.launch_settings,
         );
-        let live = juggler_core::model::SessionStatus::parse(&facet.status)
-            .is_some_and(crate::features::sessions::read_model::is_active);
+        // Ended at its limit: its status kept, closed all the same.
+        let live = juggler_core::model::SessionStatus::parse(&facet.status).is_some_and(|status| {
+            crate::features::sessions::read_model::is_active(status)
+                && !crate::features::sessions::limits::closed_at_limit(
+                    status,
+                    facet.rule.as_deref(),
+                )
+        });
         let archived = lifecycle
             .get(&facet.id)
             .is_some_and(|(event, _)| event == "archived");

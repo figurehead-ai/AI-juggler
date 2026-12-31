@@ -8,7 +8,8 @@
  * (Claude Code, Codex and any tool, driven or not) has its process's exit
  * and the user's Stop; a session in a desktop app or another terminal
  * (the Claude app, Codex's app, a CLI) has neither: its reader sees it close, never
- * how, so it reads "Ended".
+ * how, so it reads "Ended", or "Closed during a turn" when its reader saw a
+ * turn running as it closed (the backend's `ended_how`).
  */
 const WORDS: Record<string, string> = {
   finished: "Finished",
@@ -20,10 +21,12 @@ const WORDS: Record<string, string> = {
   // The rc29 walk: it ended with AI Juggler (a quit, a reopen that
   // couldn't bring it back); it read a bare "Ended".
   with_app: "Ended with AI Juggler",
+  // A session in another app whose app closed while a turn ran.
+  closed_mid_turn: "Closed during a turn",
 };
 
 /** "Finished", "Error", "Stopped by you", "Crashed", "Stopped by the
- * switch", "Ended with AI Juggler"; else "Ended". */
+ * switch", "Ended with AI Juggler", "Closed during a turn"; else "Ended". */
 export function endedWord(how: string | null | undefined): string {
   return (how && WORDS[how]) || "Ended";
 }

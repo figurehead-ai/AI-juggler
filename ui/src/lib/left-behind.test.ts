@@ -105,10 +105,10 @@ describe("the rail's state of a conversation stopped at its limit", () => {
     expect(stateWord(conversation({ paused }))).toMatch(/^Paused: out of usage, resets /);
   });
 
-  it("open and quiet, it reads Paused, not Done or Idle", () => {
+  it("open and quiet, it needs you at its limit, not Done or Idle", () => {
     const item = conversationItem(conversation({ paused, live: true, state: "done_review" }), () => null, null);
-    expect(item.state).toBe("idle");
-    expect(needWord(item)).toMatch(/^Paused: out of usage/);
+    expect(item.need).toBe("limit");
+    expect(needWord(item)).toBe("Limit reached");
   });
 
   it("at work again, the old stop says nothing", () => {

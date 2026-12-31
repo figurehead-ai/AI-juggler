@@ -39,6 +39,64 @@ pub(crate) const fn state_words(state: BotState) -> &'static str {
     }
 }
 
+/// What a session's need says of it (Needs you's kinds, `sessions::need`),
+/// in the words the model reads and the user is told; `probably`: an ask
+/// worked out from its transcript, said as Needs you says it.
+pub(crate) fn need_words(kind: &str, probably: bool) -> &'static str {
+    use crate::features::sessions::need;
+    match kind {
+        need::ASKS if probably => "probably needs your reply",
+        need::ASKS => "asks you",
+        need::STUCK => "may be stuck",
+        need::LIMIT => "reached its limit",
+        need::RESUME => "has room again and can carry on",
+        need::FAILED => "failed",
+        need::REVIEW => "finished and waits for your review",
+        _ => "needs you",
+    }
+}
+
+/// The state a session's need says, where it says one: asks, stuck, at
+/// its limit, failed. Room again and finished work to review say none
+/// (the session is idle, between turns).
+pub(crate) fn need_state(kind: &str) -> Option<BotState> {
+    use crate::features::sessions::need;
+    match kind {
+        need::ASKS => Some(BotState::AsksYou),
+        need::STUCK => Some(BotState::Stuck),
+        need::LIMIT => Some(BotState::Limit),
+        need::FAILED => Some(BotState::Failed),
+        _ => None,
+    }
+}
+
+/// A session's need its state doesn't say, as the needs part says it:
+/// (for one, for many).
+pub(crate) fn need_words_both(kind: &str) -> Option<(&'static str, &'static str)> {
+    use crate::features::sessions::need;
+    match kind {
+        need::RESUME => Some((
+            "has room again and can carry on",
+            "have room again and can carry on",
+        )),
+        need::REVIEW => Some((
+            "finished and waits for your review",
+            "finished and wait for your review",
+        )),
+        _ => None,
+    }
+}
+
+/// A session's need its state doesn't say (room again, finished work to
+/// review, an ask worked out from its transcript), in [`need_words`]; the
+/// rest its state's words already say.
+pub(crate) fn need_unsaid(row: &BotRowInfo) -> Option<&'static str> {
+    use crate::features::sessions::need;
+    let kind = row.need.filter(|_| row.kind == BotRowKind::Session)?;
+    (row.probably || matches!(kind, need::RESUME | need::REVIEW))
+        .then(|| need_words(kind, row.probably))
+}
+
 /// A record's text as data that can't close the frame or a field's quote
 /// (the Bot review's L2): runs of straight quotes never reach three, curly
 /// quotes and guillemets become straight single ones, and line and

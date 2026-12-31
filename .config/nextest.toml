@@ -48,6 +48,12 @@ timing = { max-threads = 1 }
 filter = 'binary_id(juggler-app::qa_scenario_seed) & test(=pd4s_stopped_leftover_leaves_every_count_at_the_next_tick)'
 slow-timeout = { period = "30s", terminate-after = 4 }
 
+# What Bot is given in a request's needs part, printed for reading even
+# when the test passes (its words are read by eye, never compared whole).
+[[profile.default.overrides]]
+filter = 'test(=features::notifications::needs::tests::every_session::bots_request_says_each_sessions_need)'
+success-output = "immediate"
+
 [[profile.default.overrides]]
 filter = 'binary_id(juggler-app::guardrails)'
 test-group = 'guardrails'
